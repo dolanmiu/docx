@@ -292,23 +292,23 @@ var docxMath = (function(exports, docx) {
 			}, items.map(createArgument)));
 		}
 	};
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectWithoutPropertiesLoose.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutPropertiesLoose.js
 	function _objectWithoutPropertiesLoose(r, e) {
 		if (null == r) return {};
 		var t = {};
 		for (var n in r) if ({}.hasOwnProperty.call(r, n)) {
-			if (e.includes(n)) continue;
+			if (-1 !== e.indexOf(n)) continue;
 			t[n] = r[n];
 		}
 		return t;
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectWithoutProperties.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutProperties.js
 	function _objectWithoutProperties(e, t) {
 		if (null == e) return {};
 		var o, r, i = _objectWithoutPropertiesLoose(e, t);
 		if (Object.getOwnPropertySymbols) {
-			var s = Object.getOwnPropertySymbols(e);
-			for (r = 0; r < s.length; r++) o = s[r], t.includes(o) || {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
+			var n = Object.getOwnPropertySymbols(e);
+			for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
 		}
 		return i;
 	}
@@ -598,7 +598,7 @@ var docxMath = (function(exports, docx) {
 			});
 		}
 	};
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/typeof.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
 	function _typeof(o) {
 		"@babel/helpers - typeof";
 		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -607,23 +607,23 @@ var docxMath = (function(exports, docx) {
 			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
 		}, _typeof(o);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPrimitive.js
-	function toPrimitive(t, r) {
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	function toPrimitive(t, e) {
 		if ("object" != _typeof(t) || !t) return t;
-		var e = t[Symbol.toPrimitive];
-		if (void 0 !== e) {
-			var i = e.call(t, r || "default");
+		var r;
+		if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+			var i = r.call(t, e || "default");
 			if ("object" != _typeof(i)) return i;
 			throw new TypeError("@@toPrimitive must return a primitive value.");
 		}
-		return ("string" === r ? String : Number)(t);
+		return ("string" === e ? String : Number)(t);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPropertyKey.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
 	function toPropertyKey(t) {
 		var i = toPrimitive(t, "string");
 		return "symbol" == _typeof(i) ? i : i + "";
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/defineProperty.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
 	function _defineProperty(e, r, t) {
 		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 			value: t,
@@ -632,7 +632,7 @@ var docxMath = (function(exports, docx) {
 			writable: !0
 		}) : e[r] = t, e;
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectSpread2.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
 	function ownKeys(e, r) {
 		var t = Object.keys(e);
 		if (Object.getOwnPropertySymbols) {

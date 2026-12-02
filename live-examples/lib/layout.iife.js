@@ -41,7 +41,7 @@ var docxLayout = (function(exports) {
 			bold: "1tN!*021tN1tN!!1tN1tN!!1tN1tN!!1tN1tN!!1tN*021tO1tN1tN!!1tN*021tO1tN1tN!!1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN1tN!!1tN1tN!!1tN1tN!!1tN1tN!!1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN1tN!!1tN*021tO1tN*021tO1tN*021tO1tN*021tO1tN1tN!!1tN*021tO1tN*021tO1tN*021tO1tN*08"
 		}
 	];
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/typeof.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
 	function _typeof(o) {
 		"@babel/helpers - typeof";
 		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -50,23 +50,23 @@ var docxLayout = (function(exports) {
 			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
 		}, _typeof(o);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPrimitive.js
-	function toPrimitive(t, r) {
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	function toPrimitive(t, e) {
 		if ("object" != _typeof(t) || !t) return t;
-		var e = t[Symbol.toPrimitive];
-		if (void 0 !== e) {
-			var i = e.call(t, r || "default");
+		var r;
+		if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+			var i = r.call(t, e || "default");
 			if ("object" != _typeof(i)) return i;
 			throw new TypeError("@@toPrimitive must return a primitive value.");
 		}
-		return ("string" === r ? String : Number)(t);
+		return ("string" === e ? String : Number)(t);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPropertyKey.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
 	function toPropertyKey(t) {
 		var i = toPrimitive(t, "string");
 		return "symbol" == _typeof(i) ? i : i + "";
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/defineProperty.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
 	function _defineProperty(e, r, t) {
 		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 			value: t,
@@ -75,7 +75,7 @@ var docxLayout = (function(exports) {
 			writable: !0
 		}) : e[r] = t, e;
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectSpread2.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
 	function ownKeys(e, r) {
 		var t = Object.keys(e);
 		if (Object.getOwnPropertySymbols) {
@@ -7966,23 +7966,23 @@ var docxLayout = (function(exports) {
 	* Word breaks them.
 	*/
 	var isEastAsianRun = ({ eastAsiaFont, eastAsianLanguage }) => isEastAsianFont(eastAsiaFont) || kinsokuLanguageOf(eastAsianLanguage) !== void 0;
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectWithoutPropertiesLoose.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutPropertiesLoose.js
 	function _objectWithoutPropertiesLoose(r, e) {
 		if (null == r) return {};
 		var t = {};
 		for (var n in r) if ({}.hasOwnProperty.call(r, n)) {
-			if (e.includes(n)) continue;
+			if (-1 !== e.indexOf(n)) continue;
 			t[n] = r[n];
 		}
 		return t;
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectWithoutProperties.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutProperties.js
 	function _objectWithoutProperties(e, t) {
 		if (null == e) return {};
 		var o, r, i = _objectWithoutPropertiesLoose(e, t);
 		if (Object.getOwnPropertySymbols) {
-			var s = Object.getOwnPropertySymbols(e);
-			for (r = 0; r < s.length; r++) o = s[r], t.includes(o) || {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
+			var n = Object.getOwnPropertySymbols(e);
+			for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
 		}
 		return i;
 	}
@@ -8635,7 +8635,7 @@ var docxLayout = (function(exports) {
 					const stop = separator && legacyNumber !== void 0 ? {
 						position: legacyStop(lineStart + beforeStart, numberEnd, legacyNumber),
 						alignment: "left"
-					} : (_ref = first && numberTab && tokens.findIndex((other) => other.type === "tab") === index ? numberTabStop(numberEnd, firstLineStops, format, defaultTabStop, Infinity) : void 0) !== null && _ref !== void 0 ? _ref : nextStop(numberEnd, first ? firstLineStops : stops, defaultTabStop, Infinity);
+					} : (_ref = first && numberTab && tokens.findIndex((other) => other.type === "tab") === index ? numberTabStop(numberEnd, firstLineStops, format, defaultTabStop, 1e400) : void 0) !== null && _ref !== void 0 ? _ref : nextStop(numberEnd, first ? firstLineStops : stops, defaultTabStop, 1e400);
 					const rest = tokens.slice(index + 1);
 					const shift = (_shiftAt = shiftAt(stop.alignment, rest, measurer, border)) !== null && _shiftAt !== void 0 ? _shiftAt : widthAfterTab(rest, measurer, border);
 					position = Math.max(numberEnd, stop.position - shift);
@@ -9480,7 +9480,7 @@ var docxLayout = (function(exports) {
 					} } : void 0;
 					numberTab = false;
 					const given = line.first ? firstLineStops : stops;
-					const next = nextStop(line.position, given, defaultTabStop, Infinity);
+					const next = nextStop(line.position, given, defaultTabStop, 1e400);
 					const rest = tokens.slice(index + 1);
 					const olderPast = older && !numbered && next.position > limitOf() + TOLERANCE$2;
 					const own = !numbered && !olderPast && given.includes(next);
@@ -9533,7 +9533,7 @@ var docxLayout = (function(exports) {
 						const { position: from, border } = state;
 						const shifted = shiftAt(at.alignment, rest, measurer, border);
 						const textWidth = inCells(at) ? cellsAfterTab(rest) : shifted !== null && shifted !== void 0 ? shifted : widthAfterTab(rest, measurer);
-						const pastEndAt = at.alignment === "center" && !inCells(at) ? endOf(state) - 2 * textWidth : Infinity;
+						const pastEndAt = at.alignment === "center" && !inCells(at) ? endOf(state) - 2 * textWidth : 1e400;
 						const stopped = Math.max(from, Math.min(pastEndAt, at.position - (inCells(at) && at.alignment === "center" ? textWidth / 2 : textWidth)));
 						const cell = cellOn(lines.length);
 						const pastEndAtDecimal = at.alignment === "decimal" && shifted !== void 0 && stopped + widthAfterTab(rest, measurer, border) > endOf(state) + TOLERANCE$2;
@@ -10946,11 +10946,11 @@ var docxLayout = (function(exports) {
 	*/
 	var FONT_TAGS = /* @__PURE__ */ new Set([
 		65536,
-		1953658213,
-		1330926671
+		0x74727565,
+		0x4f54544f
 	]);
-	var COLLECTION_TAG = 1953784678;
-	var WEB_FONT_TAGS = /* @__PURE__ */ new Set([2001684038, 2001684018]);
+	var COLLECTION_TAG = 0x74746366;
+	var WEB_FONT_TAGS = /* @__PURE__ */ new Set([0x774f4646, 0x774f4632]);
 	/** Whether a bit is set in a number of flags, such as 0x20 in an OS/2 table's fsSelection */
 	var hasFlag = (flags, flag) => Math.floor(flags / flag) % 2 === 1;
 	var tagOf = (view, offset) => String.fromCharCode(view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3));
@@ -12419,7 +12419,7 @@ var docxLayout = (function(exports) {
 	* start over from 784, and the Hindi ones, from 912.
 	*/
 	var FORMATS = {
-		decimal: format(String, 0, Infinity),
+		decimal: format(String, 0, 1e400),
 		decimalZero: format((value) => value < 10 ? `0${value}` : String(value)),
 		numberInDash: format((value) => `- ${value} -`),
 		ordinal: format((value) => `${value}${ordinalSuffix(value)}`),
@@ -12577,7 +12577,7 @@ var docxLayout = (function(exports) {
 	*/
 	var FIELD_FORMATS = /* @__PURE__ */ new Map([
 		["arabic", {
-			written: format(String, 0, Infinity),
+			written: format(String, 0, 1e400),
 			inCase: false
 		}],
 		["roman", {
@@ -12589,11 +12589,11 @@ var docxLayout = (function(exports) {
 			inCase: true
 		}],
 		["ordinal", {
-			written: format((value) => `${value}${ordinalSuffix(value)}`, 1, Infinity),
+			written: format((value) => `${value}${ordinalSuffix(value)}`, 1, 1e400),
 			inCase: false
 		}],
 		["arabicdash", {
-			written: format((value) => `- ${value} -`, 0, Infinity),
+			written: format((value) => `- ${value} -`, 0, 1e400),
 			inCase: false
 		}],
 		["cardtext", {
@@ -47046,7 +47046,7 @@ var docxLayout = (function(exports) {
 			const { pageWidth, pageHeight } = section();
 			const page = Math.max(pageWidth, pageHeight);
 			const withLines = before.length === 0 ? row.cells.map((cell) => cellParagraphs(cell).length > 0) : notePartsOf(row, before).map(({ rest }) => rest.length > 0);
-			let cut = Infinity;
+			let cut = 1e400;
 			for (;;) {
 				const parts = notePartsOf(row, [...before, cut]);
 				if (parts.some(({ lines }, cell) => withLines[cell] && lines.length === 0)) return;
@@ -47069,7 +47069,7 @@ var docxLayout = (function(exports) {
 					var _row$breakBorder;
 					return tallest(notePartsOf(row, endCut)) + (index < table.rows.length - 1 ? (_row$breakBorder = row.breakBorder) !== null && _row$breakBorder !== void 0 ? _row$breakBorder : bottomBorder : 0);
 				}
-				return index === start && startCut !== void 0 ? tallest(notePartsOf(row, startCut).map(({ rest }) => fillCell(rest, Infinity, false))) : height;
+				return index === start && startCut !== void 0 ? tallest(notePartsOf(row, startCut).map(({ rest }) => fillCell(rest, 1e400, false))) : height;
 			});
 		};
 		/**
@@ -47148,7 +47148,7 @@ var docxLayout = (function(exports) {
 				const separatorAfter = (_separatorParts = separatorParts[separatorParts.length - 1]) === null || _separatorParts === void 0 ? void 0 : _separatorParts.after;
 				const fill = (height, place) => fillNoteColumns(pieces.length - separator.length, (paragraph, widths) => measured(pieces[separator.length + paragraph], separator.length + paragraph, widths), columns, separatorHeight, separatorAfter, height, place);
 				let short = separatorHeight;
-				let tall = fill(Infinity);
+				let tall = fill(1e400);
 				while (tall - short > TOLERANCE) {
 					const middle = (short + tall) / 2;
 					if (fill(middle) === void 0) short = middle;
@@ -47594,7 +47594,7 @@ var docxLayout = (function(exports) {
 		*/
 		const leastNoteRoom = (notes) => {
 			if (notes.length === 0 || deferred !== void 0) return 0;
-			return belowContinued() ? Infinity : Math.max(reserved(), leastAreaOf([...pageNotes, ...notes], continued)) - noteArea;
+			return belowContinued() ? 1e400 : Math.max(reserved(), leastAreaOf([...pageNotes, ...notes], continued)) - noteArea;
 		};
 		/**
 		* Where the part of a footnote on a page ends, from where it starts (`from`), when not all of it fits (`fits`, up to
@@ -48543,7 +48543,7 @@ var docxLayout = (function(exports) {
 				const { fits, count: kept } = linesThatFit(remaining, room, paragraph, isFirstLine, (upTo) => noteCost(leastNoteRoom(notesOf(upTo))) + (ends && upTo === remaining.length ? paragraph.borderBelow : 0), hangs);
 				const moved = movedFromPage();
 				const movedLine = remaining.findIndex(({ markers }) => markers.some((marker) => moved.includes(marker)));
-				const beforeMoved = movedLine === -1 ? Infinity : linesKept(remaining.length, movedLine, paragraph, isFirstLine);
+				const beforeMoved = movedLine === -1 ? 1e400 : linesKept(remaining.length, movedLine, paragraph, isFirstLine);
 				let count = Math.min(heldLines !== void 0 && heldNotes.length > 0 && !holdNotes ? Math.min(kept, heldLines) : kept, beforeMoved);
 				/** Whether its first line fits without its footnotes, when it doesn't with them */
 				const fitsAlone = () => fits === 0 && linesThatFit(remaining, room, paragraph, isFirstLine, void 0, hangs).fits > 0;
@@ -48685,7 +48685,7 @@ var docxLayout = (function(exports) {
 		* space before a paragraph at the top of the part on the next page is left out, as it is at the top of a page. It
 		* says how many lines fit in the room too (`fits`), with those widow control and keepLines hold back.
 		*/
-		const fillCell = (paragraphs, room, isFirstPart, limit = Infinity) => {
+		const fillCell = (paragraphs, room, isFirstPart, limit = 1e400) => {
 			var _previousAfter2;
 			let used = 0;
 			let previousAfter;
@@ -49204,7 +49204,7 @@ var docxLayout = (function(exports) {
 			const heightAt = (index) => {
 				var _table$rows$index$hei;
 				const ending = openMerges.filter(({ last }) => last === index);
-				return !ending.some(({ broken, moved }) => broken || moved) || ((_table$rows$index$hei = table.rows[index].height) === null || _table$rows$index$hei === void 0 ? void 0 : _table$rows$index$hei.rule) === "exact" ? heights[index] : Math.max(ownHeights[index], ...ending.map(({ cell, rest, start = position, startTop = table.rows[index].borderTop, broken }) => start + startTop + cell.marginTop + fillCell(rest, Infinity, !broken).height + cell.marginBottom + table.rows[index].borderBottom - position));
+				return !ending.some(({ broken, moved }) => broken || moved) || ((_table$rows$index$hei = table.rows[index].height) === null || _table$rows$index$hei === void 0 ? void 0 : _table$rows$index$hei.rule) === "exact" ? heights[index] : Math.max(ownHeights[index], ...ending.map(({ cell, rest, start = position, startTop = table.rows[index].borderTop, broken }) => start + startTop + cell.marginTop + fillCell(rest, 1e400, !broken).height + cell.marginBottom + table.rows[index].borderBottom - position));
 			};
 			/**
 			* What the table's last row is kept with when it is kept with the next: the first lines of the paragraph after the
@@ -50295,8 +50295,7 @@ var docxLayout = (function(exports) {
 	var withNoSpaceAfter = (content) => {
 		var _ownProperties$find;
 		const at = content.findLastIndex((element) => isObject(element) && nameOf(element) === "w:p");
-		const paragraph = content[at];
-		const children = contentOf$2(paragraph);
+		const children = contentOf$2(content[at]);
 		const properties = children.find((child) => isObject(child) && "w:pPr" in child);
 		const ownProperties = childrenOf(properties === null || properties === void 0 ? void 0 : properties["w:pPr"]);
 		const spacing = { "w:spacing": [{ _attr: _objectSpread2(_objectSpread2({}, attributesOf((_ownProperties$find = ownProperties.find((child) => "w:spacing" in child)) === null || _ownProperties$find === void 0 ? void 0 : _ownProperties$find["w:spacing"])), {}, {

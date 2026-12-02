@@ -813,7 +813,7 @@ var docxCharts = (function(exports, docx) {
 		const first = `$${columnName(firstColumn)}$${firstRow + 1}`;
 		return rows === 1 && firstColumn === lastColumn ? `${SHEET_NAME}!${first}` : `${SHEET_NAME}!${first}:$${columnName(lastColumn)}$${firstRow + rows}`;
 	};
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/typeof.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
 	function _typeof(o) {
 		"@babel/helpers - typeof";
 		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -822,23 +822,23 @@ var docxCharts = (function(exports, docx) {
 			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
 		}, _typeof(o);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPrimitive.js
-	function toPrimitive(t, r) {
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	function toPrimitive(t, e) {
 		if ("object" != _typeof(t) || !t) return t;
-		var e = t[Symbol.toPrimitive];
-		if (void 0 !== e) {
-			var i = e.call(t, r || "default");
+		var r;
+		if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+			var i = r.call(t, e || "default");
 			if ("object" != _typeof(i)) return i;
 			throw new TypeError("@@toPrimitive must return a primitive value.");
 		}
-		return ("string" === r ? String : Number)(t);
+		return ("string" === e ? String : Number)(t);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPropertyKey.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
 	function toPropertyKey(t) {
 		var i = toPrimitive(t, "string");
 		return "symbol" == _typeof(i) ? i : i + "";
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/defineProperty.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
 	function _defineProperty(e, r, t) {
 		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 			value: t,
@@ -847,7 +847,7 @@ var docxCharts = (function(exports, docx) {
 			writable: !0
 		}) : e[r] = t, e;
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectSpread2.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
 	function ownKeys(e, r) {
 		var t = Object.keys(e);
 		if (Object.getOwnPropertySymbols) {
@@ -4007,7 +4007,7 @@ var docxCharts = (function(exports, docx) {
 			position
 		})).sort((a, b) => {
 			var _a$one$order, _b$one$order;
-			return ((_a$one$order = a.one.order) !== null && _a$one$order !== void 0 ? _a$one$order : Infinity) - ((_b$one$order = b.one.order) !== null && _b$one$order !== void 0 ? _b$one$order : Infinity) || a.position - b.position;
+			return ((_a$one$order = a.one.order) !== null && _a$one$order !== void 0 ? _a$one$order : 1e400) - ((_b$one$order = b.one.order) !== null && _b$one$order !== void 0 ? _b$one$order : 1e400) || a.position - b.position;
 		}).map(({ one }) => one);
 		const type = (_groups$find$type = (_groups$find = groups.find((group) => WHOLE_CHART_TYPES.includes(group.type))) === null || _groups$find === void 0 ? void 0 : _groups$find.type) !== null && _groups$find$type !== void 0 ? _groups$find$type : groups[0].type;
 		const stock = groups.find((group) => group.type === "stock");

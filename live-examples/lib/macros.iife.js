@@ -8,11 +8,11 @@ var docxMacros = (function(exports) {
 	var SECTOR_NUMBERS_PER_SECTOR = SECTOR_SIZE / 4;
 	var HEADER_FAT_SECTORS = 109;
 	var DIFAT_SECTOR_FAT_SECTORS = 127;
-	var FREE_SECTOR = 4294967295;
-	var END_OF_CHAIN = 4294967294;
-	var FAT_SECTOR = 4294967293;
-	var DIFAT_SECTOR = 4294967292;
-	var NO_STREAM = 4294967295;
+	var FREE_SECTOR = 0xffffffff;
+	var END_OF_CHAIN = 0xfffffffe;
+	var FAT_SECTOR = 0xfffffffd;
+	var DIFAT_SECTOR = 0xfffffffc;
+	var NO_STREAM = 0xffffffff;
 	var STORAGE = 1;
 	var STREAM = 2;
 	var ROOT_STORAGE = 5;
@@ -270,7 +270,7 @@ var docxMacros = (function(exports) {
 			}
 		}
 		if (bestLength < 3) return;
-		const maximumLength = (1 << lengthBitsAt(current - chunkStart)) - 1 + 3;
+		const maximumLength = (1 << lengthBitsAt(current - chunkStart)) + 2;
 		return {
 			offset: current - bestCandidate,
 			length: Math.min(bestLength, maximumLength)
@@ -328,7 +328,7 @@ var docxMacros = (function(exports) {
 		for (let chunkStart = 0; chunkStart < data.length; chunkStart += CHUNK_SIZE) output.push(...compressChunk(data, chunkStart, Math.min(chunkStart + CHUNK_SIZE, data.length)));
 		return Uint8Array.from(output);
 	};
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/typeof.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
 	function _typeof(o) {
 		"@babel/helpers - typeof";
 		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -337,23 +337,23 @@ var docxMacros = (function(exports) {
 			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
 		}, _typeof(o);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPrimitive.js
-	function toPrimitive(t, r) {
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	function toPrimitive(t, e) {
 		if ("object" != _typeof(t) || !t) return t;
-		var e = t[Symbol.toPrimitive];
-		if (void 0 !== e) {
-			var i = e.call(t, r || "default");
+		var r;
+		if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+			var i = r.call(t, e || "default");
 			if ("object" != _typeof(i)) return i;
 			throw new TypeError("@@toPrimitive must return a primitive value.");
 		}
-		return ("string" === r ? String : Number)(t);
+		return ("string" === e ? String : Number)(t);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPropertyKey.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
 	function toPropertyKey(t) {
 		var i = toPrimitive(t, "string");
 		return "symbol" == _typeof(i) ? i : i + "";
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/defineProperty.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
 	function _defineProperty(e, r, t) {
 		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 			value: t,
@@ -362,7 +362,7 @@ var docxMacros = (function(exports) {
 			writable: !0
 		}) : e[r] = t, e;
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectSpread2.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
 	function ownKeys(e, r) {
 		var t = Object.keys(e);
 		if (Object.getOwnPropertySymbols) {

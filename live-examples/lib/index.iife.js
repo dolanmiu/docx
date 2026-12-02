@@ -2,7 +2,7 @@ var docx = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 	// \0rolldown/runtime.js
 	var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/typeof.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
 	function _typeof(o) {
 		"@babel/helpers - typeof";
 		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -11,23 +11,23 @@ var docx = (function(exports) {
 			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
 		}, _typeof(o);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPrimitive.js
-	function toPrimitive(t, r) {
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	function toPrimitive(t, e) {
 		if ("object" != _typeof(t) || !t) return t;
-		var e = t[Symbol.toPrimitive];
-		if (void 0 !== e) {
-			var i = e.call(t, r || "default");
+		var r;
+		if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+			var i = r.call(t, e || "default");
 			if ("object" != _typeof(i)) return i;
 			throw new TypeError("@@toPrimitive must return a primitive value.");
 		}
-		return ("string" === r ? String : Number)(t);
+		return ("string" === e ? String : Number)(t);
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPropertyKey.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
 	function toPropertyKey(t) {
 		var i = toPrimitive(t, "string");
 		return "symbol" == _typeof(i) ? i : i + "";
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/defineProperty.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
 	function _defineProperty(e, r, t) {
 		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 			value: t,
@@ -440,27 +440,27 @@ var docx = (function(exports) {
 			});
 		}
 	};
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectWithoutPropertiesLoose.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutPropertiesLoose.js
 	function _objectWithoutPropertiesLoose(r, e) {
 		if (null == r) return {};
 		var t = {};
 		for (var n in r) if ({}.hasOwnProperty.call(r, n)) {
-			if (e.includes(n)) continue;
+			if (-1 !== e.indexOf(n)) continue;
 			t[n] = r[n];
 		}
 		return t;
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectWithoutProperties.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutProperties.js
 	function _objectWithoutProperties(e, t) {
 		if (null == e) return {};
 		var o, r, i = _objectWithoutPropertiesLoose(e, t);
 		if (Object.getOwnPropertySymbols) {
-			var s = Object.getOwnPropertySymbols(e);
-			for (r = 0; r < s.length; r++) o = s[r], t.includes(o) || {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
+			var n = Object.getOwnPropertySymbols(e);
+			for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
 		}
 		return i;
 	}
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/objectSpread2.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
 	function ownKeys(e, r) {
 		var t = Object.keys(e);
 		if (Object.getOwnPropertySymbols) {
@@ -3231,13 +3231,13 @@ DOT: "dot" };
 	var rotateLeft = (word, bits) => word << bits | word >>> 32 - bits;
 	var rotateRight = (word, bits) => word >>> bits | word << 32 - bits;
 	var SHA1_INITIAL_HASH = [
-		1732584193,
-		4023233417,
-		2562383102,
+		0x67452301,
+		0xefcdab89,
+		0x98badcfe,
 		271733878,
-		3285377520
+		0xc3d2e1f0
 	];
-	var SHA1_ROUND_CONSTANTS = Int32Array.of(1518500249, 1859775393, 2400959708, 3395469782);
+	var SHA1_ROUND_CONSTANTS = Int32Array.of(0x5a827999, 0x6ed9eba1, 0x8f1bbcdc, 0xca62c1d6);
 	var sha1Schedule = /* @__PURE__ */ new Int32Array(80);
 	/** SHA-1 of bytes, as in FIPS 180-4 */
 	var sha1 = (data) => {
@@ -3279,16 +3279,16 @@ DOT: "dot" };
 			h4
 		]);
 	};
-	var SHA256_ROUND_CONSTANTS = Int32Array.of(1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986, 2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344, 430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298);
+	var SHA256_ROUND_CONSTANTS = Int32Array.of(0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 961987163, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 310598401, 607225278, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0xfc19dc6, 604807628, 770255983, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x6ca6351, 338241895, 666307205, 773529912, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 275423344, 430227734, 506948616, 659060556, 883997877, 958139571, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2);
 	var SHA256_INITIAL_HASH = [
-		1779033703,
-		3144134277,
-		1013904242,
-		2773480762,
-		1359893119,
-		2600822924,
+		0x6a09e667,
+		0xbb67ae85,
+		0x3c6ef372,
+		0xa54ff53a,
+		0x510e527f,
+		0x9b05688c,
 		528734635,
-		1541459225
+		0x5be0cd19
 	];
 	var sha256Schedule = /* @__PURE__ */ new Int32Array(64);
 	/** SHA-256 of bytes, as in FIPS 180-4 */
@@ -7181,7 +7181,7 @@ EXTERNAL: "External" };
 	*
 	* Reference: [MS-OI29500] Part 1 Section 20.1.10.42, ST_PositiveCoordinate
 	*/
-	var MAX_EXTENT = 2147483647;
+	var MAX_EXTENT = 0x7fffffff;
 	var EMUS_PER_PIXEL$1 = 9525;
 	var checkExtent = (dimension, value) => {
 		if (value !== void 0 && value > MAX_EXTENT) throw new Error(`Invalid drawing ${dimension} ${value} EMUs (${Math.round(value / EMUS_PER_PIXEL$1)} pixels). Word won't open a drawing with a ${dimension} over ${MAX_EXTENT} EMUs (${Math.floor(MAX_EXTENT / EMUS_PER_PIXEL$1)} pixels). Sizes such as an ImageRun's transformation are in pixels, not EMUs`);
@@ -23779,7 +23779,7 @@ MAX: 9026 };
 			var c = str.charCodeAt(i);
 			if (c < 128 || latin1) w(c);
 			else if (c < 2048) w(192 | c >> 6), w(128 | c & 63);
-			else if (c > 55295 && c < 57344) c = 65536 + (c & 1047552) | str.charCodeAt(++i) & 1023, w(240 | c >> 18), w(128 | c >> 12 & 63), w(128 | c >> 6 & 63), w(128 | c & 63);
+			else if (c > 55295 && c < 57344) c = 65536 + (c & 0xffc00) | str.charCodeAt(++i) & 1023, w(240 | c >> 18), w(128 | c >> 12 & 63), w(128 | c >> 6 & 63), w(128 | c & 63);
 			else w(224 | c >> 12), w(128 | c >> 6 & 63), w(128 | c & 63);
 		}
 		return slc(ar, 0, ai);
@@ -23819,7 +23819,7 @@ MAX: 9026 };
 		];
 	};
 	var z64hs = function(d, b, l, z, sc, su, off) {
-		var nsc = sc == 4294967295, nsu = su == 4294967295, noff = off == 4294967295, e = b + l;
+		var nsc = sc == 0xffffffff, nsu = su == 0xffffffff, noff = off == 0xffffffff, e = b + l;
 		var nf = nsc + nsu + noff;
 		if (z && nf) {
 			for (; b + 4 < e; b += 4 + b2(d, b + 2)) if (b2(d, b) == 1) return [
@@ -23881,7 +23881,7 @@ MAX: 9026 };
 		return b;
 	};
 	var wzf = function(o, b, c, d, e) {
-		wbytes(o, b, 101010256);
+		wbytes(o, b, 0x6054b50);
 		wbytes(o, b + 8, c);
 		wbytes(o, b + 10, c);
 		wbytes(o, b + 12, d);
@@ -23945,14 +23945,14 @@ MAX: 9026 };
 	function unzipSync(data, opts) {
 		var files = {};
 		var e = data.length - 22;
-		for (; b4(data, e) != 101010256; --e) if (!e || data.length - e > 65558) err(13);
+		for (; b4(data, e) != 0x6054b50; --e) if (!e || data.length - e > 65558) err(13);
 		var c = b2(data, e + 8);
 		if (!c) return {};
 		var o = b4(data, e + 16);
-		var z = b4(data, e - 20) == 117853008;
+		var z = b4(data, e - 20) == 0x7064b50;
 		if (z) {
 			var ze = b4(data, e - 12);
-			z = b4(data, ze) == 101075792;
+			z = b4(data, ze) == 0x6064b50;
 			if (z) {
 				c = b4(data, ze + 32);
 				o = b4(data, ze + 48);
@@ -23960,7 +23960,7 @@ MAX: 9026 };
 		}
 		var fltr = opts && opts.filter;
 		for (var i = 0; i < c; ++i) {
-			var _a = zh(data, o, z), c_2 = _a[0], sc = _a[1], su = _a[2], fn = _a[3], no = _a[4], off = _a[5], b = slzh(data, off);
+			var _a = zh(data, o, z), c_2 = _a[0], sc = _a[1], su = _a[2], fn = _a[3], no = _a[4], b = slzh(data, _a[5]);
 			o = no;
 			if (!fltr || fltr({
 				name: fn,
@@ -27070,7 +27070,7 @@ MAX: 9026 };
 			return dest;
 		}
 	};
-	// \0@oxc-project+runtime@0.156.0/helpers/esm/asyncToGenerator.js
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/asyncToGenerator.js
 	function asyncGeneratorStep(n, t, e, r, o, a, c) {
 		try {
 			var i = n[a](c), u = i.value;
