@@ -483,7 +483,7 @@ var docx = (function(exports) {
 		return e;
 	}
 	// src/util/xml/parse.ts
-	var _excluded$4 = ["elements"];
+	var _excluded$5 = ["elements"];
 	var PREDEFINED_ENTITIES = /* @__PURE__ */ new Map([
 		["amp", "&"],
 		["lt", "<"],
@@ -613,7 +613,7 @@ var docx = (function(exports) {
 			});
 		}
 		if (open.length > 0) throw new Error(`Invalid XML: <${open[open.length - 1].name}> isn't closed`);
-		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$4);
+		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$5);
 		return elements === void 0 ? rest : _objectSpread2(_objectSpread2({}, rest), {}, { elements });
 	};
 	/**
@@ -12298,7 +12298,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$3 = [
+	var _excluded$4 = [
 		"text",
 		"normalText",
 		"script",
@@ -12362,7 +12362,7 @@ MAX: 9026 };
 			var _rest$style;
 			super("m:r");
 			const _ref = typeof options === "string" ? { text: options } : options, { text, normalText, script, literal } = _ref;
-			const style = (_rest$style = _objectWithoutProperties(_ref, _excluded$3).style) !== null && _rest$style !== void 0 ? _rest$style : script === void 0 || script === "roman" ? void 0 : "plain";
+			const style = (_rest$style = _objectWithoutProperties(_ref, _excluded$4).style) !== null && _rest$style !== void 0 ? _rest$style : script === void 0 || script === "roman" ? void 0 : "plain";
 			if (normalText && (style !== void 0 || script !== void 0)) throw new Error("MathRun: normalText can't be given with style or script, which are for math. Give one or the other");
 			if (style !== void 0 && !Object.keys(STYLES).includes(style)) throw new Error(`MathRun: style is "${style}", which isn't one of ${Object.keys(STYLES).join(", ")}`);
 			if (script !== void 0 && !Object.keys(SCRIPTS).includes(script)) throw new Error(`MathRun: script is "${script}", which isn't one of ${Object.keys(SCRIPTS).join(", ")}`);
@@ -24687,7 +24687,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$2 = [
+	var _excluded$3 = [
 		"contentChildren",
 		"cachedEntries",
 		"beginDirty",
@@ -24733,7 +24733,7 @@ MAX: 9026 };
 	*/
 	var TableOfContents = class extends FileChild {
 		constructor(alias = "Table of Contents", _ref = {}) {
-			let { contentChildren = [], cachedEntries = [], beginDirty, tabLeader = LeaderType.DOT } = _ref, properties = _objectWithoutProperties(_ref, _excluded$2);
+			let { contentChildren = [], cachedEntries = [], beginDirty, tabLeader = LeaderType.DOT } = _ref, properties = _objectWithoutProperties(_ref, _excluded$3);
 			super("w:sdt");
 			_defineProperty(
 				this,
@@ -25698,7 +25698,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$1 = ["style", "children"];
+	var _excluded$2 = ["style", "children"];
 	/**
 	* Represents a textbox in a WordprocessingML document.
 	*
@@ -25767,7 +25767,7 @@ MAX: 9026 };
 	*/
 	var Textbox = class extends FileChild {
 		constructor(_ref) {
-			let { style, children } = _ref, rest = _objectWithoutProperties(_ref, _excluded$1);
+			let { style, children } = _ref, rest = _objectWithoutProperties(_ref, _excluded$2);
 			super("w:p");
 			_defineProperty(this, "run", void 0);
 			this.root.push(new ParagraphProperties(rest));
@@ -26144,7 +26144,7 @@ MAX: 9026 };
 		return [...parts.flatMap(({ part, path }) => xmlifyPackagePart(file, part, path, prettify)), ...xmlifyPackageParts(file, prettify, from + parts.length)];
 	};
 	// src/export/packer/next-compiler.ts
-	var _excluded = ["PackageParts"];
+	var _excluded$1 = ["PackageParts"];
 	/**
 	* Compiles File objects into the files of OOXML-compliant packages.
 	*
@@ -26187,7 +26187,7 @@ MAX: 9026 };
 		* @returns The package's files by their paths, in the order they are zipped
 		*/
 		compile(file, prettifyXml, overrides = []) {
-			const _this$xmlifyFile = this.xmlifyFile(file, prettifyXml), { PackageParts: packageParts } = _this$xmlifyFile, xmlifiedFileMapping = _objectWithoutProperties(_this$xmlifyFile, _excluded);
+			const _this$xmlifyFile = this.xmlifyFile(file, prettifyXml), { PackageParts: packageParts } = _this$xmlifyFile, xmlifiedFileMapping = _objectWithoutProperties(_this$xmlifyFile, _excluded$1);
 			const xmlifiedFiles = Object.values(xmlifiedFileMapping).flatMap((obj) => Array.isArray(obj) ? obj : [obj]);
 			return new Map([
 				...xmlifiedFiles.map(({ path, data }) => [path, data]),
@@ -27773,7 +27773,12 @@ MAX: 9026 };
 		* Change a drawing whose alt text holds the placeholder, and the parts it refers to, such as the data of a chart made
 		* in Word. See {@link DrawingPatch}
 		*/
-		DRAWING: "drawing"
+		DRAWING: "drawing",
+		/**
+		* Replace the paragraph with content in sections of its own, such as a wide table on landscape pages, in the
+		* template's section. See {@link SectionsPatch}
+		*/
+		SECTIONS: "sections"
 	};
 	// src/patcher/drawing-patch.ts
 	/**
@@ -28770,6 +28775,386 @@ MAX: 9026 };
 		element.elements = createTextElementContents(text);
 		return element;
 	};
+	// src/patcher/sections.ts
+	/**
+	* Section breaks in patched content: the sections of a {@link SectionsPatch}, and the break of a paragraph that a patch
+	* replaces.
+	*
+	* @module
+	*/
+	var _excluded = ["page", "grid"];
+	var PLACES = {
+		"w:tc": "table",
+		"w:hdr": "header",
+		"w:ftr": "footer",
+		"w:txbxContent": "text box",
+		"w:footnote": "footnote",
+		"w:endnote": "endnote",
+		"w:comment": "comment",
+		"w:sdtContent": "content control"
+	};
+	var BLOCK_CONTENT = /* @__PURE__ */ new Set([
+		"w:p",
+		"w:tbl",
+		"w:sdt",
+		"w:customXml",
+		"w:altChunk"
+	]);
+	var SECTION_PROPERTY_ORDER = [
+		["w:headerReference", "w:footerReference"],
+		"w:footnotePr",
+		"w:endnotePr",
+		"w:type",
+		"w:pgSz",
+		"w:pgMar",
+		"w:paperSrc",
+		"w:pgBorders",
+		"w:lnNumType",
+		"w:pgNumType",
+		"w:cols",
+		"w:formProt",
+		"w:vAlign",
+		"w:noEndnote",
+		"w:titlePg",
+		"w:textDirection",
+		"w:bidi",
+		"w:rtlGutter",
+		"w:docGrid",
+		"w:printerSettings",
+		"w:sectPrChange"
+	];
+	var OPTION_ELEMENTS = {
+		footnoteProperties: "w:footnotePr",
+		endnoteProperties: "w:endnotePr",
+		type: "w:type",
+		lineNumbers: "w:lnNumType",
+		column: "w:cols",
+		verticalAlign: "w:vAlign",
+		titlePage: "w:titlePg",
+		grid: "w:docGrid",
+		revision: "w:sectPrChange"
+	};
+	var PAGE_OPTION_ELEMENTS = {
+		size: "w:pgSz",
+		margin: "w:pgMar",
+		pageNumbers: "w:pgNumType",
+		borders: "w:pgBorders",
+		textDirection: "w:textDirection"
+	};
+	var WRITTEN_WHOLE = /* @__PURE__ */ new Set(["w:titlePg", "w:sectPrChange"]);
+	var CHILD_ORDER = {
+		"w:footnotePr": [
+			"w:pos",
+			"w:numFmt",
+			"w:numStart",
+			"w:numRestart"
+		],
+		"w:endnotePr": [
+			"w:pos",
+			"w:numFmt",
+			"w:numStart",
+			"w:numRestart"
+		],
+		"w:pgBorders": [
+			"w:top",
+			"w:left",
+			"w:bottom",
+			"w:right"
+		]
+	};
+	var MARGINS = {
+		top: "w:top",
+		right: "w:right",
+		bottom: "w:bottom",
+		left: "w:left",
+		header: "w:header",
+		footer: "w:footer",
+		gutter: "w:gutter"
+	};
+	/**
+	* Throws if a paragraph a {@link SectionsPatch} replaces isn't in the document's body, where it is the only place a
+	* section can start.
+	*
+	* @param parent - What holds the paragraph
+	* @param patchText - The placeholder, such as "{{body}}"
+	*/
+	var assertSectionsCanStartIn = (parent, patchText) => {
+		if (parent.name !== "w:body") {
+			var _PLACES$String;
+			const place = (_PLACES$String = PLACES[String(parent.name)]) !== null && _PLACES$String !== void 0 ? _PLACES$String : `"${parent.name}" element`;
+			throw new Error(`The placeholder "${patchText}" of a PatchType.SECTIONS patch is in a ${place}, where a section can't start. Put it in a paragraph of the document's body`);
+		}
+	};
+	/**
+	* The content a patch puts in place of a paragraph, made to end the section that the paragraph ended, if it did, so
+	* the section break isn't lost with the paragraph.
+	*
+	* @param paragraph - The paragraph the patch replaces
+	* @param elements - The patch's content
+	*/
+	var keepingSectionBreakOf = (paragraph, elements) => {
+		const sectionProperties = sectionPropertiesOf(paragraph);
+		return sectionProperties ? endingSection(elements, sectionProperties) : elements;
+	};
+	/**
+	* Replaces a paragraph of the body with the sections of a {@link SectionsPatch}, writing the section breaks around and
+	* between them.
+	*
+	* The section of the template that the paragraph is in is split: its content before the paragraph ends with a copy of
+	* its properties, and its content after the paragraph carries on with them. Each section's properties are a copy of
+	* the template section's, with what the section's options give. A first section without options carries on the
+	* template's content before it, and so does a last one the content after it.
+	*
+	* @param body - The body, which holds the paragraph
+	* @param index - Where the paragraph is in the body
+	* @param sections - The sections
+	* @param context - The context the sections are written in
+	* @param write - Writes a section's content as elements of the body, as a document patch's content is written
+	*/
+	var patchSections = ({ body, index, sections, context, write }) => {
+		var _ref;
+		const elements = body.elements;
+		const paragraph = elements[index];
+		if (sections.length === 0) {
+			elements.splice(index, 1, ...keepingSectionBreakOf(paragraph, []));
+			return;
+		}
+		const endsSection = sectionPropertiesOf(paragraph);
+		const template = (_ref = endsSection !== null && endsSection !== void 0 ? endsSection : elements.slice(index + 1).map((element) => element.name === "w:sectPr" ? element : sectionPropertiesOf(element)).find((element) => element !== void 0)) !== null && _ref !== void 0 ? _ref : {
+			type: "element",
+			name: "w:sectPr",
+			elements: []
+		};
+		const written = sections.map(({ properties, children }) => ({
+			properties,
+			elements: write(children, withTextWidthOf(sectionPropertiesFor(template, properties, context), context))
+		}));
+		let split = false;
+		const propertiesOfPiece = (options) => {
+			const properties = sectionPropertiesFor(split ? withoutStartOf(template) : template, options, context);
+			split = true;
+			return properties;
+		};
+		const before = [];
+		if (sections[0].properties && hasContentBefore(elements, index)) {
+			const properties = propertiesOfPiece(void 0);
+			const previous = elements[index - 1];
+			if (previous.name === "w:p") elements[index - 1] = withSectionProperties(previous, properties);
+			else before.push(withSectionProperties({
+				type: "element",
+				name: "w:p",
+				elements: []
+			}, properties));
+		}
+		const inserted = written.flatMap(({ properties, elements: content }, i) => i < sections.length - 1 || properties || endsSection ? endingSection(content, propertiesOfPiece(properties)) : content);
+		if (split && !endsSection) template.elements = withoutStartOf(template).elements;
+		elements.splice(index, 1, ...before, ...inserted);
+	};
+	/**
+	* A context to write the content of a section with these properties in, in which a table works out its width from the
+	* section's pages, as it does in a document's body: from the width of the paper less the side margins and the gutter,
+	* shared among the section's columns.
+	*/
+	var withTextWidthOf = (sectionProperties, context) => {
+		var _columns$attributes$w, _columns$attributes, _columns$attributes2;
+		const columns = elementOf$1(sectionProperties, "w:cols");
+		const body = new Body();
+		body.addSection({
+			page: {
+				size: paperOf(elementOf$1(sectionProperties, "w:pgSz")),
+				margin: marginsOf(elementOf$1(sectionProperties, "w:pgMar"))
+			},
+			column: columns && {
+				count: Number((_columns$attributes$w = (_columns$attributes = columns.attributes) === null || _columns$attributes === void 0 ? void 0 : _columns$attributes["w:num"]) !== null && _columns$attributes$w !== void 0 ? _columns$attributes$w : 1),
+				space: measureOf((_columns$attributes2 = columns.attributes) === null || _columns$attributes2 === void 0 ? void 0 : _columns$attributes2["w:space"])
+			}
+		});
+		return _objectSpread2(_objectSpread2({}, context), {}, { stack: [body] });
+	};
+	var sectionPropertiesOf = (element) => {
+		var _element$elements;
+		return element.name === "w:p" ? (_element$elements = element.elements) === null || _element$elements === void 0 || (_element$elements = _element$elements.find((e) => e.name === "w:pPr")) === null || _element$elements === void 0 || (_element$elements = _element$elements.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((e) => e.name === "w:sectPr") : void 0;
+	};
+	/**
+	* Whether the section the paragraph at `index` is in has content before it, rather than starting with it.
+	*/
+	var hasContentBefore = (elements, index) => {
+		const previousBlock = elements.slice(0, index).reverse().find((element) => BLOCK_CONTENT.has(element.name));
+		return previousBlock !== void 0 && sectionPropertiesOf(previousBlock) === void 0;
+	};
+	/**
+	* Elements, such as a patch's content, made to end a section with these properties. They go in the last element, as
+	* Word puts them in the last paragraph of a section, or in an empty paragraph after it when it isn't a paragraph, such
+	* as a table.
+	*/
+	var endingSection = (elements, sectionProperties) => {
+		const last = elements[elements.length - 1];
+		return (last === null || last === void 0 ? void 0 : last.name) === "w:p" ? [...elements.slice(0, -1), withSectionProperties(last, sectionProperties)] : [...elements, withSectionProperties({
+			type: "element",
+			name: "w:p",
+			elements: []
+		}, sectionProperties)];
+	};
+	/**
+	* A copy of a paragraph that ends a section with these properties. CT_PPr puts them after the paragraph's own
+	* properties, and before the revision of those.
+	*/
+	var withSectionProperties = (paragraph, sectionProperties) => {
+		var _paragraph$elements, _properties$elements;
+		const children = (_paragraph$elements = paragraph.elements) !== null && _paragraph$elements !== void 0 ? _paragraph$elements : [];
+		const properties = children.find((e) => e.name === "w:pPr");
+		if (!properties) return _objectSpread2(_objectSpread2({}, paragraph), {}, { elements: [{
+			type: "element",
+			name: "w:pPr",
+			elements: [sectionProperties]
+		}, ...children] });
+		const propertyElements = (_properties$elements = properties.elements) !== null && _properties$elements !== void 0 ? _properties$elements : [];
+		const revision = propertyElements.findIndex((e) => e.name === "w:pPrChange");
+		const at = revision === -1 ? propertyElements.length : revision;
+		const withThem = _objectSpread2(_objectSpread2({}, properties), {}, { elements: [
+			...propertyElements.slice(0, at),
+			sectionProperties,
+			...propertyElements.slice(at)
+		] });
+		return _objectSpread2(_objectSpread2({}, paragraph), {}, { elements: children.map((e) => e === properties ? withThem : e) });
+	};
+	/**
+	* A copy of a section's properties without what only its start has, for a piece of it after the first: a first page
+	* with headers and footers of its own (`w:titlePg`), and the number its pages start from.
+	*/
+	var withoutStartOf = (sectionProperties) => {
+		var _sectionProperties$el;
+		return _objectSpread2(_objectSpread2({}, sectionProperties), {}, { elements: ((_sectionProperties$el = sectionProperties.elements) !== null && _sectionProperties$el !== void 0 ? _sectionProperties$el : []).flatMap((element) => {
+			if (element.name === "w:titlePg") return [];
+			if (element.name === "w:pgNumType") {
+				var _element$attributes;
+				const attributes = Object.fromEntries(Object.entries((_element$attributes = element.attributes) !== null && _element$attributes !== void 0 ? _element$attributes : {}).filter(([name]) => name !== "w:start"));
+				return Object.keys(attributes).length > 0 ? [_objectSpread2(_objectSpread2({}, element), {}, { attributes })] : [];
+			}
+			return [element];
+		}) });
+	};
+	/**
+	* The properties of a section that starts from the template's section and changes what the options give.
+	*
+	* The options are written as a document's section's are, with what they leave out of the paper's size, the margins and
+	* the grid taken from the template, and each element they write takes the place of the template's, keeping what the
+	* options leave out of it.
+	*/
+	var sectionPropertiesFor = (template, options, context) => {
+		var _options$page;
+		const copy = copyOf$1(template);
+		if (!options) return copy;
+		const [written] = toJson(stringifyXmlable(new SectionProperties(optionsFrom(template, options)).prepForXml(context))).elements;
+		const names = [...elementsGivenIn(options, OPTION_ELEMENTS), ...elementsGivenIn((_options$page = options.page) !== null && _options$page !== void 0 ? _options$page : {}, PAGE_OPTION_ELEMENTS)];
+		return written.elements.filter((element) => names.includes(String(element.name))).reduce((properties, element) => withElement(properties, mergedWith(templateElementFor(properties, element, options), element)), copy);
+	};
+	/**
+	* The template's element that an element the options write keeps what they leave out of. A count of columns without
+	* their widths makes the columns equal, as in a document, so the template's columns of unequal widths are left out:
+	* Word lays out their w:col elements, whatever w:num says.
+	*/
+	var templateElementFor = (properties, element, options) => {
+		var _options$column, _templateElement$attr;
+		const templateElement = elementOf$1(properties, String(element.name));
+		if (element.name !== "w:cols" || !templateElement || ((_options$column = options.column) === null || _options$column === void 0 ? void 0 : _options$column.count) === void 0 || options.column.children !== void 0) return templateElement;
+		const attributes = Object.fromEntries(Object.entries((_templateElement$attr = templateElement.attributes) !== null && _templateElement$attr !== void 0 ? _templateElement$attr : {}).filter(([name]) => name !== "w:equalWidth"));
+		return _objectSpread2(_objectSpread2({}, templateElement), {}, {
+			attributes,
+			elements: []
+		});
+	};
+	/**
+	* An element the options write, with what they leave out of the template's: its attributes, such as the number of
+	* columns when only the space between them is given, and its elements of the names the options don't write, such as the
+	* position of footnotes when only their numbering is given. The options write only what they give, so theirs win.
+	*/
+	var mergedWith = (templateElement, element) => {
+		var _element$elements2, _CHILD_ORDER$String, _templateElement$elem;
+		if (!templateElement || WRITTEN_WHOLE.has(element.name)) return element;
+		const written = (_element$elements2 = element.elements) !== null && _element$elements2 !== void 0 ? _element$elements2 : [];
+		const names = new Set(written.map((e) => e.name));
+		const order = (_CHILD_ORDER$String = CHILD_ORDER[String(element.name)]) !== null && _CHILD_ORDER$String !== void 0 ? _CHILD_ORDER$String : [];
+		const rank = (e) => order.includes(String(e.name)) ? order.indexOf(String(e.name)) : order.length;
+		return _objectSpread2(_objectSpread2({}, element), {}, {
+			attributes: _objectSpread2(_objectSpread2({}, templateElement.attributes), element.attributes),
+			elements: [...((_templateElement$elem = templateElement.elements) !== null && _templateElement$elem !== void 0 ? _templateElement$elem : []).filter((e) => !names.has(e.name)), ...written].sort((a, b) => rank(a) - rank(b))
+		});
+	};
+	/**
+	* The elements that the options given write, of those each option writes.
+	*/
+	var elementsGivenIn = (options, elements) => Object.entries(elements).flatMap(([option, name]) => options[option] === void 0 ? [] : [name]);
+	/**
+	* The options to write a section's properties with: the section's own, with what they leave out of the paper's size,
+	* the margins and the grid taken from the template.
+	*/
+	var optionsFrom = (template, _ref2) => {
+		let { page, grid } = _ref2;
+		return _objectSpread2(_objectSpread2({}, _objectWithoutProperties(_ref2, _excluded)), {}, {
+			page: page && _objectSpread2(_objectSpread2({}, page), {}, {
+				size: page.size && _objectSpread2(_objectSpread2({}, paperOf(elementOf$1(template, "w:pgSz"))), page.size),
+				margin: page.margin && _objectSpread2(_objectSpread2({}, marginsOf(elementOf$1(template, "w:pgMar"))), page.margin)
+			}),
+			grid: grid && _objectSpread2(_objectSpread2({}, gridOf(elementOf$1(template, "w:docGrid"))), grid)
+		});
+	};
+	/**
+	* The template's paper, as a section's options give it: its width and height are the paper's, before it is turned for
+	* a landscape page, as `w:pgSz` gives them after.
+	*/
+	var paperOf = (pageSize) => {
+		var _pageSize$attributes, _pageSize$attributes2, _pageSize$attributes3, _pageSize$attributes4;
+		const width = measureOf(pageSize === null || pageSize === void 0 || (_pageSize$attributes = pageSize.attributes) === null || _pageSize$attributes === void 0 ? void 0 : _pageSize$attributes["w:w"]);
+		const height = measureOf(pageSize === null || pageSize === void 0 || (_pageSize$attributes2 = pageSize.attributes) === null || _pageSize$attributes2 === void 0 ? void 0 : _pageSize$attributes2["w:h"]);
+		const orientation = pageSize === null || pageSize === void 0 || (_pageSize$attributes3 = pageSize.attributes) === null || _pageSize$attributes3 === void 0 ? void 0 : _pageSize$attributes3["w:orient"];
+		const code = pageSize === null || pageSize === void 0 || (_pageSize$attributes4 = pageSize.attributes) === null || _pageSize$attributes4 === void 0 ? void 0 : _pageSize$attributes4["w:code"];
+		const landscape = orientation === PageOrientation.LANDSCAPE;
+		return {
+			width: landscape ? height : width,
+			height: landscape ? width : height,
+			orientation,
+			code: code === void 0 ? void 0 : Number(code)
+		};
+	};
+	var marginsOf = (pageMargin) => Object.fromEntries(Object.entries(MARGINS).map(([option, attribute]) => {
+		var _pageMargin$attribute;
+		return [option, measureOf(pageMargin === null || pageMargin === void 0 || (_pageMargin$attribute = pageMargin.attributes) === null || _pageMargin$attribute === void 0 ? void 0 : _pageMargin$attribute[attribute])];
+	}));
+	var gridOf = (grid) => {
+		var _grid$attributes2;
+		const numberOf = (attribute) => {
+			var _grid$attributes;
+			return (grid === null || grid === void 0 || (_grid$attributes = grid.attributes) === null || _grid$attributes === void 0 ? void 0 : _grid$attributes[attribute]) === void 0 ? void 0 : Number(grid.attributes[attribute]);
+		};
+		return {
+			linePitch: numberOf("w:linePitch"),
+			charSpace: numberOf("w:charSpace"),
+			type: grid === null || grid === void 0 || (_grid$attributes2 = grid.attributes) === null || _grid$attributes2 === void 0 ? void 0 : _grid$attributes2["w:type"]
+		};
+	};
+	var measureOf = (value) => value === void 0 ? void 0 : /^-?\d+$/.test(String(value)) ? Number(value) : String(value);
+	var elementOf$1 = (sectionProperties, name) => {
+		var _sectionProperties$el2;
+		return (_sectionProperties$el2 = sectionProperties.elements) === null || _sectionProperties$el2 === void 0 ? void 0 : _sectionProperties$el2.find((element) => element.name === name);
+	};
+	var rankOf = (element) => SECTION_PROPERTY_ORDER.findIndex((names) => typeof names === "string" ? names === element.name : names.includes(String(element.name)));
+	/**
+	* A copy of section properties with an element, in place of the one of its name, or where CT_SectPr puts it.
+	*/
+	var withElement = (sectionProperties, element) => {
+		var _sectionProperties$el3;
+		const elements = (_sectionProperties$el3 = sectionProperties.elements) !== null && _sectionProperties$el3 !== void 0 ? _sectionProperties$el3 : [];
+		const existing = elements.findIndex((e) => e.name === element.name);
+		if (existing !== -1) return _objectSpread2(_objectSpread2({}, sectionProperties), {}, { elements: elements.map((e, i) => i === existing ? element : e) });
+		const at = elements.findIndex((e) => rankOf(e) > rankOf(element));
+		return _objectSpread2(_objectSpread2({}, sectionProperties), {}, { elements: at === -1 ? [...elements, element] : [
+			...elements.slice(0, at),
+			element,
+			...elements.slice(at)
+		] });
+	};
+	var copyOf$1 = (element) => JSON.parse(JSON.stringify(element));
 	// src/patcher/traverser.ts
 	var elementsToWrapper = (wrapper) => {
 		var _wrapper$element$elem, _wrapper$element$elem2;
@@ -28854,7 +29239,7 @@ MAX: 9026 };
 			didFindOccurrence: false
 		};
 		const paragraphsInPatchOrder = [...renderedParagraphs].reverse();
-		const paragraphsToPatch = patch.type === PatchType.DOCUMENT ? withoutNestedParagraphs(paragraphsInPatchOrder) : paragraphsInPatchOrder;
+		const paragraphsToPatch = patch.type === PatchType.DOCUMENT || patch.type === PatchType.SECTIONS ? withoutNestedParagraphs(paragraphsInPatchOrder) : paragraphsInPatchOrder;
 		let highestId;
 		const newTrackedChangeId = () => {
 			var _highestId;
@@ -28866,12 +29251,24 @@ MAX: 9026 };
 				var _children;
 				const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
 				const elementIndex = getLastElementIndexFromPath(renderedParagraph.pathToParagraph);
-				const children = formatChildren(patch, context, renumberIds);
+				const children = keepingSectionBreakOf(parentElement.elements[elementIndex], formatChildren(patch.children, context, renumberIds));
 				const endParagraph = parentElement.name === "w:tc" && elementIndex === parentElement.elements.length - 1 && ((_children = children[children.length - 1]) === null || _children === void 0 ? void 0 : _children.name) !== "w:p" ? [{
 					type: "element",
 					name: "w:p"
 				}] : [];
 				parentElement.elements.splice(elementIndex, 1, ...children, ...endParagraph);
+				break;
+			}
+			case PatchType.SECTIONS: {
+				const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
+				assertSectionsCanStartIn(parentElement, patchText);
+				patchSections({
+					body: parentElement,
+					index: getLastElementIndexFromPath(renderedParagraph.pathToParagraph),
+					sections: patch.sections,
+					context,
+					write: (children, sectionContext) => formatChildren(children, sectionContext, renumberIds)
+				});
 				break;
 			}
 			case PatchType.PARAGRAPH:
@@ -28885,7 +29282,7 @@ MAX: 9026 };
 						renderedParagraph: paragraph,
 						patchText,
 						fromIndex,
-						children: formatChildren(patch, context, renumberIds),
+						children: formatChildren(patch.children, context, renumberIds),
 						keepOriginalStyles,
 						newTrackedChangeId
 					});
@@ -28903,7 +29300,7 @@ MAX: 9026 };
 			didFindOccurrence: true
 		};
 	};
-	var formatChildren = (patch, context, renumberIds) => renumberIds(patch.children.flatMap((c) => {
+	var formatChildren = (children, context, renumberIds) => renumberIds(children.flatMap((c) => {
 		var _c$writtenAs;
 		return (_c$writtenAs = c.writtenAs) !== null && _c$writtenAs !== void 0 ? _c$writtenAs : c;
 	}).flatMap((c) => {
@@ -29702,6 +30099,10 @@ MAX: 9026 };
 	* @param inTableRow - Whether the patch is for a field of a row, where a drawing patch can't be
 	*/
 	var assertValidPatch = (key, patch, { inTableRow }) => {
+		if ((patch === null || patch === void 0 ? void 0 : patch.type) === PatchType.SECTIONS && !inTableRow && Array.isArray(patch.sections)) {
+			if (!patch.sections.every((section) => Array.isArray(section === null || section === void 0 ? void 0 : section.children))) throw new Error(`Invalid patch "${key}". Expected each of its sections to be { properties?, children: [...] }`);
+			return;
+		}
 		if ((patch === null || patch === void 0 ? void 0 : patch.type) === PatchType.TABLE_ROWS && Array.isArray(patch.rows)) {
 			for (const row of patch.rows) {
 				if (typeof row !== "object" || row === null) throw new Error(`Invalid patch "${key}". Expected each of its rows to be an object of patches, by the name of their field`);
@@ -29709,7 +30110,7 @@ MAX: 9026 };
 			}
 			return;
 		}
-		if (!((patch === null || patch === void 0 ? void 0 : patch.type) === PatchType.DRAWING ? !inTableRow && typeof patch.patch === "function" : (patch === null || patch === void 0 ? void 0 : patch.type) !== PatchType.TABLE_ROWS && Array.isArray(patch === null || patch === void 0 ? void 0 : patch.children))) throw new Error(`Invalid patch "${key}". Expected { type: PatchType.PARAGRAPH or PatchType.DOCUMENT, children: [...] }, ${inTableRow ? "or { type: PatchType.TABLE_ROWS, rows: [...] }" : "{ type: PatchType.TABLE_ROWS, rows: [...] }, or a drawing patch such as ImagePatch, or ChartDataPatch from docx/charts"}`);
+		if (!((patch === null || patch === void 0 ? void 0 : patch.type) === PatchType.DRAWING ? !inTableRow && typeof patch.patch === "function" : (patch === null || patch === void 0 ? void 0 : patch.type) !== PatchType.TABLE_ROWS && (patch === null || patch === void 0 ? void 0 : patch.type) !== PatchType.SECTIONS && Array.isArray(patch === null || patch === void 0 ? void 0 : patch.children))) throw new Error(`Invalid patch "${key}". Expected { type: PatchType.PARAGRAPH or PatchType.DOCUMENT, children: [...] }, ${inTableRow ? "or { type: PatchType.TABLE_ROWS, rows: [...] }" : "{ type: PatchType.TABLE_ROWS, rows: [...] }, { type: PatchType.SECTIONS, sections: [...] }, or a drawing patch such as ImagePatch, or ChartDataPatch from docx/charts"}`);
 	};
 	var imageReplacer = new ImageReplacer();
 	var UTF16LE = new Uint8Array([255, 254]);
@@ -29899,6 +30300,7 @@ MAX: 9026 };
 				const context = createContext(key);
 				contexts.set(key, context);
 				const removeShapeTypes = removeShapeTypesIn(json);
+				const renumberIds = (elements) => styles.use(lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))));
 				const patchPlaceholder = (element, patchKey, patchValue) => {
 					if (patchValue.type === PatchType.TABLE_ROWS) {
 						patchTableRows({
@@ -29911,6 +30313,16 @@ MAX: 9026 };
 							},
 							patchPlaceholder,
 							renumberDrawings
+						});
+						return;
+					}
+					if (patchValue.type === PatchType.SECTIONS) {
+						replacer({
+							json: element,
+							patch: patchValue,
+							patchText: `${start}${patchKey}${end}`,
+							context,
+							renumberIds
 						});
 						return;
 					}
@@ -29935,7 +30347,7 @@ MAX: 9026 };
 						context,
 						keepOriginalStyles,
 						recursive,
-						renumberIds: (elements) => styles.use(lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))))
+						renumberIds
 					});
 					if (didFindOccurrence) relationshipAdditions.push(...hyperlinkRelationships);
 				};

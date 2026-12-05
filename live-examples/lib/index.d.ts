@@ -11875,11 +11875,11 @@ export declare type PatchDocumentOptions<T extends PatchDocumentOutputType = Pat
     /** Input document data */
     readonly data: InputDataType;
     /**
-     * Mapping of placeholder keys to patch content, to a {@link TableRowsPatch} that repeats the rows of a table, or to a
-     * {@link DrawingPatch}, such as an {@link ImagePatch} or `docx/charts`' `ChartDataPatch`, for a drawing whose alt text
-     * holds the placeholder
+     * Mapping of placeholder keys to patch content, to a {@link TableRowsPatch} that repeats the rows of a table, to a
+     * {@link SectionsPatch} that puts content in sections of its own, or to a {@link DrawingPatch}, such as an
+     * {@link ImagePatch} or `docx/charts`' `ChartDataPatch`, for a drawing whose alt text holds the placeholder
      */
-    readonly patches: Readonly<Record<string, IPatch | TableRowsPatch | DrawingPatch>>;
+    readonly patches: Readonly<Record<string, IPatch | TableRowsPatch | SectionsPatch | DrawingPatch>>;
     /** Preserve original formatting of replaced text (default: true) */
     readonly keepOriginalStyles?: boolean;
     /** Custom placeholder delimiters (default: {{ and }}) */
@@ -11979,6 +11979,11 @@ export declare const PatchType: {
      * in Word. See {@link DrawingPatch}
      */
     readonly DRAWING: "drawing";
+    /**
+     * Replace the paragraph with content in sections of its own, such as a wide table on landscape pages, in the
+     * template's section. See {@link SectionsPatch}
+     */
+    readonly SECTIONS: "sections";
 };
 
 /**
@@ -12691,6 +12696,58 @@ export declare class SectionProperties extends XmlComponent {
 export declare class SectionPropertiesChange extends XmlComponent {
     constructor(options: ISectionPropertiesChangeOptions);
 }
+
+/**
+ * Patch definition that replaces the placeholder's paragraph with content in sections of its own, such as a wide table
+ * on landscape pages, so a template needn't have a section break for each change of layout. The placeholder must be
+ * in one of the body's own paragraphs, rather than in a table, a text box or a content control that holds paragraphs,
+ * as a section can only end in one of those. As with a document patch, the whole paragraph is replaced, with any link
+ * or content control in it.
+ *
+ * Each section starts from the template's section the placeholder is in, and its `properties` change only what they
+ * give: `{ page: { size: { orientation: PageOrientation.LANDSCAPE } } }` turns the template's paper, and its margins,
+ * headers and footers are kept. A section without properties is laid out as the template's section is, and the first
+ * or last section without them simply carries on the template's content before or after the placeholder.
+ *
+ * The template's content before the placeholder ends its section with a copy of the template's section properties, and
+ * the content after the placeholder carries on in the template's section, as when section breaks are put around the
+ * content in Word. Only the first piece of the template's section numbers its pages from where the template's do and
+ * has a first page of its own (`titlePage`), unless a section's properties say otherwise.
+ *
+ * @example
+ * ```typescript
+ * await patchDocument({
+ *   outputType: "nodebuffer",
+ *   data: template,
+ *   patches: {
+ *     body: {
+ *       type: PatchType.SECTIONS,
+ *       sections: [
+ *         { children: [new Paragraph("The results are in the table below.")] },
+ *         { properties: { page: { size: { orientation: PageOrientation.LANDSCAPE } } }, children: [wideTable] },
+ *         { children: [new Paragraph("Back on portrait pages.")] },
+ *       ],
+ *     },
+ *   },
+ * });
+ * ```
+ *
+ * @publicApi
+ */
+export declare type SectionsPatch = {
+    /** Indicates this patch puts its content in sections of its own */
+    readonly type: typeof PatchType.SECTIONS;
+    /** The sections, in the order they go in the document */
+    readonly sections: readonly {
+        /**
+         * What the section changes in the template's section, as a `Document` section's `properties` give it, but
+         * for its headers and footers, which are the template's
+         */
+        readonly properties?: Omit<ISectionPropertiesOptions, "headerWrapperGroup" | "footerWrapperGroup">;
+        /** Content to insert (paragraphs, tables, etc.) */
+        readonly children: readonly FileChild[];
+    }[];
+};
 
 /**
  * Specifies the type of section break.
