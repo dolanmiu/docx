@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/naming-convention -- The keys of objects here are paths of parts in a package */
 import { describe, expect, it } from "vitest";
 
+import { BorderStyle } from "@file/border";
 import { PageOrientation, SectionType } from "@file/document/body/section-properties";
 import { AlignmentType, Paragraph, TextRun } from "@file/paragraph";
+import { NumberFormat } from "@file/shared/number-format";
 import { Table, TableCell, TableRow } from "@file/table";
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 
@@ -246,6 +248,49 @@ describe("sections", () => {
                     '<w:pgMar w:top="1440" w:right="0.5in" w:bottom="1440" w:left="720" w:header="720" w:footer="720" w:gutter="0"/>' +
                     '<w:pgNumType w:start="5"/><w:cols w:space="708" w:num="2"/><w:titlePg w:val="false"/>' +
                     '<w:docGrid w:linePitch="360" w:charSpace="100"/></w:sectPr>',
+            );
+        });
+
+        it("should keep what a section's properties leave out of each element of the template's that they change", async () => {
+            const template =
+                '<w:sectPr><w:footnotePr><w:pos w:val="beneathText"/><w:numStart w:val="3"/></w:footnotePr>' +
+                '<w:pgBorders w:offsetFrom="page"><w:top w:val="single" w:sz="4" w:space="24" w:color="auto"/>' +
+                '<w:bottom w:val="single" w:sz="4" w:space="24" w:color="auto"/></w:pgBorders>' +
+                '<w:lnNumType w:countBy="5" w:restart="newSection"/>' +
+                '<w:cols w:num="2" w:space="720" w:equalWidth="0"><w:col w:w="3000" w:space="720"/><w:col w:w="5000"/></w:cols>' +
+                '<w:titlePg w:val="0"/></w:sectPr>';
+            const body = await patchBody(`${paragraph("{{body}}")}${template}`, {
+                body: {
+                    type: PatchType.SECTIONS,
+                    sections: [
+                        {
+                            properties: {
+                                footnoteProperties: { numberFormat: { type: NumberFormat.LOWER_ROMAN } },
+                                page: {
+                                    borders: {
+                                        pageBorderTop: { style: BorderStyle.DOUBLE, size: 6, color: "FF0000" },
+                                        pageBorderLeft: { style: BorderStyle.DOUBLE, size: 6, color: "FF0000" },
+                                    },
+                                },
+                                lineNumbers: { countBy: 1 },
+                                column: { space: 1000 },
+                                titlePage: true,
+                            },
+                            children: [new Paragraph("Changed")],
+                        },
+                    ],
+                },
+            });
+
+            // Each element keeps the template's attributes and elements that the options don't write, in CT_SectPr's order, and
+            // titlePage turns the template's first page on, rather than keeping its w:val
+            expect(sectionsOf(body)[0].properties).to.equal(
+                '<w:sectPr><w:footnotePr><w:pos w:val="beneathText"/><w:numFmt w:val="lowerRoman"/><w:numStart w:val="3"/></w:footnotePr>' +
+                    '<w:pgBorders w:offsetFrom="page"><w:top w:val="double" w:color="FF0000" w:sz="6"/>' +
+                    '<w:left w:val="double" w:color="FF0000" w:sz="6"/><w:bottom w:val="single" w:sz="4" w:space="24" w:color="auto"/></w:pgBorders>' +
+                    '<w:lnNumType w:countBy="1" w:restart="newSection"/>' +
+                    '<w:cols w:num="2" w:space="1000" w:equalWidth="0"><w:col w:w="3000" w:space="720"/><w:col w:w="5000"/></w:cols>' +
+                    "<w:titlePg/></w:sectPr>",
             );
         });
 

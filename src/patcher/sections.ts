@@ -84,6 +84,18 @@ const PAGE_OPTION_ELEMENTS: Readonly<Record<string, string>> = {
     textDirection: "w:textDirection",
 };
 
+// The elements the options write whole, rather than over the template's: an on/off element written as on has no w:val,
+// which would leave the template's off, and a revision is of the section's properties as they were
+const WRITTEN_WHOLE: ReadonlySet<string | undefined> = new Set(["w:titlePg", "w:sectPrChange"]);
+
+// The order of the elements in those the options write with elements in them (CT_FtnProps, CT_EdnProps and
+// CT_PageBorders). Those of CT_Columns are all w:col
+const CHILD_ORDER: Readonly<Record<string, readonly string[]>> = {
+    "w:footnotePr": ["w:pos", "w:numFmt", "w:numStart", "w:numRestart"],
+    "w:endnotePr": ["w:pos", "w:numFmt", "w:numStart", "w:numRestart"],
+    "w:pgBorders": ["w:top", "w:left", "w:bottom", "w:right"],
+};
+
 const MARGINS = {
     top: "w:top",
     right: "w:right",
@@ -268,7 +280,8 @@ const withoutStartOf = (sectionProperties: Element): Element => ({
  * The properties of a section that starts from the template's section and changes what the options give.
  *
  * The options are written as a document's section's are, with what they leave out of the paper's size, the margins and
- * the grid taken from the template, and each element they write takes the place of the template's.
+ * the grid taken from the template, and each element they write takes the place of the template's, keeping what the
+ * options leave out of it.
  */
 const sectionPropertiesFor = (template: Element, options: SectionOptions | undefined, context: IContext): Element => {
     const copy = copyOf(template);
@@ -280,17 +293,27 @@ const sectionPropertiesFor = (template: Element, options: SectionOptions | undef
     const names = [...elementsGivenIn(options, OPTION_ELEMENTS), ...elementsGivenIn(options.page ?? {}, PAGE_OPTION_ELEMENTS)];
     return written
         .elements!.filter((element) => names.includes(String(element.name)))
-        .reduce(
-            (properties, element) =>
-                withElement(
-                    properties,
-                    // Page numbers are written with only the attributes given, so the template's others are kept
-                    element.name === "w:pgNumType"
-                        ? { ...element, attributes: { ...elementOf(properties, "w:pgNumType")?.attributes, ...element.attributes } }
-                        : element,
-                ),
-            copy,
-        );
+        .reduce((properties, element) => withElement(properties, mergedWith(elementOf(properties, String(element.name)), element)), copy);
+};
+
+/**
+ * An element the options write, with what they leave out of the template's: its attributes, such as the number of
+ * columns when only the space between them is given, and its elements of the names the options don't write, such as the
+ * position of footnotes when only their numbering is given. The options write only what they give, so theirs win.
+ */
+const mergedWith = (templateElement: Element | undefined, element: Element): Element => {
+    if (!templateElement || WRITTEN_WHOLE.has(element.name)) {
+        return element;
+    }
+    const written = element.elements ?? [];
+    const names = new Set(written.map((e) => e.name));
+    const order = CHILD_ORDER[String(element.name)] ?? [];
+    const rank = (e: Element): number => (order.includes(String(e.name)) ? order.indexOf(String(e.name)) : order.length);
+    return {
+        ...element,
+        attributes: { ...templateElement.attributes, ...element.attributes },
+        elements: [...(templateElement.elements ?? []).filter((e) => !names.has(e.name)), ...written].sort((a, b) => rank(a) - rank(b)),
+    };
 };
 
 /**
