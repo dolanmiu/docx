@@ -478,6 +478,29 @@ describe("sections", () => {
             expect(sectionsOf(body).map(({ texts }) => texts)).to.deep.equal([["Dear Ada"], []]);
         });
 
+        it("should replace the whole paragraph when the placeholder is in a content control in it, as a document patch does", async () => {
+            const control = (text: string): string =>
+                `<w:p><w:sdt><w:sdtPr/><w:sdtContent><w:r><w:t>${text}</w:t></w:r></w:sdtContent></w:sdt></w:p>`;
+            const body = await patchBody(`${paragraph("Before")}${control("{{body}}")}${TEMPLATE_SECTION}`, {
+                body: { type: PatchType.SECTIONS, sections: [{ properties: LANDSCAPE, children: [new Paragraph("Wide")] }] },
+            });
+
+            expect(sectionsOf(body)).to.deep.equal([
+                { texts: ["Before"], properties: TEMPLATE_SECTION },
+                { texts: ["Wide"], properties: LATER_LANDSCAPE_SECTION },
+                { texts: [], properties: LATER_TEMPLATE_SECTION },
+            ]);
+            expect(JSON.stringify(body)).not.to.contain("w:sdt");
+        });
+
+        it("should throw for a placeholder in a content control that holds its paragraph", async () => {
+            await expect(
+                patchBody(`<w:sdt><w:sdtPr/><w:sdtContent>${paragraph("{{body}}")}</w:sdtContent></w:sdt>${TEMPLATE_SECTION}`, {
+                    body: { type: PatchType.SECTIONS, sections: [{ children: [new Paragraph("Wide")] }] },
+                }),
+            ).rejects.toThrow(`The placeholder "{{body}}" of a PatchType.SECTIONS patch is in a content control`);
+        });
+
         it("should throw for a placeholder in a table, as a section can't start there", async () => {
             await expect(
                 patchBody(`<w:tbl><w:tr><w:tc>${paragraph("{{body}}")}</w:tc></w:tr></w:tbl>${TEMPLATE_SECTION}`, {

@@ -361,7 +361,7 @@ fs.writeFileSync("My Document.docx", doc);
 - **What a section keeps**: A section starts from the template's section that the placeholder is in, and its `properties` change only what they give. Above, `orientation` turns the template's Letter paper, and the template's margins, header and footer are kept. Headers and footers can't be given, as they are the template's.
 - **Sections without properties**: A section without `properties` is laid out as the template's section is. The first or last such section carries on the template's content before or after the placeholder, with no section break between them.
 - **The template's section**: The template's content before the placeholder ends its section, and its content after the placeholder carries on in it, as when section breaks are put around content in Word. Only the first piece of the template's section has a first page of its own (`titlePage`) and numbers its pages from where the template's do, unless a section's `properties` say otherwise.
-- **Where the placeholder can be**: In a paragraph of the document's body, as a section can't start in a table, a text box, a content control, a header or a footer. `patchDocument` throws for a placeholder elsewhere.
+- **Where the placeholder can be**: In one of the body's own paragraphs, as a section can't start in a table, a text box, a header or a footer, or in a content control that holds whole paragraphs. `patchDocument` throws for a placeholder elsewhere. As with a `DOCUMENT` patch, the whole paragraph is replaced, so a link or a content control in it goes with it.
 
 ## Advanced Patches
 

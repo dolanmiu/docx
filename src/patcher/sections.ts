@@ -18,7 +18,8 @@ import { toJson } from "./util";
 
 type SectionOptions = NonNullable<SectionsPatch["sections"][number]["properties"]>;
 
-// Where a placeholder is, by what holds its paragraph, for the error when a section can't start there
+// Where a placeholder is, by what holds its paragraph, for the error when a section can't start there. A content
+// control in the paragraph is replaced with it, as by a document patch, and only one that holds the paragraph is here
 const PLACES: Readonly<Record<string, string>> = {
     "w:tc": "table",
     "w:hdr": "header",

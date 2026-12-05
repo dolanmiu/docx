@@ -167,8 +167,9 @@ export type TableRowsPatch = {
 /**
  * Patch definition that replaces the placeholder's paragraph with content in sections of its own, such as a wide table
  * on landscape pages, so a template needn't have a section break for each change of layout. The placeholder must be
- * in a paragraph of the document's body, outside tables, text boxes and content controls, as a section can only start
- * there.
+ * in one of the body's own paragraphs, rather than in a table, a text box or a content control that holds paragraphs,
+ * as a section can only end in one of those. As with a document patch, the whole paragraph is replaced, with any link
+ * or content control in it.
  *
  * Each section starts from the template's section the placeholder is in, and its `properties` change only what they
  * give: `{ page: { size: { orientation: PageOrientation.LANDSCAPE } } }` turns the template's paper, and its margins,
