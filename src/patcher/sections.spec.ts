@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BorderStyle } from "@file/border";
-import { PageOrientation, SectionType } from "@file/document/body/section-properties";
+import { Column, PageOrientation, SectionType } from "@file/document/body/section-properties";
 import { AlignmentType, Paragraph, TextRun } from "@file/paragraph";
 import { NumberFormat } from "@file/shared/number-format";
 import { Table, TableCell, TableRow, WidthType } from "@file/table";
@@ -291,6 +291,34 @@ describe("sections", () => {
                     '<w:lnNumType w:countBy="1" w:restart="newSection"/>' +
                     '<w:cols w:num="2" w:space="1000" w:equalWidth="0"><w:col w:w="3000" w:space="720"/><w:col w:w="5000"/></w:cols>' +
                     "<w:titlePg/></w:sectPr>",
+            );
+        });
+
+        it("should make the columns equal for a count of columns without their widths, as in a document", async () => {
+            // Word lays out the w:col elements of columns of unequal widths, whatever w:num says
+            const unequal =
+                '<w:cols w:num="2" w:space="720" w:equalWidth="0"><w:col w:w="3000" w:space="720"/><w:col w:w="5000"/></w:cols>';
+            const columnsOf = async (
+                column: NonNullable<NonNullable<SectionsPatch["sections"][number]["properties"]>["column"]>,
+                columns = unequal,
+            ): Promise<string> =>
+                sectionsOf(
+                    await patchBody(`${paragraph("{{body}}")}<w:sectPr>${columns}</w:sectPr>`, {
+                        body: { type: PatchType.SECTIONS, sections: [{ properties: { column }, children: [new Paragraph("Columns")] }] },
+                    }),
+                )[0].properties;
+
+            expect(await columnsOf({ count: 1 })).to.equal('<w:sectPr><w:cols w:num="1" w:space="720"/></w:sectPr>');
+            expect(await columnsOf({ count: 3 }, "<w:cols/>")).to.equal('<w:sectPr><w:cols w:num="3"/></w:sectPr>');
+            // Given with their widths, the columns take the place of the template's
+            expect(
+                await columnsOf({
+                    count: 2,
+                    equalWidth: false,
+                    children: [new Column({ width: 4000, space: 360 }), new Column({ width: 4000 })],
+                }),
+            ).to.equal(
+                '<w:sectPr><w:cols w:num="2" w:space="720" w:equalWidth="false"><w:col w:w="4000" w:space="360"/><w:col w:w="4000"/></w:cols></w:sectPr>',
             );
         });
 

@@ -317,7 +317,24 @@ const sectionPropertiesFor = (template: Element, options: SectionOptions | undef
     const names = [...elementsGivenIn(options, OPTION_ELEMENTS), ...elementsGivenIn(options.page ?? {}, PAGE_OPTION_ELEMENTS)];
     return written
         .elements!.filter((element) => names.includes(String(element.name)))
-        .reduce((properties, element) => withElement(properties, mergedWith(elementOf(properties, String(element.name)), element)), copy);
+        .reduce(
+            (properties, element) => withElement(properties, mergedWith(templateElementFor(properties, element, options), element)),
+            copy,
+        );
+};
+
+/**
+ * The template's element that an element the options write keeps what they leave out of. A count of columns without
+ * their widths makes the columns equal, as in a document, so the template's columns of unequal widths are left out:
+ * Word lays out their w:col elements, whatever w:num says.
+ */
+const templateElementFor = (properties: Element, element: Element, options: SectionOptions): Element | undefined => {
+    const templateElement = elementOf(properties, String(element.name));
+    if (element.name !== "w:cols" || !templateElement || options.column?.count === undefined || options.column.children !== undefined) {
+        return templateElement;
+    }
+    const attributes = Object.fromEntries(Object.entries(templateElement.attributes ?? {}).filter(([name]) => name !== "w:equalWidth"));
+    return { ...templateElement, attributes, elements: [] };
 };
 
 /**
