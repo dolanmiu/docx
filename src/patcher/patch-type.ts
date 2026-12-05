@@ -26,4 +26,9 @@ export const PatchType = {
      * in Word. See {@link DrawingPatch}
      */
     DRAWING: "drawing",
+    /**
+     * Replace the paragraph with content in sections of its own, such as a wide table on landscape pages, in the
+     * template's section. See {@link SectionsPatch}
+     */
+    SECTIONS: "sections",
 } as const;

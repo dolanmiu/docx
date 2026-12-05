@@ -4,13 +4,16 @@
  * @module
  */
 
+import type { FileChild } from "@file/file-child";
+import type { ParagraphChild } from "@file/paragraph";
 import type { IContext, XmlComponent } from "@file/xml-components";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
-import { type IPatch, PatchType } from "./from-docx";
+import { type IPatch, PatchType, type SectionsPatch } from "./from-docx";
 import { findRunElementPathWithToken, splitRunElement } from "./paragraph-split-inject";
 import { replaceTokenInParagraphElement } from "./paragraph-token-replacer";
 import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode } from "./run-renderer";
+import { assertSectionsCanStartIn, keepingSectionBreakOf, patchSections } from "./sections";
 import { findLocationOfText } from "./traverser";
 import { toJson } from "./util";
 
@@ -62,7 +65,7 @@ export const replacer = ({
     renumberIds = (elements) => elements,
 }: {
     readonly json: Element;
-    readonly patch: IPatch;
+    readonly patch: IPatch | SectionsPatch;
     readonly patchText: string;
     readonly context: IContext;
     readonly keepOriginalStyles?: boolean;
@@ -80,8 +83,12 @@ export const replacer = ({
     // such as a run holding a text box. traverse() is breadth-first, so in reverse the deepest paragraphs come first,
     // and later siblings come before earlier ones. Each patch then only moves paragraphs that are already patched.
     const paragraphsInPatchOrder = [...renderedParagraphs].reverse();
-    // A document patch replaces the whole paragraph, so a match inside another match, such as in its text box, would be thrown away
-    const paragraphsToPatch = patch.type === PatchType.DOCUMENT ? withoutNestedParagraphs(paragraphsInPatchOrder) : paragraphsInPatchOrder;
+    // A document or sections patch replaces the whole paragraph, so a match inside another match, such as in its text
+    // box, would be thrown away
+    const paragraphsToPatch =
+        patch.type === PatchType.DOCUMENT || patch.type === PatchType.SECTIONS
+            ? withoutNestedParagraphs(paragraphsInPatchOrder)
+            : paragraphsInPatchOrder;
 
     // A tracked change split around a link is given ids for its new pieces that nothing in the part has
     let highestId: number | undefined;
@@ -95,12 +102,28 @@ export const replacer = ({
             case PatchType.DOCUMENT: {
                 const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
                 const elementIndex = getLastElementIndexFromPath(renderedParagraph.pathToParagraph);
-                const children = formatChildren(patch, context, renumberIds);
+                // The section the paragraph ends, if it does, ends with the patch's content instead
+                const children = keepingSectionBreakOf(
+                    parentElement.elements![elementIndex],
+                    formatChildren(patch.children, context, renumberIds),
+                );
                 // A cell must end with a paragraph. Word finds a cell that ends with a table, or is empty, unreadable
                 const endsCell = parentElement.name === "w:tc" && elementIndex === parentElement.elements!.length - 1;
                 const endParagraph = endsCell && children[children.length - 1]?.name !== "w:p" ? [{ type: "element", name: "w:p" }] : [];
                 // eslint-disable-next-line functional/immutable-data
                 parentElement.elements!.splice(elementIndex, 1, ...children, ...endParagraph);
+                break;
+            }
+            case PatchType.SECTIONS: {
+                const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
+                assertSectionsCanStartIn(parentElement, patchText);
+                patchSections({
+                    body: parentElement,
+                    index: getLastElementIndexFromPath(renderedParagraph.pathToParagraph),
+                    sections: patch.sections,
+                    context,
+                    write: (children, sectionContext) => formatChildren(children, sectionContext, renumberIds),
+                });
                 break;
             }
             case PatchType.PARAGRAPH:
@@ -116,7 +139,7 @@ export const replacer = ({
                         renderedParagraph: paragraph,
                         patchText,
                         fromIndex,
-                        children: formatChildren(patch, context, renumberIds),
+                        children: formatChildren(patch.children, context, renumberIds),
                         keepOriginalStyles,
                         newTrackedChangeId,
                     });
@@ -131,9 +154,13 @@ export const replacer = ({
     return { element: json, didFindOccurrence: true };
 };
 
-const formatChildren = (patch: IPatch, context: IContext, renumberIds: RenumberIds): readonly Element[] =>
+const formatChildren = (
+    children: readonly (FileChild | ParagraphChild)[],
+    context: IContext,
+    renumberIds: RenumberIds,
+): readonly Element[] =>
     renumberIds(
-        patch.children
+        children
             .flatMap((c) => (c as XmlComponent).writtenAs ?? (c as XmlComponent))
             // A child written as nothing in this part, such as a footnote's reference in a header, is left out
             .flatMap((c) => {
