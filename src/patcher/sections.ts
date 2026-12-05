@@ -5,8 +5,10 @@
  * @module
  */
 
+import { Body } from "@file/document/body/body";
 import { PageOrientation } from "@file/document/body/section-properties/properties/page-size";
 import { type ISectionPropertiesOptions, SectionProperties } from "@file/document/body/section-properties/section-properties";
+import type { FileChild } from "@file/file-child";
 import type { IContext } from "@file/xml-components";
 import type { PositiveUniversalMeasure } from "@util/values";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
@@ -15,14 +17,6 @@ import type { SectionsPatch } from "./from-docx";
 import { toJson } from "./util";
 
 type SectionOptions = NonNullable<SectionsPatch["sections"][number]["properties"]>;
-
-/**
- * A section of a {@link SectionsPatch}, with its content written as elements of the document's body.
- */
-export type WrittenSection = {
-    readonly properties?: SectionOptions;
-    readonly elements: readonly Element[];
-};
 
 // Where a placeholder is, by what holds its paragraph, for the error when a section can't start there
 const PLACES: Readonly<Record<string, string>> = {
@@ -145,19 +139,22 @@ export const keepingSectionBreakOf = (paragraph: Element, elements: readonly Ele
  *
  * @param body - The body, which holds the paragraph
  * @param index - Where the paragraph is in the body
- * @param sections - The sections, with their content written
- * @param context - The context the section properties are written in
+ * @param sections - The sections
+ * @param context - The context the sections are written in
+ * @param write - Writes a section's content as elements of the body, as a document patch's content is written
  */
 export const patchSections = ({
     body,
     index,
     sections,
     context,
+    write,
 }: {
     readonly body: Element;
     readonly index: number;
-    readonly sections: readonly WrittenSection[];
+    readonly sections: SectionsPatch["sections"];
     readonly context: IContext;
+    readonly write: (children: readonly FileChild[], context: IContext) => readonly Element[];
 }): void => {
     const elements = body.elements!;
     const paragraph = elements[index];
@@ -174,6 +171,13 @@ export const patchSections = ({
             .slice(index + 1)
             .map((element) => (element.name === "w:sectPr" ? element : sectionPropertiesOf(element)))
             .find((element) => element !== undefined) ?? { type: "element", name: "w:sectPr", elements: [] };
+
+    // Each section's content is written as if it were in a document's body with the section's properties, so its tables
+    // work out their widths, such as a percentage of the text's, from the section's pages
+    const written = sections.map(({ properties, children }) => ({
+        properties,
+        elements: write(children, withTextWidthOf(sectionPropertiesFor(template, properties, context), context)),
+    }));
 
     // Only the first piece of the template's section starts as it does. The pieces after it are each given its
     // properties without those of its start
@@ -201,7 +205,7 @@ export const patchSections = ({
 
     // Each section but the last ends with its properties. The last one does too, unless the template's content after
     // the paragraph carries it on
-    const inserted = sections.flatMap(({ properties, elements: content }, i) =>
+    const inserted = written.flatMap(({ properties, elements: content }, i) =>
         i < sections.length - 1 || properties || endsSection ? endingSection(content, propertiesOfPiece(properties)) : content,
     );
 
@@ -213,6 +217,25 @@ export const patchSections = ({
 
     // eslint-disable-next-line functional/immutable-data
     elements.splice(index, 1, ...before, ...inserted);
+};
+
+/**
+ * A context to write the content of a section with these properties in, in which a table works out its width from the
+ * section's pages, as it does in a document's body: from the width of the paper less the side margins and the gutter,
+ * shared among the section's columns.
+ */
+const withTextWidthOf = (sectionProperties: Element, context: IContext): IContext => {
+    const columns = elementOf(sectionProperties, "w:cols");
+    const body = new Body();
+    body.addSection({
+        page: { size: paperOf(elementOf(sectionProperties, "w:pgSz")), margin: marginsOf(elementOf(sectionProperties, "w:pgMar")) },
+        column: columns && {
+            // Word writes a single column without w:num
+            count: Number(columns.attributes?.["w:num"] ?? 1),
+            space: measureOf(columns.attributes?.["w:space"]),
+        },
+    });
+    return { ...context, stack: [body] };
 };
 
 const sectionPropertiesOf = (element: Element): Element | undefined =>

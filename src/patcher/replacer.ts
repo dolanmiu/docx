@@ -120,11 +120,9 @@ export const replacer = ({
                 patchSections({
                     body: parentElement,
                     index: getLastElementIndexFromPath(renderedParagraph.pathToParagraph),
-                    sections: patch.sections.map(({ properties, children }) => ({
-                        properties,
-                        elements: formatChildren(children, context, renumberIds),
-                    })),
+                    sections: patch.sections,
                     context,
+                    write: (children, sectionContext) => formatChildren(children, sectionContext, renumberIds),
                 });
                 break;
             }

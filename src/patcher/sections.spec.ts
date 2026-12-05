@@ -5,7 +5,7 @@ import { BorderStyle } from "@file/border";
 import { PageOrientation, SectionType } from "@file/document/body/section-properties";
 import { AlignmentType, Paragraph, TextRun } from "@file/paragraph";
 import { NumberFormat } from "@file/shared/number-format";
-import { Table, TableCell, TableRow } from "@file/table";
+import { Table, TableCell, TableRow, WidthType } from "@file/table";
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 
 import { textOf, unzip, zip } from "../tests/zip";
@@ -416,6 +416,42 @@ describe("sections", () => {
                 expect(body.elements!.map((e) => e.name)).to.deep.equal(["w:p", "w:p", "w:sectPr"]);
                 expect(stringifyElement({ elements: [body.elements![0]] })).to.equal(`<w:p><w:pPr>${TEMPLATE_SECTION}</w:pPr></w:p>`);
             }
+        });
+
+        it("should work out the width of a table from the section it is in", async () => {
+            const table = (): Table =>
+                new Table({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    rows: [new TableRow({ children: [new TableCell({ children: [] }), new TableCell({ children: [] })] })],
+                });
+            // Letter pages with 0.75in sides, and one column, as Word writes it
+            const template =
+                '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/>' +
+                '<w:pgMar w:top="1440" w:right="1080" w:bottom="1440" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/>' +
+                '<w:cols w:space="720"/></w:sectPr>';
+            const body = await patchBody(`${paragraph("{{body}}")}${template}`, {
+                body: {
+                    type: PatchType.SECTIONS,
+                    sections: [
+                        { children: [table()] },
+                        { properties: LANDSCAPE, children: [table()] },
+                        { properties: { column: { count: 2 } }, children: [table()] },
+                    ],
+                },
+            });
+
+            const gridsOfTables = body
+                .elements!.filter((element) => element.name === "w:tbl")
+                .map((tbl) =>
+                    tbl.elements!.find((e) => e.name === "w:tblGrid")!.elements!.map((gridColumn) => Number(gridColumn.attributes!["w:w"])),
+                );
+            // The text is 12240 - 2 × 1080 = 10080 twips wide on a portrait page, 15840 - 2 × 1080 = 13680 on a landscape
+            // one, and each of two columns 0.5in apart is (10080 - 720) / 2 = 4680
+            expect(gridsOfTables).to.deep.equal([
+                [5040, 5040],
+                [6840, 6840],
+                [2340, 2340],
+            ]);
         });
 
         it("should patch every occurrence, each from the section it is in", async () => {
