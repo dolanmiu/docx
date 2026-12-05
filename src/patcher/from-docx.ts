@@ -11,6 +11,7 @@ import type { Stream } from "stream";
 import { type ImageReference, ImageReplacer } from "@export/packer/image-replacer";
 import { xmlifyPackageParts } from "@export/packer/package-part-writer";
 import { DocumentAttributeNamespaces } from "@file/document";
+import type { ISectionPropertiesOptions } from "@file/document/body/section-properties/section-properties";
 import type { IViewWrapper } from "@file/document-wrapper";
 import type { File } from "@file/file";
 import type { FileChild } from "@file/file-child";
@@ -164,6 +165,57 @@ export type TableRowsPatch = {
 };
 
 /**
+ * Patch definition that replaces the placeholder's paragraph with content in sections of its own, such as a wide table
+ * on landscape pages, so a template needn't have a section break for each change of layout. The placeholder must be
+ * in a paragraph of the document's body, outside tables, text boxes and content controls, as a section can only start
+ * there.
+ *
+ * Each section starts from the template's section the placeholder is in, and its `properties` change only what they
+ * give: `{ page: { size: { orientation: PageOrientation.LANDSCAPE } } }` turns the template's paper, and its margins,
+ * headers and footers are kept. A section without properties is laid out as the template's section is, and the first
+ * or last section without them simply carries on the template's content before or after the placeholder.
+ *
+ * The template's content before the placeholder ends its section with a copy of the template's section properties, and
+ * the content after the placeholder carries on in the template's section, as when section breaks are put around the
+ * content in Word. Only the first piece of the template's section numbers its pages from where the template's do and
+ * has a first page of its own (`titlePage`), unless a section's properties say otherwise.
+ *
+ * @example
+ * ```typescript
+ * await patchDocument({
+ *   outputType: "nodebuffer",
+ *   data: template,
+ *   patches: {
+ *     body: {
+ *       type: PatchType.SECTIONS,
+ *       sections: [
+ *         { children: [new Paragraph("The results are in the table below.")] },
+ *         { properties: { page: { size: { orientation: PageOrientation.LANDSCAPE } } }, children: [wideTable] },
+ *         { children: [new Paragraph("Back on portrait pages.")] },
+ *       ],
+ *     },
+ *   },
+ * });
+ * ```
+ *
+ * @publicApi
+ */
+export type SectionsPatch = {
+    /** Indicates this patch puts its content in sections of its own */
+    readonly type: typeof PatchType.SECTIONS;
+    /** The sections, in the order they go in the document */
+    readonly sections: readonly {
+        /**
+         * What the section changes in the template's section, as a `Document` section's `properties` give it, but
+         * for its headers and footers, which are the template's
+         */
+        readonly properties?: Omit<ISectionPropertiesOptions, "headerWrapperGroup" | "footerWrapperGroup">;
+        /** Content to insert (paragraphs, tables, etc.) */
+        readonly children: readonly FileChild[];
+    }[];
+};
+
+/**
  * Output format types for patched documents.
  */
 export type PatchDocumentOutputType = OutputType;
@@ -190,11 +242,11 @@ export type PatchDocumentOptions<T extends PatchDocumentOutputType = PatchDocume
     /** Input document data */
     readonly data: InputDataType;
     /**
-     * Mapping of placeholder keys to patch content, to a {@link TableRowsPatch} that repeats the rows of a table, or to a
-     * {@link DrawingPatch}, such as an {@link ImagePatch} or `docx/charts`' `ChartDataPatch`, for a drawing whose alt text
-     * holds the placeholder
+     * Mapping of placeholder keys to patch content, to a {@link TableRowsPatch} that repeats the rows of a table, to a
+     * {@link SectionsPatch} that puts content in sections of its own, or to a {@link DrawingPatch}, such as an
+     * {@link ImagePatch} or `docx/charts`' `ChartDataPatch`, for a drawing whose alt text holds the placeholder
      */
-    readonly patches: Readonly<Record<string, IPatch | TableRowsPatch | DrawingPatch>>;
+    readonly patches: Readonly<Record<string, IPatch | TableRowsPatch | SectionsPatch | DrawingPatch>>;
     /** Preserve original formatting of replaced text (default: true) */
     readonly keepOriginalStyles?: boolean;
     /** Custom placeholder delimiters (default: {{ and }}) */
@@ -245,9 +297,20 @@ export type PatchDocumentOptions<T extends PatchDocumentOutputType = PatchDocume
  */
 const assertValidPatch = (
     key: string,
-    patch: IPatch | TableRowsPatch | DrawingPatch,
+    patch: IPatch | TableRowsPatch | SectionsPatch | DrawingPatch,
     { inTableRow }: { readonly inTableRow: boolean },
 ): void => {
+    if (patch?.type === PatchType.SECTIONS && !inTableRow && Array.isArray(patch.sections)) {
+        if (
+            !(patch.sections as readonly unknown[]).every((section) =>
+                Array.isArray((section as { readonly children?: unknown })?.children),
+            )
+        ) {
+            throw new Error(`Invalid patch "${key}". Expected each of its sections to be { properties?, children: [...] }`);
+        }
+        return;
+    }
+
     if (patch?.type === PatchType.TABLE_ROWS && Array.isArray(patch.rows)) {
         for (const row of patch.rows as readonly unknown[]) {
             if (typeof row !== "object" || row === null) {
@@ -266,11 +329,11 @@ const assertValidPatch = (
     const valid =
         patch?.type === PatchType.DRAWING
             ? !inTableRow && typeof patch.patch === "function"
-            : patch?.type !== PatchType.TABLE_ROWS && Array.isArray(patch?.children);
+            : patch?.type !== PatchType.TABLE_ROWS && patch?.type !== PatchType.SECTIONS && Array.isArray(patch?.children);
     if (!valid) {
         const others = inTableRow
             ? "or { type: PatchType.TABLE_ROWS, rows: [...] }"
-            : "{ type: PatchType.TABLE_ROWS, rows: [...] }, or a drawing patch such as ImagePatch, or ChartDataPatch from docx/charts";
+            : "{ type: PatchType.TABLE_ROWS, rows: [...] }, { type: PatchType.SECTIONS, sections: [...] }, or a drawing patch such as ImagePatch, or ChartDataPatch from docx/charts";
         throw new Error(`Invalid patch "${key}". Expected { type: PatchType.PARAGRAPH or PatchType.DOCUMENT, children: [...] }, ${others}`);
     }
 };
@@ -524,9 +587,12 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
         contexts.set(key, context);
         // The VML shape types the part has, such as the picture frame embedded files are drawn in, aren't inserted again
         const removeShapeTypes = removeShapeTypesIn(json);
+        // Renumbers the ids in the content a patch inserts, so none takes an id the document uses, and records its styles
+        const renumberIds = (elements: readonly Element[]): readonly Element[] =>
+            styles.use(lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))));
 
         // Patches a placeholder in an element of the part: its root, or a copy of the rows of a table that a patch repeats
-        const patchPlaceholder = (element: Element, patchKey: string, patchValue: IPatch | TableRowsPatch): void => {
+        const patchPlaceholder = (element: Element, patchKey: string, patchValue: IPatch | TableRowsPatch | SectionsPatch): void => {
             if (patchValue.type === PatchType.TABLE_ROWS) {
                 patchTableRows({
                     json: element,
@@ -536,6 +602,12 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                     patchPlaceholder,
                     renumberDrawings,
                 });
+                return;
+            }
+
+            if (patchValue.type === PatchType.SECTIONS) {
+                // A section's content is paragraphs and tables, which write their own links and bookmarks
+                replacer({ json: element, patch: patchValue, patchText: `${start}${patchKey}${end}`, context, renumberIds });
                 return;
             }
 
@@ -584,10 +656,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                 context,
                 keepOriginalStyles,
                 recursive,
-                renumberIds: (elements) =>
-                    styles.use(
-                        lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))),
-                    ),
+                renumberIds,
             });
 
             if (didFindOccurrence) {

@@ -231,6 +231,8 @@ const doc = await patchDocument({
 fs.writeFileSync("My Document.docx", doc);
 ```
 
+When the placeholder's paragraph ends a section of the template, as the last paragraph before a section break does, the patch's content ends that section instead, so the section break is kept.
+
 ### TABLE_ROWS Type
 
 Use `PatchType.TABLE_ROWS` to fill a table designed in the template with any number of rows. The table keeps its look, such as its header, borders and shading, and each row of data gets its own copy of the template's row.
@@ -295,6 +297,71 @@ fs.writeFileSync("My Document.docx", doc);
 - **No rows**: With no rows, the rows are removed and the rest of the table, such as its header, is kept. A table left with no rows at all is removed.
 - **Tables in tables**: A field's patch can be a `TABLE_ROWS` patch too, to repeat rows of a table in the repeated row. Its fields are then such as `{{orders.items.name}}`. When they are in the repeated row itself, rather than in a table in it, the row is repeated for each item, with its order's fields, and an order without items has no row.
 - **Bookmarks and ids**: Like content pasted in Word, only the first copy keeps the row's bookmarks, and the ids Word gives its paragraphs, rows and content controls, as these must be unique in a document.
+
+### SECTIONS Type
+
+Use `PatchType.SECTIONS` to put content in sections of its own, such as a wide table on landscape pages, without a section break for each change of layout in the template. Like a `DOCUMENT` patch, it replaces the placeholder's paragraph. Each of `sections` has its `children`, and the `properties` it changes in the template's section, as a `Document` section's `properties` give them.
+
+```ts live
+import * as fs from "fs";
+import {
+    Document,
+    Header,
+    Packer,
+    PageOrientation,
+    Paragraph,
+    patchDocument,
+    PatchType,
+    Table,
+    TableCell,
+    TableRow,
+    WidthType,
+} from "docx";
+
+// The template, made here as it would be in Word: Letter pages with a header, and a placeholder for the results
+const template = new Document({
+    sections: [
+        {
+            properties: { page: { size: { width: 12240, height: 15840 } } }, // Letter
+            headers: { default: new Header({ children: [new Paragraph("Quarterly report")] }) },
+            children: [new Paragraph("Summary of the quarter."), new Paragraph("{{results}}"), new Paragraph("Signed off by the board.")],
+        },
+    ],
+});
+
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const row = (cells: readonly string[]) =>
+    new TableRow({ children: cells.map((text) => new TableCell({ children: [new Paragraph(text)] })) });
+const wideTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [row(["Region", ...months]), row(["North", ...months.map((_, i) => String(100 + i))])],
+});
+
+const doc = await patchDocument({
+    outputType: "nodebuffer",
+    data: await Packer.toBuffer(template), // or fs.readFileSync("template.docx")
+    patches: {
+        results: {
+            type: PatchType.SECTIONS,
+            sections: [
+                { children: [new Paragraph("The results are on the next page.")] },
+                {
+                    properties: { page: { size: { orientation: PageOrientation.LANDSCAPE } } },
+                    children: [new Paragraph("Results by month"), wideTable],
+                },
+                { children: [new Paragraph("Back on portrait pages.")] },
+            ],
+        },
+    },
+});
+
+fs.writeFileSync("My Document.docx", doc);
+```
+
+- **What a section keeps**: A section starts from the template's section that the placeholder is in, and its `properties` change only what they give. Above, `orientation` turns the template's Letter paper, and the template's margins, header and footer are kept. Headers and footers can't be given, as they are the template's.
+- **Sections without properties**: A section without `properties` is laid out as the template's section is. The first or last such section carries on the template's content before or after the placeholder, with no section break between them.
+- **The template's section**: The template's content before the placeholder ends its section, and its content after the placeholder carries on in it, as when section breaks are put around content in Word. Only the first piece of the template's section has a first page of its own (`titlePage`) and numbers its pages from where the template's do, unless a section's `properties` say otherwise.
+- **Where the placeholder can be**: In a paragraph of the document's body, as a section can't start in a table, a text box, a content control, a header or a footer. `patchDocument` throws for a placeholder elsewhere.
 
 ## Advanced Patches
 
