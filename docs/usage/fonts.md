@@ -106,10 +106,10 @@ Available character sets:
 | `CharacterSet.DEFAULT`     | Default character set    |
 | `CharacterSet.SYMBOL`      | Symbol characters        |
 | `CharacterSet.MAC`         | Macintosh characters     |
-| `CharacterSet.SHIFTJIS`    | Japanese Shift-JIS       |
+| `CharacterSet.JIS`         | Japanese Shift-JIS       |
 | `CharacterSet.HANGUL`      | Korean Hangul            |
 | `CharacterSet.JOHAB`       | Korean Johab             |
-| `CharacterSet.GB2312`      | Simplified Chinese       |
+| `CharacterSet.GB_2312`     | Simplified Chinese       |
 | `CharacterSet.CHINESEBIG5` | Traditional Chinese      |
 | `CharacterSet.GREEK`       | Greek characters         |
 | `CharacterSet.TURKISH`     | Turkish characters       |
