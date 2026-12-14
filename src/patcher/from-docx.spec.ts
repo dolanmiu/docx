@@ -755,6 +755,30 @@ describe("from-docx", () => {
                 expect(matches[0].getAttribute("TargetMode")).to.equal("External");
             });
 
+            it("should keep a hyperlink's tooltip in an inline patch", async () => {
+                const template = await Packer.toBuffer(new File({ sections: [{ children: [new Paragraph("{{link}}")] }] }));
+                const patched = unzip(
+                    await patchDocument({
+                        data: template,
+                        outputType: "nodebuffer",
+                        patches: {
+                            link: {
+                                type: PatchType.PARAGRAPH,
+                                children: [
+                                    new ExternalHyperlink({
+                                        link: "https://example.com",
+                                        tooltip: "Example Domain",
+                                        children: [new TextRun("Link")],
+                                    }),
+                                ],
+                            },
+                        },
+                    }),
+                );
+                const xml = new DOMParser().parseFromString(textOf(patched, "word/document.xml")!, "text/xml");
+                expect(xml.getElementsByTagName("w:hyperlink")[0].getAttribute("w:tooltip")).to.equal("Example Domain");
+            });
+
             it("should add a hyperlink's relationship only to the parts that have its placeholder", async () => {
                 const template = zip({
                     "word/document.xml": `<w:document><w:body><w:p><w:r><w:t>Body</w:t></w:r></w:p></w:body></w:document>`,

@@ -62,6 +62,7 @@ const doc = new Document({
                                 }),
                             ],
                             anchor: "myAnchorId",
+                            tooltip: "Go to the bookmark",
                         }),
                     ],
                 }),

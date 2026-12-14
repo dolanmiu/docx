@@ -89,6 +89,7 @@ const doc = new Document({
                                 }),
                             ],
                             link: "http://www.example.com",
+                            tooltip: "Example Domain",
                         }),
                         new FootnoteReferenceRun(1),
                     ],

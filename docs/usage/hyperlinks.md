@@ -161,6 +161,32 @@ const doc = new Document({
 });
 ```
 
+## Tooltip
+
+Both `InternalHyperlink` and `ExternalHyperlink` take a `tooltip`, the text Word shows when the pointer is over the link (its ScreenTip). Word reads at most 260 characters of it.
+
+```ts live
+import { Document, ExternalHyperlink, Paragraph, TextRun } from "docx";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new ExternalHyperlink({
+                            children: [new TextRun({ text: "docx", style: "Hyperlink" })],
+                            link: "https://docx.js.org",
+                            tooltip: "Documentation of docx",
+                        }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
 ## Related Topics
 
 - **[Bookmarks](usage/bookmarks.md)** - For detailed coverage of bookmarks, internal hyperlinks, and page references
