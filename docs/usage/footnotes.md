@@ -184,7 +184,7 @@ const doc = new Document({
 
 A footnote's `children` can be tables as well as paragraphs. The footnote's number starts its first paragraph, or, when the footnote starts with a table, is in a paragraph of its own above the table:
 
-?> Tables in footnotes need docx 9.17.0, which isn't released yet. Earlier versions take only paragraphs, and leave out a table that starts a footnote.
+?> Tables in footnotes need docx 9.17.0. Earlier versions take only paragraphs, and leave out a table that starts a footnote.
 
 ```ts live
 import { Document, FootnoteReferenceRun, Paragraph, Table, TableCell, TableRow, TextRun } from "docx";

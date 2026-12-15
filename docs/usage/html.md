@@ -199,7 +199,7 @@ const doc = new Document({
 
 A link to a web address is a hyperlink in the Hyperlink style, resolved against `baseUrl` when it is relative. A link to an element in the HTML, such as `<a href="#results">`, is a link to a bookmark at the element, whose name is its id, made into a name Word allows. `#` and `#top` go to the top of the document. Links to addresses that could run code, such as `javascript:`, are left out, and their text kept.
 
-A link's `title`, which a browser shows over the link, is the ScreenTip Word shows over the hyperlink, its [tooltip](usage/hyperlinks.md#tooltip). Markdown writes a link's title there, as in `[EMEA](https://example.com/emea "Europe, the Middle East and Africa")`. This needs docx 9.17.0, which isn't released yet.
+A link's `title`, which a browser shows over the link, is the ScreenTip Word shows over the hyperlink, its [tooltip](usage/hyperlinks.md#tooltip). Markdown writes a link's title there, as in `[EMEA](https://example.com/emea "Europe, the Middle East and Africa")`. This needs docx 9.17.0.
 
 ## Footnotes
 
@@ -232,7 +232,7 @@ const doc = new Document({
 
 Notes are only in a document's body, as Word has no footnotes in headers, footers or other notes, so a reference in a header, or in a note, is left out.
 
-A note's tables are kept in its footnote, with their cells' paragraphs in the footnote's style. A note that starts with a table has its number in a paragraph above the table, and one that ends with a table has an empty paragraph below it, the line Word adds there. This needs docx 9.17.0, which isn't released yet. Earlier versions write the paragraphs of a note's table without the table, with a `table-in-note` warning.
+A note's tables are kept in its footnote, with their cells' paragraphs in the footnote's style. A note that starts with a table has its number in a paragraph above the table, and one that ends with a table has an empty paragraph below it, the line Word adds there. This needs docx 9.17.0. Earlier versions write the paragraphs of a note's table without the table, with a `table-in-note` warning.
 
 ## Math
 
@@ -348,7 +348,7 @@ What the HTML has that the document leaves out, or has differently, is told to `
 | `invalid-math`        | Math that can't be read, whose text is kept                                                |
 | `too-deep`            | Content in more than 512 elements in each other, whose text is kept without its formatting |
 | `block-in-paragraph`  | A table or list in HTML given to `htmlToRuns`, whose content is kept                       |
-| `table-in-note`       | Not given from docx 9.17.0, which isn't released yet, as a note's tables are kept          |
+| `table-in-note`       | Not given from docx 9.17.0, as a note's tables are kept                                    |
 
 ```ts
 htmlToContent(html, {
