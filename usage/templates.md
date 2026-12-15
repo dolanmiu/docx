@@ -300,6 +300,8 @@ fs.writeFileSync("My Document.docx", doc);
 
 ### SECTIONS Type
 
+?> `PatchType.SECTIONS` needs docx 9.17.0, which isn't released yet.
+
 Use `PatchType.SECTIONS` to put content in sections of its own, such as a wide table on landscape pages, without a section break for each change of layout in the template. Like a `DOCUMENT` patch, it replaces the placeholder's paragraph. Each of `sections` has its `children`, and the `properties` it changes in the template's section, as a `Document` section's `properties` give them.
 
 ```ts live
