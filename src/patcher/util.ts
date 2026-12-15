@@ -4,11 +4,7 @@
  * @module
  */
 
-import { Formatter } from "@export/formatter";
-import { Text } from "@file/paragraph/run/run-components/text";
-import { type XmlElement as Element, parseXml, stringifyXmlable } from "@util/xml";
-
-const formatter = new Formatter();
+import { type XmlElement as Element, parseXml } from "@util/xml";
 
 /**
  * The text of a part, which is UTF-8. A byte order mark at its start is kept, as JSZip, which docx used to unzip with,
@@ -42,9 +38,8 @@ export const toJson = (xmlData: string): Element => {
 /**
  * Creates text element contents from a text string.
  *
- * Generates the XML element structure for a text node (w:t) by formatting
- * a Text component and extracting its element contents. Used when creating
- * new text runs during replacement operations.
+ * Generates the element contents of a text node (w:t), which are empty for
+ * empty text. Used when creating new text runs during replacement operations.
  *
  * @param text - The text content to wrap in element structure
  * @returns Array of XML elements representing the text
@@ -55,11 +50,7 @@ export const toJson = (xmlData: string): Element => {
  * // Returns XML elements for <w:t>Hello World</w:t>
  * ```
  */
-export const createTextElementContents = (text: string): Element[] => {
-    const textJson = toJson(stringifyXmlable(formatter.format(new Text({ text }))));
-
-    return textJson.elements![0].elements ?? [];
-};
+export const createTextElementContents = (text: string): Element[] => (text ? [{ type: "text", text }] : []);
 
 /**
  * Adds xml:space="preserve" attribute to an element.

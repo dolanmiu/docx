@@ -37,8 +37,8 @@ describe("stringifyXmlable", () => {
     });
 
     it("should leave out the characters that XML 1.0 does not allow", () => {
-        expect(stringifyXmlable({ "w:t": "a\x01b\x0Bc\x1Fd" })).to.equal("<w:t>abcd</w:t>");
-        expect(stringifyXmlable({ a: { _attr: { b: "x\x00y\x08z" } } })).to.equal('<a b="xyz"/>');
+        expect(stringifyXmlable({ "w:t": "a\x01b\x0Bc\x1Fd\uFFFEe\uFFFFf" })).to.equal("<w:t>abcdef</w:t>");
+        expect(stringifyXmlable({ a: { _attr: { b: "x\x00y\x08z\uFFFE" } } })).to.equal('<a b="xyz"/>');
         expect(stringifyXmlable({ "w:t": "tab\tline\nreturn\r" })).to.equal("<w:t>tab\tline\nreturn\r</w:t>");
     });
 
@@ -134,8 +134,8 @@ describe("stringifyElement", () => {
         const element: XmlElement = {
             type: "element",
             name: "w:t",
-            attributes: { b: "x\x1Fy" },
-            elements: [{ type: "text", text: "a\x01b\x0Cc" }],
+            attributes: { b: "x\x1Fy\uFFFF" },
+            elements: [{ type: "text", text: "a\x01b\x0Cc\uFFFE\uFFFF" }],
         };
         expect(stringifyElement({ elements: [element] })).to.equal('<w:t b="xy">abc</w:t>');
     });
