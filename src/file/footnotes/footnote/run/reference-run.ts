@@ -10,18 +10,22 @@
  */
 import type { Paragraph } from "@file/paragraph";
 import { Run } from "@file/paragraph/run";
+import type { Table } from "@file/table";
 import { type IContext, type IXmlableObject, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 
 /**
- * A footnote's or endnote's content: its paragraphs.
+ * A footnote's or endnote's content: its paragraphs and tables.
  *
  * A {@link FootnoteReferenceRun} or {@link EndnoteReferenceRun} can be given its note's content, rather than the id of
  * one of the document's `footnotes` or `endnotes`, for a note of its own. The note is added to the document's notes,
  * with an id none of them has, when the run is written in the document's body.
  */
 export type NoteContent = {
-    /** The note's paragraphs */
-    readonly children: readonly Paragraph[];
+    /**
+     * The note's paragraphs and tables. The note's number starts its first paragraph, or, when it starts with a table, is
+     * in a paragraph of its own before it
+     */
+    readonly children: readonly (Paragraph | Table)[];
 };
 
 /**

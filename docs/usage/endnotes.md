@@ -64,8 +64,8 @@ const doc = new Document({
 Add endnotes to the `endnotes` property in the `Document` constructor:
 
 - Keys are reference numbers (as strings)
-- Values are objects with `children` array of `Paragraph` objects
-- Endnotes can contain multiple paragraphs for complex content
+- Values are objects with a `children` array of `Paragraph` and `Table` objects
+- Endnotes can contain multiple paragraphs for complex content, and tables, as [footnotes](usage/footnotes.md#tables-in-footnotes) can (this needs docx 9.17.0, which isn't released yet)
 
 ### EndnoteReferenceRun
 
@@ -101,9 +101,9 @@ const doc = new Document({
 
 ## Options
 
-| Property | Type                                        | Notes    | Description                                   |
-| -------- | ------------------------------------------- | -------- | --------------------------------------------- |
-| endnotes | `Record<string, { children: Paragraph[] }>` | Optional | Endnote definitions keyed by reference number |
+| Property | Type                                                   | Notes    | Description                                   |
+| -------- | ------------------------------------------------------ | -------- | --------------------------------------------- |
+| endnotes | `Record<string, { children: (Paragraph \| Table)[] }>` | Optional | Endnote definitions keyed by reference number |
 
 ## Demo
 

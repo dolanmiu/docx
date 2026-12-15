@@ -130,9 +130,9 @@ export class FootNotes extends XmlComponent {
      * Creates and adds a new footnote to the collection.
      *
      * @param id - Unique numeric identifier for the footnote
-     * @param paragraph - Array of paragraphs that make up the footnote content
+     * @param paragraph - The paragraphs and tables that make up the footnote content
      */
-    public createFootNote(id: number, paragraph: readonly Paragraph[]): void {
+    public createFootNote(id: number, paragraph: NoteContent["children"]): void {
         const footnote = new Footnote({
             id: id,
             children: paragraph,

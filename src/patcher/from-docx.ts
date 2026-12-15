@@ -19,7 +19,7 @@ import type { NoteContent } from "@file/footnotes";
 import { Media } from "@file/media";
 import { type INumberingOptions, Numbering } from "@file/numbering";
 import { PackageParts } from "@file/package-part/package-part";
-import { Bookmark, ConcreteHyperlink, ExternalHyperlink, type Paragraph, type ParagraphChild } from "@file/paragraph";
+import { Bookmark, ConcreteHyperlink, ExternalHyperlink, type ParagraphChild } from "@file/paragraph";
 import { externalHyperlinkTarget } from "@file/paragraph/links/external-hyperlink-target";
 import { type RelationshipType, TargetModeType } from "@file/relationships/relationship/relationship";
 import type { IContext } from "@file/xml-components";
@@ -267,9 +267,9 @@ export type PatchDocumentOptions<T extends PatchDocumentOutputType = PatchDocume
      * The footnotes that patches refer to, by the id given to their `FootnoteReferenceRun`s, as in a `Document`. Each
      * reference a patch inserts gets a footnote of its own, with an id that none of the document's footnotes have
      */
-    readonly footnotes?: Readonly<Record<string, { readonly children: readonly Paragraph[] }>>;
+    readonly footnotes?: Readonly<Record<string, NoteContent>>;
     /** The endnotes that patches refer to, by the id given to their `EndnoteReferenceRun`s, as with footnotes */
-    readonly endnotes?: Readonly<Record<string, { readonly children: readonly Paragraph[] }>>;
+    readonly endnotes?: Readonly<Record<string, NoteContent>>;
     /**
      * The lists that the paragraphs in patches use, as in a `Document`. A paragraph is put in one with
      * `numbering: { reference, level }`. Each list that patches use is added to the document's numbering, with ids that

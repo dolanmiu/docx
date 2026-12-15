@@ -7,9 +7,9 @@
 import { Formatter } from "@export/formatter";
 import { EndnoteRefRun } from "@file/endnotes/endnote/run/endnote-ref-run";
 import { Endnotes } from "@file/endnotes/endnotes";
+import type { NoteContent } from "@file/footnotes";
 import { FootnoteRefRun } from "@file/footnotes/footnote/run/footnote-ref-run";
 import { FootNotes } from "@file/footnotes/footnotes";
-import type { Paragraph } from "@file/paragraph";
 import type { RelationshipType } from "@file/relationships/relationship/relationship";
 import {
     EndnoteReferenceStyle,
@@ -37,7 +37,7 @@ const DOCUMENT_PATH = "word/document.xml";
  * The notes of one kind that patches refer to, by the id their reference runs are given, such as 1 for
  * `new FootnoteReferenceRun(1)`.
  */
-export type PatchNotes = Readonly<Record<string, { readonly children: readonly Paragraph[] }>>;
+export type PatchNotes = Readonly<Record<string, NoteContent>>;
 
 type Note = PatchNotes[string];
 
@@ -136,11 +136,19 @@ const findIds = (element: Element, names: readonly string[]): readonly number[] 
 };
 
 // A note starts with its number, before the first paragraph's text, as in a Document. It is added to what the
-// paragraph is written as, rather than to the Paragraph, so notes given to more than one patchDocument each have one
-const withMark = (paragraph: Element, mark: Element): Element => {
-    const elements = paragraph.elements ?? [];
+// paragraph is written as, rather than to the Paragraph, so notes given to more than one patchDocument each have one. A
+// note that starts with something else, such as a table, has its number in a paragraph of its own before it
+const withMark = (content: readonly Element[], mark: Element): readonly Element[] => {
+    if (content.length === 0) {
+        return content;
+    }
+    const [first, ...rest] = content;
+    if (first.name !== "w:p") {
+        return [{ type: "element", name: "w:p", elements: [mark] }, ...content];
+    }
+    const elements = first.elements ?? [];
     const index = elements[0]?.name === "w:pPr" ? 1 : 0;
-    return { ...paragraph, elements: [...elements.slice(0, index), mark, ...elements.slice(index)] };
+    return [{ ...first, elements: [...elements.slice(0, index), mark, ...elements.slice(index)] }, ...rest];
 };
 
 const patchNotesOfKind = (
@@ -211,19 +219,8 @@ const patchNotesOfKind = (
         const contentOfNote = new Map(
             [...new Set(noteOfId.values())].map((note) => {
                 const mark = formatElement(kind.create.mark(), context);
-                const paragraphs = note.children.map((paragraph) => formatElement(paragraph, context));
-                return [
-                    note,
-                    useStyles(
-                        renumberLists(
-                            renumberFitText(
-                                renumberBookmarks(
-                                    paragraphs.map((paragraph, index) => (index === 0 ? withMark(paragraph, mark) : paragraph)),
-                                ),
-                            ),
-                        ),
-                    ),
-                ];
+                const content = note.children.map((child) => formatElement(child, context));
+                return [note, useStyles(renumberLists(renumberFitText(renumberBookmarks(withMark(content, mark)))))];
             }),
         );
 

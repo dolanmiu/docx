@@ -1,5 +1,6 @@
-import { FirstNoteParagraph } from "@file/footnotes/footnote/note-paragraph";
+import { withNoteMark } from "@file/footnotes/footnote/note-paragraph";
 import type { Paragraph } from "@file/paragraph";
+import type { Table } from "@file/table";
 import { XmlComponent } from "@file/xml-components";
 
 import { EndnoteAttributes } from "./endnote-attributes";
@@ -14,7 +15,11 @@ export const EndnoteType = {
 export type IEndnoteOptions = {
     readonly id: number;
     readonly type?: (typeof EndnoteType)[keyof typeof EndnoteType];
-    readonly children: readonly Paragraph[];
+    /**
+     * The endnote's paragraphs and tables. The endnote's number starts its first paragraph, or, when it starts with a
+     * table, is in a paragraph of its own before it
+     */
+    readonly children: readonly (Paragraph | Table)[];
 };
 
 export class Endnote extends XmlComponent {
@@ -27,8 +32,6 @@ export class Endnote extends XmlComponent {
             }),
         );
 
-        for (const [index, child] of options.children.entries()) {
-            this.root.push(index === 0 ? new FirstNoteParagraph(child, new EndnoteRefRun()) : child);
-        }
+        this.root.push(...withNoteMark(options.children, new EndnoteRefRun()));
     }
 }
