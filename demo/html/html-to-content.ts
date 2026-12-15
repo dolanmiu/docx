@@ -1,6 +1,6 @@
 // HTML as a document's content (issue #2632): a rich-text editor's HTML, with its headings, formatting, lists, a
-// table, an image, links, math and a page break, in a document's body, and some inline HTML in its header and a
-// paragraph of its own. See docs/usage/html.md.
+// table, an image, links (one with a title, its ScreenTip in Word), math and a page break, in a document's body, and
+// some inline HTML in its header and a paragraph of its own. See docs/usage/html.md.
 
 // cspell:ignore EMEA
 import * as fs from "fs";
@@ -9,7 +9,7 @@ import { htmlToContent, htmlToRuns } from "docx/html";
 
 const html = `
 <h1>Quarterly report</h1>
-<p>Sales were <strong>up 12%</strong>, led by <a href="https://example.com/emea">EMEA</a>. <em>Returns</em> were
+<p>Sales were <strong>up 12%</strong>, led by <a href="https://example.com/emea" title="Europe, the Middle East and Africa">EMEA</a>. <em>Returns</em> were
 <u>flat</u>, and costs <s>rose</s> <span style="color: #c00">fell</span>.</p>
 <h2>Highlights</h2>
 <ol>

@@ -144,6 +144,52 @@ describe("htmlToContent: links", () => {
         );
     });
 
+    it("writes a link's title as the ScreenTip Word shows over the hyperlink, as a browser shows it over the link", () => {
+        expect(
+            html('<p><a href="https://example.com" title="Example Domain">a</a><a href="#b" title="Go to B">b</a></p><p id="b">c</p>'),
+        ).toBe(
+            formatted([
+                new Paragraph({
+                    children: [
+                        new ExternalHyperlink({ link: "https://example.com", tooltip: "Example Domain", children: [link("a")] }),
+                        new InternalHyperlink({ anchor: "b", tooltip: "Go to B", children: [link("b")] }),
+                    ],
+                }),
+                new Paragraph({ children: [new Bookmark({ id: "b", children: [] }), text("c")] }),
+            ]),
+        );
+        expect(runs('<a href="https://example.com" title="Example Domain">a</a>')).toContain('w:tooltip="Example Domain"');
+    });
+
+    it("writes no ScreenTip for a title with no text, which a browser shows none for", () => {
+        expect(html('<p><a href="https://a.com" title="">a</a><a href="https://b.com" title="  ">b</a></p>')).toBe(
+            formatted([
+                new Paragraph({
+                    children: [
+                        new ExternalHyperlink({ link: "https://a.com", children: [link("a")] }),
+                        new ExternalHyperlink({ link: "https://b.com", children: [link("b")] }),
+                    ],
+                }),
+            ]),
+        );
+    });
+
+    it("leaves out of a link's title the characters XML doesn't allow, which would make Word say the document is unreadable", () => {
+        expect(
+            html('<p><a href="https://a.com" title="a&#xFFFE;b\uD800&#1;">a</a><a href="#b" title="&#xFFFF;">b</a></p><p id="b">c</p>'),
+        ).toBe(
+            formatted([
+                new Paragraph({
+                    children: [
+                        new ExternalHyperlink({ link: "https://a.com", tooltip: "ab", children: [link("a")] }),
+                        new InternalHyperlink({ anchor: "b", children: [link("b")] }),
+                    ],
+                }),
+                new Paragraph({ children: [new Bookmark({ id: "b", children: [] }), text("c")] }),
+            ]),
+        );
+    });
+
     it("writes an <a> with no href, or an empty one, as its text", () => {
         expect(html('<p><a>a</a><a href="">b</a><a href="  ">c</a></p>')).toBe(formatted([new Paragraph({ children: [text("abc")] })]));
     });

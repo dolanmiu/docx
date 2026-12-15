@@ -53,6 +53,7 @@ import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
 import { editorLatexOf, isMathRendering, mathOf } from "./math";
 import { type Notes, notesOf } from "./notes";
 import type { HtmlOptions, HtmlWarning } from "./options";
+import { withoutInvalidCharacters } from "./write-inline";
 
 /** How deep in elements content is read with its formatting. Deeper content's text is kept, as a browser stops nesting too */
 export const DEEPEST_ELEMENT = 512;
@@ -482,18 +483,23 @@ const revisionDateOf = (text: string | undefined): string | undefined => {
 };
 
 /**
- * Where a link goes, or undefined, with a warning, for an address that could run code, as it is written or resolved,
- * after the tabs and new lines a URL parser leaves out, as in `java&#9;script:`
+ * Where a link goes, with its title as the ScreenTip Word shows over it, or undefined, with a warning, for an address
+ * that could run code, as it is written or resolved, after the tabs and new lines a URL parser leaves out, as in
+ * `java&#9;script:`
  */
 const linkOf = (element: Element, conversion: Conversion): Link | undefined => {
     const href = hrefOf(element);
     if (href === undefined || href === "") {
         return undefined;
     }
+    // Without the characters XML doesn't allow, as in the link's text. A browser shows no tooltip for a title with no
+    // text in it
+    const title = withoutInvalidCharacters(element.attribs.title ?? "");
+    const tooltip = title.trim() ? { tooltip: title } : {};
     if (href.startsWith("#")) {
         // Every link in the document to an id has a bookmark name, but notes' references, which aren't links
         const anchor = conversion.bookmarks.get(decodeFragment(href.slice(1)));
-        return anchor === undefined ? undefined : { anchor };
+        return anchor === undefined ? undefined : { anchor, ...tooltip };
     }
     const resolved = resolveUrl(href, conversion.options.baseUrl) ?? href;
     if (UNSAFE_LINK.test(href) || UNSAFE_LINK.test(resolved)) {
@@ -503,7 +509,7 @@ const linkOf = (element: Element, conversion: Conversion): Link | undefined => {
         });
         return undefined;
     }
-    return { href: resolved };
+    return { href: resolved, ...tooltip };
 };
 
 /**

@@ -163,7 +163,7 @@ const doc = new Document({
 
 ## Tooltip
 
-Both `InternalHyperlink` and `ExternalHyperlink` take a `tooltip`, the text Word shows when the pointer is over the link (its ScreenTip). Word reads at most 260 characters of it.
+Both `InternalHyperlink` and `ExternalHyperlink` take a `tooltip`, the text Word shows when the pointer is over the link (its ScreenTip). Word reads at most 260 characters of it. [docx/html](usage/html.md#links-and-bookmarks) writes the `title` of an HTML link as its tooltip.
 
 ```ts live
 import { Document, ExternalHyperlink, Paragraph, TextRun } from "docx";
