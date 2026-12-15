@@ -52,6 +52,13 @@ const decodeEntities = (raw: string): string =>
               return String.fromCodePoint(codePoint);
           });
 
+/**
+ * A tab or line break written as itself in an attribute's value, which XML parsers read as a space (XML 1.0 §3.3.3,
+ * attribute-value normalization), "\r\n" as one (§2.11). One written as a character reference, such as `&#10;`, is kept,
+ * as entities are decoded after.
+ */
+const ATTRIBUTE_WHITESPACE = /\r\n?|[\t\n]/g;
+
 const isWhitespace = (char: string): boolean => char === " " || char === "\n" || char === "\t" || char === "\r";
 
 const DECLARATION_ATTRIBUTE = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
@@ -254,7 +261,7 @@ const parseStartTag = (text: string, from: number, onElement: (element: XmlEleme
         // Like xml-js, the first of attributes with the same name is kept
         if (!attributes.some(([existing]) => existing === attributeName)) {
             // eslint-disable-next-line functional/immutable-data
-            attributes.push([attributeName, decodeEntities(text.slice(valueStart + 1, valueEnd))]);
+            attributes.push([attributeName, decodeEntities(text.slice(valueStart + 1, valueEnd).replace(ATTRIBUTE_WHITESPACE, " "))]);
         }
         position = valueEnd + 1;
     }

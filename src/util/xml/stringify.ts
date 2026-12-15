@@ -26,15 +26,24 @@ const escapeText = (value: string): string =>
     // eslint-disable-next-line no-control-regex
     value.replace(/[&<>\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, (char) => ESCAPES.get(char) ?? "");
 
+const ATTRIBUTE_ESCAPES: ReadonlyMap<string, string> = new Map([...ESCAPES, ["\t", "&#9;"], ["\n", "&#10;"], ["\r", "&#13;"]]);
+
+// An XML parser reads a tab, line feed or carriage return written as itself in an attribute's value as a space (XML 1.0
+// §3.3.3, attribute-value normalization), so in an attribute each is written as a character reference, which it keeps.
+// The xml package wrote them as they were. Text keeps them as they are, so they are escaped only in attributes
+const escapeAttribute = (value: string): string =>
+    // eslint-disable-next-line no-control-regex
+    value.replace(/[&"'<>\x00-\x1F\uFFFE\uFFFF]/g, (char) => ATTRIBUTE_ESCAPES.get(char) ?? "");
+
 /**
- * Escapes a value the way the xml package did, leaving values that aren't strings, such as numbers, as they are.
+ * Writes an attribute's value, escaped, leaving values that aren't strings, such as numbers, as they are.
  */
-const escapeValue = <T>(value: T): T | string => (typeof value === "string" ? escapeAll(value) : value);
+const writeAttributeValue = (value: unknown): string => (typeof value === "string" ? escapeAttribute(value) : String(value));
 
 /**
  * Writes text content, escaped, as the xml package did, writing nothing for undefined.
  */
-const writeText = (value: unknown): string => (value === undefined ? "" : String(escapeValue(value)));
+const writeText = (value: unknown): string => (value === undefined ? "" : typeof value === "string" ? escapeAll(value) : String(value));
 
 /**
  * Options for {@link stringifyXmlable}.
@@ -70,7 +79,7 @@ const write = (data: object, indent: string, indents: string, isLast: boolean, o
     let length = 0;
     const addAttributes = (attr: Readonly<Record<string, unknown>>): void => {
         for (const key of Object.keys(attr)) {
-            attributes += ` ${key}="${String(escapeValue(attr[key]))}"`;
+            attributes += ` ${key}="${writeAttributeValue(attr[key])}"`;
         }
     };
 
@@ -146,11 +155,11 @@ export const stringifyXmlable = (
     { indent = "", declaration }: StringifyXmlableOptions = {},
 ): string => {
     const items = Array.isArray(input) ? input : [input];
-    const standalone = declaration?.standalone ? ` standalone="${escapeAll(declaration.standalone)}"` : "";
+    const standalone = declaration?.standalone ? ` standalone="${escapeAttribute(declaration.standalone)}"` : "";
     const declarationXml =
         declaration === undefined
             ? ""
-            : `<?xml version="1.0" encoding="${escapeAll(declaration.encoding || "UTF-8")}"${standalone}?>${indent ? "\n" : ""}`;
+            : `<?xml version="1.0" encoding="${escapeAttribute(declaration.encoding || "UTF-8")}"${standalone}?>${indent ? "\n" : ""}`;
     const out: string[] = [declarationXml];
     items.forEach((item, i) => write(item, indent, "", i === items.length - 1, out));
     return out.join("");
@@ -158,7 +167,7 @@ export const stringifyXmlable = (
 
 const stringifyAttributes = (attributes: XmlElement["attributes"]): string =>
     Object.entries(attributes ?? {})
-        .flatMap(([key, value]) => (value === undefined || value === null ? [] : [` ${key}="${escapeAll(String(value))}"`]))
+        .flatMap(([key, value]) => (value === undefined || value === null ? [] : [` ${key}="${escapeAttribute(String(value))}"`]))
         .join("");
 
 const stringifyNode = (node: XmlElement): string => {

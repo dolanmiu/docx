@@ -232,6 +232,29 @@ describe("ExternalHyperlink", () => {
         expect(withTooltip.getAttribute("w:anchor")).to.equal("top");
         expect(withoutTooltip.hasAttribute("w:tooltip")).to.equal(false);
     });
+
+    it("should keep the line breaks and tabs of a tooltip, which XML reads as spaces unless they are escaped", async () => {
+        const document = new File({
+            sections: [
+                {
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new ExternalHyperlink({
+                                    link: "https://example.com",
+                                    tooltip: "first\nsecond\tthird",
+                                    children: [new TextRun("Link")],
+                                }),
+                            ],
+                        }),
+                    ],
+                },
+            ],
+        });
+        const files = unzip(await Packer.toBuffer(document));
+        const xml = new DOMParser().parseFromString(textOf(files, "word/document.xml")!, "text/xml");
+        expect(xml.getElementsByTagName("w:hyperlink")[0].getAttribute("w:tooltip")).to.equal("first\nsecond\tthird");
+    });
 });
 
 describe("InternalHyperlink", () => {
