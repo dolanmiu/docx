@@ -125,8 +125,26 @@ const ATTRIBUTES = [
     'dir="rtl"',
     'lang="fr"',
     'width="100"',
+    'alt="a&#xFFFE;"',
+    'title="&#xFFFF;b"',
 ];
-const TEXTS = ["text", " ", "  spaced  ", "&nbsp;", "a\tb\nc", "&#1;", "<", "&amp;", "😀", "\u0000", "]]>", "x".repeat(50)];
+const TEXTS = [
+    "text",
+    " ",
+    "  spaced  ",
+    "&nbsp;",
+    "a\tb\nc",
+    "&#1;",
+    "&#xFFFE;",
+    "\uFFFF",
+    "\uD800",
+    "<",
+    "&amp;",
+    "😀",
+    "\u0000",
+    "]]>",
+    "x".repeat(50),
+];
 
 /** Random HTML, of tags opened and closed, or not, with attributes and text */
 const randomHtml = (next: () => number, length: number): string => {
@@ -224,6 +242,28 @@ describe("htmlToContent: robustness", () => {
             expect(() => htmlToRuns(html), html).not.toThrow();
         }
     }, 120_000);
+
+    it("leaves out of everything read from the HTML the characters XML doesn't allow, such as an image's alt text and math, so every part is well formed", async () => {
+        const image = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+        const sources = [
+            `<p><img src="${image}" alt="a&#xFFFE;b" title="c&#xFFFF;d"></p>`,
+            "<math><mi>a&#xFFFE;</mi></math>",
+            '<math><mfenced open="&#xFFFE;"><mi>a</mi></mfenced><mfenced close="&#xFFFF;" separators="&#xFFFE;"><mi>b</mi><mi>c</mi></mfenced></math>',
+            '<p><span data-latex="a&#xFFFE;b"></span></p>',
+            '<p style="font-family: a&#xFFFE;b">c</p>',
+            // The parser gives the body the attributes of a <body> after it
+            '<p>a</p><body style="font-family: b&#xFFFF;c">',
+            // The parser puts text in a table before it
+            "<table>a&#xFFFE;<tr><td>b</td></tr></table><table>&#xFFFF;<tr><td>c</td></tr></table>",
+            '<style>ul { list-style-type: "\uFFFE" }</style><ul><li>a</li></ul>',
+        ];
+        for (const source of sources) {
+            const parts = await packed(htmlToContent(source));
+            expect(Object.values(parts).join(""), source).not.toMatch(/[\uFFFE\uFFFF]/);
+        }
+        const styled = await packed(htmlToContent("<p>a</p>", { stylesheet: 'p { font-family: "b\uFFFEc" }' }));
+        expect(styled["word/document.xml"]).toContain('w:ascii="bc"');
+    });
 
     it("writes a document whose lists, links and images are in its numbering, relationships and media", async () => {
         const html =

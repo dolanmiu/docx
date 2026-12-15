@@ -17,16 +17,6 @@ type Piece =
 
 type RunPiece = Extract<Piece, { readonly type: "text" | "tab" | "break" }>;
 
-// Characters XML 1.0 doesn't allow, which would make Word say the document is unreadable
-// eslint-disable-next-line no-control-regex
-const NOT_IN_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
-// A pair of surrogates, which is kept, or a lone half of one, which XML doesn't allow either
-const SURROGATES = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g;
-
-/** Text without the characters XML doesn't allow */
-export const withoutInvalidCharacters = (text: string): string =>
-    text.replace(NOT_IN_XML, "").replace(SURROGATES, (match) => (match.length === 2 ? match : ""));
-
 const COLLAPSIBLE = /[ \t\n\r\f]+/g;
 const NEW_LINE = /\r\n|\r|\n/;
 
@@ -64,18 +54,17 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
         }
     };
     const addText = (text: string, item: Extract<WrittenInline, { readonly type: "text" }>): void => {
-        const valid = withoutInvalidCharacters(text);
-        if (valid !== "") {
+        if (text !== "") {
             addSpace();
             // eslint-disable-next-line functional/immutable-data
             pieces.push({
                 type: "text",
-                text: transformed(valid, item.transform, previous),
+                text: transformed(text, item.transform, previous),
                 format: item.format,
                 link: item.link,
                 revision: item.revision,
             });
-            previous = valid[valid.length - 1];
+            previous = text[text.length - 1];
             lineStart = false;
         }
     };
