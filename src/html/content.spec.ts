@@ -174,6 +174,22 @@ describe("htmlToContent: links", () => {
         );
     });
 
+    it("leaves out of a link's title the characters XML doesn't allow, which would make Word say the document is unreadable", () => {
+        expect(
+            html('<p><a href="https://a.com" title="a&#xFFFE;b\uD800&#1;">a</a><a href="#b" title="&#xFFFF;">b</a></p><p id="b">c</p>'),
+        ).toBe(
+            formatted([
+                new Paragraph({
+                    children: [
+                        new ExternalHyperlink({ link: "https://a.com", tooltip: "ab", children: [link("a")] }),
+                        new InternalHyperlink({ anchor: "b", children: [link("b")] }),
+                    ],
+                }),
+                new Paragraph({ children: [new Bookmark({ id: "b", children: [] }), text("c")] }),
+            ]),
+        );
+    });
+
     it("writes an <a> with no href, or an empty one, as its text", () => {
         expect(html('<p><a>a</a><a href="">b</a><a href="  ">c</a></p>')).toBe(formatted([new Paragraph({ children: [text("abc")] })]));
     });

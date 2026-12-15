@@ -53,6 +53,7 @@ import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
 import { editorLatexOf, isMathRendering, mathOf } from "./math";
 import { type Notes, notesOf } from "./notes";
 import type { HtmlOptions, HtmlWarning } from "./options";
+import { withoutInvalidCharacters } from "./write-inline";
 
 /** How deep in elements content is read with its formatting. Deeper content's text is kept, as a browser stops nesting too */
 export const DEEPEST_ELEMENT = 512;
@@ -491,9 +492,10 @@ const linkOf = (element: Element, conversion: Conversion): Link | undefined => {
     if (href === undefined || href === "") {
         return undefined;
     }
-    // A browser shows no tooltip for a title with no text in it
-    const { title } = element.attribs;
-    const tooltip = title?.trim() ? { tooltip: title } : {};
+    // Without the characters XML doesn't allow, as in the link's text. A browser shows no tooltip for a title with no
+    // text in it
+    const title = withoutInvalidCharacters(element.attribs.title ?? "");
+    const tooltip = title.trim() ? { tooltip: title } : {};
     if (href.startsWith("#")) {
         // Every link in the document to an id has a bookmark name, but notes' references, which aren't links
         const anchor = conversion.bookmarks.get(decodeFragment(href.slice(1)));
