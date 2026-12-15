@@ -1749,6 +1749,35 @@ describe("from-docx", () => {
                 expect(relationships).to.contain(`Id="${relationshipId}"`);
             });
 
+            it("should write a footnote that starts with a table with its number in a paragraph of its own before the table", async () => {
+                const table = new Table({
+                    rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph("Cell")] })] })],
+                });
+                const read = await patchWith(templateWithoutNotes({ body: `<w:p><w:r><w:t>{{note}}</w:t></w:r></w:p>` }), {
+                    patches: { note: { type: PatchType.PARAGRAPH, children: [new FootnoteReferenceRun(1)] } },
+                    footnotes: { 1: { children: [table, new Paragraph("After")] } },
+                });
+
+                const footnote = (await read("word/footnotes.xml"))!.match(/<w:footnote w:id="1">.*?<\/w:footnote>/)![0];
+                expect(footnote.startsWith(`<w:footnote w:id="1"><w:p>${FOOTNOTE_MARK}</w:p><w:tbl>`)).to.equal(true);
+                // The cell's text is still in a cell of a row, the table's last
+                expect(footnote).to.contain(`<w:tr><w:tc><w:p><w:r><w:t xml:space="preserve">Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`);
+                expect(footnote.endsWith(`</w:tbl><w:p><w:r><w:t xml:space="preserve">After</w:t></w:r></w:p></w:footnote>`)).to.equal(
+                    true,
+                );
+            });
+
+            it("should write a footnote given no content without a number, as a Document does", async () => {
+                const read = await patchWith(templateWithoutNotes({ body: `<w:p><w:r><w:t>{{note}}</w:t></w:r></w:p>` }), {
+                    patches: { note: { type: PatchType.PARAGRAPH, children: [new FootnoteReferenceRun(1)] } },
+                    footnotes: { 1: { children: [] } },
+                });
+
+                expect((await read("word/footnotes.xml"))!.match(/<w:footnote w:id="1".*?(\/>|<\/w:footnote>)/)![0]).to.equal(
+                    `<w:footnote w:id="1"/>`,
+                );
+            });
+
             it("should leave a reference to a footnote that isn't given as it is, and only write the footnotes that are referred to", async () => {
                 const template = await Packer.toBuffer(new File({ sections: [{ children: [new Paragraph("{{note}}")] }] }));
                 const read = await patchWith(template, {

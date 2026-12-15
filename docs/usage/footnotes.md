@@ -44,8 +44,8 @@ const doc = new Document({
 Add footnotes to the `footnotes` property in the `Document` constructor:
 
 - Keys are reference numbers (as strings)
-- Values are objects with `children` array of `Paragraph` objects
-- Footnotes can contain multiple paragraphs
+- Values are objects with a `children` array of `Paragraph` and `Table` objects
+- Footnotes can contain multiple paragraphs, and [tables](#tables-in-footnotes)
 
 ### FootnoteReferenceRun
 
@@ -180,6 +180,62 @@ const doc = new Document({
 });
 ```
 
+## Tables in Footnotes
+
+A footnote's `children` can be tables as well as paragraphs. The footnote's number starts its first paragraph, or, when the footnote starts with a table, is in a paragraph of its own above the table:
+
+?> Tables in footnotes need docx 9.17.0, which isn't released yet. Earlier versions take only paragraphs, and leave out a table that starts a footnote.
+
+```ts live
+import { Document, FootnoteReferenceRun, Paragraph, Table, TableCell, TableRow, TextRun } from "docx";
+
+const tableOf = (rows: string[][]): Table =>
+    new Table({
+        rows: rows.map((cells) => new TableRow({ children: cells.map((text) => new TableCell({ children: [new Paragraph(text)] })) })),
+    });
+
+const doc = new Document({
+    footnotes: {
+        1: {
+            children: [
+                tableOf([
+                    ["Quarter", "Sales"],
+                    ["Q1", "120"],
+                    ["Q2", "134"],
+                ]),
+                new Paragraph("From the quarterly figures."),
+            ],
+        },
+        2: {
+            children: [
+                new Paragraph("The costs, by year:"),
+                tableOf([
+                    ["2025", "80"],
+                    ["2026", "72"],
+                ]),
+            ],
+        },
+    },
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new TextRun("Sales were up 12%"),
+                        new FootnoteReferenceRun(1),
+                        new TextRun(", and costs fell"),
+                        new FootnoteReferenceRun(2),
+                        new TextRun("."),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+A table can also be in the content given to a `FootnoteReferenceRun`, and in [endnotes](usage/endnotes.md).
+
 ## Position and Numbering
 
 `footnoteProperties` in a section's `properties` sets where the section's footnotes go and how they're numbered. `NumberFormat.CHICAGO` marks them with \*, †, ‡, § and so on instead of numbers:
@@ -227,9 +283,9 @@ Endnotes take the same options as `endnoteProperties`, with `EndnotePosition` (`
 
 ## Options
 
-| Property  | Type                                        | Notes    | Description                                    |
-| --------- | ------------------------------------------- | -------- | ---------------------------------------------- |
-| footnotes | `Record<string, { children: Paragraph[] }>` | Optional | Footnote definitions keyed by reference number |
+| Property  | Type                                                   | Notes    | Description                                    |
+| --------- | ------------------------------------------------------ | -------- | ---------------------------------------------- |
+| footnotes | `Record<string, { children: (Paragraph \| Table)[] }>` | Optional | Footnote definitions keyed by reference number |
 
 ## Demo
 

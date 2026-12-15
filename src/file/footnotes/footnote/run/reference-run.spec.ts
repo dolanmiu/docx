@@ -269,3 +269,52 @@ describe("EndnoteReferenceRun with its endnote's content", () => {
         expect(await read("word/header1.xml")).not.to.contain("EndnoteReference");
     });
 });
+
+describe("A note that starts with a table", () => {
+    const table = (text: string): Table =>
+        new Table({ rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph(text)] })] })] });
+
+    /** The note of a part with an id, from its start tag to its end tag */
+    const noteIn = (part: string, kind: "footnote" | "endnote", id: number): string =>
+        part.match(new RegExp(`<w:${kind} w:id="${id}">.*?</w:${kind}>`))![0];
+
+    it("should keep the table, after a paragraph with the note's number, in the document's notes and in a run's own", async () => {
+        const read = await partsOf(
+            new File({
+                footnotes: { 1: { children: [table("Footnote cell"), new Paragraph("After")] } },
+                endnotes: { 1: { children: [table("Endnote cell")] } },
+                sections: [
+                    {
+                        children: [
+                            new Paragraph({
+                                children: [
+                                    new TextRun("Text"),
+                                    new FootnoteReferenceRun(1),
+                                    new FootnoteReferenceRun({ children: [table("Its own")] }),
+                                    new EndnoteReferenceRun(1),
+                                ],
+                            }),
+                        ],
+                    },
+                ],
+            }),
+        );
+
+        const footnotes = await read("word/footnotes.xml");
+        const footnote = noteIn(footnotes, "footnote", 1);
+        expect(footnote.startsWith(`<w:footnote w:id="1"><w:p>${MARK}</w:p><w:tbl>`)).to.equal(true);
+        // Each cell's text is still in a cell of a row, the table's last
+        expect(footnote).to.contain(
+            `<w:tr><w:tc><w:p><w:r><w:t xml:space="preserve">Footnote cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`,
+        );
+        expect(footnote.endsWith(`</w:tbl><w:p><w:r><w:t xml:space="preserve">After</w:t></w:r></w:p></w:footnote>`)).to.equal(true);
+
+        const own = noteIn(footnotes, "footnote", 2);
+        expect(own.startsWith(`<w:footnote w:id="2"><w:p>${MARK}</w:p><w:tbl>`)).to.equal(true);
+        expect(own).to.contain(`<w:tr><w:tc><w:p><w:r><w:t xml:space="preserve">Its own</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`);
+
+        const endnote = noteIn(await read("word/endnotes.xml"), "endnote", 1);
+        expect(endnote.startsWith(`<w:endnote w:id="1"><w:p>${ENDNOTE_MARK}</w:p><w:tbl>`)).to.equal(true);
+        expect(endnote).to.contain(`<w:tr><w:tc><w:p><w:r><w:t xml:space="preserve">Endnote cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`);
+    });
+});

@@ -74,7 +74,7 @@ export class Endnotes extends XmlComponent {
         this.root.push(spacing);
     }
 
-    public createEndnote(id: number, paragraph: readonly Paragraph[]): void {
+    public createEndnote(id: number, paragraph: NoteContent["children"]): void {
         const endnote = new Endnote({
             id: id,
             children: paragraph,

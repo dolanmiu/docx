@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
 import { Paragraph, TextRun } from "@file/paragraph";
+import { Table, TableCell, TableRow } from "@file/table";
 
 import { Footnote, FootnoteType } from "./footnote";
 
@@ -191,6 +192,26 @@ describe("Footnote", () => {
             expect(new Formatter().format(paragraph)).to.deep.equal({
                 "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "Shared"] }] }],
             });
+        });
+
+        it("should put the number in a paragraph of its own before a table the footnote starts with", () => {
+            const mark = { "w:r": [{ "w:rPr": [{ "w:rStyle": { _attr: { "w:val": "FootnoteReference" } } }] }, { "w:footnoteRef": {} }] };
+            const table = new Table({ rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph("Cell")] })] })] });
+            const after = new Paragraph("After");
+
+            expect(new Formatter().format(new Footnote({ id: 1, children: [table, after] }))).to.deep.equal({
+                "w:footnote": [{ _attr: { "w:id": 1 } }, { "w:p": [mark] }, new Formatter().format(table), new Formatter().format(after)],
+            });
+        });
+
+        it("should put the number in the paragraph before a table, when the footnote starts with a paragraph", () => {
+            const table = new Table({ rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph("Cell")] })] })] });
+            const tree = new Formatter().format(new Footnote({ id: 1, children: [new Paragraph("Before"), table] }));
+
+            expect(Object.keys(tree["w:footnote"][1])).to.deep.equal(["w:p"]);
+            expect(JSON.stringify(tree["w:footnote"][1])).to.contain("w:footnoteRef").and.to.contain("Before");
+            expect(tree["w:footnote"][2]).to.deep.equal(new Formatter().format(table));
+            expect(tree["w:footnote"]).to.have.length(3);
         });
     });
 });

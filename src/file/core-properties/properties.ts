@@ -21,8 +21,8 @@ import { DocumentAttributes } from "../document/document-attributes";
 import type { DocumentBibliography } from "../document-bibliography";
 import type { DocumentMacros } from "../document-macros";
 import type { ISectionOptions } from "../file";
+import type { NoteContent } from "../footnotes";
 import type { INumberingOptions } from "../numbering";
-import type { Paragraph } from "../paragraph";
 import type { IStylesOptions } from "../styles";
 import type { IThemeOptions } from "../theme";
 
@@ -70,22 +70,8 @@ export type IPropertiesOptions = {
     readonly styles?: IStylesOptions;
     readonly numbering?: INumberingOptions;
     readonly comments?: ICommentsOptions;
-    readonly footnotes?: Readonly<
-        Record<
-            string,
-            {
-                readonly children: readonly Paragraph[];
-            }
-        >
-    >;
-    readonly endnotes?: Readonly<
-        Record<
-            string,
-            {
-                readonly children: readonly Paragraph[];
-            }
-        >
-    >;
+    readonly footnotes?: Readonly<Record<string, NoteContent>>;
+    readonly endnotes?: Readonly<Record<string, NoteContent>>;
     readonly background?: IDocumentBackgroundOptions;
     readonly features?: {
         readonly trackRevisions?: boolean;
