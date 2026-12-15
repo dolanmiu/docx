@@ -33,7 +33,14 @@ Pushing to `master` is blocked, so the bump goes through a PR like any other cha
 git checkout -b "chore/version-bump-$VERSION"
 npm version "$VERSION" --no-git-tag-version
 npm install
-git diff          # only the version line in package.json, and the two in package-lock.json
+grep -rn "which isn't released yet" docs
+```
+
+The docs are published from `master`, so they mark what isn't released yet with a note such as "`PatchType.SECTIONS` needs docx 9.17.0, which isn't released yet." Each note `grep` lists should name `$VERSION`. Correct any that names another, such as a minor version where this release is a patch. Then take out ", which isn't released yet", which leaves the version each feature needs:
+
+```bash
+grep -rl "which isn't released yet" docs | xargs -r perl -pi -e "s/, which isn't released yet//"
+git diff          # the version line in package.json, the two in package-lock.json, and the docs' notes
 git commit -am "chore: Version bump to $VERSION"
 git push -u origin "chore/version-bump-$VERSION"
 gh pr create --base master --title "chore: Version bump to $VERSION" --body-file <file>
@@ -82,6 +89,14 @@ npm view docx version   # must be $VERSION
 
 A release's run is listed under its tag, so `--branch "$VERSION"` finds this release's run and not the last one. If it lists nothing, the run hasn't started yet, so look again in a few seconds. The workflow tests and builds, then publishes with npm's trusted publishing, so it needs no token. It takes about 5 minutes. If a job fails on something flaky, rerun it with `gh run rerun <run id> --failed`. Never delete and recreate the tag or the release to retry.
 
+Once npm has it, look for "isn't released yet" notes in the release itself:
+
+```bash
+git grep -n "which isn't released yet" "$VERSION" -- docs
+```
+
+The bump took out every note it saw, so any listed here came with a PR that merged after the bump and before the tag. A note comes in the same PR as its feature, and npm's package is built from the tag, so that feature is in this release, whatever version its note names. In a PR of their own, correct each of those notes to name `$VERSION`, as in step 2, and take ", which isn't released yet" out of them, and only them. A note on `master` that isn't in the tag belongs to a later release and stays.
+
 ## 7. Report
 
 Keep the report short:
@@ -89,5 +104,6 @@ Keep the report short:
 - the version bump PR
 - the tag and the release's URL
 - whether the publish run passed, and the version npm now shows
+- the PR taking out notes that came in after the bump, if any
 
 The bump's branch can then be cleaned up with the post-merge-cleanup skill.

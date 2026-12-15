@@ -199,7 +199,7 @@ const doc = new Document({
 
 A link to a web address is a hyperlink in the Hyperlink style, resolved against `baseUrl` when it is relative. A link to an element in the HTML, such as `<a href="#results">`, is a link to a bookmark at the element, whose name is its id, made into a name Word allows. `#` and `#top` go to the top of the document. Links to addresses that could run code, such as `javascript:`, are left out, and their text kept.
 
-A link's `title`, which a browser shows over the link, is the ScreenTip Word shows over the hyperlink, its [tooltip](usage/hyperlinks.md#tooltip). Markdown writes a link's title there, as in `[EMEA](https://example.com/emea "Europe, the Middle East and Africa")`.
+A link's `title`, which a browser shows over the link, is the ScreenTip Word shows over the hyperlink, its [tooltip](usage/hyperlinks.md#tooltip). Markdown writes a link's title there, as in `[EMEA](https://example.com/emea "Europe, the Middle East and Africa")`. This needs docx 9.17.0, which isn't released yet.
 
 ## Footnotes
 
