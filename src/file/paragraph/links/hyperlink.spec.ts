@@ -205,6 +205,33 @@ describe("ExternalHyperlink", () => {
             expect(externalHyperlink.options.link).to.equal("http://www.google.com");
         });
     });
+
+    it("should write the tooltip as w:tooltip when packing", async () => {
+        const document = new File({
+            sections: [
+                {
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new ExternalHyperlink({
+                                    link: "https://example.com/#top",
+                                    tooltip: "Example Domain",
+                                    children: [new TextRun("Link")],
+                                }),
+                                new ExternalHyperlink({ link: "https://example.com", children: [new TextRun("Plain")] }),
+                            ],
+                        }),
+                    ],
+                },
+            ],
+        });
+        const files = unzip(await Packer.toBuffer(document));
+        const xml = new DOMParser().parseFromString(textOf(files, "word/document.xml")!, "text/xml");
+        const [withTooltip, withoutTooltip] = [...xml.getElementsByTagName("w:hyperlink")];
+        expect(withTooltip.getAttribute("w:tooltip")).to.equal("Example Domain");
+        expect(withTooltip.getAttribute("w:anchor")).to.equal("top");
+        expect(withoutTooltip.hasAttribute("w:tooltip")).to.equal(false);
+    });
 });
 
 describe("InternalHyperlink", () => {
@@ -238,6 +265,31 @@ describe("InternalHyperlink", () => {
                                 ],
                             },
                         ],
+                    },
+                ],
+            });
+        });
+
+        it("should write the tooltip as w:tooltip", () => {
+            const internalHyperlink = new InternalHyperlink({
+                children: [new TextRun("test")],
+                anchor: "test-id",
+                tooltip: "Go to the test",
+            });
+
+            const tree = new Formatter().format(internalHyperlink);
+
+            expect(tree).to.deep.equal({
+                "w:hyperlink": [
+                    {
+                        _attr: {
+                            "w:anchor": "test-id",
+                            "w:history": 1,
+                            "w:tooltip": "Go to the test",
+                        },
+                    },
+                    {
+                        "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "test"] }],
                     },
                 ],
             });
