@@ -37,6 +37,7 @@ import {
     type ParagraphFormat,
     type Revision,
     type RowBlock,
+    type TableBlock,
     isBlock,
 } from "./content";
 import { type ComputedStyle, ROOT_STYLE, type Size, WORD_STYLE, computeStyle } from "./css/computed-style";
@@ -509,9 +510,13 @@ const linkOf = (element: Element, conversion: Conversion): Link | undefined => {
 };
 
 /**
- * Reads a note, when an element is one, into the paragraphs its references' footnotes or endnotes have, in the style
- * of Word's notes. They aren't indented, or in the lists and links the note is in, and start with a space after the
- * note's number, as Word's do, without the spaces around the HTML's mark and its link back.
+ * Reads a note, when an element is one, into the paragraphs and tables its references' footnotes or endnotes have, in
+ * the style of Word's notes. They aren't indented, or in the lists and links the note is in, and start with a space
+ * after the note's number, as Word's do, without the spaces around the HTML's mark and its link back.
+ *
+ * A note starts and ends with a paragraph, as Word's do. One that starts with a table has a paragraph above it, which
+ * its number is in, and one that ends with a table has a paragraph below it: the line Word adds there, which is then in
+ * the note's style rather than Normal, so it is as tall as the note's other lines.
  *
  * @returns Whether the element is a note, which is left out where it is
  */
@@ -521,42 +526,52 @@ const readNote = (element: Element, style: ComputedStyle, state: State, conversi
         return false;
     }
     const textStyle = note.kind === "endnote" ? "EndnoteText" : "FootnoteText";
-    const blocks = readBlock(element, style, { ...state, inline: {}, flow: { indentLeft: 0, indentRight: 0 } }, conversion, {
-        box: false,
-    });
-    const paragraphs = paragraphsOfNote(blocks, conversion).map((paragraph) =>
-        paragraph.format.style || paragraph.format.heading
-            ? paragraph
-            : { ...paragraph, format: { ...paragraph.format, style: textStyle } },
+    const blocks = blocksOfNote(
+        readBlock(element, style, { ...state, inline: {}, flow: { indentLeft: 0, indentRight: 0 } }, conversion, { box: false }),
+        textStyle,
     );
-    const written: readonly ParagraphBlock[] =
-        paragraphs.length > 0 ? paragraphs : [{ type: "paragraph", format: { style: textStyle }, content: [] }];
+    const empty: ParagraphBlock = { type: "paragraph", format: { style: textStyle }, content: [] };
+    const written: readonly (ParagraphBlock | TableBlock)[] = [
+        ...(blocks[0]?.type === "paragraph" ? [] : [empty]),
+        ...blocks,
+        ...(blocks[blocks.length - 1]?.type === "table" ? [empty] : []),
+    ];
     // A link to the note, other than its references, goes to the start of the footnote
     const bookmark = withBookmark(element, [], conversion) as readonly Inline[];
     const space: Inline = { type: "text", text: " ", format: {}, whiteSpace: "pre" };
     // eslint-disable-next-line functional/immutable-data
-    note.content = written.map((paragraph, index) => {
-        const started = index === 0 ? trimmed(paragraph.content, "start") : paragraph.content;
+    note.content = written.map((block, index) => {
+        if (block.type === "table") {
+            return block;
+        }
+        const started = index === 0 ? trimmed(block.content, "start") : block.content;
         const content = index === written.length - 1 ? trimmed(started, "end") : started;
-        return { ...paragraph, content: index === 0 ? [space, ...bookmark, ...content] : content };
+        return { ...block, content: index === 0 ? [space, ...bookmark, ...content] : content };
     });
     return true;
 };
 
-/** A note's paragraphs: those of its tables' cells, with a warning, and none of its breaks, as notes have neither */
-const paragraphsOfNote = (blocks: readonly Block[], conversion: Conversion): readonly ParagraphBlock[] =>
-    blocks.flatMap((block): readonly ParagraphBlock[] => {
-        if (block.type === "paragraph") {
-            return [block];
-        }
+/**
+ * A note's paragraphs and tables, without its breaks, as notes have none. Its paragraphs, and those of its tables'
+ * cells, are in the note's style, unless they have a style of their own, as Word's are.
+ */
+const blocksOfNote = (blocks: readonly Block[], textStyle: string): readonly (ParagraphBlock | TableBlock)[] =>
+    blocks.flatMap((block): readonly (ParagraphBlock | TableBlock)[] => {
         if (block.type === "block-break") {
             return [];
         }
-        conversion.warn({
-            code: "table-in-note",
-            message: "A footnote or endnote here has only paragraphs, so the paragraphs of a note's table are kept without it",
-        });
-        return block.rows.flatMap((row) => row.cells.flatMap((cell) => paragraphsOfNote(cell.content, conversion)));
+        if (block.type === "paragraph") {
+            return [block.format.style || block.format.heading ? block : { ...block, format: { ...block.format, style: textStyle } }];
+        }
+        return [
+            {
+                ...block,
+                rows: block.rows.map((row) => ({
+                    ...row,
+                    cells: row.cells.map((cell) => ({ ...cell, content: blocksOfNote(cell.content, textStyle) })),
+                })),
+            },
+        ];
     });
 
 /** Content without the spaces at its start or end, which leaves out text that is only spaces, and keeps bookmarks */

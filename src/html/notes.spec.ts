@@ -47,6 +47,14 @@ const linesOf = (written: string): readonly string[] =>
 const notesIn = (written: string, kind: "footnote" | "endnote"): readonly string[] =>
     [...written.matchAll(new RegExp(`<w:${kind} w:id="\\d+">(.*?)</w:${kind}>`, "g"))].map(([, note]) => linesOf(note).join(" / "));
 
+/** Each note, as its blocks: its paragraphs' lines, and each table as `table:` and the lines of its cells' paragraphs */
+const noteBlocksIn = (written: string, kind: "footnote" | "endnote"): readonly (readonly string[])[] =>
+    [...written.matchAll(new RegExp(`<w:${kind} w:id="\\d+">(.*?)</w:${kind}>`, "g"))].map(([, note]) =>
+        [...note.matchAll(/<w:tbl>(.*?)<\/w:tbl>|<w:p>.*?<\/w:p>|<w:p\/>/g)].map(([block, table]) =>
+            table === undefined ? linesOf(block)[0] : `table: ${linesOf(table).join(" | ")}`,
+        ),
+    );
+
 /** HTML as a document's content: its body's paragraphs, its footnotes and endnotes, and the warnings */
 const convert = (
     html: string,
@@ -392,17 +400,30 @@ a second line. <a href="#user-content-fnref-note" data-footnote-backref="" aria-
             expect(footnotes).toEqual(["Heading3: # Heading / FootnoteText (list 0): Item / FootnoteText: [link]Link [image]"]);
         });
 
-        it("keeps the paragraphs of a note's table, with a warning", () => {
-            expect(
-                convert(
-                    `<p>A<sup id="r1"><a href="#n1">1</a></sup></p><ol><li id="n1"><table><tr><td>One</td><td>Two</td></tr></table><p>After <a href="#r1">↩</a></p></li></ol>`,
+        it("keeps a note's table, with its cells' paragraphs in the note's style", () => {
+            const warnings: HtmlWarningCode[] = [];
+            const { footnotes } = formattedWithNotes(
+                htmlToContent(
+                    `<p>A<sup id="r1"><a href="#n1">1</a></sup></p><ol><li id="n1"><p>Before</p><table><tr><td>One</td><td><h3>Two</h3></td></tr></table><p>After <a href="#r1">↩</a></p></li></ol>`,
+                    // eslint-disable-next-line functional/immutable-data
+                    { onWarning: (warning) => warnings.push(warning.code) },
                 ),
-            ).toEqual({
-                body: ["p: A[footnote]"],
-                footnotes: ["FootnoteText: # One / FootnoteText: Two / FootnoteText: After"],
-                endnotes: [],
-                warnings: ["table-in-note"],
-            });
+            );
+            expect(warnings).toEqual([]);
+            expect(noteBlocksIn(footnotes, "footnote")).toEqual([
+                ["FootnoteText: # Before", "table: FootnoteText: One | Heading3: Two", "FootnoteText: After"],
+            ]);
+        });
+
+        it("starts a note that starts with a table with a paragraph for its number, and ends one that ends with a table with a paragraph, as Word does", () => {
+            const html = `<p>A<sup id="r1"><a href="#n1">1</a></sup> <a href="#n1">see</a></p><ol><li id="n1"><table><tr><td>One <a href="#r1">↩</a></td></tr></table></li></ol>`;
+
+            expect(noteBlocksIn(formattedWithNotes(htmlToContent(html)).footnotes, "footnote")).toEqual([
+                ["FootnoteText: # {n1}", "table: FootnoteText: One", "FootnoteText: "],
+            ]);
+            expect(noteBlocksIn(formattedWithNotes(htmlToContent(html, { notes: "endnotes" })).endnotes, "endnote")).toEqual([
+                ["EndnoteText: # {n1}", "table: EndnoteText: One", "EndnoteText: "],
+            ]);
         });
 
         it("leaves out a note's page breaks, and starts a note with nothing but spaces or a link back with its number", () => {

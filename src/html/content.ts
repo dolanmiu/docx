@@ -27,12 +27,12 @@ export type Link = ({ readonly href: string } | { readonly anchor: string }) & {
 
 /**
  * A note of the HTML, such as a footnote of Markdown's, which is a footnote or an endnote in Word: what it is, and its
- * paragraphs, which are read where the note is in the HTML, after its references, often. A note that isn't read, such
- * as one that is hidden, has none, and its references are written as they are in the HTML.
+ * paragraphs and tables, which are read where the note is in the HTML, after its references, often. A note that isn't
+ * read, such as one that is hidden, has none, and its references are written as they are in the HTML.
  */
 export type Note = {
     readonly kind: "footnote" | "endnote";
-    content?: readonly ParagraphBlock[];
+    content?: readonly (ParagraphBlock | TableBlock)[];
 };
 
 /** A tracked change: content inserted or deleted, by an author, at a time */
