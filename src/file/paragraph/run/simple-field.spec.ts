@@ -21,6 +21,21 @@ describe("SimpleField", () => {
             });
         });
 
+        it("accepts a cached value with the formatting of its run", () => {
+            const tree = new Formatter().format(new SimpleField("NOTEREF _Ref1 \\h", { text: "1", style: "FootnoteReference" }));
+            expect(tree).to.deep.equal({
+                "w:fldSimple": [
+                    { _attr: { "w:instr": "NOTEREF _Ref1 \\h" } },
+                    {
+                        "w:r": [
+                            { "w:rPr": [{ "w:rStyle": { _attr: { "w:val": "FootnoteReference" } } }] },
+                            { "w:t": [{ _attr: { "xml:space": "preserve" } }, "1"] },
+                        ],
+                    },
+                ],
+            });
+        });
+
         it("writes fldLock when locked", () => {
             const tree = new Formatter().format(new SimpleField("DATE", "2024-01-01", { locked: true }));
             expect(tree).to.deep.equal({
