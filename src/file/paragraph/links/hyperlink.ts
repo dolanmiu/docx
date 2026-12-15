@@ -13,6 +13,7 @@ import { type IContext, XmlComponent } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
 
 import type { ParagraphChild } from "../paragraph";
+import { Bookmark } from "./bookmark";
 import { HyperlinkAttributes, type IHyperlinkAttributesProperties } from "./hyperlink-attributes";
 
 /**
@@ -124,9 +125,16 @@ export class ConcreteHyperlink extends XmlComponent {
 
         const attributes = new HyperlinkAttributes(props);
         this.root.push(attributes);
-        children.forEach((child) => {
+        // A bookmark isn't a component of its own: it is written as its start, its children and its end, as it is in a
+        // paragraph. Pushed as it is, it would be written as a `start` element, and its text lost
+        for (const child of children) {
+            if (child instanceof Bookmark) {
+                this.root.push(...child.writtenAs);
+                continue;
+            }
+
             this.root.push(child);
-        });
+        }
     }
 
     /**

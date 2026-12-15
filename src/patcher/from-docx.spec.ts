@@ -1250,6 +1250,28 @@ describe("from-docx", () => {
                 );
             });
 
+            it("should insert a bookmark in a hyperlink in a paragraph patch as its start, its children and its end", async () => {
+                const read = await patchTemplate(
+                    { body: `<w:p><w:r><w:t>{{link}}</w:t></w:r></w:p>` },
+                    {
+                        link: {
+                            type: PatchType.PARAGRAPH,
+                            children: [
+                                new ExternalHyperlink({
+                                    link: "https://example.com",
+                                    children: [new Bookmark({ id: "mark", children: [new TextRun("text")] })],
+                                }),
+                            ],
+                        },
+                    },
+                );
+
+                const document = (await read("word/document.xml"))!;
+                expect(document).to.match(
+                    /<w:hyperlink [^>]*><w:bookmarkStart w:name="mark" w:id="(\d+)"\/><w:r>.*?text.*?<\/w:r><w:bookmarkEnd w:id="\1"\/><\/w:hyperlink>/,
+                );
+            });
+
             it("should give an inserted bookmark a new id when the template already uses its id, in any part", async () => {
                 const bookmark = new Bookmark({ id: "inserted", children: [new TextRun("B")] });
                 const id = bookmarkIdOf(bookmark);

@@ -8,6 +8,7 @@ import { textOf, unzip } from "tests/zip";
 
 import { Paragraph } from "../paragraph";
 import { ImageRun, TextRun } from "../run";
+import { Bookmark } from "./bookmark";
 import { ConcreteHyperlink, ExternalHyperlink, InternalHyperlink } from "./hyperlink";
 
 describe("ConcreteHyperlink", () => {
@@ -255,6 +256,45 @@ describe("ExternalHyperlink", () => {
         const xml = new DOMParser().parseFromString(textOf(files, "word/document.xml")!, "text/xml");
         expect(xml.getElementsByTagName("w:hyperlink")[0].getAttribute("w:tooltip")).to.equal("first\nsecond\tthird");
     });
+
+    it("should write a bookmark in the hyperlink as its start, its children and its end", async () => {
+        const document = new File({
+            sections: [
+                {
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new ExternalHyperlink({
+                                    link: "https://example.com",
+                                    children: [
+                                        new TextRun("see "),
+                                        new Bookmark({ id: "mark", children: [new TextRun("this")] }),
+                                        new TextRun(" here"),
+                                    ],
+                                }),
+                            ],
+                        }),
+                    ],
+                },
+            ],
+        });
+        const files = unzip(await Packer.toBuffer(document));
+        const xml = new DOMParser().parseFromString(textOf(files, "word/document.xml")!, "text/xml");
+        const hyperlink = xml.getElementsByTagName("w:hyperlink")[0];
+        const [before, start, text, end, after] = [...hyperlink.childNodes] as Element[];
+
+        expect(hyperlink.childNodes).to.have.length(5);
+        expect([before, start, text, end, after].map((element) => element.nodeName)).to.deep.equal([
+            "w:r",
+            "w:bookmarkStart",
+            "w:r",
+            "w:bookmarkEnd",
+            "w:r",
+        ]);
+        expect(start.getAttribute("w:name")).to.equal("mark");
+        expect(end.getAttribute("w:id")).to.equal(start.getAttribute("w:id"));
+        expect(hyperlink.textContent).to.equal("see this here");
+    });
 });
 
 describe("InternalHyperlink", () => {
@@ -314,6 +354,28 @@ describe("InternalHyperlink", () => {
                     {
                         "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "test"] }],
                     },
+                ],
+            });
+        });
+
+        it("should write a bookmark in a bookmark in the hyperlink as their starts, children and ends", () => {
+            const inner = new Bookmark({ id: "inner", children: [new TextRun("B")] });
+            const outer = new Bookmark({ id: "outer", children: [new TextRun("A"), inner] });
+            const internalHyperlink = new InternalHyperlink({ children: [outer], anchor: "test-id" });
+
+            const tree = new Formatter().format(internalHyperlink);
+
+            // The ids come from a counter that every bookmark made so far has used
+            const idOf = (bookmark: Bookmark): number => new Formatter().format(bookmark.start)["w:bookmarkStart"]._attr["w:id"];
+            expect(tree).to.deep.equal({
+                "w:hyperlink": [
+                    { _attr: { "w:anchor": "test-id", "w:history": 1 } },
+                    { "w:bookmarkStart": { _attr: { "w:name": "outer", "w:id": idOf(outer) } } },
+                    { "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "A"] }] },
+                    { "w:bookmarkStart": { _attr: { "w:name": "inner", "w:id": idOf(inner) } } },
+                    { "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "B"] }] },
+                    { "w:bookmarkEnd": { _attr: { "w:id": idOf(inner) } } },
+                    { "w:bookmarkEnd": { _attr: { "w:id": idOf(outer) } } },
                 ],
             });
         });
