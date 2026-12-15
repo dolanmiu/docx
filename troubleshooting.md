@@ -369,7 +369,7 @@ const doc = new Document({
         {
             name: "MyJapaneseFont",
             data: fs.readFileSync("./fonts/NotoSansJP.ttf"),
-            characterSet: CharacterSet.SHIFTJIS,
+            characterSet: CharacterSet.JIS,
         },
     ],
     // ...
