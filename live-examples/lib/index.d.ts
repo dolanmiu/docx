@@ -1339,7 +1339,7 @@ export declare class ConcreteHyperlink extends XmlComponent {
      */
     constructor(children: readonly ParagraphChild[], relationshipId: string, anchor?: string, externalLink?: string, tooltip?: string);
     /**
-     * Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address.
+     * Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address or bookmark.
      *
      * The hyperlink decides which relationship its pictures use, rather than the pictures reading `linkId`, because only it
      * knows whether that relationship has lost the fragment to `w:anchor`. The picture's relationship is added as the

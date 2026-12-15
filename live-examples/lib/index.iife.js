@@ -6966,7 +6966,8 @@ EXTERNAL: "External" };
 		})]
 	});
 	/**
-	* A link from a drawing to a web address: the `a:hlinkClick` element, and the relationship that holds the address.
+	* A link from a drawing to a web address or bookmark: the `a:hlinkClick` element, and the relationship that holds the
+	* target.
 	*
 	* The relationship is added to the part the drawing is written in (the document, a header or a footer) when it is written.
 	*/
@@ -6984,7 +6985,7 @@ EXTERNAL: "External" };
 			const relationships = context.viewWrapper.Relationships;
 			if (this.addedTo.has(relationships)) return;
 			this.addedTo.add(relationships);
-			relationships.addRelationship(this.linkId, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", this.link, TargetModeType.EXTERNAL);
+			relationships.addRelationship(this.linkId, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", this.link, this.link.startsWith("#") ? void 0 : TargetModeType.EXTERNAL);
 		}
 	};
 	/**
@@ -10900,7 +10901,7 @@ MAX: 9026 };
 			_defineProperty(this, "linkId", void 0);
 			_defineProperty(this, "drawingLink", void 0);
 			this.linkId = relationshipId;
-			this.drawingLink = anchor && externalLink !== void 0 ? new DrawingLink(externalLink) : void 0;
+			this.drawingLink = anchor ? new DrawingLink(externalLink !== null && externalLink !== void 0 ? externalLink : `#${anchor}`) : void 0;
 			const attributes = new HyperlinkAttributes({
 				history: 1,
 				anchor: anchor ? anchor : void 0,
@@ -10917,7 +10918,7 @@ MAX: 9026 };
 			}
 		}
 		/**
-		* Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address.
+		* Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address or bookmark.
 		*
 		* The hyperlink decides which relationship its pictures use, rather than the pictures reading `linkId`, because only it
 		* knows whether that relationship has lost the fragment to `w:anchor`. The picture's relationship is added as the
