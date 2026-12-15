@@ -74,24 +74,15 @@ const fromDom = (node: Node): XmlElement | undefined => {
 };
 
 /**
- * A node with each line break as "\n". XML parsers such as jsdom's read "\r\n" as "\n", but parseXml keeps it, as
- * xml-js did, so that patchDocument writes a template's text back as it was.
+ * A node with each line break in its text as "\n". XML parsers such as jsdom's read "\r\n" as "\n", but parseXml keeps
+ * it, as xml-js did, so that patchDocument writes a template's text back as it was. In an attribute, parseXml reads each
+ * line break as a space, as jsdom does.
  */
 const withLineFeeds = (node: XmlElement): XmlElement => {
     const lineFeeds = (value: string): string => value.replace(/\r\n?/g, "\n");
     switch (node.type) {
         case "element":
-            return {
-                ...node,
-                ...(node.attributes
-                    ? {
-                          attributes: Object.fromEntries(
-                              Object.entries(node.attributes).map(([key, value]) => [key, lineFeeds(String(value))]),
-                          ),
-                      }
-                    : {}),
-                ...(node.elements ? { elements: node.elements.map(withLineFeeds) } : {}),
-            };
+            return node.elements ? { ...node, elements: node.elements.map(withLineFeeds) } : node;
         case "text":
             return { ...node, text: lineFeeds(String(node.text)) };
         case "cdata":

@@ -74,8 +74,20 @@ describe("parseXml", () => {
             expect(parseXml(`<a b="1" b="2"/>`).elements![0].attributes).to.deep.equal({ b: "1" });
         });
 
-        it("should decode entities in attributes, and keep their whitespace", () => {
-            expect(parseXml(`<a b="&amp;&quot;&lt;\n\t&#65;"/>`).elements![0].attributes).to.deep.equal({ b: '&"<\n\tA' });
+        it("should decode entities in attributes, and keep their spaces", () => {
+            expect(parseXml(`<a b=" &amp;&quot;&lt;  &#65; "/>`).elements![0].attributes).to.deep.equal({ b: ' &"<  A ' });
+        });
+
+        it("should read each tab and line break written as itself in an attribute as a space, as XML parsers do", () => {
+            expect(parseXml(`<a b="tab\tline\nreturn\rboth\r\nend"/>`).elements![0].attributes).to.deep.equal({
+                b: "tab line return both end",
+            });
+        });
+
+        it("should keep the tabs and line breaks an attribute writes as character references", () => {
+            expect(parseXml(`<a b="tab&#9;line&#xA;return&#13;both&#xD;&#10;end"/>`).elements![0].attributes).to.deep.equal({
+                b: "tab\tline\nreturn\rboth\r\nend",
+            });
         });
 
         it("should read an attribute named __proto__ as an attribute, not the prototype", () => {

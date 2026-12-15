@@ -42,6 +42,13 @@ describe("stringifyXmlable", () => {
         expect(stringifyXmlable({ "w:t": "tab\tline\nreturn\r" })).to.equal("<w:t>tab\tline\nreturn\r</w:t>");
     });
 
+    it("should write each tab and line break in an attribute as a character reference, which isn't read as a space", () => {
+        expect(stringifyXmlable({ a: [{ _attr: { b: "tab\tline\nreturn\r" } }, "tab\tline\nreturn\r"] })).to.equal(
+            '<a b="tab&#9;line&#10;return&#13;">tab\tline\nreturn\r</a>',
+        );
+        expect(stringifyXmlable({ a: { _attr: { b: "first\r\nsecond" } } })).to.equal('<a b="first&#13;&#10;second"/>');
+    });
+
     it("should write CDATA, splitting it at each ]]>", () => {
         expect(stringifyXmlable({ a: { _cdata: "x]]>y" } })).to.equal("<a><![CDATA[x]]]]><![CDATA[>y]]></a>");
     });
@@ -128,6 +135,18 @@ describe("stringifyElement", () => {
                 ],
             }),
         ).to.equal(`<a b="&amp;amp; &amp;&quot;&apos;&lt;&gt;">&amp;amp; &amp;"'&lt;&gt;</a>`);
+    });
+
+    it("should write each tab and line break in an attribute as a character reference, which isn't read as a space", () => {
+        const element: XmlElement = {
+            type: "element",
+            name: "w:hyperlink",
+            attributes: { "w:tooltip": "tab\tline\nreturn\r" },
+            elements: [{ type: "text", text: "tab\tline\nreturn\r" }],
+        };
+        expect(stringifyElement({ elements: [element] })).to.equal(
+            '<w:hyperlink w:tooltip="tab&#9;line&#10;return&#13;">tab\tline\nreturn\r</w:hyperlink>',
+        );
     });
 
     it("should leave out the characters that XML 1.0 does not allow", () => {

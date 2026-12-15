@@ -779,6 +779,28 @@ describe("from-docx", () => {
                 expect(xml.getElementsByTagName("w:hyperlink")[0].getAttribute("w:tooltip")).to.equal("Example Domain");
             });
 
+            it("should keep the line breaks a template's attributes write as character references, and read those written as themselves as spaces", async () => {
+                const template = zip({
+                    "word/document.xml":
+                        `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>` +
+                        `<w:hyperlink w:anchor="a" w:tooltip="first&#xA;second&#x9;third"><w:r><w:t>Escaped</w:t></w:r></w:hyperlink>` +
+                        `<w:hyperlink w:anchor="a" w:tooltip="first\nsecond\tthird"><w:r><w:t>Raw</w:t></w:r></w:hyperlink>` +
+                        `</w:p><w:p><w:r><w:t>{{name}}</w:t></w:r></w:p></w:body></w:document>`,
+                    "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`,
+                });
+                const patched = unzip(
+                    await patchDocument({
+                        data: template,
+                        outputType: "uint8array",
+                        patches: { name: { type: PatchType.PARAGRAPH, children: [new TextRun("World")] } },
+                    }),
+                );
+                const xml = new DOMParser().parseFromString(textOf(patched, "word/document.xml")!, "text/xml");
+                const [escaped, raw] = [...xml.getElementsByTagName("w:hyperlink")];
+                expect(escaped.getAttribute("w:tooltip")).to.equal("first\nsecond\tthird");
+                expect(raw.getAttribute("w:tooltip")).to.equal("first second third");
+            });
+
             it("should add a hyperlink's relationship only to the parts that have its placeholder", async () => {
                 const template = zip({
                     "word/document.xml": `<w:document><w:body><w:p><w:r><w:t>Body</w:t></w:r></w:p></w:body></w:document>`,
