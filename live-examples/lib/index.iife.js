@@ -10572,217 +10572,6 @@ MAX: 9026 };
 			);
 		}
 	};
-	// src/file/paragraph/links/hyperlink-attributes.ts
-	/**
-	* Hyperlink attributes module for WordprocessingML documents.
-	*
-	* This module provides attribute components for hyperlink elements.
-	*
-	* Reference: http://officeopenxml.com/WPhyperlink.php
-	*
-	* @module
-	*/
-	/**
-	* Attributes for the hyperlink element.
-	*
-	* ## XSD Schema
-	* ```xml
-	* <xsd:complexType name="CT_Hyperlink">
-	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
-	*   <xsd:attribute name="tgtFrame" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute name="docLocation" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
-	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute ref="r:id"/>
-	* </xsd:complexType>
-	* ```
-	*/
-	var HyperlinkAttributes = class extends XmlAttributeComponent {
-		constructor(..._args) {
-			super(..._args);
-			_defineProperty(this, "xmlKeys", {
-				id: "r:id",
-				history: "w:history",
-				anchor: "w:anchor",
-				tooltip: "w:tooltip"
-			});
-		}
-	};
-	// src/file/paragraph/links/hyperlink.ts
-	/**
-	* Hyperlink module for WordprocessingML documents.
-	*
-	* This module provides hyperlink functionality for internal and external links.
-	*
-	* Reference: http://officeopenxml.com/WPhyperlink.php
-	*
-	* @module
-	*/
-	/**
-	* Hyperlink type enumeration.
-	*
-	* Defines the types of hyperlinks supported in WordprocessingML documents.
-	*
-	* @publicApi
-	*/
-	var HyperlinkType = {
-		/** Internal hyperlink to a bookmark within the document */
-		INTERNAL: "INTERNAL",
-		/** External hyperlink to a URL outside the document */
-		EXTERNAL: "EXTERNAL"
-	};
-	/**
-	* Represents a concrete hyperlink in a WordprocessingML document.
-	*
-	* This class is the low-level implementation of hyperlinks used internally.
-	* Use InternalHyperlink or ExternalHyperlink for creating hyperlinks in documents.
-	*
-	* Reference: http://officeopenxml.com/WPhyperlink.php
-	*
-	* ## XSD Schema
-	* ```xml
-	* <xsd:element name="hyperlink" type="CT_Hyperlink"/>
-	*
-	* <xsd:complexType name="CT_Hyperlink">
-	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
-	*   <xsd:attribute name="tgtFrame" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute name="docLocation" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
-	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute ref="r:id"/>
-	* </xsd:complexType>
-	* ```
-	*/
-	var ConcreteHyperlink = class extends XmlComponent {
-		/**
-		* @param children - Inline content of the hyperlink
-		* @param relationshipId - Id of the external relationship, without the rId prefix
-		* @param anchor - Bookmark name or external URL fragment
-		* @param externalLink - The full address of an external hyperlink, so the relationship id is kept alongside its anchor
-		* @param tooltip - Text shown when the pointer is over the hyperlink, written as `w:tooltip`
-		*/
-		constructor(children, relationshipId, anchor, externalLink, tooltip) {
-			super("w:hyperlink");
-			_defineProperty(this, "linkId", void 0);
-			_defineProperty(this, "drawingLink", void 0);
-			this.linkId = relationshipId;
-			this.drawingLink = anchor && externalLink !== void 0 ? new DrawingLink(externalLink) : void 0;
-			const attributes = new HyperlinkAttributes({
-				history: 1,
-				anchor: anchor ? anchor : void 0,
-				id: !anchor || externalLink !== void 0 ? `rId${this.linkId}` : void 0,
-				tooltip
-			});
-			this.root.push(attributes);
-			children.forEach((child) => {
-				this.root.push(child);
-			});
-		}
-		/**
-		* Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address.
-		*
-		* The hyperlink decides which relationship its pictures use, rather than the pictures reading `linkId`, because only it
-		* knows whether that relationship has lost the fragment to `w:anchor`. The picture's relationship is added as the
-		* picture is written, through the context's relationships, so it lands in the part the picture is in, both when
-		* packing and when patching.
-		*
-		* @param context - The context the picture is written in, whose relationships get the picture's link if it has its own
-		* @param declareNamespace - Declares the DrawingML namespace, for elements outside `a:graphic` such as `wp:docPr`
-		*/
-		createDrawingClick(context, declareNamespace) {
-			if (!this.drawingLink) return createHyperlinkClick(this.linkId, declareNamespace);
-			this.drawingLink.addRelationship(context);
-			return this.drawingLink.createClick(declareNamespace);
-		}
-	};
-	/**
-	* Represents an internal hyperlink to a bookmark within the document.
-	*
-	* Internal hyperlinks use the anchor attribute to reference a bookmark by name.
-	* The bookmark must exist in the document for the hyperlink to function.
-	*
-	* Reference: http://officeopenxml.com/WPhyperlink.php
-	*
-	* @publicApi
-	*
-	* ## XSD Schema
-	* ```xml
-	* <xsd:element name="hyperlink" type="CT_Hyperlink"/>
-	*
-	* <xsd:complexType name="CT_Hyperlink">
-	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
-	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
-	* </xsd:complexType>
-	* ```
-	*
-	* @example
-	* ```typescript
-	* // Create a bookmark
-	* new Bookmark({
-	*   id: "section1",
-	*   children: [new TextRun("Section 1")],
-	* });
-	*
-	* // Link to the bookmark
-	* new InternalHyperlink({
-	*   children: [new TextRun({ text: "Go to Section 1", style: "Hyperlink" })],
-	*   anchor: "section1",
-	* });
-	* ```
-	*/
-	var InternalHyperlink = class extends ConcreteHyperlink {
-		constructor(options) {
-			super(options.children, uniqueId(), options.anchor, void 0, options.tooltip);
-		}
-	};
-	/**
-	* Represents an external hyperlink to a URL outside the document.
-	*
-	* External hyperlinks create a relationship to an external resource (URL).
-	* The relationship is created during document preparation and the hyperlink
-	* is converted to a ConcreteHyperlink with the relationship ID.
-	* URL fragments of at most 255 UTF-16 units are written as anchors, preserving any additional # characters.
-	* Longer fragments stay in the original relationship URI to avoid exceeding Word's anchor limit;
-	* those links retain the existing limitations for fragments with multiple # characters.
-	* Word appends the anchor to the relationship target as described in MS-OI29500 §17.16.22:
-	* https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/df06e423-11a6-4a36-bfb3-82139e531781
-	*
-	* Reference: http://officeopenxml.com/WPhyperlink.php
-	*
-	* @publicApi
-	*
-	* ## XSD Schema
-	* ```xml
-	* <xsd:element name="hyperlink" type="CT_Hyperlink"/>
-	*
-	* <xsd:complexType name="CT_Hyperlink">
-	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
-	*   <xsd:attribute ref="r:id"/>
-	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
-	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
-	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
-	* </xsd:complexType>
-	* ```
-	*
-	* @example
-	* ```typescript
-	* new ExternalHyperlink({
-	*   children: [new TextRun({ text: "Visit Example", style: "Hyperlink" })],
-	*   link: "https://example.com",
-	* });
-	* ```
-	*/
-	var ExternalHyperlink = class extends XmlComponent {
-		constructor(options) {
-			super("w:externalHyperlink");
-			_defineProperty(this, "options", void 0);
-			this.options = options;
-		}
-	};
 	// src/file/paragraph/links/bookmark-attributes.ts
 	/**
 	* Bookmark attributes module for WordprocessingML documents.
@@ -11013,6 +10802,221 @@ MAX: 9026 };
 			super("w:bookmarkEnd");
 			const attributes = new BookmarkEndAttributes({ id: linkId });
 			this.root.push(attributes);
+		}
+	};
+	// src/file/paragraph/links/hyperlink-attributes.ts
+	/**
+	* Hyperlink attributes module for WordprocessingML documents.
+	*
+	* This module provides attribute components for hyperlink elements.
+	*
+	* Reference: http://officeopenxml.com/WPhyperlink.php
+	*
+	* @module
+	*/
+	/**
+	* Attributes for the hyperlink element.
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:complexType name="CT_Hyperlink">
+	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
+	*   <xsd:attribute name="tgtFrame" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute name="docLocation" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
+	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute ref="r:id"/>
+	* </xsd:complexType>
+	* ```
+	*/
+	var HyperlinkAttributes = class extends XmlAttributeComponent {
+		constructor(..._args) {
+			super(..._args);
+			_defineProperty(this, "xmlKeys", {
+				id: "r:id",
+				history: "w:history",
+				anchor: "w:anchor",
+				tooltip: "w:tooltip"
+			});
+		}
+	};
+	// src/file/paragraph/links/hyperlink.ts
+	/**
+	* Hyperlink module for WordprocessingML documents.
+	*
+	* This module provides hyperlink functionality for internal and external links.
+	*
+	* Reference: http://officeopenxml.com/WPhyperlink.php
+	*
+	* @module
+	*/
+	/**
+	* Hyperlink type enumeration.
+	*
+	* Defines the types of hyperlinks supported in WordprocessingML documents.
+	*
+	* @publicApi
+	*/
+	var HyperlinkType = {
+		/** Internal hyperlink to a bookmark within the document */
+		INTERNAL: "INTERNAL",
+		/** External hyperlink to a URL outside the document */
+		EXTERNAL: "EXTERNAL"
+	};
+	/**
+	* Represents a concrete hyperlink in a WordprocessingML document.
+	*
+	* This class is the low-level implementation of hyperlinks used internally.
+	* Use InternalHyperlink or ExternalHyperlink for creating hyperlinks in documents.
+	*
+	* Reference: http://officeopenxml.com/WPhyperlink.php
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="hyperlink" type="CT_Hyperlink"/>
+	*
+	* <xsd:complexType name="CT_Hyperlink">
+	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
+	*   <xsd:attribute name="tgtFrame" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute name="docLocation" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
+	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute ref="r:id"/>
+	* </xsd:complexType>
+	* ```
+	*/
+	var ConcreteHyperlink = class extends XmlComponent {
+		/**
+		* @param children - Inline content of the hyperlink
+		* @param relationshipId - Id of the external relationship, without the rId prefix
+		* @param anchor - Bookmark name or external URL fragment
+		* @param externalLink - The full address of an external hyperlink, so the relationship id is kept alongside its anchor
+		* @param tooltip - Text shown when the pointer is over the hyperlink, written as `w:tooltip`
+		*/
+		constructor(children, relationshipId, anchor, externalLink, tooltip) {
+			super("w:hyperlink");
+			_defineProperty(this, "linkId", void 0);
+			_defineProperty(this, "drawingLink", void 0);
+			this.linkId = relationshipId;
+			this.drawingLink = anchor && externalLink !== void 0 ? new DrawingLink(externalLink) : void 0;
+			const attributes = new HyperlinkAttributes({
+				history: 1,
+				anchor: anchor ? anchor : void 0,
+				id: !anchor || externalLink !== void 0 ? `rId${this.linkId}` : void 0,
+				tooltip
+			});
+			this.root.push(attributes);
+			for (const child of children) {
+				if (child instanceof Bookmark) {
+					this.root.push(...child.writtenAs);
+					continue;
+				}
+				this.root.push(child);
+			}
+		}
+		/**
+		* Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address.
+		*
+		* The hyperlink decides which relationship its pictures use, rather than the pictures reading `linkId`, because only it
+		* knows whether that relationship has lost the fragment to `w:anchor`. The picture's relationship is added as the
+		* picture is written, through the context's relationships, so it lands in the part the picture is in, both when
+		* packing and when patching.
+		*
+		* @param context - The context the picture is written in, whose relationships get the picture's link if it has its own
+		* @param declareNamespace - Declares the DrawingML namespace, for elements outside `a:graphic` such as `wp:docPr`
+		*/
+		createDrawingClick(context, declareNamespace) {
+			if (!this.drawingLink) return createHyperlinkClick(this.linkId, declareNamespace);
+			this.drawingLink.addRelationship(context);
+			return this.drawingLink.createClick(declareNamespace);
+		}
+	};
+	/**
+	* Represents an internal hyperlink to a bookmark within the document.
+	*
+	* Internal hyperlinks use the anchor attribute to reference a bookmark by name.
+	* The bookmark must exist in the document for the hyperlink to function.
+	*
+	* Reference: http://officeopenxml.com/WPhyperlink.php
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="hyperlink" type="CT_Hyperlink"/>
+	*
+	* <xsd:complexType name="CT_Hyperlink">
+	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
+	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
+	* </xsd:complexType>
+	* ```
+	*
+	* @example
+	* ```typescript
+	* // Create a bookmark
+	* new Bookmark({
+	*   id: "section1",
+	*   children: [new TextRun("Section 1")],
+	* });
+	*
+	* // Link to the bookmark
+	* new InternalHyperlink({
+	*   children: [new TextRun({ text: "Go to Section 1", style: "Hyperlink" })],
+	*   anchor: "section1",
+	* });
+	* ```
+	*/
+	var InternalHyperlink = class extends ConcreteHyperlink {
+		constructor(options) {
+			super(options.children, uniqueId(), options.anchor, void 0, options.tooltip);
+		}
+	};
+	/**
+	* Represents an external hyperlink to a URL outside the document.
+	*
+	* External hyperlinks create a relationship to an external resource (URL).
+	* The relationship is created during document preparation and the hyperlink
+	* is converted to a ConcreteHyperlink with the relationship ID.
+	* URL fragments of at most 255 UTF-16 units are written as anchors, preserving any additional # characters.
+	* Longer fragments stay in the original relationship URI to avoid exceeding Word's anchor limit;
+	* those links retain the existing limitations for fragments with multiple # characters.
+	* Word appends the anchor to the relationship target as described in MS-OI29500 §17.16.22:
+	* https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/df06e423-11a6-4a36-bfb3-82139e531781
+	*
+	* Reference: http://officeopenxml.com/WPhyperlink.php
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="hyperlink" type="CT_Hyperlink"/>
+	*
+	* <xsd:complexType name="CT_Hyperlink">
+	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
+	*   <xsd:attribute ref="r:id"/>
+	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
+	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
+	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
+	* </xsd:complexType>
+	* ```
+	*
+	* @example
+	* ```typescript
+	* new ExternalHyperlink({
+	*   children: [new TextRun({ text: "Visit Example", style: "Hyperlink" })],
+	*   link: "https://example.com",
+	* });
+	* ```
+	*/
+	var ExternalHyperlink = class extends XmlComponent {
+		constructor(options) {
+			super("w:externalHyperlink");
+			_defineProperty(this, "options", void 0);
+			this.options = options;
 		}
 	};
 	// src/file/paragraph/links/numbered-item-ref.ts
