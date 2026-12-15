@@ -14103,28 +14103,33 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		return _objectSpread2({ href: resolved }, tooltip);
 	};
 	/**
-	* Reads a note, when an element is one, into the paragraphs its references' footnotes or endnotes have, in the style
-	* of Word's notes. They aren't indented, or in the lists and links the note is in, and start with a space after the
-	* note's number, as Word's do, without the spaces around the HTML's mark and its link back.
+	* Reads a note, when an element is one, into the paragraphs and tables its references' footnotes or endnotes have, in
+	* the style of Word's notes. They aren't indented, or in the lists and links the note is in, and start with a space
+	* after the note's number, as Word's do, without the spaces around the HTML's mark and its link back.
+	*
+	* A note starts and ends with a paragraph, as Word's do. One that starts with a table has a paragraph above it, which
+	* its number is in, and one that ends with a table has a paragraph below it: the line Word adds there, which is then in
+	* the note's style rather than Normal, so it is as tall as the note's other lines.
 	*
 	* @returns Whether the element is a note, which is left out where it is
 	*/
 	var readNote = (element, style, state, conversion) => {
+		var _blocks$, _blocks;
 		const note = conversion.notes.notes.get(element);
 		if (note === void 0) return false;
 		const textStyle = note.kind === "endnote" ? "EndnoteText" : "FootnoteText";
-		const paragraphs = paragraphsOfNote(readBlock(element, style, _objectSpread2(_objectSpread2({}, state), {}, {
+		const blocks = blocksOfNote(readBlock(element, style, _objectSpread2(_objectSpread2({}, state), {}, {
 			inline: {},
 			flow: {
 				indentLeft: 0,
 				indentRight: 0
 			}
-		}), conversion, { box: false }), conversion).map((paragraph) => paragraph.format.style || paragraph.format.heading ? paragraph : _objectSpread2(_objectSpread2({}, paragraph), {}, { format: _objectSpread2(_objectSpread2({}, paragraph.format), {}, { style: textStyle }) }));
-		const written = paragraphs.length > 0 ? paragraphs : [{
-			type: "paragraph",
-			format: { style: textStyle },
-			content: []
-		}];
+		}), conversion, { box: false }), textStyle);
+		const written = [
+			...((_blocks$ = blocks[0]) === null || _blocks$ === void 0 ? void 0 : _blocks$.type) === "paragraph" ? [] : [emptyParagraph(textStyle)],
+			...blocks,
+			...((_blocks = blocks[blocks.length - 1]) === null || _blocks === void 0 ? void 0 : _blocks.type) === "table" ? [emptyParagraph(textStyle)] : []
+		];
 		const bookmark = withBookmark(element, [], conversion);
 		const space = {
 			type: "text",
@@ -14132,10 +14137,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			format: {},
 			whiteSpace: "pre"
 		};
-		note.content = written.map((paragraph, index) => {
-			const started = index === 0 ? trimmed(paragraph.content, "start") : paragraph.content;
+		note.content = written.map((block, index) => {
+			if (block.type === "table") return block;
+			const started = index === 0 ? trimmed(block.content, "start") : block.content;
 			const content = index === written.length - 1 ? trimmed(started, "end") : started;
-			return _objectSpread2(_objectSpread2({}, paragraph), {}, { content: index === 0 ? [
+			return _objectSpread2(_objectSpread2({}, block), {}, { content: index === 0 ? [
 				space,
 				...bookmark,
 				...content
@@ -14143,15 +14149,27 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		});
 		return true;
 	};
-	/** A note's paragraphs: those of its tables' cells, with a warning, and none of its breaks, as notes have neither */
-	var paragraphsOfNote = (blocks, conversion) => blocks.flatMap((block) => {
-		if (block.type === "paragraph") return [block];
+	/** An empty paragraph in a style */
+	var emptyParagraph = (style) => ({
+		type: "paragraph",
+		format: { style },
+		content: []
+	});
+	/**
+	* A note's paragraphs and tables, without its breaks, as notes have none. Its paragraphs, and those of its tables'
+	* cells, are in the note's style, unless they have a style of their own, as Word's are.
+	*
+	* A cell ends with a paragraph, which docx adds, in Normal, to one that is empty or ends with a table. In a note it is
+	* added here instead, in the note's style, so the cell's last line is as tall as the note's others.
+	*/
+	var blocksOfNote = (blocks, textStyle) => blocks.flatMap((block) => {
 		if (block.type === "block-break") return [];
-		conversion.warn({
-			code: "table-in-note",
-			message: "A footnote or endnote here has only paragraphs, so the paragraphs of a note's table are kept without it"
-		});
-		return block.rows.flatMap((row) => row.cells.flatMap((cell) => paragraphsOfNote(cell.content, conversion)));
+		if (block.type === "paragraph") return [block.format.style || block.format.heading ? block : _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { style: textStyle }) })];
+		return [_objectSpread2(_objectSpread2({}, block), {}, { rows: block.rows.map((row) => _objectSpread2(_objectSpread2({}, row), {}, { cells: row.cells.map((cell) => {
+			var _content;
+			const content = blocksOfNote(cell.content, textStyle);
+			return _objectSpread2(_objectSpread2({}, cell), {}, { content: ((_content = content[content.length - 1]) === null || _content === void 0 ? void 0 : _content.type) === "paragraph" ? content : [...content, emptyParagraph(textStyle)] });
+		}) })) })];
 	});
 	/** Content without the spaces at its start or end, which leaves out text that is only spaces, and keeps bookmarks */
 	var trimmed = (content, edge) => {
