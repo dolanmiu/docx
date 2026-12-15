@@ -89,6 +89,14 @@ npm view docx version   # must be $VERSION
 
 A release's run is listed under its tag, so `--branch "$VERSION"` finds this release's run and not the last one. If it lists nothing, the run hasn't started yet, so look again in a few seconds. The workflow tests and builds, then publishes with npm's trusted publishing, so it needs no token. It takes about 5 minutes. If a job fails on something flaky, rerun it with `gh run rerun <run id> --failed`. Never delete and recreate the tag or the release to retry.
 
+Once npm has it, look for "isn't released yet" notes in the release itself:
+
+```bash
+git grep -n "which isn't released yet" "$VERSION" -- docs
+```
+
+The bump took out every note it saw, so any listed here came with a PR that merged after the bump and before the tag. Its feature is in this release, so take ", which isn't released yet" out of those notes, and only those, in a PR of their own, as in step 2. A note on `master` that isn't in the tag belongs to a later release and stays.
+
 ## 7. Report
 
 Keep the report short:
@@ -96,5 +104,6 @@ Keep the report short:
 - the version bump PR
 - the tag and the release's URL
 - whether the publish run passed, and the version npm now shows
+- the PR taking out notes that came in after the bump, if any
 
 The bump's branch can then be cleaned up with the post-merge-cleanup skill.
