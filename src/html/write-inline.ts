@@ -251,10 +251,10 @@ export const writeInline = (content: readonly WrittenInline[], idOf: () => numbe
             children.push(...written);
         } else if ("href" in link) {
             // eslint-disable-next-line functional/immutable-data
-            children.push(new ExternalHyperlink({ link: link.href, children: written }));
+            children.push(new ExternalHyperlink({ link: link.href, tooltip: link.tooltip, children: written }));
         } else {
             // eslint-disable-next-line functional/immutable-data
-            children.push(new InternalHyperlink({ anchor: link.anchor, children: written }));
+            children.push(new InternalHyperlink({ anchor: link.anchor, tooltip: link.tooltip, children: written }));
         }
         index = end;
     }

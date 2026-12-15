@@ -19,10 +19,11 @@ export type RunFormat = Omit<IRunOptions, "text" | "children" | "break">;
 export type ParagraphFormat = Omit<IParagraphOptions, "children" | "text" | "numbering" | "bullet">;
 
 /**
- * Where a link goes: a web address, or a bookmark in the document. A link is an object for each `<a>`, so the runs of
- * one link are written in one hyperlink, and those of links next to each other in one each.
+ * Where a link goes: a web address, or a bookmark in the document, with the ScreenTip Word shows over it, from its
+ * title. A link is an object for each `<a>`, so the runs of one link are written in one hyperlink, and those of links
+ * next to each other in one each.
  */
-export type Link = { readonly href: string } | { readonly anchor: string };
+export type Link = ({ readonly href: string } | { readonly anchor: string }) & { readonly tooltip?: string };
 
 /**
  * A note of the HTML, such as a footnote of Markdown's, which is a footnote or an endnote in Word: what it is, and its
