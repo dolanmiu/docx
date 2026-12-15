@@ -3909,7 +3909,7 @@ export declare class Endnotes extends XmlComponent {
     private readonly ownNotes;
     private highestId;
     constructor();
-    createEndnote(id: number, paragraph: readonly Paragraph[]): void;
+    createEndnote(id: number, paragraph: NoteContent["children"]): void;
     /**
      * The id of the endnote that a reference run brings with it, which is added to the endnotes the first time the run
      * is written, with an id no other endnote has. Word has endnotes only in a document's body, so a run written
@@ -4613,9 +4613,9 @@ export declare class FootNotes extends XmlComponent {
      * Creates and adds a new footnote to the collection.
      *
      * @param id - Unique numeric identifier for the footnote
-     * @param paragraph - Array of paragraphs that make up the footnote content
+     * @param paragraph - The paragraphs and tables that make up the footnote content
      */
-    createFootNote(id: number, paragraph: readonly Paragraph[]): void;
+    createFootNote(id: number, paragraph: NoteContent["children"]): void;
     /**
      * The id of the footnote that a reference run brings with it, which is added to the footnotes the first time the
      * run is written, with an id no other footnote has. Word has footnotes only in a document's body, so a run written
@@ -7592,12 +7592,8 @@ export declare type IPropertiesOptions = {
     readonly styles?: IStylesOptions;
     readonly numbering?: INumberingOptions;
     readonly comments?: ICommentsOptions;
-    readonly footnotes?: Readonly<Record<string, {
-        readonly children: readonly Paragraph[];
-    }>>;
-    readonly endnotes?: Readonly<Record<string, {
-        readonly children: readonly Paragraph[];
-    }>>;
+    readonly footnotes?: Readonly<Record<string, NoteContent>>;
+    readonly endnotes?: Readonly<Record<string, NoteContent>>;
     readonly background?: IDocumentBackgroundOptions;
     readonly features?: {
         readonly trackRevisions?: boolean;
@@ -10301,15 +10297,18 @@ export declare type NonVisualDrawingPropertiesOptions = DrawingLinkOptions & {
 };
 
 /**
- * A footnote's or endnote's content: its paragraphs.
+ * A footnote's or endnote's content: its paragraphs and tables.
  *
  * A {@link FootnoteReferenceRun} or {@link EndnoteReferenceRun} can be given its note's content, rather than the id of
  * one of the document's `footnotes` or `endnotes`, for a note of its own. The note is added to the document's notes,
  * with an id none of them has, when the run is written in the document's body.
  */
 export declare type NoteContent = {
-    /** The note's paragraphs */
-    readonly children: readonly Paragraph[];
+    /**
+     * The note's paragraphs and tables. The note's number starts its first paragraph, or, when it starts with a table, is
+     * in a paragraph of its own before it
+     */
+    readonly children: readonly (Paragraph | Table)[];
 };
 
 /**
@@ -11908,13 +11907,9 @@ export declare type PatchDocumentOptions<T extends PatchDocumentOutputType = Pat
      * The footnotes that patches refer to, by the id given to their `FootnoteReferenceRun`s, as in a `Document`. Each
      * reference a patch inserts gets a footnote of its own, with an id that none of the document's footnotes have
      */
-    readonly footnotes?: Readonly<Record<string, {
-        readonly children: readonly Paragraph[];
-    }>>;
+    readonly footnotes?: Readonly<Record<string, NoteContent>>;
     /** The endnotes that patches refer to, by the id given to their `EndnoteReferenceRun`s, as with footnotes */
-    readonly endnotes?: Readonly<Record<string, {
-        readonly children: readonly Paragraph[];
-    }>>;
+    readonly endnotes?: Readonly<Record<string, NoteContent>>;
     /**
      * The lists that the paragraphs in patches use, as in a `Document`. A paragraph is put in one with
      * `numbering: { reference, level }`. Each list that patches use is added to the document's numbering, with ids that

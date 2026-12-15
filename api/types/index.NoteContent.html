@@ -12,14 +12,14 @@
 <li><a href="" aria-current="page">NoteContent</a></li></ul>
 <h1>Type Alias NoteContent</h1></div>
 <section class="tsd-panel tsd-comment">
-<div class="tsd-comment tsd-typography"><p>A footnote's or endnote's content: its paragraphs.</p>
+<div class="tsd-comment tsd-typography"><p>A footnote's or endnote's content: its paragraphs and tables.</p>
 <p>A <a href="../classes/index.FootnoteReferenceRun.html" class="tsd-kind-class">FootnoteReferenceRun</a> or <a href="../classes/index.EndnoteReferenceRun.html" class="tsd-kind-class">EndnoteReferenceRun</a> can be given its note's content, rather than the id of
 one of the document's <code>footnotes</code> or <code>endnotes</code>, for a note of its own. The note is added to the document's notes,
 with an id none of them has, when the run is written in the document's body.</p>
 </div></section>
-<div class="tsd-signature"><span class="tsd-signature-keyword">type</span> <span class="tsd-kind-type-alias">NoteContent</span> <span class="tsd-signature-symbol">=</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#children">children</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <a href="../classes/index.Paragraph.html" class="tsd-signature-type tsd-kind-class">Paragraph</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
+<div class="tsd-signature"><span class="tsd-signature-keyword">type</span> <span class="tsd-kind-type-alias">NoteContent</span> <span class="tsd-signature-symbol">=</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#children">children</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> (<a href="../classes/index.Paragraph.html" class="tsd-signature-type tsd-kind-class">Paragraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/index.Table.html" class="tsd-signature-type tsd-kind-class">Table</a>)<span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/99b873e61751434cf130094febe1b09db50e8cc5/src/file/footnotes/footnote/run/reference-run.ts#L22">file/footnotes/footnote/run/reference-run.ts:22</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/17989a295f955d9740303e9a6a4e4fbc417ab85d/src/file/footnotes/footnote/run/reference-run.ts#L23">file/footnotes/footnote/run/reference-run.ts:23</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -34,11 +34,12 @@ with an id none of them has, when the run is written in the document's body.</p>
 <section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="children"><code class="tsd-tag">Readonly</code><span>children</span><a href="#children" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">children</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <a href="../classes/index.Paragraph.html" class="tsd-signature-type tsd-kind-class">Paragraph</a><span class="tsd-signature-symbol">[]</span></div>
-<div class="tsd-comment tsd-typography"><p>The note's paragraphs</p>
+<div class="tsd-signature"><span class="tsd-kind-property">children</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> (<a href="../classes/index.Paragraph.html" class="tsd-signature-type tsd-kind-class">Paragraph</a> <span class="tsd-signature-symbol">|</span> <a href="../classes/index.Table.html" class="tsd-signature-type tsd-kind-class">Table</a>)<span class="tsd-signature-symbol">[]</span></div>
+<div class="tsd-comment tsd-typography"><p>The note's paragraphs and tables. The note's number starts its first paragraph, or, when it starts with a table, is
+in a paragraph of its own before it</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/99b873e61751434cf130094febe1b09db50e8cc5/src/file/footnotes/footnote/run/reference-run.ts#L24">file/footnotes/footnote/run/reference-run.ts:24</a></li></ul></aside></section></section></details></div>
+<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/17989a295f955d9740303e9a6a4e4fbc417ab85d/src/file/footnotes/footnote/run/reference-run.ts#L28">file/footnotes/footnote/run/reference-run.ts:28</a></li></ul></aside></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

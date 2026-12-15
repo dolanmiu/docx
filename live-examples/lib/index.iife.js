@@ -18598,6 +18598,11 @@ MAX: 9026 };
 	};
 	// src/file/footnotes/footnote/note-paragraph.ts
 	/**
+	* The first paragraph of a footnote or endnote, which starts with the note's number.
+	*
+	* @module
+	*/
+	/**
 	* The first paragraph of a footnote or endnote, written with the run that shows the note's number before its content.
 	*
 	* The run is added to what the paragraph is written as, rather than to the paragraph, so a paragraph in more than one
@@ -18606,6 +18611,10 @@ MAX: 9026 };
 	* @internal
 	*/
 	var FirstNoteParagraph = class extends XmlComponent {
+		/**
+		* @param paragraph - The note's first paragraph, which may be from another copy of docx
+		* @param mark - The run that shows the note's number
+		*/
 		constructor(paragraph, mark) {
 			super("w:p");
 			_defineProperty(this, "paragraph", void 0);
@@ -18623,6 +18632,21 @@ MAX: 9026 };
 				...children.slice(index)
 			] };
 		}
+	};
+	/**
+	* A footnote's or endnote's content, with the run that shows the note's number at its start: in its first paragraph,
+	* or, when it starts with something else, such as a table, in a paragraph of its own before it. The number is in a
+	* paragraph, as a run can't be in a table, and the content after it is kept as it is, as pandoc writes such a note.
+	*
+	* The first child is known by its element rather than its class, so a paragraph from another copy of docx gets the
+	* number too, rather than a paragraph before it.
+	*
+	* @internal
+	*/
+	var withNoteMark = (children, mark) => {
+		if (children.length === 0) return [];
+		const [first, ...rest] = children;
+		return elementOf(first) === "w:p" ? [new FirstNoteParagraph(first, mark), ...rest] : [new Paragraph({ children: [mark] }), ...children];
 	};
 	// src/file/endnotes/endnote/endnote-attributes.ts
 	var EndnoteAttributes = class extends XmlAttributeComponent {
@@ -18653,7 +18677,7 @@ MAX: 9026 };
 				type: options.type,
 				id: options.id
 			}));
-			for (const [index, child] of options.children.entries()) this.root.push(index === 0 ? new FirstNoteParagraph(child, new EndnoteRefRun()) : child);
+			this.root.push(...withNoteMark(options.children, new EndnoteRefRun()));
 		}
 	};
 	// src/file/endnotes/endnotes-attributes.ts
@@ -19096,7 +19120,7 @@ MAX: 9026 };
 				type: options.type,
 				id: options.id
 			}));
-			for (const [index, child] of options.children.entries()) this.root.push(index === 0 ? new FirstNoteParagraph(child, new FootnoteRefRun()) : child);
+			this.root.push(...withNoteMark(options.children, new FootnoteRefRun()));
 		}
 	};
 	// src/file/footnotes/footnotes-attributes.ts
@@ -19249,7 +19273,7 @@ MAX: 9026 };
 		* Creates and adds a new footnote to the collection.
 		*
 		* @param id - Unique numeric identifier for the footnote
-		* @param paragraph - Array of paragraphs that make up the footnote content
+		* @param paragraph - The paragraphs and tables that make up the footnote content
 		*/
 		createFootNote(id, paragraph) {
 			const footnote = new Footnote({
@@ -28193,15 +28217,22 @@ MAX: 9026 };
 		const id = names.includes((_element$name = element.name) !== null && _element$name !== void 0 ? _element$name : "") ? Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]) : NaN;
 		return [...Number.isInteger(id) ? [id] : [], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap((child) => findIds(child, names))];
 	};
-	var withMark = (paragraph, mark) => {
-		var _paragraph$elements, _elements$;
-		const elements = (_paragraph$elements = paragraph.elements) !== null && _paragraph$elements !== void 0 ? _paragraph$elements : [];
+	var withMark = (content, mark) => {
+		var _first$elements, _elements$;
+		if (content.length === 0) return content;
+		const [first, ...rest] = content;
+		if (first.name !== "w:p") return [{
+			type: "element",
+			name: "w:p",
+			elements: [mark]
+		}, ...content];
+		const elements = (_first$elements = first.elements) !== null && _first$elements !== void 0 ? _first$elements : [];
 		const index = ((_elements$ = elements[0]) === null || _elements$ === void 0 ? void 0 : _elements$.name) === "w:pPr" ? 1 : 0;
-		return _objectSpread2(_objectSpread2({}, paragraph), {}, { elements: [
+		return [_objectSpread2(_objectSpread2({}, first), {}, { elements: [
 			...elements.slice(0, index),
 			mark,
 			...elements.slice(index)
-		] });
+		] }), ...rest];
 	};
 	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles }) => {
 		const givenNotes = new Map(Object.entries(notes).map(([id, note]) => [Number(id), note]));
@@ -28244,7 +28275,7 @@ MAX: 9026 };
 			const context = createContext(path);
 			const contentOfNote = new Map([...new Set(noteOfId.values())].map((note) => {
 				const mark = formatElement$1(kind.create.mark(), context);
-				return [note, useStyles(renumberLists(renumberFitText(renumberBookmarks(note.children.map((paragraph) => formatElement$1(paragraph, context)).map((paragraph, index) => index === 0 ? withMark(paragraph, mark) : paragraph)))))];
+				return [note, useStyles(renumberLists(renumberFitText(renumberBookmarks(withMark(note.children.map((child) => formatElement$1(child, context)), mark)))))];
 			}));
 			getFirstLevelElements(parts.get(path), kind.rootName).push(...[...noteOfId].map(([id, note]) => ({
 				type: "element",
