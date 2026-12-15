@@ -86,7 +86,7 @@ describe("MathBrackets", () => {
     it("throws for math inside math, a paragraph or a run of document text, naming where it is", () => {
         const math = new Math({ children: [new MathRun("x")] });
         expect(() => new MathBrackets({ children: [math] })).toThrow(
-            "MathBrackets: children holds a Math. Word won't open math inside math, so give the Math's children instead",
+            "MathBrackets: children holds a Math or a MathParagraph. Word won't open math inside math, so give the Math's children instead",
         );
         expect(() => new MathBrackets({ items: [[new MathRun("a")], [new MathRun("b"), math]] })).toThrow(
             "MathBrackets: item 2 holds a Math",

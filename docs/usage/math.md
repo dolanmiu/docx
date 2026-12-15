@@ -10,6 +10,7 @@
 2.  Add `MathComponents` inside `Math`
 3.  `MathComponents` can have nested `MathComponents` inside. e.g. A fraction where the numerator is a square root, and the denominator as another fraction. More on `MathComponents` below
 4.  Make sure to add the `Math` object inside a `Paragraph`
+5.  For display math, on a line of its own, put the `Math` in a `MathParagraph`. See [Display math](#display-math)
 
 ## Importing
 
@@ -20,7 +21,7 @@ import { Document, Packer, Paragraph } from "docx";
 import { Math, MathFraction, MathRun } from "docx/math";
 ```
 
-Types such as `IMathOptions` and `MathComponent` come from `docx/math` too. `docx` still exports the math it had before `docx/math`, so code that imports it from `docx` keeps working. The two export the same classes, so they can be mixed. `MathMatrix`, `MathCases`, `MathEquationArray`, `MathBrackets`, `MathLargeOperator`, `MathAccent`, `MathBar`, `MathBrace`, `MathBox`, `MathPhantom` and `latexToMath` come from `docx/math` only.
+Types such as `IMathOptions` and `MathComponent` come from `docx/math` too. `docx` still exports the math it had before `docx/math`, so code that imports it from `docx` keeps working. The two export the same classes, so they can be mixed. `MathMatrix`, `MathCases`, `MathEquationArray`, `MathBrackets`, `MathLargeOperator`, `MathAccent`, `MathBar`, `MathBrace`, `MathBox`, `MathPhantom`, `MathParagraph` and `latexToMath` come from `docx/math` only.
 
 To write math from LaTeX, such as `\frac{a}{b}`, see [Math from LaTeX](usage/math-latex.md).
 
@@ -60,6 +61,57 @@ This will produce:
 <p align="center">
     <img alt="clippy the assistant" src="images/math-example.png" width="200">
 </p>
+
+## Display math
+
+A `Math` by itself is math in a line of text, as LaTeX's `$…$`. For display math, on a line of its own, as LaTeX's `$$…$$`, put the `Math` in a `MathParagraph` (`m:oMathPara`), alone in its paragraph:
+
+```ts live
+import { Document, Paragraph, TextRun } from "docx";
+import { Math, MathFraction, MathParagraph, MathRun } from "docx/math";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({ children: [new TextRun("Half of one is:")] }),
+                new Paragraph({
+                    children: [
+                        new MathParagraph({
+                            children: [
+                                new Math({
+                                    children: [
+                                        new MathFraction({ numerator: [new MathRun("1")], denominator: [new MathRun("2")] }),
+                                        new MathRun("=0.5"),
+                                    ],
+                                }),
+                            ],
+                        }),
+                    ],
+                }),
+                new Paragraph({ children: [new TextRun("And on the left:")] }),
+                new Paragraph({
+                    children: [
+                        new MathParagraph({
+                            alignment: "left",
+                            children: [new Math({ children: [new MathRun("a+b=c")] })],
+                        }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+| Option      | Type                                               | Default           | Notes                                                                                                                                                                         |
+| ----------- | -------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `children`  | `Math[]`                                           |                   | At least one. Word shows more than one side by side, on one line                                                                                                              |
+| `alignment` | `"left"`, `"right"`, `"center"`, `"centerAsGroup"` | `"centerAsGroup"` | How the equations are lined up on the page (`m:jc`). `"centerAsGroup"` is Word's "Centered as Group" (`centerGroup`), and centres an equation of one line, as `"center"` does |
+
+Word shows a `Math` alone in its paragraph as display math too, centred. Other applications may not: LibreOffice leaves it on the left, and centres an equation only in a `MathParagraph`. Beside text in its paragraph, Word shows a `MathParagraph` in the line, as it shows a `Math`, and LibreOffice centres the whole line.
+
+A `MathParagraph` goes wherever a `Math` goes, such as in a hyperlink, but not inside other math.
 
 ## Math Components
 
@@ -1267,6 +1319,7 @@ const doc = new Document({
 
 Word is the reference. Other applications differ:
 
+- **LibreOffice** centres an equation alone in its paragraph only in a `MathParagraph`, and leaves a `Math` on the left.
 - **LibreOffice** centres every column of a matrix, centres the rows of an equation array without lining them up, and shows the `&` between parts and the `#` before equation numbers.
 - **Pages** centres every column of a matrix and shows the `#` before equation numbers.
 - **Word 2013 and older** show the `#` before equation numbers.

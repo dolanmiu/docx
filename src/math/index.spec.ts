@@ -16,6 +16,7 @@ const OWN = [
     "MathEquationArray",
     "MathLargeOperator",
     "MathMatrix",
+    "MathParagraph",
     "MathPhantom",
     "latexToMath",
 ];
@@ -51,6 +52,7 @@ describe("docx/math", () => {
         expectTypeOf<math.MathPhantom>().toExtend<docx.MathComponent>();
         expectTypeOf(math.latexToMath).returns.toExtend<docx.IMathOptions["children"]>();
         expectTypeOf<docx.Math>().toExtend<docx.ParagraphChild>();
+        expectTypeOf<math.MathParagraph>().toExtend<docx.ParagraphChild>();
 
         const paragraph = new docx.Paragraph({
             children: [
