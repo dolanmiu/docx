@@ -179,7 +179,7 @@ const doc = new Document({
 
 ## Bookmarks in a Hyperlink
 
-?> A bookmark in a hyperlink needs docx 9.17.0, which isn't released yet. Earlier versions lose the bookmark's text.
+?> A bookmark in a hyperlink needs docx 9.17.0. Earlier versions lose the bookmark's text.
 
 A bookmark can mark text inside a hyperlink, either kind, so another link or a page reference can lead to the link's text:
 
