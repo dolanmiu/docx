@@ -22,12 +22,13 @@ var docxMath = (function(exports, docx) {
 		} }
 	});
 	/**
-	* Throws for what can't go in an argument: a `Math`, which Word won't open inside math, and a paragraph or a run of
-	* document text, which the schema doesn't allow there. Only an argument's own children can be checked.
+	* Throws for what can't go in an argument: a `Math` or a `MathParagraph`, which is one, as Word won't open either inside
+	* math, and a paragraph or a run of document text, which the schema doesn't allow there. Only an argument's own children
+	* can be checked.
 	*/
 	var checkArgument = (owner, where, children) => {
 		for (const child of children) {
-			if (child instanceof docx.Math) throw new Error(`${owner}: ${where} holds a Math. Word won't open math inside math, so give the Math's children instead`);
+			if (child instanceof docx.Math) throw new Error(`${owner}: ${where} holds a Math or a MathParagraph. Word won't open math inside math, so give the Math's children instead`);
 			if (child instanceof docx.Paragraph) throw new Error(`${owner}: ${where} holds a Paragraph. Math goes in a paragraph, not a paragraph in math`);
 			if (child instanceof docx.Run) throw new Error(`${owner}: ${where} holds a TextRun or another run of document text, which can't go in math. Use a MathRun`);
 		}
@@ -632,6 +633,66 @@ var docxMath = (function(exports, docx) {
 			writable: !0
 		}) : e[r] = t, e;
 	}
+	// src/math/math-paragraph.ts
+	/**
+	* Display math: equations on a line of their own, set apart from the text, as LaTeX's `$$…$$` and `\[…\]`.
+	*
+	* @module
+	*/
+	var ALIGNMENTS = [
+		"left",
+		"right",
+		"center",
+		"centerAsGroup"
+	];
+	var JUSTIFICATIONS = {
+		left: "left",
+		right: "right",
+		center: "center",
+		centerAsGroup: "centerGroup"
+	};
+	/**
+	* Display math (`m:oMathPara`): equations on a line of their own, set apart from the text, as LaTeX's `$$…$$`, where a
+	* `Math` by itself is math in a line of text, as `$…$`. Put it alone in its paragraph: Word shows one beside text in
+	* the line, as it shows a `Math`, and LibreOffice centres the whole line, text and all.
+	*
+	* Word shows a `Math` alone in its paragraph as display math too, centred. Other applications may not: LibreOffice
+	* leaves one on the left, and centres an equation only in a `MathParagraph`.
+	*
+	* It is a `Math`, so it goes wherever one goes, such as in a paragraph or a hyperlink, but not in other math.
+	*
+	* @example
+	* ```typescript
+	* new Paragraph({
+	*   children: [
+	*     new MathParagraph({
+	*       children: [new Math({ children: latexToMath("\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}") })],
+	*     }),
+	*   ],
+	* });
+	* ```
+	*/
+	var MathParagraph = class MathParagraph extends docx.Math {
+		constructor({ children, alignment }) {
+			if (children.length === 0) throw new Error("MathParagraph: there are no children. Give at least one Math");
+			if (alignment !== void 0) checkOneOf("MathParagraph", "alignment", alignment, ALIGNMENTS);
+			children.forEach((child, index) => {
+				if (child instanceof MathParagraph) throw new Error(`MathParagraph: child ${index + 1} is a MathParagraph, which can't go in another. Give the Math in its children instead`);
+			});
+			super({ children: [] });
+			_defineProperty(this, "paragraph", void 0);
+			this.paragraph = new docx.BuilderElement({
+				name: "m:oMathPara",
+				children: [...alignment === void 0 ? [] : [new docx.BuilderElement({
+					name: "m:oMathParaPr",
+					children: [createValueElement("m:jc", JUSTIFICATIONS[alignment])]
+				})], ...children]
+			});
+		}
+		prepForXml(context) {
+			return this.paragraph.prepForXml(context);
+		}
+	};
 	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
 	function ownKeys(e, r) {
 		var t = Object.keys(e);
@@ -2605,6 +2666,7 @@ var docxMath = (function(exports, docx) {
 			return docx.MathNumerator;
 		}
 	});
+	exports.MathParagraph = MathParagraph;
 	exports.MathPhantom = MathPhantom;
 	Object.defineProperty(exports, "MathPreSubSuperScript", {
 		enumerable: true,
