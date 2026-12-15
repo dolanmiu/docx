@@ -29,7 +29,12 @@ export type HtmlWarningCode =
     | "too-deep"
     /** A table, list or other block in HTML given to `htmlToRuns`, whose content is kept in the paragraph */
     | "block-in-paragraph"
-    /** A table in a note, whose cells' paragraphs are kept in the footnote or endnote without it */
+    /**
+     * No longer given: a note's tables are kept in its footnote or endnote. It was given for a table in a note, whose
+     * cells' paragraphs were kept without it
+     *
+     * @deprecated A note's tables are kept, so it is never given
+     */
     | "table-in-note";
 
 /** Something in the HTML that the document leaves out or has differently */

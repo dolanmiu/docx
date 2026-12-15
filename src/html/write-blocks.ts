@@ -87,8 +87,7 @@ export const withNotes = (content: readonly Inline[], idOf: () => number): reado
         if (note.content === undefined) {
             return withNotes(item.fallback, idOf);
         }
-        // A note has only paragraphs, so they are written as paragraphs
-        const children = writeBlocks(note.content, idOf) as readonly Paragraph[];
+        const children = writeBlocks(note.content, idOf);
         return [
             {
                 type: "atom",
