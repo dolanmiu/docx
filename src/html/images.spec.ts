@@ -192,6 +192,13 @@ describe("htmlToContent: images", () => {
             );
         });
 
+        it("leaves out of alt and title the characters XML doesn't allow, which would make Word say the document is unreadable", () => {
+            const data = png(10, 10);
+            expect(html(`<p><img src="${pngDataUrl(10, 10)}" alt="A&#xFFFE; chart\uFFFF" title="Sa&#xFFFF;les"></p>`)).toBe(
+                inParagraph(image(data, 10, 10, { altText: { name: "A chart", description: "A chart", title: "Sales" } })),
+            );
+        });
+
         it("marks an image with an empty alt as decorative, as HTML means by it", () => {
             const data = png(10, 10);
             expect(html(`<p><img src="${pngDataUrl(10, 10)}" alt=""></p>`)).toBe(inParagraph(image(data, 10, 10, { decorative: true })));

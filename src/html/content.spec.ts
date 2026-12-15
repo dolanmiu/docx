@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { Bookmark, CheckBox, ExternalHyperlink, InternalHyperlink, Paragraph, TextRun, UnderlineType } from "docx";
+import { Bookmark, CheckBox, Document, ExternalHyperlink, InternalHyperlink, Packer, Paragraph, TextRun, UnderlineType } from "docx";
 import { formatted } from "tests/html";
+import { textOf, unzip } from "tests/zip";
 
 import { htmlToContent, htmlToRuns } from "./html-to-content";
 import type { HtmlOptions, HtmlWarning } from "./options";
@@ -12,6 +13,14 @@ const text = (value: string, options: Omit<ConstructorParameters<typeof TextRun>
 const link = (value: string, options: Omit<ConstructorParameters<typeof TextRun>[0] & object, "children" | "text"> = {}): TextRun =>
     text(value, { style: "Hyperlink", ...options });
 const runs = (source: string, options?: HtmlOptions): string => formatted([new Paragraph({ children: htmlToRuns(source, options) })]);
+
+/** The addresses of the external links in a document of HTML's content, which written content gives only the ids of */
+const addressesOf = async (source: string): Promise<readonly string[]> => {
+    const files = unzip(await Packer.toBuffer(new Document({ sections: [{ children: htmlToContent(source) }] })));
+    return [...textOf(files, "word/_rels/document.xml.rels")!.matchAll(/Target="([^"]*)" TargetMode="External"/g)].map(
+        ([, address]) => address,
+    );
+};
 
 const warningsOf = (source: string, convert: typeof htmlToContent | typeof htmlToRuns = htmlToContent): readonly HtmlWarning[] => {
     const onWarning = vi.fn<(warning: HtmlWarning) => void>();
@@ -130,18 +139,34 @@ describe("htmlToContent: links", () => {
         expect(warningsOf('<a href="java&#9;script:alert(1)">a</a>').map(({ code }) => code)).toEqual(["unsafe-link"]);
     });
 
-    it("writes a link's address as a URL parser reads it, without spaces around it and with controls percent-encoded", () => {
-        expect(html('<p><a href=" https://exa&#9;mple.com/a&#1;b ">a</a><a href="#se&#10;ction">b</a></p><p id="section">c</p>')).toBe(
+    it("writes a link's address as a URL parser reads it, without spaces around it and with a delete character percent-encoded", async () => {
+        expect(html('<p><a href=" https://exa&#9;mple.com/a&#127;b ">a</a><a href="#se&#10;ction">b</a></p><p id="section">c</p>')).toBe(
             formatted([
                 new Paragraph({
                     children: [
-                        new ExternalHyperlink({ link: "https://example.com/a%01b", children: [link("a")] }),
+                        new ExternalHyperlink({ link: "https://example.com/a%7Fb", children: [link("a")] }),
                         new InternalHyperlink({ anchor: "section", children: [link("b")] }),
                     ],
                 }),
                 new Paragraph({ children: [new Bookmark({ id: "section", children: [] }), text("c")] }),
             ]),
         );
+        expect(await addressesOf('<p><a href=" https://exa&#9;mple.com/a&#127;b ">a</a></p>')).toEqual(["https://example.com/a%7Fb"]);
+    });
+
+    it("leaves out of a link's address, and the id it goes to, the characters XML doesn't allow, which would make Word say the document is unreadable", async () => {
+        expect(await addressesOf('<p><a href="https://example.com/a&#1;b&#xFFFE;c">a</a><a href="d&#xFFFF;e">b</a></p>')).toEqual([
+            "https://example.com/abc",
+            "de",
+        ]);
+        const toSection = formatted([
+            new Paragraph({ children: [new InternalHyperlink({ anchor: "section", children: [link("a")] })] }),
+            new Paragraph({ children: [new Bookmark({ id: "section", children: [] }), text("b")] }),
+        ]);
+        expect(html('<p><a href="#se&#1;ction">a</a></p><p id="sec&#xFFFE;tion">b</p>')).toBe(toSection);
+        // Percent-encoded in the fragment, which is read after the HTML is
+        expect(html('<p><a href="#se%01ction">a</a></p><p id="sec&#1;tion">b</p>')).toBe(toSection);
+        expect(html('<p><a href="#sec%EF%BF%BEtion">a</a></p><p id="se&#xFFFF;ction">b</p>')).toBe(toSection);
     });
 
     it("writes a link's title as the ScreenTip Word shows over the hyperlink, as a browser shows it over the link", () => {

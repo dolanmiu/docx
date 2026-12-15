@@ -9,8 +9,6 @@
  */
 // cspell:ignore Msoand lfo
 import type { ChildNode, Element } from "domhandler";
-import { parse } from "parse5";
-import { type Htmlparser2TreeAdapterMap, adapter } from "parse5-htmlparser2-tree-adapter";
 
 import {
     AlignmentType,
@@ -46,14 +44,13 @@ import { type CascadedStyle, compileUserAgentStyleSheet, createCascade } from ".
 import { isForPrint } from "./css/css-syntax";
 import { presentationalHints } from "./css/presentational-hints";
 import { USER_AGENT_STYLES } from "./css/user-agent-styles";
-import { decodeFragment, descendantsOf, elementsOf, hrefOf, isElement, textOf } from "./dom";
+import { decodeFragment, descendantsOf, elementsOf, hrefOf, isElement, parseHtml, textOf, withoutInvalidCharacters } from "./dom";
 import { type Flow, type InlineFormat, borderOf, paragraphFormatOf, runFormatOf, twips } from "./formats";
 import { imageOf, resolveUrl, svgImageOf } from "./images";
 import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
 import { editorLatexOf, isMathRendering, mathOf } from "./math";
 import { type Notes, notesOf } from "./notes";
 import type { HtmlOptions, HtmlWarning } from "./options";
-import { withoutInvalidCharacters } from "./write-inline";
 
 /** How deep in elements content is read with its formatting. Deeper content's text is kept, as a browser stops nesting too */
 export const DEEPEST_ELEMENT = 512;
@@ -492,9 +489,8 @@ const linkOf = (element: Element, conversion: Conversion): Link | undefined => {
     if (href === undefined || href === "") {
         return undefined;
     }
-    // Without the characters XML doesn't allow, as in the link's text. A browser shows no tooltip for a title with no
-    // text in it
-    const title = withoutInvalidCharacters(element.attribs.title ?? "");
+    // A browser shows no tooltip for a title with no text in it
+    const title = element.attribs.title ?? "";
     const tooltip = title.trim() ? { tooltip: title } : {};
     if (href.startsWith("#")) {
         // Every link in the document to an id has a bookmark name, but notes' references, which aren't links
@@ -1157,7 +1153,7 @@ const columnWidthsOf = (children: readonly Element[], width: number): readonly n
  * @param options - The options of the conversion
  */
 export const readHtml = (html: string, options: HtmlOptions): readonly Block[] => {
-    const document = parse<Htmlparser2TreeAdapterMap>(html, { treeAdapter: adapter });
+    const document = parseHtml(html);
     const root = document.children.find((node): node is Element => isElement(node) && node.name === "html")!;
     const body = elementsOf(root).find((element) => element.name === "body")!;
 
@@ -1177,7 +1173,8 @@ export const readHtml = (html: string, options: HtmlOptions): readonly Block[] =
         .join("\n");
     const cascade = createCascade(
         USER_AGENT_STYLE_SHEET,
-        [...styleElements.map((element) => textOf(element)), options.stylesheet ?? "", styleMap],
+        // The stylesheet option is read as a <style> is, without the characters XML doesn't allow
+        [...styleElements.map((element) => textOf(element)), withoutInvalidCharacters(options.stylesheet ?? ""), styleMap],
         presentationalHints,
     );
 
