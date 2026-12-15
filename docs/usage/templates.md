@@ -300,7 +300,7 @@ fs.writeFileSync("My Document.docx", doc);
 
 ### SECTIONS Type
 
-?> `PatchType.SECTIONS` needs docx 9.17.0, which isn't released yet.
+?> `PatchType.SECTIONS` needs docx 9.17.0.
 
 Use `PatchType.SECTIONS` to put content in sections of its own, such as a wide table on landscape pages, without a section break for each change of layout in the template. Like a `DOCUMENT` patch, it replaces the placeholder's paragraph. Each of `sections` has its `children`, and the `properties` it changes in the template's section, as a `Document` section's `properties` give them.
 
@@ -608,7 +608,7 @@ The ids only link each reference to its note. In the patched document, each note
 
 A reference run can be given its note's content instead of an id, as in a `Document`, such as `new FootnoteReferenceRun({ children: [new Paragraph("Our new head of sales.")] })`, and then needs nothing in `footnotes`. The HTML of `htmlToContent` and `htmlToRuns` brings its footnotes this way. Word has notes only in a document's body, so a reference run with its own note is left out of a patch in a header or footer.
 
-A note's `children` can be [tables](usage/footnotes.md#tables-in-footnotes) as well as paragraphs, as in a `Document`. This needs docx 9.17.0, which isn't released yet.
+A note's `children` can be [tables](usage/footnotes.md#tables-in-footnotes) as well as paragraphs, as in a `Document`. This needs docx 9.17.0.
 
 A template that has no footnotes or endnotes yet is given what they need, including the styles that show their numbers as superscript.
 

@@ -65,7 +65,7 @@ Add endnotes to the `endnotes` property in the `Document` constructor:
 
 - Keys are reference numbers (as strings)
 - Values are objects with a `children` array of `Paragraph` and `Table` objects
-- Endnotes can contain multiple paragraphs for complex content, and tables, as [footnotes](usage/footnotes.md#tables-in-footnotes) can (this needs docx 9.17.0, which isn't released yet)
+- Endnotes can contain multiple paragraphs for complex content, and tables, as [footnotes](usage/footnotes.md#tables-in-footnotes) can (this needs docx 9.17.0)
 
 ### EndnoteReferenceRun
 

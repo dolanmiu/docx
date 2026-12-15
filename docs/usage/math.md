@@ -64,7 +64,7 @@ This will produce:
 
 ## Display math
 
-?> `MathParagraph` needs docx 9.17.0, which isn't released yet.
+?> `MathParagraph` needs docx 9.17.0.
 
 A `Math` by itself is math in a line of text, as LaTeX's `$…$`. For display math, on a line of its own, as LaTeX's `$$…$$`, put the `Math` in a `MathParagraph` (`m:oMathPara`), alone in its paragraph:
 

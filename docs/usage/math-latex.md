@@ -34,7 +34,7 @@ In JavaScript strings, each backslash is written twice: `"\\frac"` is LaTeX's `\
 
 Math in a paragraph with text is inline, as LaTeX's `$…$`. Display math, as `$$…$$`, goes in a `MathParagraph`, alone in its paragraph, which Word and LibreOffice centre on a line of its own (see [Display math](usage/math.md#display-math)). `latexToMath` leaves out the delimiters `$…$`, `$$…$$`, `\(…\)` and `\[…\]`, so LaTeX can be given with them or without.
 
-?> `MathParagraph` needs docx 9.17.0, which isn't released yet.
+?> `MathParagraph` needs docx 9.17.0.
 
 ```ts live
 import { Document, Paragraph, TextRun } from "docx";
