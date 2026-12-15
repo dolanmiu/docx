@@ -264,6 +264,14 @@ a second line. <a href="#user-content-fnref-note" data-footnote-backref="" aria-
                     .footnotes,
             ).toEqual(["FootnoteText: # Note"]);
         });
+
+        it("reads a link whose fragment has characters XML doesn't allow, percent-encoded, which are left out of ids", () => {
+            expect(
+                convert(
+                    `<p>A<sup id="r&#1;1"><a href="#fn%EF%BF%BE1">1</a></sup></p><ol><li id="fn&#65534;1">Note <a href="#r%011">↩</a></li></ol>`,
+                ).footnotes,
+            ).toEqual(["FootnoteText: # Note"]);
+        });
     });
 
     describe("what aren't notes", () => {

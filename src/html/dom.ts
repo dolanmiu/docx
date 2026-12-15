@@ -98,10 +98,13 @@ export const descendantsOf = (element: Element): readonly Element[] => {
 /** Whether an element has a class */
 export const hasClass = (element: Element, name: string): boolean => (element.attribs.class ?? "").split(/\s+/).includes(name);
 
-/** The id in a link's fragment, such as `fn:1` for `#fn%3A1` */
+/**
+ * The id in a link's fragment, such as `fn:1` for `#fn%3A1`, without the characters XML doesn't allow that it has
+ * percent-encoded, as they were left out of the ids it goes to as the HTML was parsed
+ */
 export const decodeFragment = (fragment: string): string => {
     try {
-        return decodeURIComponent(fragment);
+        return withoutInvalidCharacters(decodeURIComponent(fragment));
     } catch {
         return fragment;
     }

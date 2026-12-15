@@ -159,12 +159,14 @@ describe("htmlToContent: links", () => {
             "https://example.com/abc",
             "de",
         ]);
-        expect(html('<p><a href="#se&#1;ction">a</a></p><p id="sec&#xFFFE;tion">b</p>')).toBe(
-            formatted([
-                new Paragraph({ children: [new InternalHyperlink({ anchor: "section", children: [link("a")] })] }),
-                new Paragraph({ children: [new Bookmark({ id: "section", children: [] }), text("b")] }),
-            ]),
-        );
+        const toSection = formatted([
+            new Paragraph({ children: [new InternalHyperlink({ anchor: "section", children: [link("a")] })] }),
+            new Paragraph({ children: [new Bookmark({ id: "section", children: [] }), text("b")] }),
+        ]);
+        expect(html('<p><a href="#se&#1;ction">a</a></p><p id="sec&#xFFFE;tion">b</p>')).toBe(toSection);
+        // Percent-encoded in the fragment, which is read after the HTML is
+        expect(html('<p><a href="#se%01ction">a</a></p><p id="sec&#1;tion">b</p>')).toBe(toSection);
+        expect(html('<p><a href="#sec%EF%BF%BEtion">a</a></p><p id="se&#xFFFF;ction">b</p>')).toBe(toSection);
     });
 
     it("writes a link's title as the ScreenTip Word shows over the hyperlink, as a browser shows it over the link", () => {
