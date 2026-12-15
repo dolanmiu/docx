@@ -177,6 +177,44 @@ const doc = new Document({
 });
 ```
 
+## Bookmarks in a Hyperlink
+
+A bookmark can mark text inside a hyperlink, either kind, so another link or a page reference can lead to the link's text:
+
+```ts live
+import { Bookmark, Document, ExternalHyperlink, InternalHyperlink, Paragraph, TextRun } from "docx";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new TextRun("Read "),
+                        new ExternalHyperlink({
+                            link: "https://example.com",
+                            children: [
+                                new TextRun({ text: "the ", style: "Hyperlink" }),
+                                new Bookmark({ id: "guide", children: [new TextRun({ text: "guide", style: "Hyperlink" })] }),
+                            ],
+                        }),
+                    ],
+                }),
+                new Paragraph({
+                    pageBreakBefore: true,
+                    children: [
+                        new InternalHyperlink({
+                            children: [new TextRun({ text: "Back to the link to the guide", style: "Hyperlink" })],
+                            anchor: "guide",
+                        }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
 ## Using in Headers and Footers
 
 Bookmarks and internal hyperlinks work in headers and footers too:
