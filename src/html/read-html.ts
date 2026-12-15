@@ -530,11 +530,10 @@ const readNote = (element: Element, style: ComputedStyle, state: State, conversi
         readBlock(element, style, { ...state, inline: {}, flow: { indentLeft: 0, indentRight: 0 } }, conversion, { box: false }),
         textStyle,
     );
-    const empty: ParagraphBlock = { type: "paragraph", format: { style: textStyle }, content: [] };
     const written: readonly (ParagraphBlock | TableBlock)[] = [
-        ...(blocks[0]?.type === "paragraph" ? [] : [empty]),
+        ...(blocks[0]?.type === "paragraph" ? [] : [emptyParagraph(textStyle)]),
         ...blocks,
-        ...(blocks[blocks.length - 1]?.type === "table" ? [empty] : []),
+        ...(blocks[blocks.length - 1]?.type === "table" ? [emptyParagraph(textStyle)] : []),
     ];
     // A link to the note, other than its references, goes to the start of the footnote
     const bookmark = withBookmark(element, [], conversion) as readonly Inline[];
@@ -551,9 +550,15 @@ const readNote = (element: Element, style: ComputedStyle, state: State, conversi
     return true;
 };
 
+/** An empty paragraph in a style */
+const emptyParagraph = (style: string): ParagraphBlock => ({ type: "paragraph", format: { style }, content: [] });
+
 /**
  * A note's paragraphs and tables, without its breaks, as notes have none. Its paragraphs, and those of its tables'
  * cells, are in the note's style, unless they have a style of their own, as Word's are.
+ *
+ * A cell ends with a paragraph, which docx adds, in Normal, to one that is empty or ends with a table. In a note it is
+ * added here instead, in the note's style, so the cell's last line is as tall as the note's others.
  */
 const blocksOfNote = (blocks: readonly Block[], textStyle: string): readonly (ParagraphBlock | TableBlock)[] =>
     blocks.flatMap((block): readonly (ParagraphBlock | TableBlock)[] => {
@@ -568,7 +573,13 @@ const blocksOfNote = (blocks: readonly Block[], textStyle: string): readonly (Pa
                 ...block,
                 rows: block.rows.map((row) => ({
                     ...row,
-                    cells: row.cells.map((cell) => ({ ...cell, content: blocksOfNote(cell.content, textStyle) })),
+                    cells: row.cells.map((cell) => {
+                        const content = blocksOfNote(cell.content, textStyle);
+                        return {
+                            ...cell,
+                            content: content[content.length - 1]?.type === "paragraph" ? content : [...content, emptyParagraph(textStyle)],
+                        };
+                    }),
                 })),
             },
         ];

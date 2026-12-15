@@ -415,6 +415,19 @@ a second line. <a href="#user-content-fnref-note" data-footnote-backref="" aria-
             ]);
         });
 
+        it("writes an empty cell's paragraph, and the one after a table that ends a cell, in the note's style", () => {
+            const { footnotes } = formattedWithNotes(
+                htmlToContent(
+                    `<p>A<sup id="r1"><a href="#n1">1</a></sup></p><ol><li id="n1"><table><tr><td></td><td><table><tr><td>Inner</td></tr></table></td></tr></table><p>After <a href="#r1">↩</a></p></li></ol>`,
+                ),
+            );
+            const note = /<w:footnote w:id="\d+">(.*?)<\/w:footnote>/.exec(footnotes)![1];
+            const styles = [...note.matchAll(/<w:p\/>|<w:p>(?:<w:pPr><w:pStyle w:val="([^"]+)"\/>)?/g)].map(([, style]) => style ?? "none");
+
+            // The note's number, the empty cell, the inner table's cell, the paragraph after the inner table, and "After"
+            expect(styles).toEqual(["FootnoteText", "FootnoteText", "FootnoteText", "FootnoteText", "FootnoteText"]);
+        });
+
         it("starts a note that starts with a table with a paragraph for its number, and ends one that ends with a table with a paragraph, as Word does", () => {
             const html = `<p>A<sup id="r1"><a href="#n1">1</a></sup> <a href="#n1">see</a></p><ol><li id="n1"><table><tr><td>One <a href="#r1">↩</a></td></tr></table></li></ol>`;
 
