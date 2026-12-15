@@ -15,6 +15,7 @@ import { MathCases } from "./math-cases";
 import { MathEquationArray } from "./math-equation-array";
 import { MathLargeOperator } from "./math-large-operator";
 import { MathMatrix, type MathMatrixBrackets } from "./math-matrix";
+import { MathParagraph } from "./math-paragraph";
 import { MathPhantom } from "./math-phantom";
 
 // The math schema, which docx/math's elements are checked against: each element's children are ones its type has, in
@@ -246,6 +247,18 @@ describe("docx/math against the schema", () => {
     it.each(EQUATIONS)("writes %s as shared-math.xsd has it", (_, equation) => {
         expect(problemsOf(equation())).toEqual([]);
     });
+
+    it.each(["left", "right", "center", "centerAsGroup", undefined] as const)(
+        "writes display math aligned %s as shared-math.xsd has it",
+        (alignment) => {
+            const paragraph = new MathParagraph({
+                alignment,
+                children: [new Math({ children: latexToMath("x^2") }), new Math({ children: [run("y")] })],
+            });
+            const written = stringifyXmlable(new Formatter().format(paragraph));
+            expect(problemsIn(parseXml(written).elements![0], "CT_OMathPara", "m:oMathPara")).toEqual([]);
+        },
+    );
 
     it("finds a child out of order, and one its type doesn't have", () => {
         // A check of the check: m:sepChr after m:endChr, and m:e in m:dPr

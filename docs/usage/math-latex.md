@@ -32,11 +32,11 @@ In JavaScript strings, each backslash is written twice: `"\\frac"` is LaTeX's `\
 
 ## Inline and display math
 
-Math in a paragraph with text is inline, as LaTeX's `$…$`. Math in a paragraph of its own is display math, as `$$…$$`, and is best centred. `latexToMath` leaves out the delimiters `$…$`, `$$…$$`, `\(…\)` and `\[…\]`, so LaTeX can be given with them or without.
+Math in a paragraph with text is inline, as LaTeX's `$…$`. Display math, as `$$…$$`, goes in a `MathParagraph`, alone in its paragraph, which Word and LibreOffice centre on a line of its own (see [Display math](usage/math.md#display-math)). `latexToMath` leaves out the delimiters `$…$`, `$$…$$`, `\(…\)` and `\[…\]`, so LaTeX can be given with them or without.
 
 ```ts live
-import { AlignmentType, Document, Paragraph, TextRun } from "docx";
-import { Math, latexToMath } from "docx/math";
+import { Document, Paragraph, TextRun } from "docx";
+import { Math, MathParagraph, latexToMath } from "docx/math";
 
 const doc = new Document({
     sections: [
@@ -50,8 +50,11 @@ const doc = new Document({
                     ],
                 }),
                 new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    children: [new Math({ children: latexToMath("$$\\sum_{i=1}^{n} i^2 = \\frac{n(n+1)(2n+1)}{6}$$") })],
+                    children: [
+                        new MathParagraph({
+                            children: [new Math({ children: latexToMath("$$\\sum_{i=1}^{n} i^2 = \\frac{n(n+1)(2n+1)}{6}$$") })],
+                        }),
+                    ],
                 }),
             ],
         },

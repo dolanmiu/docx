@@ -1,15 +1,15 @@
 // Math from LaTeX (issue #2994): each equation's LaTeX, and the equation latexToMath makes of it. See docs/usage/math-latex.md.
 
 import * as fs from "fs";
-import { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
-import { Math, latexToMath } from "docx/math";
+import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
+import { Math, MathParagraph, type MathParagraphAlignment, latexToMath } from "docx/math";
 
 const heading = (text: string): Paragraph => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(text)] });
 
-// The LaTeX, then its equation on a line of its own, centred
-const example = (latex: string): readonly Paragraph[] => [
+// The LaTeX, then its equation displayed on a line of its own, centred unless it says otherwise
+const example = (latex: string, alignment?: MathParagraphAlignment): readonly Paragraph[] => [
     new Paragraph({ children: [new TextRun({ text: latex, font: "Courier New", size: 18 })] }),
-    new Paragraph({ alignment: AlignmentType.CENTER, children: [new Math({ children: latexToMath(latex) })] }),
+    new Paragraph({ children: [new MathParagraph({ alignment, children: [new Math({ children: latexToMath(latex) })] })] }),
 ];
 
 const doc = new Document({
@@ -21,7 +21,7 @@ const doc = new Document({
                     children: [
                         new TextRun("Inline math, such as "),
                         new Math({ children: latexToMath("$e^{i\\pi} + 1 = 0$") }),
-                        new TextRun(", goes in a paragraph with its text."),
+                        new TextRun(", goes in a paragraph with its text. Display math, below, goes in a MathParagraph."),
                     ],
                 }),
 
@@ -67,6 +67,9 @@ const doc = new Document({
                 heading("Aligned equations"),
                 ...example("\\begin{aligned} (a+b)^2 &= (a+b)(a+b) \\\\ &= a^2 + 2ab + b^2 \\end{aligned}"),
                 ...example("\\begin{align} y &= mx + b \\tag{1} \\\\ y' &= m \\tag{2} \\end{align}"),
+
+                heading("Display math on the left"),
+                ...example("E = mc^2", "left"),
             ],
         },
     ],

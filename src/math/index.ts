@@ -1,12 +1,13 @@
 /**
  * Math for docx documents: equations, such as fractions, sums, integrals and other large operators, radicals, scripts,
- * brackets, accents, braces, boxes, matrices, cases and aligned equations with numbers, written as Office Math, which
- * Word shows and edits as equations. `latexToMath` turns LaTeX into the same math.
+ * brackets, accents, braces, boxes, matrices, cases and aligned equations with numbers, in a line of text or displayed
+ * on a line of their own, written as Office Math, which Word shows and edits as equations. `latexToMath` turns LaTeX
+ * into the same math.
  *
  * Math comes with the `docx` package, from `docx/math`. Everything else, such as the document and its paragraphs,
  * comes from `docx`. `docx` still exports the math it had before `docx/math`, as the same classes, not copies, so the
  * two can be mixed. Matrices, cases, equation arrays, brackets of any characters, accents, bars, braces, boxes,
- * phantoms, large operators and `latexToMath` come from `docx/math` only.
+ * phantoms, large operators, display math and `latexToMath` come from `docx/math` only.
  *
  * @module
  *
@@ -109,4 +110,5 @@ export {
     type MathVerticalAlignment,
 } from "./math-matrix";
 export { MathPhantom, type MathPhantomOptions } from "./math-phantom";
+export { MathParagraph, type MathParagraphAlignment, type MathParagraphOptions } from "./math-paragraph";
 export { latexToMath } from "./latex-to-math";

@@ -29,13 +29,16 @@ export const createValueElement = (name: string, value: string | number): XmlCom
     new BuilderElement<{ readonly value: string | number }>({ name, attributes: { value: { key: "m:val", value } } });
 
 /**
- * Throws for what can't go in an argument: a `Math`, which Word won't open inside math, and a paragraph or a run of
- * document text, which the schema doesn't allow there. Only an argument's own children can be checked.
+ * Throws for what can't go in an argument: a `Math` or a `MathParagraph`, which is one, as Word won't open either inside
+ * math, and a paragraph or a run of document text, which the schema doesn't allow there. Only an argument's own children
+ * can be checked.
  */
 export const checkArgument = (owner: string, where: string, children: readonly MathComponent[]): void => {
     for (const child of children) {
         if (child instanceof OfficeMath) {
-            throw new Error(`${owner}: ${where} holds a Math. Word won't open math inside math, so give the Math's children instead`);
+            throw new Error(
+                `${owner}: ${where} holds a Math or a MathParagraph. Word won't open math inside math, so give the Math's children instead`,
+            );
         }
         if (child instanceof Paragraph) {
             throw new Error(`${owner}: ${where} holds a Paragraph. Math goes in a paragraph, not a paragraph in math`);
