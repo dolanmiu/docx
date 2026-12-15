@@ -660,11 +660,11 @@ var docx = (function(exports) {
 		["<", "&lt;"],
 		[">", "&gt;"]
 	]);
-	var escapeAll = (value) => value.replace(/[&"'<>\x00-\x08\x0B\x0C\x0E-\x1F]/g, (char) => {
+	var escapeAll = (value) => value.replace(/[&"'<>\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, (char) => {
 		var _ESCAPES$get;
 		return (_ESCAPES$get = ESCAPES.get(char)) !== null && _ESCAPES$get !== void 0 ? _ESCAPES$get : "";
 	});
-	var escapeText = (value) => value.replace(/[&<>\x00-\x08\x0B\x0C\x0E-\x1F]/g, (char) => {
+	var escapeText = (value) => value.replace(/[&<>\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, (char) => {
 		var _ESCAPES$get2;
 		return (_ESCAPES$get2 = ESCAPES.get(char)) !== null && _ESCAPES$get2 !== void 0 ? _ESCAPES$get2 : "";
 	});
@@ -26097,11 +26097,11 @@ MAX: 9026 };
 		}
 	};
 	// src/export/packer/package-part-writer.ts
-	var formatter$4 = new Formatter();
+	var formatter$3 = new Formatter();
 	/**
 	* Formats a part's XML, with the relationships that anything in it that refers to other parts adds to.
 	*/
-	var xmlifyPart = (file, content, prettify, relationships, standalone = true) => stringifyXmlable(formatter$4.format(content, {
+	var xmlifyPart = (file, content, prettify, relationships, standalone = true) => stringifyXmlable(formatter$3.format(content, {
 		viewWrapper: {
 			View: content,
 			Relationships: relationships
@@ -27287,7 +27287,6 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var formatter$3 = new Formatter();
 	/**
 	* The text of a part, which is UTF-8. A byte order mark at its start is kept, as JSZip, which docx used to unzip with,
 	* kept it.
@@ -27317,9 +27316,8 @@ MAX: 9026 };
 	/**
 	* Creates text element contents from a text string.
 	*
-	* Generates the XML element structure for a text node (w:t) by formatting
-	* a Text component and extracting its element contents. Used when creating
-	* new text runs during replacement operations.
+	* Generates the element contents of a text node (w:t), which are empty for
+	* empty text. Used when creating new text runs during replacement operations.
 	*
 	* @param text - The text content to wrap in element structure
 	* @returns Array of XML elements representing the text
@@ -27330,10 +27328,10 @@ MAX: 9026 };
 	* // Returns XML elements for <w:t>Hello World</w:t>
 	* ```
 	*/
-	var createTextElementContents = (text) => {
-		var _textJson$elements$0$;
-		return (_textJson$elements$0$ = toJson(stringifyXmlable(formatter$3.format(new Text({ text })))).elements[0].elements) !== null && _textJson$elements$0$ !== void 0 ? _textJson$elements$0$ : [];
-	};
+	var createTextElementContents = (text) => text ? [{
+		type: "text",
+		text
+	}] : [];
 	/**
 	* Adds xml:space="preserve" attribute to an element.
 	*
