@@ -504,6 +504,12 @@ var docx = (function(exports) {
 		if (!(codePoint > 0 && codePoint <= 1114111)) throw new Error(`Invalid XML: unknown entity "${reference}"`);
 		return String.fromCodePoint(codePoint);
 	});
+	/**
+	* A tab or line break written as itself in an attribute's value, which XML parsers read as a space (XML 1.0 §3.3.3,
+	* attribute-value normalization), "\r\n" as one (§2.11). One written as a character reference, such as `&#10;`, is kept,
+	* as entities are decoded after.
+	*/
+	var ATTRIBUTE_WHITESPACE = /\r\n?|[\t\n]/g;
 	var isWhitespace = (char) => char === " " || char === "\n" || char === "	" || char === "\r";
 	var DECLARATION_ATTRIBUTE = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 	var parseDeclarationAttributes = (body) => Object.fromEntries([...body.matchAll(DECLARATION_ATTRIBUTE)].map(([, name, doubleQuoted, singleQuoted]) => [name, doubleQuoted !== null && doubleQuoted !== void 0 ? doubleQuoted : singleQuoted]));
@@ -648,7 +654,7 @@ var docx = (function(exports) {
 			if (quote !== "\"" && quote !== "'") throw new Error(`Invalid XML: value of ${attributeName} on <${name}> isn't quoted`);
 			const valueEnd = text.indexOf(quote, valueStart + 1);
 			if (valueEnd === -1) throw new Error(`Invalid XML: value of ${attributeName} on <${name}> isn't closed`);
-			if (!attributes.some(([existing]) => existing === attributeName)) attributes.push([attributeName, decodeEntities(text.slice(valueStart + 1, valueEnd))]);
+			if (!attributes.some(([existing]) => existing === attributeName)) attributes.push([attributeName, decodeEntities(text.slice(valueStart + 1, valueEnd).replace(ATTRIBUTE_WHITESPACE, " "))]);
 			position = valueEnd + 1;
 		}
 	};
@@ -668,14 +674,24 @@ var docx = (function(exports) {
 		var _ESCAPES$get2;
 		return (_ESCAPES$get2 = ESCAPES.get(char)) !== null && _ESCAPES$get2 !== void 0 ? _ESCAPES$get2 : "";
 	});
+	var ATTRIBUTE_ESCAPES = new Map([
+		...ESCAPES,
+		["	", "&#9;"],
+		["\n", "&#10;"],
+		["\r", "&#13;"]
+	]);
+	var escapeAttribute = (value) => value.replace(/[&"'<>\x00-\x1F\uFFFE\uFFFF]/g, (char) => {
+		var _ATTRIBUTE_ESCAPES$ge;
+		return (_ATTRIBUTE_ESCAPES$ge = ATTRIBUTE_ESCAPES.get(char)) !== null && _ATTRIBUTE_ESCAPES$ge !== void 0 ? _ATTRIBUTE_ESCAPES$ge : "";
+	});
 	/**
-	* Escapes a value the way the xml package did, leaving values that aren't strings, such as numbers, as they are.
+	* Writes an attribute's value, escaped, leaving values that aren't strings, such as numbers, as they are.
 	*/
-	var escapeValue = (value) => typeof value === "string" ? escapeAll(value) : value;
+	var writeAttributeValue = (value) => typeof value === "string" ? escapeAttribute(value) : String(value);
 	/**
 	* Writes text content, escaped, as the xml package did, writing nothing for undefined.
 	*/
-	var writeText = (value) => value === void 0 ? "" : String(escapeValue(value));
+	var writeText = (value) => value === void 0 ? "" : typeof value === "string" ? escapeAll(value) : String(value);
 	/**
 	* Writes an element as the xml package did, quirks and all, so that docx writes the same XML byte for byte. Its XML
 	* is pushed onto `out` in pieces, which are joined once at the end, rather than built as a string for each element.
@@ -694,7 +710,7 @@ var docx = (function(exports) {
 		let attributes = "";
 		let length = 0;
 		const addAttributes = (attr) => {
-			for (const key of Object.keys(attr)) attributes += ` ${key}="${String(escapeValue(attr[key]))}"`;
+			for (const key of Object.keys(attr)) attributes += ` ${key}="${writeAttributeValue(attr[key])}"`;
 		};
 		if (typeof values === "object") {
 			if (values !== null) {
@@ -746,12 +762,12 @@ var docx = (function(exports) {
 	*/
 	var stringifyXmlable = (input, { indent = "", declaration } = {}) => {
 		const items = Array.isArray(input) ? input : [input];
-		const standalone = (declaration === null || declaration === void 0 ? void 0 : declaration.standalone) ? ` standalone="${escapeAll(declaration.standalone)}"` : "";
-		const out = [declaration === void 0 ? "" : `<?xml version="1.0" encoding="${escapeAll(declaration.encoding || "UTF-8")}"${standalone}?>${indent ? "\n" : ""}`];
+		const standalone = (declaration === null || declaration === void 0 ? void 0 : declaration.standalone) ? ` standalone="${escapeAttribute(declaration.standalone)}"` : "";
+		const out = [declaration === void 0 ? "" : `<?xml version="1.0" encoding="${escapeAttribute(declaration.encoding || "UTF-8")}"${standalone}?>${indent ? "\n" : ""}`];
 		items.forEach((item, i) => write(item, indent, "", i === items.length - 1, out));
 		return out.join("");
 	};
-	var stringifyAttributes = (attributes) => Object.entries(attributes !== null && attributes !== void 0 ? attributes : {}).flatMap(([key, value]) => value === void 0 || value === null ? [] : [` ${key}="${escapeAll(String(value))}"`]).join("");
+	var stringifyAttributes = (attributes) => Object.entries(attributes !== null && attributes !== void 0 ? attributes : {}).flatMap(([key, value]) => value === void 0 || value === null ? [] : [` ${key}="${escapeAttribute(String(value))}"`]).join("");
 	var stringifyNode = (node) => {
 		switch (node.type) {
 			case "element": {
