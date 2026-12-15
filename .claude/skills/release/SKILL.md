@@ -33,7 +33,14 @@ Pushing to `master` is blocked, so the bump goes through a PR like any other cha
 git checkout -b "chore/version-bump-$VERSION"
 npm version "$VERSION" --no-git-tag-version
 npm install
-git diff          # only the version line in package.json, and the two in package-lock.json
+grep -rn "which isn't released yet" docs
+```
+
+The docs are published from `master`, so they mark what isn't released yet with a note such as "`PatchType.SECTIONS` needs docx 9.17.0, which isn't released yet." Each note `grep` lists should name `$VERSION`. Correct any that names another, such as a minor version where this release is a patch. Then take out ", which isn't released yet", which leaves the version each feature needs:
+
+```bash
+grep -rl "which isn't released yet" docs | xargs -r perl -pi -e "s/, which isn't released yet//"
+git diff          # the version line in package.json, the two in package-lock.json, and the docs' notes
 git commit -am "chore: Version bump to $VERSION"
 git push -u origin "chore/version-bump-$VERSION"
 gh pr create --base master --title "chore: Version bump to $VERSION" --body-file <file>
