@@ -95,7 +95,7 @@ Once npm has it, look for "isn't released yet" notes in the release itself:
 git grep -n "which isn't released yet" "$VERSION" -- docs
 ```
 
-The bump took out every note it saw, so any listed here came with a PR that merged after the bump and before the tag. Its feature is in this release, so take ", which isn't released yet" out of those notes, and only those, in a PR of their own, as in step 2. A note on `master` that isn't in the tag belongs to a later release and stays.
+The bump took out every note it saw, so any listed here came with a PR that merged after the bump and before the tag. A note comes in the same PR as its feature, and npm's package is built from the tag, so that feature is in this release, whatever version its note names. In a PR of their own, correct each of those notes to name `$VERSION`, as in step 2, and take ", which isn't released yet" out of them, and only them. A note on `master` that isn't in the tag belongs to a later release and stays.
 
 ## 7. Report
 
