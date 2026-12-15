@@ -380,4 +380,46 @@ describe("InternalHyperlink", () => {
             });
         });
     });
+
+    it("should link a picture in the hyperlink to the bookmark", async () => {
+        const document = new File({
+            sections: [
+                {
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new InternalHyperlink({
+                                    anchor: "install",
+                                    children: [
+                                        new ImageRun({ type: "png", data: Buffer.from(""), transformation: { width: 10, height: 10 } }),
+                                    ],
+                                }),
+                            ],
+                        }),
+                    ],
+                },
+            ],
+        });
+
+        for (let pack = 0; pack < 2; pack++) {
+            const files = unzip(await Packer.toBuffer(document));
+            const xml = new DOMParser().parseFromString(textOf(files, "word/document.xml")!, "text/xml");
+            const relationships = [
+                ...new DOMParser()
+                    .parseFromString(textOf(files, "word/_rels/document.xml.rels")!, "text/xml")
+                    .getElementsByTagName("Relationship"),
+            ];
+            const matching = (id: string | null): readonly Element[] =>
+                relationships.filter((relationship) => relationship.getAttribute("Id") === id);
+
+            const clicks = [...xml.getElementsByTagName("a:hlinkClick")];
+            expect(clicks).to.have.length(2);
+            for (const click of clicks) {
+                const matches = matching(click.getAttribute("r:id"));
+                expect(matches).to.have.length(1);
+                expect(matches[0].getAttribute("Target")).to.equal("#install");
+                expect(matches[0].hasAttribute("TargetMode")).to.equal(false);
+            }
+        }
+    });
 });

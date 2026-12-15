@@ -70,7 +70,8 @@ export const createDecorativeExtensionList = (declareNamespace: boolean): XmlCom
     });
 
 /**
- * A link from a drawing to a web address: the `a:hlinkClick` element, and the relationship that holds the address.
+ * A link from a drawing to a web address or bookmark: the `a:hlinkClick` element, and the relationship that holds the
+ * target.
  *
  * The relationship is added to the part the drawing is written in (the document, a header or a footer) when it is written.
  */
@@ -95,7 +96,7 @@ export class DrawingLink {
             this.linkId,
             "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
             this.link,
-            TargetModeType.EXTERNAL,
+            this.link.startsWith("#") ? undefined : TargetModeType.EXTERNAL,
         );
     }
 }

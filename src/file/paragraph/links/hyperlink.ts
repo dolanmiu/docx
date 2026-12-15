@@ -111,10 +111,9 @@ export class ConcreteHyperlink extends XmlComponent {
         super("w:hyperlink");
 
         this.linkId = relationshipId;
-        // Only a split external link needs a second relationship. Without an anchor, the hyperlink's relationship already
-        // holds the full address and pictures share it, and an internal link's anchor is a bookmark, which a picture's
-        // link can't point to
-        this.drawingLink = anchor && externalLink !== undefined ? new DrawingLink(externalLink) : undefined;
+        // A picture's link has no anchor, so a split external link needs a relationship to the full address, and an
+        // internal link needs one to its bookmark, as its hyperlink has no relationship at all
+        this.drawingLink = anchor ? new DrawingLink(externalLink ?? `#${anchor}`) : undefined;
 
         const props: IHyperlinkAttributesProperties = {
             history: 1,
@@ -138,7 +137,7 @@ export class ConcreteHyperlink extends XmlComponent {
     }
 
     /**
-     * Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address.
+     * Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address or bookmark.
      *
      * The hyperlink decides which relationship its pictures use, rather than the pictures reading `linkId`, because only it
      * knows whether that relationship has lost the fragment to `w:anchor`. The picture's relationship is added as the
