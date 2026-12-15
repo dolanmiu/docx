@@ -10588,7 +10588,8 @@ MAX: 9026 };
 			_defineProperty(this, "xmlKeys", {
 				id: "r:id",
 				history: "w:history",
-				anchor: "w:anchor"
+				anchor: "w:anchor",
+				tooltip: "w:tooltip"
 			});
 		}
 	};
@@ -10644,8 +10645,9 @@ MAX: 9026 };
 		* @param relationshipId - Id of the external relationship, without the rId prefix
 		* @param anchor - Bookmark name or external URL fragment
 		* @param externalLink - The full address of an external hyperlink, so the relationship id is kept alongside its anchor
+		* @param tooltip - Text shown when the pointer is over the hyperlink, written as `w:tooltip`
 		*/
-		constructor(children, relationshipId, anchor, externalLink) {
+		constructor(children, relationshipId, anchor, externalLink, tooltip) {
 			super("w:hyperlink");
 			_defineProperty(this, "linkId", void 0);
 			_defineProperty(this, "drawingLink", void 0);
@@ -10654,7 +10656,8 @@ MAX: 9026 };
 			const attributes = new HyperlinkAttributes({
 				history: 1,
 				anchor: anchor ? anchor : void 0,
-				id: !anchor || externalLink !== void 0 ? `rId${this.linkId}` : void 0
+				id: !anchor || externalLink !== void 0 ? `rId${this.linkId}` : void 0,
+				tooltip
 			});
 			this.root.push(attributes);
 			children.forEach((child) => {
@@ -10694,6 +10697,7 @@ MAX: 9026 };
 	*
 	* <xsd:complexType name="CT_Hyperlink">
 	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
+	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
 	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
 	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
 	* </xsd:complexType>
@@ -10716,7 +10720,7 @@ MAX: 9026 };
 	*/
 	var InternalHyperlink = class extends ConcreteHyperlink {
 		constructor(options) {
-			super(options.children, uniqueId(), options.anchor);
+			super(options.children, uniqueId(), options.anchor, void 0, options.tooltip);
 		}
 	};
 	/**
@@ -10742,6 +10746,7 @@ MAX: 9026 };
 	* <xsd:complexType name="CT_Hyperlink">
 	*   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
 	*   <xsd:attribute ref="r:id"/>
+	*   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
 	*   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
 	*   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
 	* </xsd:complexType>
@@ -12147,7 +12152,7 @@ MAX: 9026 };
 				const index = this.root.indexOf(element);
 				const { options } = element;
 				const { target, anchor } = externalHyperlinkTarget(options.link);
-				const concreteHyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link);
+				const concreteHyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link, options.tooltip);
 				context.viewWrapper.Relationships.addRelationship(concreteHyperlink.linkId, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", target, TargetModeType.EXTERNAL);
 				this.root[index] = concreteHyperlink;
 			}
@@ -30332,7 +30337,7 @@ MAX: 9026 };
 						patch: _objectSpread2(_objectSpread2({}, patchValue), {}, { children: patchValue.children.flatMap((child) => child instanceof Bookmark ? child.writtenAs : [child]).map((child) => {
 							if (child instanceof ExternalHyperlink) {
 								const { target, anchor } = externalHyperlinkTarget(child.options.link);
-								const concreteHyperlink = new ConcreteHyperlink(child.options.children, uniqueId(), anchor, child.options.link);
+								const concreteHyperlink = new ConcreteHyperlink(child.options.children, uniqueId(), anchor, child.options.link, child.options.tooltip);
 								hyperlinkRelationships.push({
 									key,
 									id: concreteHyperlink.linkId,

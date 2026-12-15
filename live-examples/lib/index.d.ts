@@ -1335,8 +1335,9 @@ export declare class ConcreteHyperlink extends XmlComponent {
      * @param relationshipId - Id of the external relationship, without the rId prefix
      * @param anchor - Bookmark name or external URL fragment
      * @param externalLink - The full address of an external hyperlink, so the relationship id is kept alongside its anchor
+     * @param tooltip - Text shown when the pointer is over the hyperlink, written as `w:tooltip`
      */
-    constructor(children: readonly ParagraphChild[], relationshipId: string, anchor?: string, externalLink?: string);
+    constructor(children: readonly ParagraphChild[], relationshipId: string, anchor?: string, externalLink?: string, tooltip?: string);
     /**
      * Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address.
      *
@@ -3999,6 +4000,7 @@ export declare type EstimatedPageNumbers = {
  * <xsd:complexType name="CT_Hyperlink">
  *   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
  *   <xsd:attribute ref="r:id"/>
+ *   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
  *   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
  *   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
  * </xsd:complexType>
@@ -6058,12 +6060,15 @@ export declare type IExtendedMediaData = IMediaData | WpsMediaData | WpgMediaDat
  *
  * @property children - Array of paragraph children (usually TextRun elements) that form the hyperlink text
  * @property link - URL to link to outside the document
+ * @property tooltip - Text Word shows when the pointer is over the hyperlink (its ScreenTip)
  */
 export declare type IExternalHyperlinkOptions = {
     /** Array of paragraph children that form the hyperlink text */
     readonly children: readonly ParagraphChild[];
     /** URL to link to outside the document */
     readonly link: string;
+    /** Text Word shows when the pointer is over the hyperlink (its ScreenTip), at most 260 characters in Word */
+    readonly tooltip?: string;
 };
 
 /**
@@ -6302,12 +6307,15 @@ declare type IInsertedRunOptions = IChangedAttributesProperties & IRunOptions;
  *
  * @property children - Array of paragraph children (usually TextRun elements) that form the hyperlink text
  * @property anchor - Name of the bookmark to link to within the document
+ * @property tooltip - Text Word shows when the pointer is over the hyperlink (its ScreenTip)
  */
 export declare type IInternalHyperlinkOptions = {
     /** Array of paragraph children that form the hyperlink text */
     readonly children: readonly ParagraphChild[];
     /** Name of the bookmark to link to within the document */
     readonly anchor: string;
+    /** Text Word shows when the pointer is over the hyperlink (its ScreenTip), at most 260 characters in Word */
+    readonly tooltip?: string;
 };
 
 /**
@@ -7094,6 +7102,7 @@ export declare class InsertedTextRun extends XmlComponent {
  *
  * <xsd:complexType name="CT_Hyperlink">
  *   <xsd:group ref="EG_PContent" minOccurs="0" maxOccurs="unbounded"/>
+ *   <xsd:attribute name="tooltip" type="s:ST_String" use="optional"/>
  *   <xsd:attribute name="anchor" type="s:ST_String" use="optional"/>
  *   <xsd:attribute name="history" type="s:ST_OnOff" use="optional"/>
  * </xsd:complexType>
