@@ -240,6 +240,20 @@ describe("patchDocument's comments", () => {
         );
     });
 
+    it("should go through a paragraph that has the text many thousands of times, and put a comment on text just before a tab", async () => {
+        const many = `<w:p><w:r>${"<w:t>ab</w:t><w:tab/>".repeat(20000)}</w:r></w:p>`;
+        const read = await patchWith(templateWith({ body: `${many}<w:p><w:r><w:t>x</w:t><w:tab/><w:t>y</w:t></w:r></w:p>` }), {
+            comments: [
+                { text: "ba", date: DATE, children: [new Paragraph("Split every time")] },
+                { text: "x", date: DATE, children: [new Paragraph("Before a tab")] },
+            ],
+        });
+
+        expect(bodyOf(read)).to.equal(
+            `${many}<w:p>${start(0)}<w:r>${text("x")}</w:r>${end(0)}<w:r>${text("")}<w:tab/><w:t>y</w:t></w:r></w:p>`,
+        );
+    });
+
     it("should keep a comment's bookmarks only in its first copy, as a bookmark's name is unique in a document", async () => {
         const read = await patchWith(templateWith({ body: `<w:p><w:r><w:t>here and here</w:t></w:r></w:p>` }), {
             comments: [

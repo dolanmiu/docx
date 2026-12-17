@@ -99,30 +99,49 @@ const BREAKS: ReadonlySet<string | undefined> = new Set(["w:tab", "w:ptab", "w:b
 
 /**
  * Where a tab or a line break is in the paragraph's text, which only has the text of its runs' w:t, as the index of the
- * character after each. Text found across one isn't the text, as Word's Find doesn't find it there either.
+ * character after each, in order. Text found across one isn't the text, as Word's Find doesn't find it there either.
  */
-const breaksIn = (paragraph: Element, { runs }: IRenderedParagraphNode): readonly number[] =>
-    runs.flatMap(({ path, parts, start }) =>
-        (elementAtPath(paragraph, path).elements ?? []).flatMap((element, index) =>
-            BREAKS.has(element.name)
-                ? [start + parts.filter((part) => part.index < index).reduce((length, part) => length + part.text.length, 0)]
-                : [],
-        ),
-    );
+const breaksIn = (paragraph: Element, { runs }: IRenderedParagraphNode): readonly number[] => {
+    const breaks: number[] = [];
+    for (const { path, parts, start } of runs) {
+        const textLengthAt = new Map(parts.map(({ index, text }) => [index, text.length]));
+        const elements = elementAtPath(paragraph, path).elements ?? [];
+        let at = start;
+        for (let index = 0; index < elements.length; index++) {
+            if (BREAKS.has(elements[index].name)) {
+                // eslint-disable-next-line functional/immutable-data
+                breaks.push(at);
+            }
+            at += textLengthAt.get(index) ?? 0;
+        }
+    }
+    return breaks;
+};
 
 /**
- * Where the text starts in a paragraph's text, each time it's there, from an index on. Text a tab or a line break splits
- * is left out, and text found next to text found isn't, so the comments on them don't overlap.
+ * Where the text starts in a paragraph's text, each time it's there. Text a tab or a line break splits is left out, and
+ * so is text overlapping text found before it, so the comments on them don't overlap. It is found in a loop, going through the
+ * breaks once, as a paragraph can have the text many thousands of times.
  */
-const startsOf = (text: string, paragraphText: string, breaks: readonly number[], from = 0): readonly number[] => {
-    const start = paragraphText.indexOf(text, from);
-    if (start === -1) {
-        return [];
+const startsOf = (text: string, paragraphText: string, breaks: readonly number[]): readonly number[] => {
+    const starts: number[] = [];
+    // The first break after where the text starts, which only moves on, as the text is found from the paragraph's start
+    let next = 0;
+    let start = paragraphText.indexOf(text);
+    while (start !== -1) {
+        while (next < breaks.length && breaks[next] <= start) {
+            next++;
+        }
+        const end = start + text.length;
+        if (next < breaks.length && breaks[next] < end) {
+            start = paragraphText.indexOf(text, start + 1);
+        } else {
+            // eslint-disable-next-line functional/immutable-data
+            starts.push(start);
+            start = paragraphText.indexOf(text, end);
+        }
     }
-    const end = start + text.length;
-    return breaks.some((index) => start < index && index < end)
-        ? startsOf(text, paragraphText, breaks, start + 1)
-        : [start, ...startsOf(text, paragraphText, breaks, end)];
+    return starts;
 };
 
 // Whether a piece of a split run has more than its properties and empty text, which is left out
