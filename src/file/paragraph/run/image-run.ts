@@ -9,6 +9,7 @@
  */
 import type { DocPropertiesOptions } from "@file/drawing/doc-properties/doc-properties";
 import type { DrawingLinkOptions } from "@file/drawing/doc-properties/non-visual-drawing-properties";
+import type { ImageLocksOptions } from "@file/drawing/image-locks";
 import { ChangeAttributes, type IChangedAttributesProperties } from "@file/track-revision/track-revision";
 import { BuilderElement, type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 import { hashedId } from "@util/convenience-functions";
@@ -42,6 +43,11 @@ type CoreImageOptions = DrawingLinkOptions & {
     readonly solidFill?: SolidFillOptions;
     /** Crops the image by trimming a percentage (0-100) off each edge before it is stretched to fill the frame. */
     readonly crop?: ICropOptions;
+    /**
+     * What Word stops a person doing to the image, such as `selection: true` to keep a logo from being clicked and
+     * dragged. Its aspect ratio is locked unless `aspectRatio` is `false`.
+     */
+    readonly locks?: ImageLocksOptions;
     /** Formatting of the run the image is in, such as `position` to raise or lower it from the text's baseline. */
     readonly run?: IRunPropertiesOptions;
     /** Marks the image as an inserted revision for change tracking. Requires an id, author name, and date. */
@@ -142,6 +148,7 @@ export class ImageRun extends XmlComponent {
             outline: options.outline,
             solidFill: options.solidFill,
             crop: options.crop,
+            locks: options.locks,
             link: options.link,
             decorative: options.decorative,
         });

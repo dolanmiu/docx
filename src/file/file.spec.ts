@@ -598,6 +598,18 @@ describe("File", () => {
         });
     });
 
+    it("should print the pages as its multiplePages option says", () => {
+        const doc = new File({
+            sections: [],
+            multiplePages: { type: "bookFold", sheetsPerBooklet: 12 },
+        });
+
+        const tree = new Formatter().format(doc.Settings);
+
+        expect(tree["w:settings"]).to.deep.include({ "w:bookFoldPrinting": {} });
+        expect(tree["w:settings"]).to.deep.include({ "w:bookFoldPrintingSheets": { _attr: { "w:val": 12 } } });
+    });
+
     it("should not write embedTrueTypeFonts when no fonts are embedded", () => {
         for (const fonts of [undefined, []]) {
             const doc = new File({ sections: [], fonts });

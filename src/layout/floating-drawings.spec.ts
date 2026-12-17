@@ -74,6 +74,48 @@ describe("placeDrawing", () => {
         expect((placeDrawing(drawingOf({ horizontal: { from: "outsideMargin", offset: 0 } }), even) as Box).left).to.equal(0);
     });
 
+    it("should place a drawing against the margins after the gutter, and against a mirrored page's margins swapped", () => {
+        // Margins of 72 on the left and 180 on the right, with a gutter of 36 (`word-multiple-pages-mirror.docx`)
+        const section = { ...SECTION, marginRight: 180, gutter: 36 };
+        const boxOf = (horizontal: FloatingDrawing["horizontal"], mirrored?: boolean): Box =>
+            placeDrawing(drawingOf({ horizontal, relativeWidth: { from: "margin", share: 0.5 } }), {
+                ...FRAME,
+                section,
+                oddPage: mirrored !== true,
+                ...(mirrored === undefined ? {} : { mirrored }),
+            }) as Box;
+        // From the margin at the gutter's end, 108, on an odd page (`word-multiple-pages-mirror.docx` P3), and across the
+        // room between them, as wide as the text, 307.3 (`word-multiple-pages-centred.docx` P1)
+        expect(boxOf({ from: "margin", offset: 0 }).left).to.equal(108);
+        expect(boxOf({ from: "margin", align: "center" }).left).to.be.closeTo(108 + 307.3 / 4, 0.01);
+        expect(boxOf({ from: "margin", offset: 0 }).right - boxOf({ from: "margin", offset: 0 }).left).to.be.closeTo(307.3 / 2, 0.01);
+        // And on an even page that isn't mirrored (P4)
+        expect(boxOf({ from: "margin", offset: 0 }, false).left).to.equal(108);
+        // On a mirrored page, from the right margin's width, with the gutter on the other side (`word-multiple-pages-mirror.docx`
+        // P4, `word-multiple-pages-centred.docx` P2)
+        expect(boxOf({ from: "margin", offset: 0 }, true).left).to.equal(180);
+        expect(boxOf({ from: "margin", align: "center" }, true).left).to.be.closeTo(180 + 307.3 / 4, 0.01);
+        // The margins at the page's edges swap sides too, so the inside margin is the right one, as wide as the left margin
+        expect(boxOf({ from: "rightMargin", offset: 0 }, true).left).to.be.closeTo(523.3, 0.01);
+        expect(boxOf({ from: "insideMargin", offset: 0 }, true).left).to.be.closeTo(523.3, 0.01);
+        expect(boxOf({ from: "outsideMargin", offset: 0 }, true).left).to.equal(0);
+        const widthOf = (from: string, mirrored: boolean): number => {
+            const box = placeDrawing(drawingOf({ relativeWidth: { from, share: 1 } }), {
+                ...FRAME,
+                section,
+                oddPage: !mirrored,
+                mirrored,
+            }) as Box;
+            return box.right - box.left;
+        };
+        expect([widthOf("leftMargin", true), widthOf("insideMargin", true), widthOf("outsideMargin", true)]).to.deep.equal([180, 72, 180]);
+        expect([widthOf("leftMargin", false), widthOf("insideMargin", false), widthOf("outsideMargin", false)]).to.deep.equal([
+            72, 72, 180,
+        ]);
+        // Against the page, a drawing stays where it is (`word-multiple-pages-mirror.docx` P2)
+        expect(boxOf({ from: "page", offset: 72 }, true).left).to.equal(72);
+    });
+
     it("should place a drawing at a distance from the start of what it is placed against down the page", () => {
         const topOf = (from: string, offset = 10): number => (placeDrawing(drawingOf({ vertical: { from, offset } }), FRAME) as Box).top;
         expect(topOf("page")).to.equal(10);

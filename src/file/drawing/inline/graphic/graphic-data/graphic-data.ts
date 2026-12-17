@@ -1,3 +1,4 @@
+import type { ImageLocksOptions } from "@file/drawing/image-locks";
 import { createWpsShape } from "@file/drawing/inline/graphic/graphic-data/wps/wps-shape";
 import type { IExtendedMediaData, IMediaData, IMediaDataTransformation, WpgMediaData } from "@file/media";
 import { XmlComponent } from "@file/xml-components";
@@ -46,12 +47,15 @@ export class GraphicData extends XmlComponent {
         outline,
         solidFill,
         crop,
+        locks,
     }: {
         readonly mediaData: IExtendedMediaData;
         readonly transform: IMediaDataTransformation;
         readonly outline?: OutlineOptions;
         readonly solidFill?: SolidFillOptions;
         readonly crop?: ICropOptions;
+        /** What Word stops a person doing to a picture */
+        readonly locks?: ImageLocksOptions;
     }) {
         super("a:graphicData");
 
@@ -101,7 +105,7 @@ export class GraphicData extends XmlComponent {
                 }),
             );
             const md = mediaData as IMediaData;
-            const pic = new Pic({ mediaData: md, transform, outline, solidFill, crop });
+            const pic = new Pic({ mediaData: md, transform, outline, solidFill, crop, locks });
             this.root.push(pic);
         }
 

@@ -15,6 +15,7 @@
 | Add image to header/footer               | Inline in Header/Footer         | Company letterhead           |
 | Trim edges off an image                  | `crop` option                   | Removing unwanted borders    |
 | Insert an image that's sharp at any size | `type: "svg"` with a `fallback` | Vector logo                  |
+| Stop people dragging an image            | `locks` option                  | Logo that stays in place     |
 
 ## Inline vs Floating: When to Use Which
 
@@ -730,6 +731,103 @@ const doc = new Document({
 | compoundLine  | `"SINGLE"`, `"DOUBLE"`, `"THICK_THIN"`, `"THIN_THICK"` or `"TRI"` | Optional. Draws the outline as several lines                                                    |
 | align         | `"CENTER"` or `"INSET"`                                           | Optional. Whether the line is centred on the image's edge or drawn inside it                    |
 
+## Locking an Image
+
+Give an `ImageRun` a `locks` object to stop people changing the image in Word. `selection: true` keeps a logo where it is: Word won't select the image when it's clicked, so it can't be dragged, resized or formatted. With `lockAnchor`, the logo's anchor stays on its paragraph too:
+
+```ts live
+import {
+    Document,
+    HorizontalPositionAlign,
+    HorizontalPositionRelativeFrom,
+    ImageRun,
+    Paragraph,
+    TextRun,
+    VerticalPositionAlign,
+    VerticalPositionRelativeFrom,
+} from "docx";
+import * as fs from "fs";
+
+const logo = new ImageRun({
+    type: "png",
+    data: fs.readFileSync("./demo/assets/images/linux-png.png"),
+    transformation: {
+        width: 80,
+        height: 96,
+    },
+    floating: {
+        horizontalPosition: {
+            relative: HorizontalPositionRelativeFrom.MARGIN,
+            align: HorizontalPositionAlign.RIGHT,
+        },
+        verticalPosition: {
+            relative: VerticalPositionRelativeFrom.MARGIN,
+            align: VerticalPositionAlign.TOP,
+        },
+        lockAnchor: true,
+    },
+    locks: { selection: true },
+});
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [logo, new TextRun("The logo in the top right can't be selected, so it can't be dragged out of place.")],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+?> `locks` needs docx 9.18.0, which isn't released yet.
+
+The other locks leave the image free to select and move, and stop one change:
+
+```ts live
+import { Document, ImageRun, Paragraph } from "docx";
+import * as fs from "fs";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new ImageRun({
+                            type: "jpg",
+                            data: fs.readFileSync("./demo/assets/images/cat.jpg"),
+                            transformation: {
+                                width: 300,
+                                height: 200,
+                            },
+                            locks: { size: true, rotation: true, cropping: true },
+                        }),
+                    ],
+                }),
+                new Paragraph("The cat can be moved, but its handles won't resize or rotate it, and it can't be cropped."),
+            ],
+        },
+    ],
+});
+```
+
+A lock isn't protection. An image that can't be selected is still deleted with the text around it, and an inline one can be selected with the keyboard. To stop people changing a document, [protect it](usage/document-protection.md). A logo in a [header](usage/headers-and-footers.md) is also out of the way while people edit the body.
+
+### Options
+
+| Property    | Type      | Notes                     | What Word does                                                                                            |
+| ----------- | --------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| selection   | `boolean` | Optional                  | Doesn't select the image when it's clicked, so it can't be dragged, resized, rotated or formatted         |
+| size        | `boolean` | Optional                  | Locks the image's sizing handles, so dragging them doesn't resize it. The Height and Width boxes still do |
+| aspectRatio | `boolean` | Optional. `true` if unset | "Lock aspect ratio": keeps the image's shape when it's resized. `false` lets it stretch                   |
+| rotation    | `boolean` | Optional                  | Takes away the image's rotation handle                                                                    |
+| cropping    | `boolean` | Optional                  | Turns off the Crop and Remove Background buttons                                                          |
+
+`selection`, `size` and `aspectRatio` are written as `noSelect`, `noResize` and `noChangeAspect` on the drawing's `a:graphicFrameLocks`, and `rotation` and `cropping` as `noRot` and `noCrop` on the picture's `a:picLocks`, where Word for Mac reads them. Word ignores DrawingML's `noMove` lock, so there's no option for it: `selection` is the lock that keeps an image from being dragged.
+
 ## Track Changes
 
 Images can be marked as inserted or deleted revisions for change tracking. Pass an `insertion` or `deletion` property to `ImageRun`, or both for an image that was inserted and then deleted, such as by another author:
@@ -795,3 +893,9 @@ _Source: https://github.com/dolanmiu/docx/blob/master/demo/images/text-wrapping.
 [Example](https://raw.githubusercontent.com/dolanmiu/docx/master/demo/images/image-links.ts ":include")
 
 _Source: https://github.com/dolanmiu/docx/blob/master/demo/images/image-links.ts_
+
+### Locked images
+
+[Example](https://raw.githubusercontent.com/dolanmiu/docx/master/demo/images/image-locks.ts ":include")
+
+_Source: https://github.com/dolanmiu/docx/blob/master/demo/images/image-locks.ts_
