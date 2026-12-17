@@ -10,14 +10,28 @@
  * @module
  */
 import { AlignmentType } from "@file/paragraph";
-import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
-import { abstractNumUniqueNumericIdGen, concreteNumUniqueNumericIdGen, convertInchesToTwip } from "@util/convenience-functions";
+import {
+    type BaseXmlComponent,
+    type IContext,
+    type IXmlableObject,
+    ImportedRootElementAttributes,
+    type ImportedXmlComponent,
+    XmlComponent,
+    convertToXmlComponent,
+} from "@file/xml-components";
+import {
+    type UniqueNumericIdCreator,
+    abstractNumUniqueNumericIdGen,
+    concreteNumUniqueNumericIdGen,
+    convertInchesToTwip,
+} from "@util/convenience-functions";
 import { decimalNumber } from "@util/values";
+import { type XmlElement, parseXml } from "@util/xml";
 
-import { DocumentAttributes } from "../document/document-attributes";
+import { type DocumentAttributeNamespace, DocumentAttributeNamespaces, DocumentAttributes } from "../document/document-attributes";
 import { AbstractNumbering } from "./abstract-numbering";
 import { type ILevelsOptions, LevelFormat } from "./level";
-import { listKey } from "./list-key";
+import { BULLET_LIST_REFERENCE, listKey } from "./list-key";
 import { ConcreteNumbering } from "./num";
 
 /**
@@ -47,6 +61,82 @@ export type INumberingOptions = {
     /** Array of numbering configurations, each with levels and a reference name. */
     readonly config: readonly NumberingDefinition[];
 };
+
+// The namespaces of the numbering part, and those of them that are ignorable, which the definitions docx writes use
+const NAMESPACES: readonly DocumentAttributeNamespace[] = [
+    "wpc",
+    "mc",
+    "o",
+    "r",
+    "m",
+    "v",
+    "wp14",
+    "wp",
+    "w10",
+    "w",
+    "w14",
+    "w15",
+    "wpg",
+    "wpi",
+    "wne",
+    "wps",
+];
+const IGNORABLE = ["w14", "w15", "wp14"];
+
+/**
+ * The lists of a numbering part made elsewhere, such as in Word: its definitions (`w:abstractNum`) and its lists
+ * (`w:num`), as elements, and the attributes of its root, which declare the namespaces they use. Its picture bullets
+ * (`w:numPicBullet`) are left out, as their pictures are in the part's relationships, which aren't given, and so are
+ * the levels' references to them (`w:lvlPicBulletId`), which Word can't open the document with when they refer to none.
+ * Such a level is then bulleted with its text (`w:lvlText`), the bullet Word gives it for applications without pictures.
+ */
+type ExternalNumbering = {
+    readonly attributes: XmlElement["attributes"];
+    readonly definitions: readonly XmlElement[];
+    readonly lists: readonly XmlElement[];
+};
+
+/** An element without the references to picture bullets in it, at any depth */
+const withoutPictureBullets = (element: XmlElement): XmlElement =>
+    element.elements === undefined
+        ? element
+        : {
+              ...element,
+              elements: element.elements.filter((child) => child.name !== "w:lvlPicBulletId").map(withoutPictureBullets),
+          };
+
+const readExternalNumbering = (xml: string): ExternalNumbering => {
+    const root = parseXml(xml).elements?.find((element) => element.name === "w:numbering");
+    if (root === undefined) {
+        throw new Error("externalNumbering has no numbering element (w:numbering). Give it the contents of a numbering.xml");
+    }
+    const children = root.elements ?? [];
+    return {
+        attributes: root.attributes,
+        definitions: children.filter((element) => element.name === "w:abstractNum").map(withoutPictureBullets),
+        // A list can give a level of its own, in an override
+        lists: children.filter((element) => element.name === "w:num").map(withoutPictureBullets),
+    };
+};
+
+/** The highest id that elements have in an attribute, or 0 when there are none */
+const highestIdOf = (elements: readonly XmlElement[], attribute: string): number =>
+    elements.reduce((highest, element) => Math.max(highest, Number(element.attributes![attribute])), 0);
+
+/**
+ * The attributes of the numbering part: docx's, or with external numbering, its own, with those of docx's that its
+ * definitions use and it doesn't declare, such as w15's
+ */
+const rootAttributesOf = (external?: ExternalNumbering): BaseXmlComponent =>
+    external === undefined
+        ? new DocumentAttributes(NAMESPACES, IGNORABLE.join(" "))
+        : new ImportedRootElementAttributes({
+              ...Object.fromEntries(NAMESPACES.map((prefix) => [`xmlns:${prefix}`, DocumentAttributeNamespaces[prefix]])),
+              ...external.attributes,
+              "mc:Ignorable": [...new Set([...String(external.attributes?.["mc:Ignorable"] ?? "").split(" "), ...IGNORABLE])]
+                  .filter((prefix) => prefix !== "")
+                  .join(" "),
+          });
 
 /**
  * Represents the numbering definitions in a WordprocessingML document.
@@ -113,8 +203,11 @@ export class Numbering extends XmlComponent {
     private readonly abstractNumberingMap = new Map<string, AbstractNumbering>();
     private readonly concreteNumberingMap = new Map<string, ConcreteNumbering>();
     private readonly referenceConfigMap = new Map<string, readonly ILevelsOptions[]>();
-    private readonly abstractNumUniqueNumericId = abstractNumUniqueNumericIdGen();
-    private readonly concreteNumUniqueNumericId = concreteNumUniqueNumericIdGen();
+    private readonly abstractNumUniqueNumericId: UniqueNumericIdCreator;
+    private readonly concreteNumUniqueNumericId: UniqueNumericIdCreator;
+    // The definitions and lists of the external numbering, which are written before docx's own, with their own ids
+    private readonly externalDefinitions: readonly ImportedXmlComponent[];
+    private readonly externalLists: readonly ImportedXmlComponent[];
 
     /**
      * Creates a new numbering definition collection.
@@ -123,15 +216,21 @@ export class Numbering extends XmlComponent {
      * any custom numbering configurations provided in the options.
      *
      * @param options - Configuration options for numbering definitions
+     * @param externalNumbering - The contents of a numbering part made elsewhere, such as the `numbering.xml` of a Word
+     * document, whose definitions and lists are written with their own ids, so styles that refer to its lists, such as
+     * that document's, keep their numbering. docx's own definitions and lists are given the ids after theirs
      */
-    public constructor(options: INumberingOptions) {
+    public constructor(options: INumberingOptions, externalNumbering?: string) {
         super("w:numbering");
-        this.root.push(
-            new DocumentAttributes(
-                ["wpc", "mc", "o", "r", "m", "v", "wp14", "wp", "w10", "w", "w14", "w15", "wpg", "wpi", "wne", "wps"],
-                "w14 w15 wp14",
-            ),
-        );
+        const external = externalNumbering === undefined ? undefined : readExternalNumbering(externalNumbering);
+        const { definitions = [], lists = [] } = external ?? {};
+        this.root.push(rootAttributesOf(external));
+        this.externalDefinitions = definitions.map((element) => convertToXmlComponent(element) as ImportedXmlComponent);
+        this.externalLists = lists.map((element) => convertToXmlComponent(element) as ImportedXmlComponent);
+        // docx's own definitions and lists take the ids after the external numbering's
+        const highestListId = highestIdOf(lists, "w:numId");
+        this.abstractNumUniqueNumericId = abstractNumUniqueNumericIdGen(highestIdOf(definitions, "w:abstractNumId"));
+        this.concreteNumUniqueNumericId = concreteNumUniqueNumericIdGen(highestListId);
 
         const abstractNumbering = new AbstractNumbering(this.abstractNumUniqueNumericId(), [
             {
@@ -237,11 +336,12 @@ export class Numbering extends XmlComponent {
 
         // eslint-disable-next-line functional/immutable-data
         this.concreteNumberingMap.set(
-            "default-bullet-numbering",
+            BULLET_LIST_REFERENCE,
             new ConcreteNumbering({
-                numId: 1,
+                // The id the id generator reserves for it
+                numId: highestListId + 1,
                 abstractNumId: abstractNumbering.id,
-                reference: "default-bullet-numbering",
+                reference: BULLET_LIST_REFERENCE,
                 instance: 0,
                 overrideLevels: [
                     {
@@ -253,7 +353,7 @@ export class Numbering extends XmlComponent {
         );
 
         // eslint-disable-next-line functional/immutable-data
-        this.abstractNumberingMap.set("default-bullet-numbering", abstractNumbering);
+        this.abstractNumberingMap.set(BULLET_LIST_REFERENCE, abstractNumbering);
 
         for (const con of options.config) {
             // eslint-disable-next-line functional/immutable-data
@@ -272,8 +372,16 @@ export class Numbering extends XmlComponent {
      * @returns The prepared XML object
      */
     public prepForXml(context: IContext): IXmlableObject | undefined {
-        // Replace the definitions written before, after the attributes, so a document packed again doesn't repeat them
-        this.root.splice(1, this.root.length - 1, ...this.abstractNumberingMap.values(), ...this.concreteNumberingMap.values());
+        // Replace the definitions written before, after the attributes, so a document packed again doesn't repeat them.
+        // The definitions come before the lists, as CT_Numbering has them
+        this.root.splice(
+            1,
+            this.root.length - 1,
+            ...this.externalDefinitions,
+            ...this.abstractNumberingMap.values(),
+            ...this.externalLists,
+            ...this.concreteNumberingMap.values(),
+        );
         return super.prepForXml(context);
     }
 
