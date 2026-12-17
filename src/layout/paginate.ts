@@ -840,6 +840,7 @@ export const paginate = (
         sections,
         defaultTabStop,
         evenAndOddHeaders,
+        mirrorMargins = false,
         addsParagraphSpacing,
         footnotes,
         footnoteSeparator,
@@ -1897,6 +1898,12 @@ export const paginate = (
         // (`word-watertight-sections.docx` SC2a, SC2c)
         const first =
             isFirstOfSection || (current.start === "continuous" && firstPages.get(sectionIndex) === pageCount && !sectionOnPage());
+        // Where even pages differ from odd ones, Word leaves a blank page before a section on a new page numbered afresh from
+        // a number of the other side than the next page's (see `startSection`). Whether it does before a continuous one
+        // that starts at the top of the next page isn't known
+        if (first && !isFirstOfSection && (mirrorMargins || evenAndOddHeaders) && current.firstNumber !== undefined) {
+            stopAt("a continuous section numbered afresh that starts at the top of the next page, where even pages differ from odd ones");
+        }
         // After a continuous section numbered afresh, the page it starts on keeps its number, and the next is numbered on
         // from the section's first number, as Word numbers them (`word-watertight-pages.docx` PG2,
         // `word-watertight-sections.docx` SC2b, SC2d)
@@ -2300,13 +2307,13 @@ export const paginate = (
         // Word goes by the page's number before the section numbers its pages from its own first number: after page 6, it
         // leaves a blank page before a section that starts on an even page numbered from 2 (word-positions.docx H3). Whether
         // it goes by the number or by where the page is in the document, which are the same there, isn't known
-        const nextNumber = (restart ?? pageNumber) + 1;
-        if ((current.start === "evenPage" && nextNumber % 2 !== 0) || (current.start === "oddPage" && nextNumber % 2 === 0)) {
-            // A blank page, so the section starts on an even or odd page, which isn't either section's. It has no header
-            // or footer in Word (word-positions.docx H1 and H2)
+        const nextNumber = (): number => (restart ?? pageNumber) + 1;
+        /** A blank page, so the section starts on an even or odd page, which isn't either section's */
+        const blankPage = (): void => {
+            // It has no header or footer in Word (word-positions.docx H1 and H2)
             finishPage();
             pageCount++;
-            pageNumber = nextNumber;
+            pageNumber = nextNumber();
             restart = undefined;
             finished = pageCount;
             // eslint-disable-next-line functional/immutable-data
@@ -2316,6 +2323,24 @@ export const paginate = (
             });
             // eslint-disable-next-line functional/immutable-data
             sharingPages.add(before).add(index);
+        };
+        if ((current.start === "evenPage" && nextNumber() % 2 !== 0) || (current.start === "oddPage" && nextNumber() % 2 === 0)) {
+            blankPage();
+        }
+        // Where even pages differ from odd ones, with mirrored margins or headers of their own, a section numbered afresh
+        // from a number of the other side than the next page's number starts after a blank page too, so that its first page
+        // is on its side, as Word starts it: from 2 after page 2 and from 1 after page 3, with mirrored margins and with even
+        // headers, and from 1 after pages numbered 2 and 3, the document's first two, as Word goes by the number here too
+        // (`word-multiple-pages-restart*.docx` RS2, RS3, RS8). From 1 after page 2 it starts on the next page (RS1), and
+        // a continuous section numbered afresh on the page it starts on (RS7). Whether Word leaves a second blank page for
+        // one that starts on an even page numbered from an odd number, or on an odd page from an even one, isn't known
+        const { firstNumber } = current;
+        if ((mirrorMargins || evenAndOddHeaders) && firstNumber !== undefined && firstNumber % 2 !== nextNumber() % 2) {
+            if (current.start === "evenPage" || current.start === "oddPage") {
+                stopAt("a section that starts on an even page numbered from an odd number, or on an odd page from an even one");
+            } else {
+                blankPage();
+            }
         }
         startPage(true);
         // eslint-disable-next-line functional/immutable-data
@@ -2612,11 +2637,21 @@ export const paginate = (
     const areaOf = (notes: readonly string[], split: NotePart | undefined, from: NotePart | undefined, columns = noteColumns()): number =>
         notes.length === 0 && split === undefined && from === undefined ? 0 : noteStack(notes, split, from, columns).area;
 
+    /**
+     * Whether the page being laid out has its margins mirrored: an even page of a document with mirrored margins, whose
+     * left margin and gutter Word puts on its right, and its right margin on its left (`word-multiple-pages-mirror.docx` P2, P4).
+     * Word goes by the page's number, as for even headers, rather than where the page is in the document: the first page of
+     * a section numbered from 1 isn't mirrored (`word-multiple-pages-centred.docx` S2)
+     */
+    const mirrored = (): boolean => mirrorMargins && pageNumber % 2 === 0;
+    /** Where a section's text starts across the page: after its left margin and gutter, or after its right margin when mirrored */
+    const textStart = (current: Section): number => (mirrored() ? current.marginRight : current.marginLeft + current.gutter);
+
     /** Where a section's text, or one of its columns, starts across the page, in points from its left edge */
     const columnLeft = (current: Section, index: number): number => {
         const { columns } = current;
         const space = columns.length > 1 ? (textWidth(current) - sum(columns)) / (columns.length - 1) : 0;
-        return current.marginLeft + current.gutter + sum(columns.slice(0, index)) + index * space;
+        return textStart(current) + sum(columns.slice(0, index)) + index * space;
     };
 
     /**
@@ -2702,10 +2737,7 @@ export const paginate = (
                     left:
                         noteSection.noteColumns === undefined
                             ? columnLeft(noteSection, noteColumn)
-                            : noteSection.marginLeft +
-                              noteSection.gutter +
-                              sum(noteWidths.slice(0, noteColumn)) +
-                              noteColumn * NOTE_COLUMN_SPACE,
+                            : textStart(noteSection) + sum(noteWidths.slice(0, noteColumn)) + noteColumn * NOTE_COLUMN_SPACE,
                     y: notesTop + offset,
                     width: noteWidths[noteColumn],
                 });
@@ -3340,6 +3372,7 @@ export const paginate = (
                       const where = placeDrawing(drawing, {
                           section: current,
                           oddPage: pageNumber % 2 === 1,
+                          mirrored: mirrored(),
                           column: { start: left, end: left + width },
                           paragraph: current.header,
                           line: { top: current.header, height: firstLine?.height ?? 0 },
@@ -3728,6 +3761,7 @@ export const paginate = (
             const box = placeOrStop(drawing, {
                 section: section(),
                 oddPage: pageNumber % 2 === 1,
+                mirrored: mirrored(),
                 column: { start: left, end: left + current.columns[column] },
                 paragraph: position,
                 line: { top: position, height: 0 },
@@ -3991,6 +4025,7 @@ export const paginate = (
             const where = placeDrawing(drawing, {
                 section: section(),
                 oddPage: pageNumber % 2 === 1,
+                mirrored: mirrored(),
                 column: within,
                 // On a page the paragraph goes on to, against the top of its part there (G20)
                 paragraph: from > 0 ? rowsTop : paragraph.top,
@@ -5730,6 +5765,7 @@ export const paginate = (
             const box = placeOrStop(drawing, {
                 section: section(),
                 oddPage: pageNumber % 2 === 1,
+                mirrored: mirrored(),
                 column: { start: left, end: left + current.columns[column] },
                 paragraph: paragraphTop,
                 line: { top: paragraphTop, height: 0 },

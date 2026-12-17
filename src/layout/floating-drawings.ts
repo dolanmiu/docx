@@ -32,6 +32,11 @@ export type DrawingFrame = {
     readonly section: Section;
     /** Whether the page is odd, as Word counts the pages, which is where the inside and outside margins are */
     readonly oddPage: boolean;
+    /**
+     * Whether the page's margins are mirrored, as an even page's are in a document with mirrored margins: its left margin
+     * and gutter on its right, and its right margin on its left
+     */
+    readonly mirrored?: boolean;
     readonly column: Span;
     /** The top of the paragraph */
     readonly paragraph: number;
@@ -44,16 +49,42 @@ export type DrawingFrame = {
 /** The start and length of what a drawing is placed against, across or down the page, or why it isn't known */
 type Base = { readonly start: number; readonly length: number };
 
-/** What a drawing is placed against across the page */
-const acrossBase = (from: string, { section, oddPage, column, character }: DrawingFrame): Base | undefined => {
-    const { pageWidth, marginLeft, marginRight } = section;
-    const leftMargin = { start: 0, length: marginLeft };
-    const rightMargin = { start: pageWidth - marginRight, length: marginRight };
+/**
+ * The margins across a page, in points: those on its left and right, and the gutter beside its text on each side. On a page
+ * whose margins are mirrored they swap sides, with the gutter (`word-multiple-pages-margins6.docx` MG6,
+ * `word-multiple-pages-mirror.docx` P4)
+ */
+const marginsAcross = ({
+    section,
+    mirrored = false,
+}: Pick<DrawingFrame, "section" | "mirrored">): {
+    readonly left: number;
+    readonly right: number;
+    readonly gutterLeft: number;
+    readonly gutterRight: number;
+} => {
+    const { marginLeft, marginRight, gutter } = section;
+    return mirrored
+        ? { left: marginRight, right: marginLeft, gutterLeft: 0, gutterRight: gutter }
+        : { left: marginLeft, right: marginRight, gutterLeft: gutter, gutterRight: 0 };
+};
+
+/**
+ * What a drawing is placed against across the page. The margins are the room between them, as wide as the page's text,
+ * after the gutter beside it: a drawing an inch from the left margin of a page with a gutter of half an inch is an inch
+ * and a half from it (`word-multiple-pages-mirror.docx` and `word-multiple-pages-normal.docx` P3)
+ */
+const acrossBase = (from: string, frame: DrawingFrame): Base | undefined => {
+    const { section, oddPage, column, character } = frame;
+    const { pageWidth } = section;
+    const { left, right, gutterLeft, gutterRight } = marginsAcross(frame);
+    const leftMargin = { start: 0, length: left };
+    const rightMargin = { start: pageWidth - right, length: right };
     switch (from) {
         case "page":
             return { start: 0, length: pageWidth };
         case "margin":
-            return { start: marginLeft, length: pageWidth - marginLeft - marginRight };
+            return { start: left + gutterLeft, length: pageWidth - left - right - gutterLeft - gutterRight };
         case "column":
             return { start: column.start, length: column.end - column.start };
         case "character":
@@ -140,19 +171,17 @@ const startOf = (
  * A drawing's size on its section's pages: its own, or a share of what it is sized by. The inside and outside margins are
  * those it is placed against, by whether the page is odd or even (`word-stops-drawings.docx` DR4a to DR4d)
  */
-const sizeOf = (
-    drawing: FloatingDrawing,
-    section: Section,
-    oddPage: boolean,
-): { readonly width: number; readonly height: number } | undefined => {
-    const { pageWidth, pageHeight, marginLeft, marginRight, marginTop, marginBottom } = section;
+const sizeOf = (drawing: FloatingDrawing, frame: DrawingFrame): { readonly width: number; readonly height: number } | undefined => {
+    const { section, oddPage } = frame;
+    const { pageWidth, pageHeight, marginTop, marginBottom } = section;
+    const { left, right, gutterLeft, gutterRight } = marginsAcross(frame);
     const widths: Readonly<Record<string, number>> = {
         page: pageWidth,
-        margin: pageWidth - marginLeft - marginRight,
-        leftMargin: marginLeft,
-        rightMargin: marginRight,
-        insideMargin: oddPage ? marginLeft : marginRight,
-        outsideMargin: oddPage ? marginRight : marginLeft,
+        margin: pageWidth - left - right - gutterLeft - gutterRight,
+        leftMargin: left,
+        rightMargin: right,
+        insideMargin: oddPage ? left : right,
+        outsideMargin: oddPage ? right : left,
     };
     const heights: Readonly<Record<string, number>> = {
         page: pageHeight,
@@ -174,7 +203,7 @@ const sizeOf = (
  * doing yet; lined up, its effects are lined up with it.
  */
 export const placeDrawing = (drawing: FloatingDrawing, frame: DrawingFrame): Box | string => {
-    const size = sizeOf(drawing, frame.section, frame.oddPage);
+    const size = sizeOf(drawing, frame);
     const across = acrossBase(drawing.horizontal.from, frame);
     const down = downBase(drawing.vertical.from, frame);
     if (size === undefined) {
