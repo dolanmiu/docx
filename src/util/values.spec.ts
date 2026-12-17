@@ -13,6 +13,7 @@ import {
     signedHpsMeasureValue,
     signedTwipsMeasureValue,
     twipsMeasureValue,
+    uCharHexNumber,
     universalMeasureToTwips,
     universalMeasureValue,
     unsignedDecimalNumber,
@@ -84,6 +85,14 @@ describe("values", () => {
             expect(() => hexColorValue("abcde")).to.throw();
             expect(() => hexColorValue("---")).to.throw();
             expect(() => hexColorValue("brown")).to.throw();
+        });
+        it("should throw on values padded with whitespace, which Number() would otherwise accept and write into the XML as-is", () => {
+            expect(() => hexColorValue("FF000 ")).to.throw();
+            expect(() => hexColorValue("FF000\t")).to.throw();
+            expect(() => hexColorValue("FF000\n")).to.throw();
+            expect(() => longHexNumber("112233F ")).to.throw();
+            expect(() => shortHexNumber("FFF ")).to.throw();
+            expect(() => uCharHexNumber("F ")).to.throw();
         });
     });
 

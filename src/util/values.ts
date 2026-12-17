@@ -146,7 +146,10 @@ export const unsignedDecimalNumber = (val: number): number => {
  */
 const hexBinary = (val: string, length: number): string => {
     const expectedLength = length * 2;
-    if (val.length !== expectedLength || isNaN(Number(`0x${val}`))) {
+    // A regular expression, not Number(`0x${val}`): Number tolerates trailing
+    // whitespace, so "FF000 " passed as a 6-digit color and was written into
+    // the XML as-is, where ST_HexColor does not allow it.
+    if (!new RegExp(`^[0-9a-fA-F]{${expectedLength}}$`).test(val)) {
         throw new Error(`Invalid hex value '${val}'. Expected ${expectedLength} digit hex value`);
     }
     return val;
