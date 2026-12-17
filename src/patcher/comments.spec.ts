@@ -396,6 +396,17 @@ describe("patchDocument's comments", () => {
         expect(second).to.contain('type="#_x0000_t75"');
     });
 
+    it("should add to the template's comments when its relationship names their part with other case", async () => {
+        const template = zip({
+            ...Object.fromEntries(unzip(templateWith({ body: `<w:p><w:r><w:t>Cased</w:t></w:r></w:p>`, comments: "" }))),
+            "word/_rels/document.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${COMMENTS_RELATIONSHIP}" Target="Comments.xml"/></Relationships>`,
+        });
+        const read = await patchWith(template, { comments: [{ text: "Cased", date: DATE, children: [new Paragraph("Found")] }] });
+
+        expect(read("word/comments.xml")).to.contain('<w:comment w:id="0"');
+        expect(read("word/Comments.xml")).to.equal(undefined);
+    });
+
     it("should add the styles a comment's paragraphs use that the template doesn't have", async () => {
         const template = zip({
             ...Object.fromEntries(unzip(templateWith({ body: `<w:p><w:r><w:t>Styled</w:t></w:r></w:p>` }))),

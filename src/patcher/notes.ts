@@ -21,7 +21,7 @@ import {
 } from "@file/styles/style/default-styles";
 import type { IContext, XmlComponent } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
-import { relationshipsPathOf, relativeTarget, resolveTarget } from "@util/package-paths";
+import { isSamePart, relationshipsPathOf, relativeTarget, resolveTarget } from "@util/package-paths";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
 import type { RenumberBookmarks } from "./bookmark-ids";
@@ -185,7 +185,9 @@ export const findOrAddPart = (
     const relationship = getFirstLevelElements(parts.get(relationshipsPathOf(DOCUMENT_PATH)) ?? {}, "Relationships").find(
         (element) => element.attributes?.Type === relationshipType,
     );
-    const path = relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes!.Target)) : defaultPath;
+    const target = relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes!.Target)) : defaultPath;
+    // Part names are compared without regard to case, so the relationship can name the part with other case than its own
+    const path = [...parts.keys()].find((key) => isSamePart(key, target)) ?? target;
 
     if (!parts.has(path)) {
         // eslint-disable-next-line functional/immutable-data
