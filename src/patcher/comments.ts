@@ -131,6 +131,13 @@ const hasContent = (run: Element): boolean =>
         (element) => element.type === "element" && element.name !== "w:rPr" && !(element.name === "w:t" && !element.elements?.length),
     );
 
+// Bookmarks are known by their names, which are unique in a document, so only the first copy of a comment keeps its
+// bookmarks, as when Word pastes content more than once
+const withoutBookmarks = (elements: readonly Element[]): readonly Element[] =>
+    elements
+        .filter(({ name }) => name !== "w:bookmarkStart" && name !== "w:bookmarkEnd")
+        .map((element) => (element.elements ? { ...element, elements: [...withoutBookmarks(element.elements)] } : element));
+
 /**
  * Splits the run with a character of the paragraph's text before or after the character, and puts elements between its
  * pieces, in what holds the run, such as a link. The paragraph's text stays as it was. A run in a plain text content
@@ -249,15 +256,18 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
         }),
     );
 
+    // The id of the first copy of each comment, which keeps its bookmarks
+    const firstIdOf = new Map([...commentOfId].reverse().map(([id, comment]) => [comment, id]));
     // eslint-disable-next-line functional/immutable-data
     getFirstLevelElements(parts.get(path)!, "w:comments").push(
         ...[...commentOfId].map(([id, comment]) => {
             const written = writtenOf.get(comment)!;
+            const content = id === firstIdOf.get(comment) ? written.elements! : withoutBookmarks(written.elements!);
             return {
                 ...written,
                 attributes: { ...written.attributes, "w:id": String(id) },
                 // Each copy of a comment gets drawings of its own, as drawings can't share an id
-                elements: [...renumberDrawings(written.elements)],
+                elements: [...renumberDrawings(content)],
             };
         }),
     );

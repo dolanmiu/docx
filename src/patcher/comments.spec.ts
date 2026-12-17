@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- The keys of objects here are paths of parts in a package */
 import { describe, expect, it } from "vitest";
 
-import { ExternalHyperlink, HeadingLevel, ImageRun, Paragraph, TextRun } from "@file/paragraph";
+import { Bookmark, ExternalHyperlink, HeadingLevel, ImageRun, Paragraph, TextRun } from "@file/paragraph";
 
 import { textOf, unzip, zip } from "../tests/zip";
 import { type PatchDocumentOptions, PatchType, patchDocument } from "./from-docx";
@@ -237,6 +237,24 @@ describe("patchDocument's comments", () => {
         expect(bodyOf(read)).to.equal(
             `${split}<w:p>${start(0)}<w:r>${text("Total100")}</w:r>${end(0)}</w:p>` +
                 `<w:p><w:r>${text("1")}<w:tab/>${text("")}</w:r>${start(1)}<w:r>${text("11")}</w:r>${end(1)}</w:p>`,
+        );
+    });
+
+    it("should keep a comment's bookmarks only in its first copy, as a bookmark's name is unique in a document", async () => {
+        const read = await patchWith(templateWith({ body: `<w:p><w:r><w:t>here and here</w:t></w:r></w:p>` }), {
+            comments: [
+                {
+                    text: "here",
+                    date: DATE,
+                    children: [new Paragraph({ children: [new Bookmark({ id: "anchor", children: [new TextRun("Marked")] })] })],
+                },
+            ],
+        });
+
+        const [first, second] = read("word/comments.xml")!.match(/<w:comment .*?<\/w:comment>/g)!;
+        expect(first).to.contain('<w:bookmarkStart w:name="anchor" w:id="1"/>').and.to.contain('<w:bookmarkEnd w:id="1"/>');
+        expect(second).to.equal(
+            `<w:comment w:id="1" w:date="2026-12-17T10:00:00.000Z"><w:p><w:r>${text("Marked")}</w:r></w:p></w:comment>`,
         );
     });
 
