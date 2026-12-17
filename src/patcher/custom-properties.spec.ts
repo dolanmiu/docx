@@ -165,6 +165,17 @@ describe("patchDocument's customProperties", () => {
         );
     });
 
+    it("should declare the variant types' namespace with another prefix if the template gives its usual one to another namespace", async () => {
+        const output = await patch(templateWithCustomProperties(`<vt:Properties xmlns:vt="${CUSTOM_PROPERTIES_NAMESPACE}"/>`), [
+            { name: "Client", value: "Acme" },
+        ]);
+
+        expect(customPropertiesOf(output)).to.contain(
+            `<vt:Properties xmlns:vt="${CUSTOM_PROPERTIES_NAMESPACE}" xmlns:vt1="${VARIANT_TYPES_NAMESPACE}">` +
+                `<vt:property fmtid="${FORMAT_ID}" pid="2" name="Client"><vt1:lpwstr>Acme</vt1:lpwstr></vt:property></vt:Properties>`,
+        );
+    });
+
     it("should escape the names and values", async () => {
         const template = await Packer.toBuffer(new File({ sections: [{ children: [] }] }));
         const custom = customPropertiesOf(await patch(template, [{ name: "R&D", value: "<draft>" }]));

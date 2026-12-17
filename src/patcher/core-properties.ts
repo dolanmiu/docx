@@ -49,7 +49,8 @@ export const localName = (element: Element): string | undefined => element.name?
 
 /**
  * The prefix, with its colon, that the root gives a namespace, or none if it's the default one. A root without the
- * namespace is given it with its usual prefix.
+ * namespace is given it with its usual prefix, or with that prefix and a number if the root gives the prefix to another
+ * namespace.
  *
  * @param namespace - The namespace's URI
  * @param usualPrefix - The prefix the namespace usually has, without its colon
@@ -59,8 +60,12 @@ export const prefixOf = (root: Element, namespace: string, usualPrefix: string):
         ([name, value]) => (name === "xmlns" || name.startsWith("xmlns:")) && value === namespace,
     )?.[0];
     if (declaration === undefined) {
-        root.attributes = { ...root.attributes, [`xmlns:${usualPrefix}`]: namespace };
-        return `${usualPrefix}:`;
+        let prefix = usualPrefix;
+        for (let count = 1; root.attributes?.[`xmlns:${prefix}`] !== undefined; count++) {
+            prefix = `${usualPrefix}${count}`;
+        }
+        root.attributes = { ...root.attributes, [`xmlns:${prefix}`]: namespace };
+        return `${prefix}:`;
     }
     return declaration === "xmlns" ? "" : `${declaration.slice("xmlns:".length)}:`;
 };
