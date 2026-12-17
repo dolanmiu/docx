@@ -437,7 +437,10 @@ describe("ParagraphProperties", () => {
             expect(tree).to.deep.equal({
                 "w:pPr": [
                     {
-                        "w:numPr": [{ "w:ilvl": { _attr: { "w:val": 0 } } }, { "w:numId": { _attr: { "w:val": 1 } } }],
+                        "w:numPr": [
+                            { "w:ilvl": { _attr: { "w:val": 0 } } },
+                            { "w:numId": { _attr: { "w:val": "{default-bullet-numbering-0}" } } },
+                        ],
                     },
                 ],
             });

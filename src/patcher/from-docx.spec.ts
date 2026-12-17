@@ -11,7 +11,7 @@ import { LevelFormat } from "@file/numbering";
 import { PackagePart } from "@file/package-part";
 import { Bookmark, ExternalHyperlink, HeadingLevel, ImageRun, Paragraph, Run, TextRun } from "@file/paragraph";
 import { Table, TableCell, TableRow } from "@file/table";
-import { BuilderElement, type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
+import { BuilderElement, type IContext, type IXmlableObject, ImportedXmlComponent, XmlComponent } from "@file/xml-components";
 
 import { textOf, unzip, zip } from "../tests/zip";
 import { type IPatch, type PatchDocumentOptions, PatchType, type TableRowsPatch, patchDocument } from "./from-docx";
@@ -2132,6 +2132,20 @@ describe("from-docx", () => {
                 const numbering = await read("word/numbering.xml");
                 expect(listsIn(numbering)).to.include.members(["abstractNum 2", "num 3 of 2"]);
                 expect(numbering).to.match(/<w:abstractNum w:abstractNumId="2"[^>]*>.*?<w:numFmt w:val="bullet"\/>/);
+            });
+
+            it("should put a bullet paragraph of an older copy of docx, written with the id 1, in a bullet list of its own too", async () => {
+                // Before bullet paragraphs were written with a placeholder, their list's id was always 1
+                const olderBullet = ImportedXmlComponent.fromXmlString(
+                    '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Point</w:t></w:r></w:p>',
+                ) as unknown as Paragraph;
+                const read = await patchTemplate(
+                    { body: placeholder("bullet"), numbering: TEMPLATE_NUMBERING },
+                    { patches: { bullet: { type: PatchType.DOCUMENT, children: [olderBullet] } } },
+                );
+
+                expect(numIdsIn(await read("word/document.xml"))).to.deep.equal(["3"]);
+                expect(await read("word/numbering.xml")).to.match(/<w:abstractNum w:abstractNumId="2"[^>]*>.*?<w:numFmt w:val="bullet"\/>/);
             });
 
             it("should add the namespaces the lists are written with to the template's numbering part, keeping its own", async () => {
