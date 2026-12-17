@@ -207,6 +207,19 @@ describe("patchDocument's comments", () => {
         );
     });
 
+    it("should leave text in a plain text content control around whole paragraphs without a comment, as Word won't open it with one, and put one on text in a rich text one", async () => {
+        const control = (properties: string, content: string): string =>
+            `<w:sdt><w:sdtPr>${properties}</w:sdtPr><w:sdtContent><w:p><w:r><w:t>${content}</w:t></w:r></w:p></w:sdtContent></w:sdt>`;
+        const plain = control(`<w:text/>`, "Plain 30 days");
+        const read = await patchWith(templateWith({ body: `${plain}${control(`<w:alias w:val="Rich"/>`, "Rich 30 days")}` }), {
+            comments: [{ text: "30 days", date: DATE, children: [new Paragraph("Longer?")] }],
+        });
+
+        expect(bodyOf(read)).to.equal(
+            `${plain}<w:sdt><w:sdtPr><w:alias w:val="Rich"/></w:sdtPr><w:sdtContent><w:p><w:r>${text("Rich ")}</w:r>${start(0)}<w:r>${text("30 days")}</w:r>${end(0)}</w:p></w:sdtContent></w:sdt>`,
+        );
+    });
+
     it("should leave a document without the text as it is, without adding a part for comments", async () => {
         const template = templateWith({ body: `<w:p><w:r><w:t>Nothing to see.</w:t></w:r></w:p>` });
         const read = await patchWith(template, { comments: [{ text: "missing", children: [new Paragraph("Never written")] }] });

@@ -21,7 +21,8 @@ import { createTextElementContents, getFirstLevelElements } from "./util";
  * selected. The text is found in the document's body, as it is written, with its case, within a paragraph. Each place the
  * body has it gets a comment of its own, and text the body doesn't have gets none. Text in text boxes gets none, as Word
  * has no comments in them, and a comment on text in a plain text content control is on the whole control, as Word puts
- * it there.
+ * it there. Text in a plain text content control around whole paragraphs, which Word doesn't write, gets none, as Word
+ * won't open it with a comment.
  *
  * The comment has the `author`, `initials`, `date` and content (`children`) that a `Document`'s comments have.
  *
@@ -69,9 +70,16 @@ const COMMENT_ELEMENTS = ["w:comment", "w:commentRangeStart", "w:commentRangeEnd
 // Marks where to split the run. U+FFFF is not allowed in XML, so it can never be in the document's own text.
 const SPLIT_TOKEN = "\uFFFF";
 
+// Word only opens a plain text content control with text in it, so it puts a comment on text in one on the whole control
+const isPlainTextControl = (element: Element): boolean =>
+    element.name === "w:sdt" &&
+    !!element.elements?.find((child) => child.name === "w:sdtPr")?.elements?.some((property) => property.name === "w:text");
+
 /**
  * The paragraphs of the body that have the text. Those in text boxes are left out, as Word has no comments in them: it
- * leaves out a comment on text in one when it opens the document.
+ * leaves out a comment on text in one when it opens the document. So are those in a plain text content control around
+ * whole paragraphs, as a comment's reference can't be outside a paragraph, and Word finds the document unreadable with
+ * it inside the control. Word itself moves such a control into its paragraph when it opens the document.
  */
 const paragraphsWith = (body: Element, text: string): readonly Element[] =>
     traverse(body)
@@ -80,7 +88,7 @@ const paragraphsWith = (body: Element, text: string): readonly Element[] =>
         .map(({ pathToParagraph }) =>
             pathToParagraph.slice(1).reduce((chain, index) => [...chain, chain[chain.length - 1].elements![index]], [body]),
         )
-        .filter((chain) => !chain.some((element) => element.name === "w:txbxContent"))
+        .filter((chain) => !chain.some((element) => element.name === "w:txbxContent" || isPlainTextControl(element)))
         .map((chain) => chain[chain.length - 1]);
 
 const renderParagraph = (paragraph: Element): IRenderedParagraphNode =>
@@ -91,11 +99,6 @@ const hasContent = (run: Element): boolean =>
     run.elements!.some(
         (element) => element.type === "element" && element.name !== "w:rPr" && !(element.name === "w:t" && !element.elements?.length),
     );
-
-// Word only opens a plain text content control with text in it, so it puts a comment on text in one on the whole control
-const isPlainTextControl = (element: Element): boolean =>
-    element.name === "w:sdt" &&
-    !!element.elements?.find((child) => child.name === "w:sdtPr")?.elements?.some((property) => property.name === "w:text");
 
 /**
  * Splits the run with a character of the paragraph's text before or after the character, and puts elements between its
