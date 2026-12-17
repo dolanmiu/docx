@@ -11,7 +11,7 @@
 import { CellMerge, DeletedTableCell, type ICellMergeAttributes, InsertedTableCell } from "@file/track-revision";
 import { ChangeAttributes, type IChangedAttributesProperties } from "@file/track-revision/track-revision";
 import { type TableVerticalAlign, createVerticalAlign } from "@file/vertical-align";
-import { IgnoreIfEmptyXmlComponent, XmlComponent } from "@file/xml-components";
+import { IgnoreIfEmptyXmlComponent, OnOffElement, XmlComponent } from "@file/xml-components";
 
 import { type IShadingAttributesProperties, createShading } from "../../shading";
 import { type ITableCellMarginOptions, createCellMargin } from "../table-properties/table-cell-margin";
@@ -45,6 +45,14 @@ export type ITableCellPropertiesOptionsBase = {
     readonly rowSpan?: number;
     /** Border settings for the cell edges */
     readonly borders?: ITableCellBorders;
+    /**
+     * Whether the cell's text wraps onto more lines, Word's **Wrap text** cell option. `false` asks Word to keep each line
+     * of the cell on one line (`w:noWrap`): in a table sized to its contents, Word widens the cell's column to fit them.
+     * Word still wraps text that doesn't fit, such as in a column that can't be made wider or a table of fixed layout.
+     *
+     * @default true
+     */
+    readonly wrapText?: boolean;
     readonly insertion?: IChangedAttributesProperties;
     readonly deletion?: IChangedAttributesProperties;
     readonly cellMerge?: ICellMergeAttributes;
@@ -138,6 +146,7 @@ export type ITableCellPropertiesChangeOptions = ITableCellPropertiesOptionsBase 
  *   shading: { fill: "EEEEEE" },
  *   verticalAlign: VerticalAlign.CENTER,
  *   columnSpan: 2,
+ *   wrapText: false,
  * });
  * ```
  */
@@ -170,6 +179,11 @@ export class TableCellProperties extends IgnoreIfEmptyXmlComponent {
 
         if (options.shading) {
             this.root.push(createShading(options.shading));
+        }
+
+        // Text wraps unless a cell says it doesn't, so only that is written
+        if (options.wrapText === false) {
+            this.root.push(new OnOffElement("w:noWrap"));
         }
 
         if (options.margins) {
