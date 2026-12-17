@@ -6,6 +6,7 @@
 
 import { Formatter } from "@export/formatter";
 import type { ConcreteNumbering, Numbering } from "@file/numbering";
+import { BULLET_LIST_REFERENCE } from "@file/numbering/list-key";
 import type { IContext, XmlComponent } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
 import { relationshipsPathOf, relativeTarget, resolveTarget } from "@util/package-paths";
@@ -20,6 +21,9 @@ const DOCUMENT_PATH = "word/document.xml";
 const NUMBERING_PATH = "word/numbering.xml";
 const NUMBERING_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml";
 const NUMBERING_RELATIONSHIP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering";
+// The id `bullet` paragraphs were written with before they were written with a placeholder, in docx 9.17.0 and earlier,
+// which those of an older copy of docx, such as one a plugin is bundled with, still are
+const OLDER_BULLET_NUM_ID = "1";
 
 /**
  * The patcher's helpers for the numbering part.
@@ -58,7 +62,7 @@ const highestOf = (ids: readonly number[]): number => ids.reduce((highest, id) =
  *
  * A paragraph in a patch is put in a list as in a Document, with `numbering: { reference, level }` for one of the
  * numbering's references, or with `bullet`. It is written with a placeholder for its list's id, which a bullet's is too,
- * so it is never taken for a list of the template's own.
+ * so it is never taken for a list of the template's own. A bullet of an older copy of docx is written with the id 1.
  *
  * @param numbering - The numbering the patches' paragraphs add their lists to as they are written
  * @param parts - The document's XML parts, parsed, by their paths, which the lists are written to
@@ -87,6 +91,9 @@ export const patchNumbering = (
             .map((element) => Number(element.attributes![attribute]));
 
     const listOf = (numId: string): ConcreteNumbering | undefined => {
+        if (numId === OLDER_BULLET_NUM_ID) {
+            return numbering.ConcreteNumbering.find(({ reference }) => reference === BULLET_LIST_REFERENCE);
+        }
         if (!numId.startsWith("{")) {
             // Such as 0, for a paragraph taken out of a list with `numbering: false`
             return undefined;
