@@ -191,17 +191,20 @@ export class SignatureLine extends Run {
         // A run, so that it can be one of a paragraph's children. It has no formatting, so only the `w:r` is written
         super({});
 
+        // The options as they are now, as the picture is drawn now: a change to the caller's object later would
+        // otherwise write a setup that the picture doesn't show
+        const setup = { ...options };
         this.picture = new PackagePart({
             folder: "media",
             name: "image",
             extension: "emf",
             contentType: "image/x-emf",
             relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-            content: createSignatureLinePicture(options),
+            content: createSignatureLinePicture(setup),
         });
 
         // A line that is in the document twice has ids of its own each time, and shares its picture
-        this.root.push(new SignatureLineShape(options, this.picture.relationshipId));
+        this.root.push(new SignatureLineShape(setup, this.picture.relationshipId));
     }
 
     public prepForXml(context: IContext): IXmlableObject | undefined {

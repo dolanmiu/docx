@@ -118,6 +118,17 @@ describe("SignatureLine", () => {
             });
         });
 
+        it("should write the options it was made with, as its picture shows them, when the object they came in changes", async () => {
+            const options = { signer: "Alice", signerTitle: "Director" };
+            const line = new SignatureLine(options);
+            // eslint-disable-next-line functional/immutable-data
+            Object.assign(options, { signer: "Bob", signerTitle: "Manager" });
+            const files = await pack(documentWith(line));
+
+            expect(read(files, "word/document.xml")).toContain('o:suggestedsigner="Alice" o:suggestedsigner2="Director"');
+            expect(files.get("word/media/image1.emf")).toEqual(createSignatureLinePicture({ signer: "Alice", signerTitle: "Director" }));
+        });
+
         it("should give each line its own shape id and its own setup id, a GUID in braces in capitals", () => {
             const [first, second] = [new SignatureLine(), new SignatureLine()].map(setupOf);
 
