@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { Bookmark, ExternalHyperlink, HeadingLevel, ImageRun, Paragraph, TextRun } from "@file/paragraph";
 
+import { EmbeddedFileRun } from "../embedded-files/embedded-file-run";
 import { textOf, unzip, zip } from "../tests/zip";
 import { type PatchDocumentOptions, PatchType, patchDocument } from "./from-docx";
 
@@ -365,6 +366,34 @@ describe("patchDocument's comments", () => {
 
         expect(read("word/annotations/comments.xml")).to.contain("<w:comment ");
         expect(read("word/annotations/_rels/comments.xml.rels")).to.match(/Target="\.\.\/media\/[^"]+\.png"/);
+    });
+
+    it("should write the VML shape types of a comment's shapes once, in its first copy, as the part can't have two with one id", async () => {
+        const read = await patchWith(templateWith({ body: `<w:p><w:r><w:t>here and here</w:t></w:r></w:p>` }), {
+            comments: [
+                {
+                    text: "here",
+                    date: DATE,
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new EmbeddedFileRun({
+                                    fileName: "budget.xlsx",
+                                    data: new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+                                    preview: { type: "png", data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+                                    transformation: { width: 180, height: 100 },
+                                }),
+                            ],
+                        }),
+                    ],
+                },
+            ],
+        });
+
+        const [first, second] = read("word/comments.xml")!.match(/<w:comment .*?<\/w:comment>/g)!;
+        expect(first).to.contain('<v:shapetype id="_x0000_t75"');
+        expect(second).to.not.contain("<v:shapetype");
+        expect(second).to.contain('type="#_x0000_t75"');
     });
 
     it("should add the styles a comment's paragraphs use that the template doesn't have", async () => {

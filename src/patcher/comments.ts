@@ -15,6 +15,7 @@ import { splitRunElement } from "./paragraph-split-inject";
 import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode } from "./run-renderer";
 import { traverse } from "./traverser";
 import { createTextElementContents, getFirstLevelElements } from "./util";
+import { removeShapeTypesIn } from "./vml-shape-types";
 
 /**
  * A comment that `patchDocument` puts on text in the document, as Word's New Comment puts one on the text that is
@@ -275,6 +276,9 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
         }),
     );
 
+    // The VML shape types a comment's shapes use, such as an embedded file's picture frame, are only written once in the
+    // part, in the first copy that has them, as the part can't have two elements with the same id
+    const removeShapeTypes = removeShapeTypesIn(parts.get(path)!);
     // The id of the first copy of each comment, which keeps its bookmarks
     const firstIdOf = new Map([...commentOfId].reverse().map(([id, comment]) => [comment, id]));
     // eslint-disable-next-line functional/immutable-data
@@ -286,7 +290,7 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
                 ...written,
                 attributes: { ...written.attributes, "w:id": String(id) },
                 // Each copy of a comment gets drawings of its own, as drawings can't share an id
-                elements: [...renumberDrawings(content)],
+                elements: [...renumberDrawings(removeShapeTypes(content))],
             };
         }),
     );
