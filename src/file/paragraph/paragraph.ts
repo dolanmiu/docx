@@ -118,6 +118,11 @@ export class Paragraph extends FileChild {
     public readonly options: IParagraphOptions;
     private readonly properties: ParagraphProperties;
     private readonly alignment: Pick<IParagraphOptions, "alignment" | "bidirectional">;
+    // The hyperlink each external hyperlink is written as, and the relationship lists its relationship was added to
+    private readonly concreteHyperlinks = new Map<
+        ExternalHyperlink,
+        { readonly hyperlink: ConcreteHyperlink; readonly target: string; readonly addedTo: WeakSet<object> }
+    >();
 
     public constructor(options: string | IParagraphOptions) {
         super("w:p");
@@ -153,29 +158,60 @@ export class Paragraph extends FileChild {
     }
 
     public prepForXml(context: IContext): IXmlableObject | undefined {
-        for (const element of this.root) {
+        // Each external hyperlink is written as a `ConcreteHyperlink` only while the paragraph is written, and the
+        // paragraph's children are put back afterwards. A paragraph written again, to the same part or to another one,
+        // still has its `ExternalHyperlink`, so each part gets the relationship its `r:id` points to
+        const children = [...this.root];
+        for (const [index, element] of children.entries()) {
             // An external hyperlink is known by its element, so one from another copy of docx gets its relationship too.
             // Otherwise it is written as itself, `w:externalHyperlink`, which isn't an element of WordprocessingML, and
             // the link has no relationship to point to
             if (elementOf(element) === "w:externalHyperlink") {
-                const index = this.root.indexOf(element);
                 // Only `ExternalHyperlink` writes that element, and its options are the same in every copy of docx, so
                 // reading them from another copy's hyperlink is safe
-                const { options } = element as ExternalHyperlink;
-                const { target, anchor } = externalHyperlinkTarget(options.link);
-                // The full link goes with the split one, so pictures in the hyperlink can link to the address with its fragment
-                const concreteHyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link, options.tooltip);
-                context.viewWrapper.Relationships.addRelationship(
-                    concreteHyperlink.linkId,
-                    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
-                    target,
-                    TargetModeType.EXTERNAL,
-                );
-                this.root[index] = concreteHyperlink;
+                this.root[index] = this.concreteHyperlinkFor(element as ExternalHyperlink, context);
             }
         }
 
-        return super.prepForXml(context);
+        try {
+            return super.prepForXml(context);
+        } finally {
+            for (const [index, element] of children.entries()) {
+                this.root[index] = element;
+            }
+        }
+    }
+
+    /**
+     * The hyperlink an external hyperlink is written as, with its relationship added to the part being written.
+     *
+     * It is made once, so its relationship id stays the same when the paragraph is written again, and its relationship
+     * is added to each part's relationships only once.
+     */
+    private concreteHyperlinkFor(externalHyperlink: ExternalHyperlink, context: IContext): ConcreteHyperlink {
+        let written = this.concreteHyperlinks.get(externalHyperlink);
+        if (!written) {
+            const { options } = externalHyperlink;
+            const { target, anchor } = externalHyperlinkTarget(options.link);
+            // The full link goes with the split one, so pictures in the hyperlink can link to the address with its fragment
+            const hyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link, options.tooltip);
+            written = { hyperlink, target, addedTo: new WeakSet<object>() };
+            // eslint-disable-next-line functional/immutable-data
+            this.concreteHyperlinks.set(externalHyperlink, written);
+        }
+
+        const relationships = context.viewWrapper.Relationships;
+        if (!written.addedTo.has(relationships)) {
+            written.addedTo.add(relationships);
+            relationships.addRelationship(
+                written.hyperlink.linkId,
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+                written.target,
+                TargetModeType.EXTERNAL,
+            );
+        }
+
+        return written.hyperlink;
     }
 
     /**
