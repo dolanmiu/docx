@@ -26,11 +26,12 @@ import { type RelationshipType, TargetModeType } from "@file/relationships/relat
 import type { IContext } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
 import type { OutputByType, OutputType } from "@util/output-type";
-import { relationshipsPathOf } from "@util/package-paths";
+import { relationshipsPathOf, relativeTarget } from "@util/package-paths";
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 import { zipFiles, zipOutput } from "@util/zip";
 
 import { findBookmarkIds, renumberBookmarksAvoiding } from "./bookmark-ids";
+import { type PatchDocumentComment, patchComments } from "./comments";
 import { appendContentType, appendContentTypeOverride } from "./content-types-manager";
 import { type PatchDocumentProperties, patchCoreProperties, readPart } from "./core-properties";
 import { patchCustomProperties } from "./custom-properties";
@@ -66,6 +67,7 @@ export { ImagePatch } from "./image-patch";
 export type { ImagePatchOptions, ImagePatchTransformation } from "./image-patch";
 export type { PatchedTemplate, TemplatePageNumberEstimator } from "./page-numbers";
 export type { PatchDocumentProperties } from "./core-properties";
+export type { PatchDocumentComment } from "./comments";
 
 /**
  * Patch definition for paragraph-level replacement.
@@ -239,6 +241,7 @@ export type PatchDocumentOutputType = OutputType;
  * @property pageNumbers - Works out the page each bookmark is on, to write the page numbers of page references
  * @property properties - The document's properties to set, such as its title
  * @property customProperties - The document's custom properties to set, as a `Document`'s `customProperties` give them
+ * @property comments - The comments to put on text in the document
  */
 export type PatchDocumentOptions<T extends PatchDocumentOutputType = PatchDocumentOutputType> = {
     /** Output format type */
@@ -296,6 +299,14 @@ export type PatchDocumentOptions<T extends PatchDocumentOutputType = PatchDocume
      * to case as Word compares them, replaces it, and the template's other custom properties are kept
      */
     readonly customProperties?: readonly ICustomPropertyOptions[];
+    /**
+     * The comments to put on text in the document, as Word's New Comment puts one on the text that is selected, so a
+     * document needs no placeholders to be commented on. Each place the document's body has a comment's text gets a
+     * comment of its own, with an id that none of the document's comments have, and the document's own comments are
+     * kept. The text is found once the patches are applied, so a comment can be on text that a patch inserted. See
+     * {@link PatchDocumentComment}
+     */
+    readonly comments?: readonly PatchDocumentComment[];
 };
 
 /**
@@ -416,6 +427,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     pageNumbers,
     properties,
     customProperties,
+    comments = [],
 }: PatchDocumentOptions<T>): Promise<OutputByType[T]> => {
     const zipContent = await loadZip(data);
     const contexts = new Map<string, IContext>();
@@ -682,6 +694,16 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
         }
     }
 
+    // The comments are put on their text once the patches are in, so they can be on text that a patch inserted
+    patchComments(comments, map, {
+        createContext,
+        addContentTypeOverride,
+        renumberBookmarks,
+        renumberDrawings,
+        renumberFitText,
+        renumberLists: lists.renumber,
+        useStyles: styles.use,
+    });
     notes.write();
     lists.write();
     styles.write();
@@ -718,7 +740,9 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                 relationshipsJson,
                 index + i,
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-                `media/${fileName}`,
+                // The pictures are in word/media, so from a part in a folder of its own, such as comments a template
+                // keeps in word/annotations, they are in the folder above
+                relativeTarget(key, `word/media/${fileName}`),
             );
         }
     }

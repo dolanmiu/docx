@@ -854,6 +854,60 @@ fs.writeFileSync("My Document.docx", doc);
 
 A custom property with a name the template already has replaces it. Word compares the names without regard to case, so `client` replaces `Client` too. The template's other custom properties are kept, and a template without any is given them. Their values are text, as in a `Document`, so write numbers, dates and true/false values as text.
 
+## Comments
+
+Give `patchDocument` `comments` to put on text in the document, as Word's New Comment puts one on the text that is selected. The document needs no placeholders for them: each comment is put on its `text`, wherever the document has it.
+
+?> `comments` needs docx 9.18.0, which isn't released yet.
+
+```ts live
+import * as fs from "fs";
+import { Document, Packer, Paragraph, patchDocument, TextRun } from "docx";
+
+// An existing document, made here as it would be in Word, with no placeholders in it
+const contract = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph("The Supplier shall deliver the goods within 30 days."),
+                new Paragraph({
+                    children: [
+                        new TextRun("Payment is due "),
+                        new TextRun({ text: "within 30 days", bold: true }),
+                        new TextRun(" of the invoice date."),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+
+const doc = await patchDocument({
+    outputType: "nodebuffer",
+    data: await Packer.toBuffer(contract),
+    patches: {},
+    comments: [
+        {
+            text: "30 days",
+            author: "Legal team",
+            initials: "LT",
+            children: [new Paragraph("Our standard terms give 60 days.")],
+        },
+    ],
+});
+
+fs.writeFileSync("output.docx", doc);
+```
+
+- The text is found as it is written, with its case, within a paragraph, as a placeholder is. It can be in a table, a link, a content control or text typed with Track Changes on. Text that a tab or a line break splits isn't found, as Word's Find doesn't find it either.
+- Text in a plain text content control gets a comment on the whole control, as Word puts one there. Text in a plain text content control around whole paragraphs, which Word doesn't write, gets none, as Word won't open it with a comment in it.
+- Only the document's body is searched, but for its text boxes, as Word has no comments in text boxes, headers, footers and notes.
+- Each place the document has the text gets a comment of its own, so the example puts two comments on "30 days". Text the document doesn't have gets none.
+- The text stays as it is: the comment starts and ends where it does, in the runs it starts and ends in, so its formatting is kept.
+- A comment has the `author`, `initials`, `date` and content (`children`) of a `Document`'s comments (see [Comments](usage/comments.md)). Without a `date`, it is dated when the document is patched.
+- The comments are put on the text once the patches are applied, so a comment can be on text that a patch inserted, such as a customer's name.
+- The document's own comments are kept, and the new ones are given ids that none of them have. A document without comments is given what they need.
+
 ## Complete Example
 
 Invoice template:
