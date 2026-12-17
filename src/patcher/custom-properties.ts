@@ -24,8 +24,11 @@ const CUSTOM_PROPERTIES_PART: PropertiesPart = {
     create: () => toJson(stringifyXmlable(formatter.format(new CustomProperties([])), { declaration: { standalone: "yes" } })),
 };
 
-// The id of a property, or 0 for one without a number, which no property has
-const pidOf = (property: Element): number => parseInt(String(property.attributes?.pid), 10) || 0;
+// The id of a property, or 0 for one without a whole number, which no property has
+const pidOf = (property: Element): number => {
+    const pid = Number(property.attributes?.pid);
+    return Number.isInteger(pid) ? pid : 0;
+};
 
 /**
  * Sets the given custom properties of a document in its custom properties part, as a `Document` writes them. A

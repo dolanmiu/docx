@@ -126,15 +126,18 @@ describe("patchDocument's customProperties", () => {
     it("should give a replaced custom property a new id if its own isn't one a custom property can have", async () => {
         const output = await patch(
             templateWithCustomProperties(
-                `<Properties xmlns="${CUSTOM_PROPERTIES_NAMESPACE}" xmlns:vt="${VARIANT_TYPES_NAMESPACE}">${property(1, "Client", "Old client")}<property fmtid="${FORMAT_ID}" name="Status"><vt:lpwstr>Draft</vt:lpwstr></property></Properties>`,
+                `<Properties xmlns="${CUSTOM_PROPERTIES_NAMESPACE}" xmlns:vt="${VARIANT_TYPES_NAMESPACE}">${property(1, "Client", "Old client")}<property fmtid="${FORMAT_ID}" name="Status"><vt:lpwstr>Draft</vt:lpwstr></property>${property(2, "Owner", "Ada")}<property fmtid="${FORMAT_ID}" pid="2.5" name="Stage"><vt:lpwstr>Review</vt:lpwstr></property></Properties>`,
             ),
             [
                 { name: "Client", value: "Acme" },
                 { name: "Status", value: "Final" },
+                { name: "Stage", value: "Done" },
             ],
         );
 
-        expect(customPropertiesOf(output)).to.contain(property(2, "Client", "Acme") + property(3, "Status", "Final"));
+        expect(customPropertiesOf(output)).to.contain(
+            property(3, "Client", "Acme") + property(4, "Status", "Final") + property(2, "Owner", "Ada") + property(5, "Stage", "Done"),
+        );
     });
 
     it("should replace a custom property of another type, such as a number, with text", async () => {
