@@ -24,10 +24,11 @@ const CUSTOM_PROPERTIES_PART: PropertiesPart = {
     create: () => toJson(stringifyXmlable(formatter.format(new CustomProperties([])), { declaration: { standalone: "yes" } })),
 };
 
-// The id of a property, or 0 for one without a whole number, which no property has
+// The id of a property, or 0 for one whose id isn't a whole number written in decimal, as an xsd:int is, which no
+// property has
 const pidOf = (property: Element): number => {
-    const pid = Number(property.attributes?.pid);
-    return Number.isInteger(pid) ? pid : 0;
+    const pid = String(property.attributes?.pid).trim();
+    return /^[+-]?\d+$/.test(pid) ? Number(pid) : 0;
 };
 
 /**

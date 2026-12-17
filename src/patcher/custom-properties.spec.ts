@@ -109,10 +109,10 @@ describe("patchDocument's customProperties", () => {
         );
     });
 
-    it("should give each new custom property an id after the template's highest", async () => {
+    it("should give each new custom property an id after the template's highest, as an xsd:int may be written", async () => {
         const output = await patch(
             templateWithCustomProperties(
-                `<Properties xmlns="${CUSTOM_PROPERTIES_NAMESPACE}" xmlns:vt="${VARIANT_TYPES_NAMESPACE}">\n  ${property(7, "Client", "Acme")}\n  ${property(3, "Status", "Draft")}\n</Properties>`,
+                `<Properties xmlns="${CUSTOM_PROPERTIES_NAMESPACE}" xmlns:vt="${VARIANT_TYPES_NAMESPACE}">\n  ${property(7, "Client", "Acme")}\n  <property fmtid="${FORMAT_ID}" pid=" +9 " name="Status"><vt:lpwstr>Draft</vt:lpwstr></property>\n</Properties>`,
             ),
             [
                 { name: "Project", value: "Alpha" },
@@ -120,23 +120,28 @@ describe("patchDocument's customProperties", () => {
             ],
         );
 
-        expect(customPropertiesOf(output)).to.contain(property(8, "Project", "Alpha") + property(9, "Owner", "Ada"));
+        expect(customPropertiesOf(output)).to.contain(property(10, "Project", "Alpha") + property(11, "Owner", "Ada"));
     });
 
     it("should give a replaced custom property a new id if its own isn't one a custom property can have", async () => {
         const output = await patch(
             templateWithCustomProperties(
-                `<Properties xmlns="${CUSTOM_PROPERTIES_NAMESPACE}" xmlns:vt="${VARIANT_TYPES_NAMESPACE}">${property(1, "Client", "Old client")}<property fmtid="${FORMAT_ID}" name="Status"><vt:lpwstr>Draft</vt:lpwstr></property>${property(2, "Owner", "Ada")}<property fmtid="${FORMAT_ID}" pid="2.5" name="Stage"><vt:lpwstr>Review</vt:lpwstr></property></Properties>`,
+                `<Properties xmlns="${CUSTOM_PROPERTIES_NAMESPACE}" xmlns:vt="${VARIANT_TYPES_NAMESPACE}">${property(1, "Client", "Old client")}<property fmtid="${FORMAT_ID}" name="Status"><vt:lpwstr>Draft</vt:lpwstr></property>${property(2, "Owner", "Ada")}<property fmtid="${FORMAT_ID}" pid="2.5" name="Stage"><vt:lpwstr>Review</vt:lpwstr></property><property fmtid="${FORMAT_ID}" pid="0x2" name="Team"><vt:lpwstr>Blue</vt:lpwstr></property></Properties>`,
             ),
             [
                 { name: "Client", value: "Acme" },
                 { name: "Status", value: "Final" },
                 { name: "Stage", value: "Done" },
+                { name: "Team", value: "Red" },
             ],
         );
 
         expect(customPropertiesOf(output)).to.contain(
-            property(3, "Client", "Acme") + property(4, "Status", "Final") + property(2, "Owner", "Ada") + property(5, "Stage", "Done"),
+            property(3, "Client", "Acme") +
+                property(4, "Status", "Final") +
+                property(2, "Owner", "Ada") +
+                property(5, "Stage", "Done") +
+                property(6, "Team", "Red"),
         );
     });
 
