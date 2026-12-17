@@ -37,6 +37,7 @@
         "docx/macros": { file: "macros", global: "docxMacros" },
         "docx/embedded-files": { file: "embedded-files", global: "docxEmbeddedFiles" },
         "docx/bibliography": { file: "bibliography", global: "docxBibliography" },
+        "docx/signature-lines": { file: "signature-lines", global: "docxSignatureLines" },
     };
 
     // Packages from npm an example can import too, from jsDelivr at the version the docs are written for: where each is, and
@@ -48,12 +49,14 @@
         },
     };
 
-    // docx-preview draws these as empty space, or, for embedded files, not at all
+    // docx-preview draws these as empty space, or, for embedded files, not at all. A signature line's picture is an EMF,
+    // which browsers don't draw
     const NOT_DRAWN = {
         "docx/shapes": "shapes",
         "docx/charts": "charts",
         "docx/watermarks": "watermarks",
         "docx/embedded-files": "embedded files",
+        "docx/signature-lines": "signature lines",
     };
 
     // The type of a document with macros, a .docm, which Word doesn't open as a .docx. A blob's type is in lower case
