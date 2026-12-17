@@ -67,7 +67,8 @@ export const patchCustomProperties = (
     // A property is in the namespace of the part's root, and its value in the variant types'
     const prefix = root.name!.slice(0, root.name!.indexOf(":") + 1);
     const valuePrefix = prefixOf(root, VARIANT_TYPES_NAMESPACE, "vt");
-    let nextPid = Math.max(1, ...root.elements.map(pidOf)) + 1;
+    // Found without spreading the properties into Math.max, which a part with very many of them would overflow
+    let nextPid = root.elements.reduce((highest, element) => Math.max(highest, pidOf(element)), 1) + 1;
 
     for (const property of properties) {
         const index = root.elements.findIndex(
