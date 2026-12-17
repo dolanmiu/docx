@@ -18,11 +18,11 @@ import { createTextElementContents, getFirstLevelElements } from "./util";
 
 /**
  * A comment that `patchDocument` puts on text in the document, as Word's New Comment puts one on the text that is
- * selected. The text is found in the document's body, as it is written, with its case, within a paragraph. Each place the
- * body has it gets a comment of its own, and text the body doesn't have gets none. Text in text boxes gets none, as Word
- * has no comments in them, and a comment on text in a plain text content control is on the whole control, as Word puts
- * it there. Text in a plain text content control around whole paragraphs, which Word doesn't write, gets none, as Word
- * won't open it with a comment.
+ * selected. The text is found in the document's body, as it is written, with its case, within a paragraph, and not
+ * across a tab or a line break. Each place the body has it gets a comment of its own, and text the body doesn't have gets
+ * none. Text in text boxes gets none, as Word has no comments in them, and a comment on text in a plain text content
+ * control is on the whole control, as Word puts it there. Text in a plain text content control around whole paragraphs,
+ * which Word doesn't write, gets none, as Word won't open it with a comment.
  *
  * The comment has the `author`, `initials`, `date` and content (`children`) that a `Document`'s comments have.
  *
@@ -93,6 +93,37 @@ const paragraphsWith = (body: Element, text: string): readonly Element[] =>
 
 const renderParagraph = (paragraph: Element): IRenderedParagraphNode =>
     renderParagraphNode({ element: paragraph, index: 0, parent: undefined });
+
+// The elements of a run that break its text without being in it
+const BREAKS: ReadonlySet<string | undefined> = new Set(["w:tab", "w:ptab", "w:br", "w:cr"]);
+
+/**
+ * Where a tab or a line break is in the paragraph's text, which only has the text of its runs' w:t, as the index of the
+ * character after each. Text found across one isn't the text, as Word's Find doesn't find it there either.
+ */
+const breaksIn = (paragraph: Element, { runs }: IRenderedParagraphNode): readonly number[] =>
+    runs.flatMap(({ path, parts, start }) =>
+        (elementAtPath(paragraph, path).elements ?? []).flatMap((element, index) =>
+            BREAKS.has(element.name)
+                ? [start + parts.filter((part) => part.index < index).reduce((length, part) => length + part.text.length, 0)]
+                : [],
+        ),
+    );
+
+/**
+ * Where the text starts in a paragraph's text, each time it's there, from an index on. Text a tab or a line break splits
+ * is left out, and text found next to text found isn't, so the comments on them don't overlap.
+ */
+const startsOf = (text: string, paragraphText: string, breaks: readonly number[], from = 0): readonly number[] => {
+    const start = paragraphText.indexOf(text, from);
+    if (start === -1) {
+        return [];
+    }
+    const end = start + text.length;
+    return breaks.some((index) => start < index && index < end)
+        ? startsOf(text, paragraphText, breaks, start + 1)
+        : [start, ...startsOf(text, paragraphText, breaks, end)];
+};
 
 // Whether a piece of a split run has more than its properties and empty text, which is left out
 const hasContent = (run: Element): boolean =>
@@ -185,19 +216,19 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
 
     for (const comment of comments) {
         for (const paragraph of paragraphsWith(body, comment.text)) {
-            let start = renderParagraph(paragraph).text.indexOf(comment.text);
-            while (start !== -1) {
+            // Putting comments on text leaves the paragraph's text, and where its tabs and breaks are in it, as they were,
+            // so where the text is can be found first
+            const rendered = renderParagraph(paragraph);
+            for (const start of startsOf(comment.text, rendered.text, breaksIn(paragraph, rendered))) {
                 const id = ++highestId;
                 // eslint-disable-next-line functional/immutable-data
                 commentOfId.set(id, comment);
-                const end = start + comment.text.length;
                 // The end first, so the run the text starts in is where it was
-                insertAtCharacter(paragraph, end - 1, "after", [
+                insertAtCharacter(paragraph, start + comment.text.length - 1, "after", [
                     formatElement(new CommentRangeEnd(id), bodyContext),
                     formatElement(new TextRun({ children: [new CommentReference(id)] }), bodyContext),
                 ]);
                 insertAtCharacter(paragraph, start, "before", [formatElement(new CommentRangeStart(id), bodyContext)]);
-                start = renderParagraph(paragraph).text.indexOf(comment.text, end);
             }
         }
     }

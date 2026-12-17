@@ -220,6 +220,26 @@ describe("patchDocument's comments", () => {
         );
     });
 
+    it("should leave text that a tab or a line break splits without a comment, as it isn't the text, and find the text after the tab", async () => {
+        const split = `<w:p><w:r><w:t>Total</w:t><w:tab/><w:t>100</w:t></w:r></w:p><w:p><w:r><w:t>Total</w:t></w:r><w:r/><w:r><w:br/><w:t>100</w:t></w:r></w:p>`;
+        const read = await patchWith(
+            templateWith({
+                body: `${split}<w:p><w:r><w:t>Total100</w:t></w:r></w:p><w:p><w:r><w:t>1</w:t><w:tab/><w:t>11</w:t></w:r></w:p>`,
+            }),
+            {
+                comments: [
+                    { text: "Total100", date: DATE, children: [new Paragraph("Total")] },
+                    { text: "11", date: DATE, children: [new Paragraph("Eleven")] },
+                ],
+            },
+        );
+
+        expect(bodyOf(read)).to.equal(
+            `${split}<w:p>${start(0)}<w:r>${text("Total100")}</w:r>${end(0)}</w:p>` +
+                `<w:p><w:r>${text("1")}<w:tab/>${text("")}</w:r>${start(1)}<w:r>${text("11")}</w:r>${end(1)}</w:p>`,
+        );
+    });
+
     it("should leave a document without the text as it is, without adding a part for comments", async () => {
         const template = templateWith({ body: `<w:p><w:r><w:t>Nothing to see.</w:t></w:r></w:p>` });
         const read = await patchWith(template, { comments: [{ text: "missing", children: [new Paragraph("Never written")] }] });

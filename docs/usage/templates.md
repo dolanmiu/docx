@@ -869,7 +869,7 @@ const doc = await patchDocument({
 fs.writeFileSync("output.docx", doc);
 ```
 
-- The text is found as it is written, with its case, within a paragraph, as a placeholder is. It can be in a table, a link, a content control or text typed with Track Changes on.
+- The text is found as it is written, with its case, within a paragraph, as a placeholder is. It can be in a table, a link, a content control or text typed with Track Changes on. Text that a tab or a line break splits isn't found, as Word's Find doesn't find it either.
 - Text in a plain text content control gets a comment on the whole control, as Word puts one there. Text in a plain text content control around whole paragraphs, which Word doesn't write, gets none, as Word won't open it with a comment in it.
 - Only the document's body is searched, but for its text boxes, as Word has no comments in text boxes, headers, footers and notes.
 - Each place the document has the text gets a comment of its own, so the example puts two comments on "30 days". Text the document doesn't have gets none.
