@@ -32,7 +32,7 @@ import { zipFiles, zipOutput } from "@util/zip";
 
 import { findBookmarkIds, renumberBookmarksAvoiding } from "./bookmark-ids";
 import { appendContentType, appendContentTypeOverride } from "./content-types-manager";
-import { type PatchDocumentProperties, patchCoreProperties } from "./core-properties";
+import { type PatchDocumentProperties, patchCoreProperties, readPart } from "./core-properties";
 import { patchCustomProperties } from "./custom-properties";
 import { findDrawingIds, renumberDrawingsAvoiding } from "./drawing-ids";
 import { type DrawingPatch, patchDrawings } from "./drawing-patch";
@@ -751,7 +751,8 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     const packageParts = xmlifyPackageParts(file, undefined);
 
     if (hasMedia || contentTypeOverrides.length > 0) {
-        const contentTypesJson = map.get("[Content_Types].xml");
+        // Read as any part is, in UTF-16 too
+        const contentTypesJson = readPart(map, binaryContentMap, "[Content_Types].xml");
 
         if (!contentTypesJson) {
             throw new Error("Could not find content types file");

@@ -210,6 +210,18 @@ describe("patchDocument's customProperties", () => {
         expect(customPropertiesOf(output)).to.contain(property(2, "Client", "Acme"));
     });
 
+    it("should add the content type of the custom properties to content types in UTF-16, and write them in UTF-8", async () => {
+        const template = zip({
+            "[Content_Types].xml": utf16LittleEndian(`<?xml version="1.0" encoding="UTF-16" standalone="yes"?>${CONTENT_TYPES}`),
+            "word/document.xml": DOCUMENT,
+        });
+        const output = await patch(template, [{ name: "Client", value: "Acme" }]);
+
+        expect(textOf(output, "[Content_Types].xml")).to.equal(
+            `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml" PartName="/docProps/custom.xml"/></Types>`,
+        );
+    });
+
     it("should escape the names and values", async () => {
         const template = await Packer.toBuffer(new File({ sections: [{ children: [] }] }));
         const custom = customPropertiesOf(await patch(template, [{ name: "R&D", value: "<draft>" }]));

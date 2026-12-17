@@ -83,7 +83,7 @@ const decode = (bytes: Uint8Array): string => {
  * .xml, with its other parts, as it found it, so that is read and moved to its XML parts, to be written in UTF-8 with
  * them, rather than written over them as it was.
  */
-const readPart = (parts: Map<string, Element>, binaryParts: Map<string, Uint8Array>, path: string): Element | undefined => {
+export const readPart = (parts: Map<string, Element>, binaryParts: Map<string, Uint8Array>, path: string): Element | undefined => {
     const bytes = binaryParts.get(path);
     if (bytes === undefined) {
         return parts.get(path);
