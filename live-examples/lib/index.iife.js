@@ -26283,11 +26283,11 @@ MAX: 9026 };
 		}
 	};
 	// src/export/packer/package-part-writer.ts
-	var formatter$3 = new Formatter();
+	var formatter$4 = new Formatter();
 	/**
 	* Formats a part's XML, with the relationships that anything in it that refers to other parts adds to.
 	*/
-	var xmlifyPart = (file, content, prettify, relationships, standalone = true) => stringifyXmlable(formatter$3.format(content, {
+	var xmlifyPart = (file, content, prettify, relationships, standalone = true) => stringifyXmlable(formatter$4.format(content, {
 		viewWrapper: {
 			View: content,
 			Relationships: relationships
@@ -27725,10 +27725,7 @@ MAX: 9026 };
 		}]
 	});
 	// src/patcher/core-properties.ts
-	var CORE_PROPERTIES_RELATIONSHIP_TYPE = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
-	var CORE_PROPERTIES_CONTENT_TYPE = "application/vnd.openxmlformats-package.core-properties+xml";
 	var PACKAGE_RELATIONSHIPS_PATH = "_rels/.rels";
-	var CORE_PROPERTIES_PATH = "docProps/core.xml";
 	var NAMESPACES = {
 		cp: "http://schemas.openxmlformats.org/package/2006/metadata/core-properties",
 		dc: "http://purl.org/dc/elements/1.1/"
@@ -27767,20 +27764,31 @@ MAX: 9026 };
 		type: "text",
 		text: String(value)
 	}];
+	/**
+	* An element's name without its namespace prefix, which a document may choose. The elements of a properties part each
+	* have a name of their own, whatever their namespace, so they are found by it.
+	*/
 	var localName = (element) => {
 		var _element$name;
 		return (_element$name = element.name) === null || _element$name === void 0 ? void 0 : _element$name.slice(element.name.indexOf(":") + 1);
 	};
 	/**
 	* The prefix, with its colon, that the root gives a namespace, or none if it's the default one. A root without the
-	* namespace is given it with its usual prefix.
+	* namespace is given it with its usual prefix, or with that prefix and a number if the root gives the prefix to another
+	* namespace.
+	*
+	* @param namespace - The namespace's URI
+	* @param usualPrefix - The prefix the namespace usually has, without its colon
 	*/
-	var prefixOf = (root, namespace) => {
+	var prefixOf = (root, namespace, usualPrefix) => {
 		var _Object$entries$find;
-		const declaration = (_Object$entries$find = Object.entries(_objectSpread2({}, root.attributes)).find(([name, value]) => (name === "xmlns" || name.startsWith("xmlns:")) && value === NAMESPACES[namespace])) === null || _Object$entries$find === void 0 ? void 0 : _Object$entries$find[0];
+		const declaration = (_Object$entries$find = Object.entries(_objectSpread2({}, root.attributes)).find(([name, value]) => (name === "xmlns" || name.startsWith("xmlns:")) && value === namespace)) === null || _Object$entries$find === void 0 ? void 0 : _Object$entries$find[0];
 		if (declaration === void 0) {
-			root.attributes = _objectSpread2(_objectSpread2({}, root.attributes), {}, { [`xmlns:${namespace}`]: NAMESPACES[namespace] });
-			return `${namespace}:`;
+			var _root$attributes;
+			let prefix = usualPrefix;
+			for (let count = 1; ((_root$attributes = root.attributes) === null || _root$attributes === void 0 ? void 0 : _root$attributes[`xmlns:${prefix}`]) !== void 0; count++) prefix = `${usualPrefix}${count}`;
+			root.attributes = _objectSpread2(_objectSpread2({}, root.attributes), {}, { [`xmlns:${prefix}`]: namespace });
+			return `${prefix}:`;
 		}
 		return declaration === "xmlns" ? "" : `${declaration.slice(6)}:`;
 	};
@@ -27806,35 +27814,11 @@ MAX: 9026 };
 		parts.set(path, part);
 		return part;
 	};
-	/**
-	* The path of the package's core properties part, found from its relationships. A package without one is given a
-	* relationship to docProps/core.xml.
-	*/
-	var corePropertiesPathOf = (parts) => {
-		var _parts$get, _getFirstLevelElement;
-		const relationships = (_parts$get = parts.get(PACKAGE_RELATIONSHIPS_PATH)) !== null && _parts$get !== void 0 ? _parts$get : createRelationshipFile();
-		const target = (_getFirstLevelElement = getFirstLevelElements(relationships, "Relationships").find((relationship) => {
-			var _relationship$attribu;
-			return ((_relationship$attribu = relationship.attributes) === null || _relationship$attribu === void 0 ? void 0 : _relationship$attribu.Type) === CORE_PROPERTIES_RELATIONSHIP_TYPE;
-		})) === null || _getFirstLevelElement === void 0 || (_getFirstLevelElement = _getFirstLevelElement.attributes) === null || _getFirstLevelElement === void 0 ? void 0 : _getFirstLevelElement.Target;
-		if (typeof target === "string") return resolveTarget("", target);
-		appendRelationship(relationships, getNextRelationshipIndex(relationships), CORE_PROPERTIES_RELATIONSHIP_TYPE, CORE_PROPERTIES_PATH);
-		parts.set(PACKAGE_RELATIONSHIPS_PATH, relationships);
-		return CORE_PROPERTIES_PATH;
-	};
-	/**
-	* Sets the given properties of a document in its core properties part, replacing the template's, and leaves the
-	* others as they are. A template without the part is given one.
-	*
-	* @param parts - The package's XML parts, by their paths, which the part is set in
-	* @param binaryParts - The package's other parts, by their paths, which the part is taken from if it's one of them
-	* @param addContentTypeOverride - Adds the content type of the part, if it's new
-	*/
-	var patchCoreProperties = (parts, binaryParts, properties, { addContentTypeOverride }) => {
-		var _part$elements, _root$elements;
-		const path = corePropertiesPathOf(parts);
-		const existing = readPart(parts, binaryParts, path);
-		const part = existing !== null && existing !== void 0 ? existing : {
+	var CORE_PROPERTIES_PART = {
+		relationshipType: "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+		contentType: "application/vnd.openxmlformats-package.core-properties+xml",
+		path: "docProps/core.xml",
+		create: () => ({
 			declaration: { attributes: {
 				version: "1.0",
 				encoding: "UTF-8",
@@ -27846,11 +27830,58 @@ MAX: 9026 };
 				attributes: { "xmlns:cp": NAMESPACES.cp },
 				elements: []
 			}]
+		})
+	};
+	/**
+	* The path of one of the package's properties parts, found from its relationships, which are read as any part is, in
+	* UTF-16 too. A package without one is given a relationship to the part's usual path.
+	*/
+	var propertiesPathOf = (parts, binaryParts, { relationshipType, path }) => {
+		var _readPart, _getFirstLevelElement;
+		const relationships = (_readPart = readPart(parts, binaryParts, PACKAGE_RELATIONSHIPS_PATH)) !== null && _readPart !== void 0 ? _readPart : createRelationshipFile();
+		const target = (_getFirstLevelElement = getFirstLevelElements(relationships, "Relationships").find((relationship) => {
+			var _relationship$attribu;
+			return ((_relationship$attribu = relationship.attributes) === null || _relationship$attribu === void 0 ? void 0 : _relationship$attribu.Type) === relationshipType;
+		})) === null || _getFirstLevelElement === void 0 || (_getFirstLevelElement = _getFirstLevelElement.attributes) === null || _getFirstLevelElement === void 0 ? void 0 : _getFirstLevelElement.Target;
+		if (typeof target === "string") return resolveTarget("", target);
+		appendRelationship(relationships, getNextRelationshipIndex(relationships), relationshipType, path);
+		parts.set(PACKAGE_RELATIONSHIPS_PATH, relationships);
+		return path;
+	};
+	/**
+	* One of the package's properties parts, with its path, found from the package's relationships. A package without the
+	* part is given it, with a relationship to it and its content type.
+	*
+	* @param parts - The package's XML parts, by their paths, which the part is set in
+	* @param binaryParts - The package's other parts, by their paths, which the part is taken from if it's one of them
+	* @param addContentTypeOverride - Adds the content type of the part, if it's new
+	*/
+	var readPropertiesPart = (parts, binaryParts, propertiesPart, addContentTypeOverride) => {
+		const path = propertiesPathOf(parts, binaryParts, propertiesPart);
+		const existing = readPart(parts, binaryParts, path);
+		if (existing !== void 0) return {
+			path,
+			part: existing
 		};
-		if (existing === void 0) {
-			parts.set(path, part);
-			addContentTypeOverride(CORE_PROPERTIES_CONTENT_TYPE, `/${path}`);
-		}
+		const part = propertiesPart.create();
+		parts.set(path, part);
+		addContentTypeOverride(propertiesPart.contentType, `/${path}`);
+		return {
+			path,
+			part
+		};
+	};
+	/**
+	* Sets the given properties of a document in its core properties part, replacing the template's, and leaves the
+	* others as they are. A template without the part is given one.
+	*
+	* @param parts - The package's XML parts, by their paths, which the part is set in
+	* @param binaryParts - The package's other parts, by their paths, which the part is taken from if it's one of them
+	* @param addContentTypeOverride - Adds the content type of the part, if it's new
+	*/
+	var patchCoreProperties = (parts, binaryParts, properties, { addContentTypeOverride }) => {
+		var _part$elements, _root$elements;
+		const { path, part } = readPropertiesPart(parts, binaryParts, CORE_PROPERTIES_PART, addContentTypeOverride);
 		const root = (_part$elements = part.elements) === null || _part$elements === void 0 ? void 0 : _part$elements.find((element) => localName(element) === "coreProperties");
 		if (root === void 0) throw new Error(`Could not find the core properties in ${path}`);
 		(_root$elements = root.elements) !== null && _root$elements !== void 0 || (root.elements = []);
@@ -27861,9 +27892,73 @@ MAX: 9026 };
 			if (element) element.elements = textOf(value);
 			else root.elements.push({
 				type: "element",
-				name: `${prefixOf(root, namespace)}${name}`,
+				name: `${prefixOf(root, NAMESPACES[namespace], namespace)}${name}`,
 				elements: textOf(value)
 			});
+		}
+	};
+	// src/patcher/custom-properties.ts
+	/**
+	* The custom properties of a patched document, which Word shows in File > Properties > Custom.
+	*
+	* Reference: ISO-IEC29500-4_2016 shared-documentPropertiesCustom.xsd
+	*
+	* @module
+	*/
+	var formatter$3 = new Formatter();
+	var VARIANT_TYPES_NAMESPACE = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes";
+	var CUSTOM_PROPERTIES_PART = {
+		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties",
+		contentType: "application/vnd.openxmlformats-officedocument.custom-properties+xml",
+		path: "docProps/custom.xml",
+		create: () => toJson(stringifyXmlable(formatter$3.format(new CustomProperties([])), { declaration: { standalone: "yes" } }))
+	};
+	var pidOf = (property) => {
+		var _property$attributes;
+		const pid = String((_property$attributes = property.attributes) === null || _property$attributes === void 0 ? void 0 : _property$attributes.pid).trim();
+		return /^[+-]?\d+$/.test(pid) ? Number(pid) : 0;
+	};
+	/**
+	* Sets the given custom properties of a document in its custom properties part, as a `Document` writes them. A
+	* property with a name the template's has, which Word compares without regard to case, replaces it, and the template's
+	* other custom properties are kept. A template without the part is given one.
+	*
+	* Each new property has an id that none of the template's have, from 2 on, as in a `Document`.
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:complexType name="CT_Properties">
+	*   <xsd:sequence>
+	*     <xsd:element name="property" minOccurs="0" maxOccurs="unbounded" type="CT_Property"/>
+	*   </xsd:sequence>
+	* </xsd:complexType>
+	* ```
+	*
+	* @param parts - The package's XML parts, by their paths, which the part is set in
+	* @param binaryParts - The package's other parts, by their paths, which the part is taken from if it's one of them
+	* @param addContentTypeOverride - Adds the content type of the part, if it's new
+	*/
+	var patchCustomProperties = (parts, binaryParts, properties, { addContentTypeOverride }) => {
+		var _part$elements, _root$elements;
+		const { path, part } = readPropertiesPart(parts, binaryParts, CUSTOM_PROPERTIES_PART, addContentTypeOverride);
+		const root = (_part$elements = part.elements) === null || _part$elements === void 0 ? void 0 : _part$elements.find((element) => localName(element) === "Properties");
+		if (root === void 0) throw new Error(`Could not find the custom properties in ${path}`);
+		(_root$elements = root.elements) !== null && _root$elements !== void 0 || (root.elements = []);
+		const prefix = root.name.slice(0, root.name.indexOf(":") + 1);
+		const valuePrefix = prefixOf(root, VARIANT_TYPES_NAMESPACE, "vt");
+		let nextPid = root.elements.reduce((highest, element) => Math.max(highest, pidOf(element)), 1) + 1;
+		for (const property of properties) {
+			const index = root.elements.findIndex((item) => {
+				var _item$attributes;
+				return localName(item) === "property" && ((_item$attributes = item.attributes) === null || _item$attributes === void 0 || (_item$attributes = _item$attributes.name) === null || _item$attributes === void 0 ? void 0 : _item$attributes.toString().toLowerCase()) === property.name.toLowerCase();
+			});
+			const replacedPid = index === -1 ? 0 : pidOf(root.elements[index]);
+			const pid = replacedPid >= 2 ? replacedPid : nextPid++;
+			const [element] = toJson(stringifyXmlable(formatter$3.format(new CustomProperty(pid, property)))).elements;
+			element.name = `${prefix}${element.name}`;
+			for (const value of element.elements) value.name = `${valuePrefix}${localName(value)}`;
+			if (index === -1) root.elements.push(element);
+			else root.elements[index] = element;
 		}
 	};
 	// src/patcher/drawing-ids.ts
@@ -30362,7 +30457,7 @@ MAX: 9026 };
 		var _ref = _asyncToGenerator(function* ({ outputType, data, patches, keepOriginalStyles, placeholderDelimiters = {
 			start: "{{",
 			end: "}}"
-		}, recursive = true, trimPlaceholders: trimPlaceholders$1 = false, footnotes, endnotes, numbering = { config: [] }, pageNumbers, properties }) {
+		}, recursive = true, trimPlaceholders: trimPlaceholders$1 = false, footnotes, endnotes, numbering = { config: [] }, pageNumbers, properties, customProperties }) {
 			const zipContent = yield loadZip(data);
 			const contexts = /* @__PURE__ */ new Map();
 			const themeColors = readThemeColors(zipContent);
@@ -30584,9 +30679,10 @@ MAX: 9026 };
 			}
 			if (pageNumbers) yield fillTemplatePageNumbers(map, pageNumbers, binaryContentMap);
 			if (properties) patchCoreProperties(map, binaryContentMap, properties, { addContentTypeOverride });
+			if (customProperties && customProperties.length > 0) patchCustomProperties(map, binaryContentMap, customProperties, { addContentTypeOverride });
 			const packageParts = xmlifyPackageParts(file, void 0);
 			if (hasMedia || contentTypeOverrides.length > 0) {
-				const contentTypesJson = map.get("[Content_Types].xml");
+				const contentTypesJson = readPart(map, binaryContentMap, "[Content_Types].xml");
 				if (!contentTypesJson) throw new Error("Could not find content types file");
 				if (hasMedia) {
 					appendContentType(contentTypesJson, "image/png", "png");

@@ -12006,7 +12006,7 @@ declare type PatchDetectorOptions = {
  *
  * @publicApi
  */
-export declare const patchDocument: <T extends PatchDocumentOutputType = PatchDocumentOutputType>({ outputType, data, patches, keepOriginalStyles, placeholderDelimiters, recursive, trimPlaceholders, footnotes, endnotes, numbering, pageNumbers, properties, }: PatchDocumentOptions<T>) => Promise<OutputByType[T]>;
+export declare const patchDocument: <T extends PatchDocumentOutputType = PatchDocumentOutputType>({ outputType, data, patches, keepOriginalStyles, placeholderDelimiters, recursive, trimPlaceholders, footnotes, endnotes, numbering, pageNumbers, properties, customProperties, }: PatchDocumentOptions<T>) => Promise<OutputByType[T]>;
 
 /**
  * Options for patching a document.
@@ -12023,6 +12023,7 @@ export declare const patchDocument: <T extends PatchDocumentOutputType = PatchDo
  * @property numbering - The lists that the paragraphs in patches use, by their references
  * @property pageNumbers - Works out the page each bookmark is on, to write the page numbers of page references
  * @property properties - The document's properties to set, such as its title
+ * @property customProperties - The document's custom properties to set, as a `Document`'s `customProperties` give them
  */
 export declare type PatchDocumentOptions<T extends PatchDocumentOutputType = PatchDocumentOutputType> = {
     /** Output format type */
@@ -12074,6 +12075,12 @@ export declare type PatchDocumentOptions<T extends PatchDocumentOutputType = Pat
      * shows in File > Info. They replace the template's, and the template's other properties are kept
      */
     readonly properties?: PatchDocumentProperties;
+    /**
+     * The document's custom properties to set, as a `Document`'s `customProperties` give them, which Word shows in
+     * File > Properties > Custom. Each value is text. A property with a name the template's has, compared without regard
+     * to case as Word compares them, replaces it, and the template's other custom properties are kept
+     */
+    readonly customProperties?: readonly ICustomPropertyOptions[];
 };
 
 /**
