@@ -12148,6 +12148,7 @@ MAX: 9026 };
 			);
 			_defineProperty(this, "properties", void 0);
 			_defineProperty(this, "alignment", void 0);
+			_defineProperty(this, "concreteHyperlinks", /* @__PURE__ */ new Map());
 			this.options = typeof options === "string" ? { text: options } : options;
 			if (typeof options === "string") {
 				this.alignment = {};
@@ -12172,15 +12173,34 @@ MAX: 9026 };
 			}
 		}
 		prepForXml(context) {
-			for (const element of this.root) if (elementOf(element) === "w:externalHyperlink") {
-				const index = this.root.indexOf(element);
-				const { options } = element;
-				const { target, anchor } = externalHyperlinkTarget(options.link);
-				const concreteHyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link, options.tooltip);
-				context.viewWrapper.Relationships.addRelationship(concreteHyperlink.linkId, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", target, TargetModeType.EXTERNAL);
-				this.root[index] = concreteHyperlink;
+			const children = [...this.root];
+			for (const [index, element] of children.entries()) if (elementOf(element) === "w:externalHyperlink") this.root[index] = this.concreteHyperlinkFor(element, context);
+			try {
+				return super.prepForXml(context);
+			} finally {
+				for (const [index, element] of children.entries()) this.root[index] = element;
 			}
-			return super.prepForXml(context);
+		}
+		/**
+		* The hyperlink an external hyperlink is written as, with its relationship added to the part being written.
+		*
+		* It is made once for each relationship list, so writing the paragraph to the same part again reuses it and adds no
+		* second relationship. A part with other relationships, such as a document patched before, gets a new id, so the id
+		* can't be one the part already has.
+		*/
+		concreteHyperlinkFor(externalHyperlink, context) {
+			var _this$concreteHyperli;
+			const relationships = context.viewWrapper.Relationships;
+			const byRelationships = (_this$concreteHyperli = this.concreteHyperlinks.get(externalHyperlink)) !== null && _this$concreteHyperli !== void 0 ? _this$concreteHyperli : /* @__PURE__ */ new WeakMap();
+			this.concreteHyperlinks.set(externalHyperlink, byRelationships);
+			const written = byRelationships.get(relationships);
+			if (written) return written;
+			const { options } = externalHyperlink;
+			const { target, anchor } = externalHyperlinkTarget(options.link);
+			const hyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link, options.tooltip);
+			relationships.addRelationship(hyperlink.linkId, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", target, TargetModeType.EXTERNAL);
+			byRelationships.set(relationships, hyperlink);
+			return hyperlink;
 		}
 		/**
 		* Ends a section at this paragraph by adding the section's properties to the paragraph's properties,

@@ -11635,8 +11635,17 @@ export declare class Paragraph extends FileChild {
     readonly options: IParagraphOptions;
     private readonly properties;
     private readonly alignment;
+    private readonly concreteHyperlinks;
     constructor(options: string | IParagraphOptions);
     prepForXml(context: IContext): IXmlableObject | undefined;
+    /**
+     * The hyperlink an external hyperlink is written as, with its relationship added to the part being written.
+     *
+     * It is made once for each relationship list, so writing the paragraph to the same part again reuses it and adds no
+     * second relationship. A part with other relationships, such as a document patched before, gets a new id, so the id
+     * can't be one the part already has.
+     */
+    private concreteHyperlinkFor;
     /**
      * Ends a section at this paragraph by adding the section's properties to the paragraph's properties,
      * as Word does with the last paragraph of each section but the last.
