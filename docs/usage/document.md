@@ -196,7 +196,7 @@ const doc = new Document({
 });
 ```
 
-Custom property values are text (`string`), so write numbers and true/false values as text, as above.
+Custom property values are text (`string`), so write numbers and true/false values as text, as above. To set them on a document made from a template, see [Custom Properties](usage/templates.md#custom-properties) in Templates.
 
 ### Document Features
 

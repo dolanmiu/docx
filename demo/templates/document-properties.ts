@@ -1,4 +1,4 @@
-// Patch a document, and set its properties, such as its title, tags and comments
+// Patch a document, and set its properties, such as its title, tags and comments, and its custom properties
 
 import * as fs from "fs";
 import { patchDocument, PatchType, TextRun } from "docx";
@@ -20,6 +20,11 @@ patchDocument({
         // Word's comments
         description: "Made from simple-template.docx",
     },
+    // Word shows them in File > Properties > Custom
+    customProperties: [
+        { name: "Client", value: "Acme Corporation" },
+        { name: "Invoice Number", value: "INV-2024-001" },
+    ],
 }).then((doc) => {
     fs.writeFileSync("My Document.docx", doc);
 });
