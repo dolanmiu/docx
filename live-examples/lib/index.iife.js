@@ -16350,6 +16350,7 @@ MAX: 9026 };
 	*   shading: { fill: "EEEEEE" },
 	*   verticalAlign: VerticalAlign.CENTER,
 	*   columnSpan: 2,
+	*   wrapText: false,
 	* });
 	* ```
 	*/
@@ -16365,6 +16366,7 @@ MAX: 9026 };
 			else if (options.rowSpan && options.rowSpan > 1) this.root.push(new VerticalMerge(VerticalMergeType.RESTART));
 			if (options.borders) this.root.push(new TableCellBorders(options.borders));
 			if (options.shading) this.root.push(createShading(options.shading));
+			if (options.wrapText === false) this.root.push(new OnOffElement("w:noWrap"));
 			if (options.margins) {
 				const cellMargin = createCellMargin(options.margins);
 				if (cellMargin) this.root.push(cellMargin);
