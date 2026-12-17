@@ -12006,7 +12006,46 @@ declare type PatchDetectorOptions = {
  *
  * @publicApi
  */
-export declare const patchDocument: <T extends PatchDocumentOutputType = PatchDocumentOutputType>({ outputType, data, patches, keepOriginalStyles, placeholderDelimiters, recursive, trimPlaceholders, footnotes, endnotes, numbering, pageNumbers, properties, customProperties, }: PatchDocumentOptions<T>) => Promise<OutputByType[T]>;
+export declare const patchDocument: <T extends PatchDocumentOutputType = PatchDocumentOutputType>({ outputType, data, patches, keepOriginalStyles, placeholderDelimiters, recursive, trimPlaceholders, footnotes, endnotes, numbering, pageNumbers, properties, customProperties, comments, }: PatchDocumentOptions<T>) => Promise<OutputByType[T]>;
+
+/**
+ * A comment that `patchDocument` puts on text in the document, as Word's New Comment puts one on the text that is
+ * selected. The text is found in the document's body, as it is written, with its case, within a paragraph, and not
+ * across a tab or a line break. Each place the body has it gets a comment of its own, and text the body doesn't have gets
+ * none. Text in text boxes gets none, as Word has no comments in them, and a comment on text in a plain text content
+ * control is on the whole control, as Word puts it there. Text in a plain text content control around whole paragraphs,
+ * which Word doesn't write, gets none, as Word won't open it with a comment.
+ *
+ * The comment has the `author`, `initials`, `date` and content (`children`) that a `Document`'s comments have.
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:complexType name="CT_Comment">
+ *   <xsd:complexContent>
+ *     <xsd:extension base="CT_TrackChange">
+ *       <xsd:sequence>
+ *         <xsd:group ref="EG_BlockLevelElts" minOccurs="0" maxOccurs="unbounded"/>
+ *       </xsd:sequence>
+ *       <xsd:attribute name="initials" type="s:ST_String" use="optional"/>
+ *     </xsd:extension>
+ *   </xsd:complexContent>
+ * </xsd:complexType>
+ * ```
+ *
+ * @example
+ * ```typescript
+ * await patchDocument({
+ *   outputType: "nodebuffer",
+ *   data: contract,
+ *   patches: {},
+ *   comments: [{ text: "30 days", author: "Legal", children: [new Paragraph("Can we make this 60 days?")] }],
+ * });
+ * ```
+ */
+export declare type PatchDocumentComment = Pick<ICommentOptions, "children" | "author" | "initials" | "date"> & {
+    /** The text to put the comment on */
+    readonly text: string;
+};
 
 /**
  * Options for patching a document.
@@ -12024,6 +12063,7 @@ export declare const patchDocument: <T extends PatchDocumentOutputType = PatchDo
  * @property pageNumbers - Works out the page each bookmark is on, to write the page numbers of page references
  * @property properties - The document's properties to set, such as its title
  * @property customProperties - The document's custom properties to set, as a `Document`'s `customProperties` give them
+ * @property comments - The comments to put on text in the document
  */
 export declare type PatchDocumentOptions<T extends PatchDocumentOutputType = PatchDocumentOutputType> = {
     /** Output format type */
@@ -12081,6 +12121,14 @@ export declare type PatchDocumentOptions<T extends PatchDocumentOutputType = Pat
      * to case as Word compares them, replaces it, and the template's other custom properties are kept
      */
     readonly customProperties?: readonly ICustomPropertyOptions[];
+    /**
+     * The comments to put on text in the document, as Word's New Comment puts one on the text that is selected, so a
+     * document needs no placeholders to be commented on. Each place the document's body has a comment's text gets a
+     * comment of its own, with an id that none of the document's comments have, and the document's own comments are
+     * kept. The text is found once the patches are applied, so a comment can be on text that a patch inserted. See
+     * {@link PatchDocumentComment}
+     */
+    readonly comments?: readonly PatchDocumentComment[];
 };
 
 /**

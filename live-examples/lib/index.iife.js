@@ -27567,6 +27567,652 @@ MAX: 9026 };
 	var checkPlaceholderDelimiters = (delimiters) => {
 		if (!(delimiters === null || delimiters === void 0 ? void 0 : delimiters.start.trim()) || !(delimiters === null || delimiters === void 0 ? void 0 : delimiters.end.trim())) throw new Error("Both start and end delimiters must be non-empty strings.");
 	};
+	// src/patcher/notes.ts
+	/**
+	* Footnotes and endnotes for content inserted into an existing document.
+	*
+	* @module
+	*/
+	var formatter$3 = new Formatter();
+	var DOCUMENT_PATH$1 = "word/document.xml";
+	var FOOTNOTES = {
+		path: "word/footnotes.xml",
+		rootName: "w:footnotes",
+		noteName: "w:footnote",
+		referenceName: "w:footnoteReference",
+		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes",
+		create: {
+			part: () => new FootNotes(),
+			mark: () => new FootnoteRefRun(),
+			styles: () => [
+				new FootnoteText({}),
+				new FootnoteTextChar({}),
+				new FootnoteReferenceStyle({})
+			]
+		}
+	};
+	var ENDNOTES = {
+		path: "word/endnotes.xml",
+		rootName: "w:endnotes",
+		noteName: "w:endnote",
+		referenceName: "w:endnoteReference",
+		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
+		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes",
+		create: {
+			part: () => new Endnotes(),
+			mark: () => new EndnoteRefRun(),
+			styles: () => [
+				new EndnoteText({}),
+				new EndnoteTextChar({}),
+				new EndnoteReferenceStyle({})
+			]
+		}
+	};
+	/**
+	* The element a component is written as, such as a note's paragraph, formatted for the part it goes in.
+	*/
+	var formatElement$1 = (component, context) => toJson(stringifyXmlable(formatter$3.format(component, context))).elements[0];
+	/**
+	* The whole number ids (w:id) of the elements with the names given, such as the document's notes and the references to
+	* them, in an element and everything in it.
+	*/
+	var findIds = (element, names) => {
+		var _element$name, _element$attributes, _element$elements;
+		const id = names.includes((_element$name = element.name) !== null && _element$name !== void 0 ? _element$name : "") ? Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]) : NaN;
+		return [...Number.isInteger(id) ? [id] : [], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap((child) => findIds(child, names))];
+	};
+	var withMark = (content, mark) => {
+		var _first$elements, _elements$;
+		if (content.length === 0) return content;
+		const [first, ...rest] = content;
+		if (first.name !== "w:p") return [{
+			type: "element",
+			name: "w:p",
+			elements: [mark]
+		}, ...content];
+		const elements = (_first$elements = first.elements) !== null && _first$elements !== void 0 ? _first$elements : [];
+		const index = ((_elements$ = elements[0]) === null || _elements$ === void 0 ? void 0 : _elements$.name) === "w:pPr" ? 1 : 0;
+		return [_objectSpread2(_objectSpread2({}, first), {}, { elements: [
+			...elements.slice(0, index),
+			mark,
+			...elements.slice(index)
+		] }), ...rest];
+	};
+	/**
+	* The path of one of the document's parts that its body refers to, such as its footnotes', which is added to the
+	* document, with its relationship and its content type, if it has none.
+	*
+	* @param parts - The document's XML parts, parsed, by their paths
+	* @param part - The part's relationship type, content type, where it goes in a document that doesn't have one, and its
+	* root element, without content, for a document that doesn't have one
+	* @param helpers - The patcher's helpers for the part's relationship and content type
+	*/
+	var findOrAddPart = (parts, { path: defaultPath, relationshipType, contentType, create }, { createContext, addContentTypeOverride }) => {
+		var _parts$get, _find;
+		const relationship = getFirstLevelElements((_parts$get = parts.get(relationshipsPathOf(DOCUMENT_PATH$1))) !== null && _parts$get !== void 0 ? _parts$get : {}, "Relationships").find((element) => {
+			var _element$attributes2;
+			return ((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2.Type) === relationshipType;
+		});
+		const target = relationship ? resolveTarget(DOCUMENT_PATH$1, String(relationship.attributes.Target)) : defaultPath;
+		const path = (_find = [...parts.keys()].find((key) => isSamePart(key, target))) !== null && _find !== void 0 ? _find : target;
+		if (!parts.has(path)) {
+			parts.set(path, {
+				declaration: { attributes: {
+					version: "1.0",
+					encoding: "UTF-8",
+					standalone: "yes"
+				} },
+				elements: [formatElement$1(create(), createContext(path))]
+			});
+			addContentTypeOverride(contentType, `/${path}`);
+		}
+		if (!relationship) createContext(DOCUMENT_PATH$1).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(DOCUMENT_PATH$1, path));
+		return path;
+	};
+	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles }) => {
+		const givenNotes = new Map(Object.entries(notes).map(([id, note]) => [Number(id), note]));
+		const carriedIds = /* @__PURE__ */ new Map();
+		let highestGivenId = [...givenNotes.keys()].filter(Number.isFinite).reduce((highest, id) => Math.max(highest, Math.floor(id)), 0);
+		const noteOfId = /* @__PURE__ */ new Map();
+		let highestId;
+		const renumber = (element) => {
+			var _element$attributes3, _highestId;
+			const note = element.name === kind.referenceName ? givenNotes.get(Number((_element$attributes3 = element.attributes) === null || _element$attributes3 === void 0 ? void 0 : _element$attributes3["w:id"])) : void 0;
+			if (note === void 0) return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(renumber) });
+			highestId = ((_highestId = highestId) !== null && _highestId !== void 0 ? _highestId : [...parts.values()].flatMap((part) => findIds(part, [kind.noteName, kind.referenceName])).reduce((highest, id) => Math.max(highest, id), 0)) + 1;
+			noteOfId.set(highestId, note);
+			return _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(highestId) }) });
+		};
+		const write = () => {
+			if (noteOfId.size === 0) return;
+			const path = findOrAddPart(parts, _objectSpread2(_objectSpread2({}, kind), {}, { create: kind.create.part }), {
+				createContext,
+				addContentTypeOverride
+			});
+			const context = createContext(path);
+			const contentOfNote = new Map([...new Set(noteOfId.values())].map((note) => {
+				const mark = formatElement$1(kind.create.mark(), context);
+				return [note, useStyles(renumberLists(renumberFitText(renumberBookmarks(withMark(note.children.map((child) => formatElement$1(child, context)), mark)))))];
+			}));
+			getFirstLevelElements(parts.get(path), kind.rootName).push(...[...noteOfId].map(([id, note]) => ({
+				type: "element",
+				name: kind.noteName,
+				attributes: { "w:id": String(id) },
+				elements: [...renumberDrawings(contentOfNote.get(note))]
+			})));
+			const stylesPart = parts.get("word/styles.xml");
+			if (stylesPart) {
+				const styles = getFirstLevelElements(stylesPart, "w:styles");
+				const styleIds = new Set(styles.map((style) => {
+					var _style$attributes;
+					return (_style$attributes = style.attributes) === null || _style$attributes === void 0 ? void 0 : _style$attributes["w:styleId"];
+				}));
+				styles.push(...kind.create.styles().map((style) => formatElement$1(style, context)).filter((style) => {
+					var _style$attributes2;
+					return !styleIds.has((_style$attributes2 = style.attributes) === null || _style$attributes2 === void 0 ? void 0 : _style$attributes2["w:styleId"]);
+				}));
+			}
+		};
+		const carry = (reference, note) => {
+			const existing = carriedIds.get(reference);
+			if (existing !== void 0) return existing;
+			highestGivenId++;
+			givenNotes.set(highestGivenId, note);
+			carriedIds.set(reference, highestGivenId);
+			return highestGivenId;
+		};
+		return {
+			renumber: (elements) => elements.map(renumber),
+			write,
+			carry
+		};
+	};
+	/**
+	* Creates the writer of the footnotes and endnotes that patches refer to.
+	*
+	* A patch refers to a note with a reference run, such as `new FootnoteReferenceRun(1)`, whose id is the note's in
+	* `footnotes`, or with a run that brings its note with it, such as `new FootnoteReferenceRun({ children })`, which is
+	* given an id with `carry` as it is written. Only references to these notes are renumbered, and only the notes that
+	* are referred to are written.
+	*
+	* @param notes - The footnotes and endnotes, by the id the patches' reference runs are given
+	* @param parts - The document's XML parts, parsed, by their paths, which the notes are written to
+	* @param helpers - The patcher's helpers for what the notes refer to
+	*/
+	var patchNotes = ({ footnotes = {}, endnotes = {} }, parts, helpers) => {
+		const patchers = {
+			footnotes: patchNotesOfKind(FOOTNOTES, footnotes, parts, helpers),
+			endnotes: patchNotesOfKind(ENDNOTES, endnotes, parts, helpers)
+		};
+		return {
+			carry: (kind, reference, note) => patchers[kind].carry(reference, note),
+			renumber: (elements) => Object.values(patchers).reduce((renumbered, patcher) => patcher.renumber(renumbered), elements),
+			write: () => {
+				for (const patcher of Object.values(patchers)) patcher.write();
+			}
+		};
+	};
+	// src/patcher/run-renderer.ts
+	/**
+	* The elements in a paragraph that hold runs of its text, so a placeholder can be in a link, a content control, a
+	* tracked insertion, a smart tag or a field's result. A content control holds them in its w:sdtContent. Deleted text, in
+	* w:del or w:moveFrom, isn't the paragraph's text, and a run's own content, such as a text box, has paragraphs of its own.
+	*/
+	var RUN_CONTAINERS = /* @__PURE__ */ new Set([
+		"w:hyperlink",
+		"w:sdt",
+		"w:sdtContent",
+		"w:ins",
+		"w:moveTo",
+		"w:smartTag",
+		"w:customXml",
+		"w:fldSimple",
+		"w:dir",
+		"w:bdo"
+	]);
+	/**
+	* The runs in an element of a paragraph, in the order they are read, with the indices from the paragraph to each.
+	*/
+	var runsIn = (element, path) => {
+		var _element$elements;
+		return ((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap((child, i) => {
+			var _child$name;
+			if (child.name === "w:r") return [{
+				element: child,
+				path: [...path, i]
+			}];
+			return RUN_CONTAINERS.has((_child$name = child.name) !== null && _child$name !== void 0 ? _child$name : "") ? runsIn(child, [...path, i]) : [];
+		});
+	};
+	/**
+	* The element at the end of a path of position indices from an element, such as a run from its paragraph.
+	*/
+	var elementAtPath = (element, path) => path.reduce((parent, index) => parent.elements[index], element);
+	/**
+	* Renders a paragraph element into a structured representation with text content.
+	*
+	* Extracts all text content from a paragraph (w:p) element by processing its
+	* runs (w:r), including those in a link, content control or tracked insertion.
+	* Calculates character positions for each text fragment to enable precise text
+	* replacement operations.
+	*
+	* @param node - The paragraph element wrapper to render
+	* @returns Rendered paragraph with text content, runs, and position information
+	* @throws Error if the node is not a paragraph element
+	*
+	* @example
+	* ```typescript
+	* const rendered = renderParagraphNode(paragraphWrapper);
+	* console.log(rendered.text); // "Hello World"
+	* console.log(rendered.runs.length); // 2 (if text is in separate runs)
+	* ```
+	*/
+	var renderParagraphNode = (node) => {
+		if (node.element.name !== "w:p") throw new Error(`Invalid node type: ${node.element.name}`);
+		if (!node.element.elements) return {
+			text: "",
+			runs: [],
+			index: -1,
+			pathToParagraph: []
+		};
+		let currentRunStringLength = 0;
+		const runs = runsIn(node.element, []).map(({ element, path }) => {
+			const renderedRunNode = renderRunNode(element, path, currentRunStringLength);
+			currentRunStringLength += renderedRunNode.text.length;
+			return renderedRunNode;
+		});
+		return {
+			text: runs.reduce((acc, curr) => acc + curr.text, ""),
+			runs,
+			index: node.index,
+			pathToParagraph: buildNodePath(node)
+		};
+	};
+	var renderRunNode = (node, path, currentRunStringIndex) => {
+		if (!node.elements) return {
+			text: "",
+			parts: [],
+			path,
+			start: currentRunStringIndex,
+			end: currentRunStringIndex
+		};
+		let currentTextStringIndex = currentRunStringIndex;
+		const parts = node.elements.map((element, i) => {
+			var _element$elements$0$t, _element$elements$0$t2;
+			if (element.name !== "w:t" || !element.elements || element.elements.length === 0) return;
+			const partText = (_element$elements$0$t = (_element$elements$0$t2 = element.elements[0].text) === null || _element$elements$0$t2 === void 0 ? void 0 : _element$elements$0$t2.toString()) !== null && _element$elements$0$t !== void 0 ? _element$elements$0$t : "";
+			const start = currentTextStringIndex;
+			currentTextStringIndex += partText.length;
+			return {
+				text: partText,
+				index: i,
+				start,
+				end: start + partText.length - 1
+			};
+		}).filter((e) => !!e).map((e) => e);
+		return {
+			text: parts.reduce((acc, curr) => acc + curr.text, ""),
+			parts,
+			path,
+			start: currentRunStringIndex,
+			end: parts.length > 0 ? parts[parts.length - 1].end : currentRunStringIndex
+		};
+	};
+	var buildNodePath = (node) => node.parent ? [...buildNodePath(node.parent), node.index] : [node.index];
+	// src/patcher/paragraph-split-inject.ts
+	var TokenNotFoundError = class extends Error {
+		constructor(token) {
+			super(`Token ${token} not found`);
+			this.name = "TokenNotFoundError";
+		}
+	};
+	/**
+	* Finds the run element containing a specific token.
+	*
+	* Searches through all run (w:r) elements in a paragraph, including those in a link,
+	* content control or tracked insertion, to find which one contains the specified
+	* token text. This is used to locate where new content should be injected during
+	* replacement operations.
+	*
+	* @param paragraphElement - The paragraph element to search
+	* @param token - The token text to find
+	* @returns The position indices from the paragraph to the run element containing the token
+	* @throws Error if the token is not found in any run
+	*
+	* @example
+	* ```typescript
+	* const path = findRunElementPathWithToken(paragraph, "ɵ");
+	* // Returns [0] for the paragraph's first run, or [2, 1] for the second run in a link that is its third element
+	* ```
+	*/
+	var findRunElementPathWithToken = (paragraphElement, token) => {
+		const run = renderParagraphNode({
+			element: paragraphElement,
+			index: 0,
+			parent: void 0
+		}).runs.find(({ parts }) => parts.some(({ text }) => text.includes(token)));
+		if (!run) throw new TokenNotFoundError(token);
+		return run.path;
+	};
+	/**
+	* Splits a run element at a token position into left and right parts.
+	*
+	* Divides a run element at the location of a token, creating two separate
+	* runs. This allows new content to be injected between the split parts while
+	* preserving the original run's formatting properties.
+	*
+	* @param runElement - The run element to split
+	* @param token - The token text marking the split point
+	* @returns Object containing the left and right run elements
+	*
+	* @example
+	* ```typescript
+	* const { left, right } = splitRunElement(run, "ɵ");
+	* // If run contains "Helloɵworld", left contains "Hello" and right contains "world"
+	* ```
+	*/
+	var splitRunElement = (runElement, token) => {
+		var _runElement$elements$, _runElement$elements;
+		let splitIndex = -1;
+		const splitElements = (_runElement$elements$ = (_runElement$elements = runElement.elements) === null || _runElement$elements === void 0 ? void 0 : _runElement$elements.map((e, i) => {
+			if (splitIndex !== -1) return e;
+			if (e.type === "element" && e.name === "w:t") {
+				var _e$elements$0$text, _e$elements;
+				const splitText = ((_e$elements$0$text = (_e$elements = e.elements) === null || _e$elements === void 0 || (_e$elements = _e$elements[0]) === null || _e$elements === void 0 ? void 0 : _e$elements.text) !== null && _e$elements$0$text !== void 0 ? _e$elements$0$text : "").split(token);
+				const newElements = splitText.map((t) => _objectSpread2(_objectSpread2(_objectSpread2({}, e), patchSpaceAttribute(e)), {}, { elements: createTextElementContents(t) }));
+				if (splitText.length > 1) splitIndex = i;
+				return newElements;
+			} else return e;
+		}).flat()) !== null && _runElement$elements$ !== void 0 ? _runElement$elements$ : [];
+		return {
+			left: _objectSpread2(_objectSpread2({}, JSON.parse(JSON.stringify(runElement))), {}, { elements: splitElements.slice(0, splitIndex + 1) }),
+			right: _objectSpread2(_objectSpread2({}, JSON.parse(JSON.stringify(runElement))), {}, { elements: splitElements.slice(splitIndex + 1) })
+		};
+	};
+	// src/patcher/traverser.ts
+	var elementsToWrapper = (wrapper) => {
+		var _wrapper$element$elem, _wrapper$element$elem2;
+		return (_wrapper$element$elem = (_wrapper$element$elem2 = wrapper.element.elements) === null || _wrapper$element$elem2 === void 0 ? void 0 : _wrapper$element$elem2.map((e, i) => ({
+			element: e,
+			index: i,
+			parent: wrapper
+		}))) !== null && _wrapper$element$elem !== void 0 ? _wrapper$element$elem : [];
+	};
+	/**
+	* Traverses an XML document tree to find and render all paragraphs.
+	*
+	* Uses breadth-first search to walk through the XML structure, identifying
+	* all paragraph elements (w:p) and rendering their text content along with
+	* positional information. The replacer relies on this order: shallower
+	* paragraphs come first, and at the same depth, earlier ones come first.
+	*
+	* @param node - The root XML element to traverse
+	* @returns Array of rendered paragraph nodes with text content and positions
+	*
+	* @example
+	* ```typescript
+	* const paragraphs = traverse(documentElement);
+	* paragraphs.forEach(p => console.log(p.text));
+	* ```
+	*/
+	var traverse = (node) => {
+		const renderedParagraphs = [];
+		const queue = [...elementsToWrapper({
+			element: node,
+			index: 0,
+			parent: void 0
+		})];
+		for (const currentNode of queue) {
+			if (currentNode.element.name === "w:p") renderedParagraphs.push(renderParagraphNode(currentNode));
+			for (const child of elementsToWrapper(currentNode)) queue.push(child);
+		}
+		return renderedParagraphs;
+	};
+	/**
+	* Finds all paragraphs containing specific text.
+	*
+	* Traverses the document and filters paragraphs to find those containing
+	* the specified text string. Useful for locating placeholder text that
+	* needs to be replaced.
+	*
+	* @param node - The root XML element to search
+	* @param text - The text to search for
+	* @returns Array of paragraph nodes containing the text
+	*
+	* @example
+	* ```typescript
+	* const matches = findLocationOfText(documentElement, "{{name}}");
+	* // Returns all paragraphs containing "{{name}}"
+	* ```
+	*/
+	var findLocationOfText = (node, text) => traverse(node).filter((p) => p.text.includes(text));
+	// src/patcher/vml-shape-types.ts
+	var shapeTypeIdOf = (element) => {
+		var _element$attributes;
+		return element.name === "v:shapetype" && ((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes.id) !== void 0 ? String(element.attributes.id) : void 0;
+	};
+	/**
+	* Finds the id of every VML shape type (`v:shapetype`) in an element, at any depth.
+	*
+	* @param element - The element to search, such as a part's root
+	* @returns The ids, once for each shape type
+	*/
+	var findShapeTypeIds = (element) => {
+		var _element$elements;
+		const id = shapeTypeIdOf(element);
+		return [...id === void 0 ? [] : [id], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(findShapeTypeIds)];
+	};
+	/**
+	* Creates a function that leaves out of the content inserted into a part each VML shape type (`v:shapetype`) the part
+	* has already, such as the picture frame (`_x0000_t75`) an embedded file or a picture watermark is drawn in. Content is
+	* written with the shape types its shapes use, without knowing which the template has, but a part can't have two
+	* elements with the same id. The shapes inserted use the part's own, which Word and LibreOffice find anywhere in the
+	* part, as Word writes each shape type once in a part, in its first shape.
+	*
+	* A shape type with the id of one the part has is the same shape type: docx writes Office's preset ones, whose ids, such
+	* as `_x0000_t75` for preset 75, name the preset.
+	*
+	* @param part - The root of the part the content is inserted into
+	* @returns A function that returns the elements without the shape types the part has, including those inserted before
+	*/
+	var removeShapeTypesIn = (part) => {
+		const idsInPart = new Set(findShapeTypeIds(part));
+		const remove = (element) => {
+			const id = shapeTypeIdOf(element);
+			if (id !== void 0) {
+				if (idsInPart.has(id)) return [];
+				idsInPart.add(id);
+				return [element];
+			}
+			return [element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.flatMap(remove) })];
+		};
+		return (elements) => elements.flatMap(remove);
+	};
+	// src/patcher/comments.ts
+	/**
+	* Comments that `patchDocument` puts on text in an existing document, as Word's New Comment puts one on the text that
+	* is selected.
+	*
+	* Reference: http://www.datypic.com/sc/ooxml/e-w_comments.html
+	*
+	* @module
+	*/
+	var BODY_PATH = "word/document.xml";
+	var COMMENTS = {
+		path: "word/comments.xml",
+		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments",
+		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+		create: () => new Comments({ children: [] })
+	};
+	var COMMENT_ELEMENTS = [
+		"w:comment",
+		"w:commentRangeStart",
+		"w:commentRangeEnd",
+		"w:commentReference"
+	];
+	var SPLIT_TOKEN$1 = "￿";
+	var isPlainTextControl = (element) => {
+		var _element$elements;
+		return element.name === "w:sdt" && !!((_element$elements = element.elements) === null || _element$elements === void 0 || (_element$elements = _element$elements.find((child) => child.name === "w:sdtPr")) === null || _element$elements === void 0 || (_element$elements = _element$elements.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.some((property) => property.name === "w:text"));
+	};
+	/**
+	* The paragraphs of the body that have the text. Those in text boxes are left out, as Word has no comments in them: it
+	* leaves out a comment on text in one when it opens the document. So are those in a plain text content control around
+	* whole paragraphs, as a comment's reference can't be outside a paragraph, and Word finds the document unreadable with
+	* it inside the control. Word itself moves such a control into its paragraph when it opens the document.
+	*/
+	var paragraphsWith = (body, text) => traverse(body).filter((paragraph) => paragraph.text.includes(text)).map(({ pathToParagraph }) => pathToParagraph.slice(1).reduce((chain, index) => [...chain, chain[chain.length - 1].elements[index]], [body])).filter((chain) => !chain.some((element) => element.name === "w:txbxContent" || isPlainTextControl(element))).map((chain) => chain[chain.length - 1]);
+	var renderParagraph = (paragraph) => renderParagraphNode({
+		element: paragraph,
+		index: 0,
+		parent: void 0
+	});
+	var BREAKS = /* @__PURE__ */ new Set([
+		"w:tab",
+		"w:ptab",
+		"w:br",
+		"w:cr"
+	]);
+	/**
+	* Where a tab or a line break is in the paragraph's text, which only has the text of its runs' w:t, as the index of the
+	* character after each, in order. Text found across one isn't the text, as Word's Find doesn't find it there either.
+	*/
+	var breaksIn = (paragraph, { runs }) => {
+		const breaks = [];
+		for (const { path, parts, start } of runs) {
+			var _elementAtPath$elemen;
+			const textLengthAt = new Map(parts.map(({ index, text }) => [index, text.length]));
+			const elements = (_elementAtPath$elemen = elementAtPath(paragraph, path).elements) !== null && _elementAtPath$elemen !== void 0 ? _elementAtPath$elemen : [];
+			let at = start;
+			for (let index = 0; index < elements.length; index++) {
+				var _textLengthAt$get;
+				if (BREAKS.has(elements[index].name)) breaks.push(at);
+				at += (_textLengthAt$get = textLengthAt.get(index)) !== null && _textLengthAt$get !== void 0 ? _textLengthAt$get : 0;
+			}
+		}
+		return breaks;
+	};
+	/**
+	* Where the text starts in a paragraph's text, each time it's there. Text a tab or a line break splits is left out, and
+	* so is text overlapping text found before it, so the comments on them don't overlap. It is found in a loop, going through the
+	* breaks once, as a paragraph can have the text many thousands of times.
+	*/
+	var startsOf = (text, paragraphText, breaks) => {
+		const starts = [];
+		let next = 0;
+		let start = paragraphText.indexOf(text);
+		while (start !== -1) {
+			while (next < breaks.length && breaks[next] <= start) next++;
+			const end = start + text.length;
+			if (next < breaks.length && breaks[next] < end) start = paragraphText.indexOf(text, start + 1);
+			else {
+				starts.push(start);
+				start = paragraphText.indexOf(text, end);
+			}
+		}
+		return starts;
+	};
+	var hasContent = (run) => run.elements.some((element) => {
+		var _element$elements2;
+		return element.type === "element" && element.name !== "w:rPr" && !(element.name === "w:t" && !((_element$elements2 = element.elements) === null || _element$elements2 === void 0 ? void 0 : _element$elements2.length));
+	});
+	var withoutBookmarks = (elements) => elements.filter(({ name }) => name !== "w:bookmarkStart" && name !== "w:bookmarkEnd").map((element) => element.elements ? _objectSpread2(_objectSpread2({}, element), {}, { elements: [...withoutBookmarks(element.elements)] }) : element);
+	/**
+	* Splits the run with a character of the paragraph's text before or after the character, and puts elements between its
+	* pieces, in what holds the run, such as a link. The paragraph's text stays as it was. A run in a plain text content
+	* control isn't split, and the elements go before or after the control instead.
+	*/
+	var insertAtCharacter = (paragraph, index, side, elements) => {
+		const [{ run, part }] = renderParagraph(paragraph).runs.flatMap((renderedRun) => renderedRun.parts.filter(({ start, end }) => start <= index && index <= end).map((textPart) => ({
+			run: renderedRun,
+			part: textPart
+		})));
+		const controlDepth = run.path.findIndex((_, depth) => isPlainTextControl(elementAtPath(paragraph, run.path.slice(0, depth + 1))));
+		if (controlDepth !== -1) {
+			const controlIndex = run.path[controlDepth];
+			elementAtPath(paragraph, run.path.slice(0, controlDepth)).elements.splice(side === "before" ? controlIndex : controlIndex + 1, 0, ...elements);
+			return;
+		}
+		const runElement = elementAtPath(paragraph, run.path);
+		const offset = index - part.start + (side === "after" ? 1 : 0);
+		runElement.elements[part.index].elements = createTextElementContents(part.text.slice(0, offset) + SPLIT_TOKEN$1 + part.text.slice(offset));
+		const { left, right } = splitRunElement(runElement, SPLIT_TOKEN$1);
+		const runProperties = runElement.elements.filter((element) => element.name === "w:rPr");
+		const pieces = [
+			left,
+			...elements,
+			_objectSpread2(_objectSpread2({}, right), {}, { elements: [...runProperties, ...right.elements] })
+		];
+		elementAtPath(paragraph, run.path.slice(0, -1)).elements.splice(run.path[run.path.length - 1], 1, ...pieces.filter((piece) => elements.includes(piece) || hasContent(piece)));
+	};
+	/**
+	* Puts the comments on their text in the document's body, and writes them to its comments, with ids that none of the
+	* document's comments have. A document without comments is given a part for them.
+	*
+	* The text a comment is on is marked as Word marks it: it starts with a `w:commentRangeStart`, and ends with a
+	* `w:commentRangeEnd` and a run with the `w:commentReference` to the comment. The runs the text starts and ends in are
+	* split there, so its formatting is kept.
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:group name="EG_RangeMarkupElements">
+	*   <xsd:choice>
+	*     <xsd:element name="commentRangeStart" type="CT_MarkupRange"/>
+	*     <xsd:element name="commentRangeEnd" type="CT_MarkupRange"/>
+	*   </xsd:choice>
+	* </xsd:group>
+	* <xsd:element name="commentReference" type="CT_Markup"/>
+	* ```
+	*
+	* @param comments - The comments, with the text each is on
+	* @param parts - The document's XML parts, parsed, by their paths, which the comments are written to
+	* @param helpers - The patcher's helpers for what the comments' content refers to
+	*/
+	var patchComments = (comments, parts, helpers) => {
+		if (comments.some(({ text }) => !text)) throw new Error("A comment's text, which it is put on, must not be empty");
+		if (comments.length === 0) return;
+		const { createContext, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles } = helpers;
+		const body = parts.get(BODY_PATH);
+		const bodyContext = createContext(BODY_PATH);
+		let highestId = [...parts.values()].flatMap((part) => findIds(part, COMMENT_ELEMENTS)).reduce((highest, id) => Math.max(highest, id), -1);
+		const commentOfId = /* @__PURE__ */ new Map();
+		for (const comment of comments) for (const paragraph of paragraphsWith(body, comment.text)) {
+			const rendered = renderParagraph(paragraph);
+			for (const start of startsOf(comment.text, rendered.text, breaksIn(paragraph, rendered))) {
+				const id = ++highestId;
+				commentOfId.set(id, comment);
+				insertAtCharacter(paragraph, start + comment.text.length - 1, "after", [formatElement$1(new CommentRangeEnd(id), bodyContext), formatElement$1(new TextRun({ children: [new CommentReference(id)] }), bodyContext)]);
+				insertAtCharacter(paragraph, start, "before", [formatElement$1(new CommentRangeStart(id), bodyContext)]);
+			}
+		}
+		if (commentOfId.size === 0) return;
+		const path = findOrAddPart(parts, COMMENTS, helpers);
+		const context = createContext(path);
+		const writtenOf = new Map([...new Set(commentOfId.values())].map((comment) => {
+			var _written$elements;
+			const { children, author, initials, date } = comment;
+			const written = formatElement$1(new Comment({
+				id: 0,
+				children,
+				author,
+				initials,
+				date
+			}), context);
+			const content = useStyles(renumberLists(renumberFitText(renumberBookmarks((_written$elements = written.elements) !== null && _written$elements !== void 0 ? _written$elements : []))));
+			return [comment, _objectSpread2(_objectSpread2({}, written), {}, { elements: [...content] })];
+		}));
+		const removeShapeTypes = removeShapeTypesIn(parts.get(path));
+		const firstIdOf = new Map([...commentOfId].reverse().map(([id, comment]) => [comment, id]));
+		getFirstLevelElements(parts.get(path), "w:comments").push(...[...commentOfId].map(([id, comment]) => {
+			const written = writtenOf.get(comment);
+			const content = id === firstIdOf.get(comment) ? written.elements : withoutBookmarks(written.elements);
+			return _objectSpread2(_objectSpread2({}, written), {}, {
+				attributes: _objectSpread2(_objectSpread2({}, written.attributes), {}, { "w:id": String(id) }),
+				elements: [...renumberDrawings(removeShapeTypes(content))]
+			});
+		}));
+	};
 	// src/patcher/content-types-manager.ts
 	/**
 	* Appends a content type definition to the [Content_Types].xml structure.
@@ -27905,13 +28551,13 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var formatter$3 = new Formatter();
+	var formatter$2 = new Formatter();
 	var VARIANT_TYPES_NAMESPACE = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes";
 	var CUSTOM_PROPERTIES_PART = {
 		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties",
 		contentType: "application/vnd.openxmlformats-officedocument.custom-properties+xml",
 		path: "docProps/custom.xml",
-		create: () => toJson(stringifyXmlable(formatter$3.format(new CustomProperties([])), { declaration: { standalone: "yes" } }))
+		create: () => toJson(stringifyXmlable(formatter$2.format(new CustomProperties([])), { declaration: { standalone: "yes" } }))
 	};
 	var pidOf = (property) => {
 		var _property$attributes;
@@ -27954,7 +28600,7 @@ MAX: 9026 };
 			});
 			const replacedPid = index === -1 ? 0 : pidOf(root.elements[index]);
 			const pid = replacedPid >= 2 ? replacedPid : nextPid++;
-			const [element] = toJson(stringifyXmlable(formatter$3.format(new CustomProperty(pid, property)))).elements;
+			const [element] = toJson(stringifyXmlable(formatter$2.format(new CustomProperty(pid, property)))).elements;
 			element.name = `${prefix}${element.name}`;
 			for (const value of element.elements) value.name = `${valuePrefix}${localName(value)}`;
 			if (index === -1) root.elements.push(element);
@@ -28405,172 +29051,6 @@ MAX: 9026 };
 			return _ref2.apply(this, arguments);
 		};
 	}();
-	// src/patcher/notes.ts
-	/**
-	* Footnotes and endnotes for content inserted into an existing document.
-	*
-	* @module
-	*/
-	var formatter$2 = new Formatter();
-	var DOCUMENT_PATH$1 = "word/document.xml";
-	var FOOTNOTES = {
-		path: "word/footnotes.xml",
-		rootName: "w:footnotes",
-		noteName: "w:footnote",
-		referenceName: "w:footnoteReference",
-		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
-		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes",
-		create: {
-			part: () => new FootNotes(),
-			mark: () => new FootnoteRefRun(),
-			styles: () => [
-				new FootnoteText({}),
-				new FootnoteTextChar({}),
-				new FootnoteReferenceStyle({})
-			]
-		}
-	};
-	var ENDNOTES = {
-		path: "word/endnotes.xml",
-		rootName: "w:endnotes",
-		noteName: "w:endnote",
-		referenceName: "w:endnoteReference",
-		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
-		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes",
-		create: {
-			part: () => new Endnotes(),
-			mark: () => new EndnoteRefRun(),
-			styles: () => [
-				new EndnoteText({}),
-				new EndnoteTextChar({}),
-				new EndnoteReferenceStyle({})
-			]
-		}
-	};
-	var formatElement$1 = (component, context) => toJson(stringifyXmlable(formatter$2.format(component, context))).elements[0];
-	var findIds = (element, names) => {
-		var _element$name, _element$attributes, _element$elements;
-		const id = names.includes((_element$name = element.name) !== null && _element$name !== void 0 ? _element$name : "") ? Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]) : NaN;
-		return [...Number.isInteger(id) ? [id] : [], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap((child) => findIds(child, names))];
-	};
-	var withMark = (content, mark) => {
-		var _first$elements, _elements$;
-		if (content.length === 0) return content;
-		const [first, ...rest] = content;
-		if (first.name !== "w:p") return [{
-			type: "element",
-			name: "w:p",
-			elements: [mark]
-		}, ...content];
-		const elements = (_first$elements = first.elements) !== null && _first$elements !== void 0 ? _first$elements : [];
-		const index = ((_elements$ = elements[0]) === null || _elements$ === void 0 ? void 0 : _elements$.name) === "w:pPr" ? 1 : 0;
-		return [_objectSpread2(_objectSpread2({}, first), {}, { elements: [
-			...elements.slice(0, index),
-			mark,
-			...elements.slice(index)
-		] }), ...rest];
-	};
-	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles }) => {
-		const givenNotes = new Map(Object.entries(notes).map(([id, note]) => [Number(id), note]));
-		const carriedIds = /* @__PURE__ */ new Map();
-		let highestGivenId = [...givenNotes.keys()].filter(Number.isFinite).reduce((highest, id) => Math.max(highest, Math.floor(id)), 0);
-		const noteOfId = /* @__PURE__ */ new Map();
-		let highestId;
-		const renumber = (element) => {
-			var _element$attributes2, _highestId;
-			const note = element.name === kind.referenceName ? givenNotes.get(Number((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2["w:id"])) : void 0;
-			if (note === void 0) return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(renumber) });
-			highestId = ((_highestId = highestId) !== null && _highestId !== void 0 ? _highestId : [...parts.values()].flatMap((part) => findIds(part, [kind.noteName, kind.referenceName])).reduce((highest, id) => Math.max(highest, id), 0)) + 1;
-			noteOfId.set(highestId, note);
-			return _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(highestId) }) });
-		};
-		const findOrAddPart = () => {
-			var _parts$get;
-			const relationship = getFirstLevelElements((_parts$get = parts.get(relationshipsPathOf(DOCUMENT_PATH$1))) !== null && _parts$get !== void 0 ? _parts$get : {}, "Relationships").find((element) => {
-				var _element$attributes3;
-				return ((_element$attributes3 = element.attributes) === null || _element$attributes3 === void 0 ? void 0 : _element$attributes3.Type) === kind.relationshipType;
-			});
-			const path = relationship ? resolveTarget(DOCUMENT_PATH$1, String(relationship.attributes.Target)) : kind.path;
-			if (!parts.has(path)) {
-				parts.set(path, {
-					declaration: { attributes: {
-						version: "1.0",
-						encoding: "UTF-8",
-						standalone: "yes"
-					} },
-					elements: [formatElement$1(kind.create.part(), createContext(path))]
-				});
-				addContentTypeOverride(kind.contentType, `/${path}`);
-			}
-			if (!relationship) createContext(DOCUMENT_PATH$1).viewWrapper.Relationships.addRelationship(uniqueId(), kind.relationshipType, relativeTarget(DOCUMENT_PATH$1, path));
-			return path;
-		};
-		const write = () => {
-			if (noteOfId.size === 0) return;
-			const path = findOrAddPart();
-			const context = createContext(path);
-			const contentOfNote = new Map([...new Set(noteOfId.values())].map((note) => {
-				const mark = formatElement$1(kind.create.mark(), context);
-				return [note, useStyles(renumberLists(renumberFitText(renumberBookmarks(withMark(note.children.map((child) => formatElement$1(child, context)), mark)))))];
-			}));
-			getFirstLevelElements(parts.get(path), kind.rootName).push(...[...noteOfId].map(([id, note]) => ({
-				type: "element",
-				name: kind.noteName,
-				attributes: { "w:id": String(id) },
-				elements: [...renumberDrawings(contentOfNote.get(note))]
-			})));
-			const stylesPart = parts.get("word/styles.xml");
-			if (stylesPart) {
-				const styles = getFirstLevelElements(stylesPart, "w:styles");
-				const styleIds = new Set(styles.map((style) => {
-					var _style$attributes;
-					return (_style$attributes = style.attributes) === null || _style$attributes === void 0 ? void 0 : _style$attributes["w:styleId"];
-				}));
-				styles.push(...kind.create.styles().map((style) => formatElement$1(style, context)).filter((style) => {
-					var _style$attributes2;
-					return !styleIds.has((_style$attributes2 = style.attributes) === null || _style$attributes2 === void 0 ? void 0 : _style$attributes2["w:styleId"]);
-				}));
-			}
-		};
-		const carry = (reference, note) => {
-			const existing = carriedIds.get(reference);
-			if (existing !== void 0) return existing;
-			highestGivenId++;
-			givenNotes.set(highestGivenId, note);
-			carriedIds.set(reference, highestGivenId);
-			return highestGivenId;
-		};
-		return {
-			renumber: (elements) => elements.map(renumber),
-			write,
-			carry
-		};
-	};
-	/**
-	* Creates the writer of the footnotes and endnotes that patches refer to.
-	*
-	* A patch refers to a note with a reference run, such as `new FootnoteReferenceRun(1)`, whose id is the note's in
-	* `footnotes`, or with a run that brings its note with it, such as `new FootnoteReferenceRun({ children })`, which is
-	* given an id with `carry` as it is written. Only references to these notes are renumbered, and only the notes that
-	* are referred to are written.
-	*
-	* @param notes - The footnotes and endnotes, by the id the patches' reference runs are given
-	* @param parts - The document's XML parts, parsed, by their paths, which the notes are written to
-	* @param helpers - The patcher's helpers for what the notes refer to
-	*/
-	var patchNotes = ({ footnotes = {}, endnotes = {} }, parts, helpers) => {
-		const patchers = {
-			footnotes: patchNotesOfKind(FOOTNOTES, footnotes, parts, helpers),
-			endnotes: patchNotesOfKind(ENDNOTES, endnotes, parts, helpers)
-		};
-		return {
-			carry: (kind, reference, note) => patchers[kind].carry(reference, note),
-			renumber: (elements) => Object.values(patchers).reduce((renumbered, patcher) => patcher.renumber(renumbered), elements),
-			write: () => {
-				for (const patcher of Object.values(patchers)) patcher.write();
-			}
-		};
-	};
 	// src/patcher/numbering.ts
 	/**
 	* Lists in content inserted into an existing document.
@@ -28819,183 +29299,6 @@ MAX: 9026 };
 			return _ref3.apply(this, arguments);
 		};
 	}();
-	// src/patcher/run-renderer.ts
-	/**
-	* The elements in a paragraph that hold runs of its text, so a placeholder can be in a link, a content control, a
-	* tracked insertion, a smart tag or a field's result. A content control holds them in its w:sdtContent. Deleted text, in
-	* w:del or w:moveFrom, isn't the paragraph's text, and a run's own content, such as a text box, has paragraphs of its own.
-	*/
-	var RUN_CONTAINERS = /* @__PURE__ */ new Set([
-		"w:hyperlink",
-		"w:sdt",
-		"w:sdtContent",
-		"w:ins",
-		"w:moveTo",
-		"w:smartTag",
-		"w:customXml",
-		"w:fldSimple",
-		"w:dir",
-		"w:bdo"
-	]);
-	/**
-	* The runs in an element of a paragraph, in the order they are read, with the indices from the paragraph to each.
-	*/
-	var runsIn = (element, path) => {
-		var _element$elements;
-		return ((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap((child, i) => {
-			var _child$name;
-			if (child.name === "w:r") return [{
-				element: child,
-				path: [...path, i]
-			}];
-			return RUN_CONTAINERS.has((_child$name = child.name) !== null && _child$name !== void 0 ? _child$name : "") ? runsIn(child, [...path, i]) : [];
-		});
-	};
-	/**
-	* The element at the end of a path of position indices from an element, such as a run from its paragraph.
-	*/
-	var elementAtPath = (element, path) => path.reduce((parent, index) => parent.elements[index], element);
-	/**
-	* Renders a paragraph element into a structured representation with text content.
-	*
-	* Extracts all text content from a paragraph (w:p) element by processing its
-	* runs (w:r), including those in a link, content control or tracked insertion.
-	* Calculates character positions for each text fragment to enable precise text
-	* replacement operations.
-	*
-	* @param node - The paragraph element wrapper to render
-	* @returns Rendered paragraph with text content, runs, and position information
-	* @throws Error if the node is not a paragraph element
-	*
-	* @example
-	* ```typescript
-	* const rendered = renderParagraphNode(paragraphWrapper);
-	* console.log(rendered.text); // "Hello World"
-	* console.log(rendered.runs.length); // 2 (if text is in separate runs)
-	* ```
-	*/
-	var renderParagraphNode = (node) => {
-		if (node.element.name !== "w:p") throw new Error(`Invalid node type: ${node.element.name}`);
-		if (!node.element.elements) return {
-			text: "",
-			runs: [],
-			index: -1,
-			pathToParagraph: []
-		};
-		let currentRunStringLength = 0;
-		const runs = runsIn(node.element, []).map(({ element, path }) => {
-			const renderedRunNode = renderRunNode(element, path, currentRunStringLength);
-			currentRunStringLength += renderedRunNode.text.length;
-			return renderedRunNode;
-		});
-		return {
-			text: runs.reduce((acc, curr) => acc + curr.text, ""),
-			runs,
-			index: node.index,
-			pathToParagraph: buildNodePath(node)
-		};
-	};
-	var renderRunNode = (node, path, currentRunStringIndex) => {
-		if (!node.elements) return {
-			text: "",
-			parts: [],
-			path,
-			start: currentRunStringIndex,
-			end: currentRunStringIndex
-		};
-		let currentTextStringIndex = currentRunStringIndex;
-		const parts = node.elements.map((element, i) => {
-			var _element$elements$0$t, _element$elements$0$t2;
-			if (element.name !== "w:t" || !element.elements || element.elements.length === 0) return;
-			const partText = (_element$elements$0$t = (_element$elements$0$t2 = element.elements[0].text) === null || _element$elements$0$t2 === void 0 ? void 0 : _element$elements$0$t2.toString()) !== null && _element$elements$0$t !== void 0 ? _element$elements$0$t : "";
-			const start = currentTextStringIndex;
-			currentTextStringIndex += partText.length;
-			return {
-				text: partText,
-				index: i,
-				start,
-				end: start + partText.length - 1
-			};
-		}).filter((e) => !!e).map((e) => e);
-		return {
-			text: parts.reduce((acc, curr) => acc + curr.text, ""),
-			parts,
-			path,
-			start: currentRunStringIndex,
-			end: parts.length > 0 ? parts[parts.length - 1].end : currentRunStringIndex
-		};
-	};
-	var buildNodePath = (node) => node.parent ? [...buildNodePath(node.parent), node.index] : [node.index];
-	// src/patcher/paragraph-split-inject.ts
-	var TokenNotFoundError = class extends Error {
-		constructor(token) {
-			super(`Token ${token} not found`);
-			this.name = "TokenNotFoundError";
-		}
-	};
-	/**
-	* Finds the run element containing a specific token.
-	*
-	* Searches through all run (w:r) elements in a paragraph, including those in a link,
-	* content control or tracked insertion, to find which one contains the specified
-	* token text. This is used to locate where new content should be injected during
-	* replacement operations.
-	*
-	* @param paragraphElement - The paragraph element to search
-	* @param token - The token text to find
-	* @returns The position indices from the paragraph to the run element containing the token
-	* @throws Error if the token is not found in any run
-	*
-	* @example
-	* ```typescript
-	* const path = findRunElementPathWithToken(paragraph, "ɵ");
-	* // Returns [0] for the paragraph's first run, or [2, 1] for the second run in a link that is its third element
-	* ```
-	*/
-	var findRunElementPathWithToken = (paragraphElement, token) => {
-		const run = renderParagraphNode({
-			element: paragraphElement,
-			index: 0,
-			parent: void 0
-		}).runs.find(({ parts }) => parts.some(({ text }) => text.includes(token)));
-		if (!run) throw new TokenNotFoundError(token);
-		return run.path;
-	};
-	/**
-	* Splits a run element at a token position into left and right parts.
-	*
-	* Divides a run element at the location of a token, creating two separate
-	* runs. This allows new content to be injected between the split parts while
-	* preserving the original run's formatting properties.
-	*
-	* @param runElement - The run element to split
-	* @param token - The token text marking the split point
-	* @returns Object containing the left and right run elements
-	*
-	* @example
-	* ```typescript
-	* const { left, right } = splitRunElement(run, "ɵ");
-	* // If run contains "Helloɵworld", left contains "Hello" and right contains "world"
-	* ```
-	*/
-	var splitRunElement = (runElement, token) => {
-		var _runElement$elements$, _runElement$elements;
-		let splitIndex = -1;
-		const splitElements = (_runElement$elements$ = (_runElement$elements = runElement.elements) === null || _runElement$elements === void 0 ? void 0 : _runElement$elements.map((e, i) => {
-			if (splitIndex !== -1) return e;
-			if (e.type === "element" && e.name === "w:t") {
-				var _e$elements$0$text, _e$elements;
-				const splitText = ((_e$elements$0$text = (_e$elements = e.elements) === null || _e$elements === void 0 || (_e$elements = _e$elements[0]) === null || _e$elements === void 0 ? void 0 : _e$elements.text) !== null && _e$elements$0$text !== void 0 ? _e$elements$0$text : "").split(token);
-				const newElements = splitText.map((t) => _objectSpread2(_objectSpread2(_objectSpread2({}, e), patchSpaceAttribute(e)), {}, { elements: createTextElementContents(t) }));
-				if (splitText.length > 1) splitIndex = i;
-				return newElements;
-			} else return e;
-		}).flat()) !== null && _runElement$elements$ !== void 0 ? _runElement$elements$ : [];
-		return {
-			left: _objectSpread2(_objectSpread2({}, JSON.parse(JSON.stringify(runElement))), {}, { elements: splitElements.slice(0, splitIndex + 1) }),
-			right: _objectSpread2(_objectSpread2({}, JSON.parse(JSON.stringify(runElement))), {}, { elements: splitElements.slice(splitIndex + 1) })
-		};
-	};
 	// src/patcher/paragraph-token-replacer.ts
 	/**
 	* Replacement modes for multi-run text replacement.
@@ -29445,63 +29748,6 @@ MAX: 9026 };
 		] });
 	};
 	var copyOf$1 = (element) => JSON.parse(JSON.stringify(element));
-	// src/patcher/traverser.ts
-	var elementsToWrapper = (wrapper) => {
-		var _wrapper$element$elem, _wrapper$element$elem2;
-		return (_wrapper$element$elem = (_wrapper$element$elem2 = wrapper.element.elements) === null || _wrapper$element$elem2 === void 0 ? void 0 : _wrapper$element$elem2.map((e, i) => ({
-			element: e,
-			index: i,
-			parent: wrapper
-		}))) !== null && _wrapper$element$elem !== void 0 ? _wrapper$element$elem : [];
-	};
-	/**
-	* Traverses an XML document tree to find and render all paragraphs.
-	*
-	* Uses breadth-first search to walk through the XML structure, identifying
-	* all paragraph elements (w:p) and rendering their text content along with
-	* positional information. The replacer relies on this order: shallower
-	* paragraphs come first, and at the same depth, earlier ones come first.
-	*
-	* @param node - The root XML element to traverse
-	* @returns Array of rendered paragraph nodes with text content and positions
-	*
-	* @example
-	* ```typescript
-	* const paragraphs = traverse(documentElement);
-	* paragraphs.forEach(p => console.log(p.text));
-	* ```
-	*/
-	var traverse = (node) => {
-		const renderedParagraphs = [];
-		const queue = [...elementsToWrapper({
-			element: node,
-			index: 0,
-			parent: void 0
-		})];
-		for (const currentNode of queue) {
-			if (currentNode.element.name === "w:p") renderedParagraphs.push(renderParagraphNode(currentNode));
-			for (const child of elementsToWrapper(currentNode)) queue.push(child);
-		}
-		return renderedParagraphs;
-	};
-	/**
-	* Finds all paragraphs containing specific text.
-	*
-	* Traverses the document and filters paragraphs to find those containing
-	* the specified text string. Useful for locating placeholder text that
-	* needs to be replaced.
-	*
-	* @param node - The root XML element to search
-	* @param text - The text to search for
-	* @returns Array of paragraph nodes containing the text
-	*
-	* @example
-	* ```typescript
-	* const matches = findLocationOfText(documentElement, "{{name}}");
-	* // Returns all paragraphs containing "{{name}}"
-	* ```
-	*/
-	var findLocationOfText = (node, text) => traverse(node).filter((p) => p.text.includes(text));
 	// src/patcher/replacer.ts
 	var SPLIT_TOKEN = "￿";
 	/**
@@ -30129,48 +30375,6 @@ MAX: 9026 };
 			if (text !== void 0) properties.attributes[name] = trimInText(String(text), delimiters, isDrawingKey);
 		}
 	};
-	// src/patcher/vml-shape-types.ts
-	var shapeTypeIdOf = (element) => {
-		var _element$attributes;
-		return element.name === "v:shapetype" && ((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes.id) !== void 0 ? String(element.attributes.id) : void 0;
-	};
-	/**
-	* Finds the id of every VML shape type (`v:shapetype`) in an element, at any depth.
-	*
-	* @param element - The element to search, such as a part's root
-	* @returns The ids, once for each shape type
-	*/
-	var findShapeTypeIds = (element) => {
-		var _element$elements;
-		const id = shapeTypeIdOf(element);
-		return [...id === void 0 ? [] : [id], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(findShapeTypeIds)];
-	};
-	/**
-	* Creates a function that leaves out of the content inserted into a part each VML shape type (`v:shapetype`) the part
-	* has already, such as the picture frame (`_x0000_t75`) an embedded file or a picture watermark is drawn in. Content is
-	* written with the shape types its shapes use, without knowing which the template has, but a part can't have two
-	* elements with the same id. The shapes inserted use the part's own, which Word and LibreOffice find anywhere in the
-	* part, as Word writes each shape type once in a part, in its first shape.
-	*
-	* A shape type with the id of one the part has is the same shape type: docx writes Office's preset ones, whose ids, such
-	* as `_x0000_t75` for preset 75, name the preset.
-	*
-	* @param part - The root of the part the content is inserted into
-	* @returns A function that returns the elements without the shape types the part has, including those inserted before
-	*/
-	var removeShapeTypesIn = (part) => {
-		const idsInPart = new Set(findShapeTypeIds(part));
-		const remove = (element) => {
-			const id = shapeTypeIdOf(element);
-			if (id !== void 0) {
-				if (idsInPart.has(id)) return [];
-				idsInPart.add(id);
-				return [element];
-			}
-			return [element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.flatMap(remove) })];
-		};
-		return (elements) => elements.flatMap(remove);
-	};
 	// src/patcher/image-patch.ts
 	/**
 	* Replaces the image of a picture in a template, such as a placeholder logo, with `patchDocument`, keeping its look.
@@ -30457,7 +30661,7 @@ MAX: 9026 };
 		var _ref = _asyncToGenerator(function* ({ outputType, data, patches, keepOriginalStyles, placeholderDelimiters = {
 			start: "{{",
 			end: "}}"
-		}, recursive = true, trimPlaceholders: trimPlaceholders$1 = false, footnotes, endnotes, numbering = { config: [] }, pageNumbers, properties, customProperties }) {
+		}, recursive = true, trimPlaceholders: trimPlaceholders$1 = false, footnotes, endnotes, numbering = { config: [] }, pageNumbers, properties, customProperties, comments = [] }) {
 			const zipContent = yield loadZip(data);
 			const contexts = /* @__PURE__ */ new Map();
 			const themeColors = readThemeColors(zipContent);
@@ -30643,6 +30847,15 @@ MAX: 9026 };
 				};
 				for (const [patchKey, patchValue] of patchesInOrder) patchPlaceholder(json, patchKey, patchValue);
 			}
+			patchComments(comments, map, {
+				createContext,
+				addContentTypeOverride,
+				renumberBookmarks,
+				renumberDrawings,
+				renumberFitText,
+				renumberLists: lists.renumber,
+				useStyles: styles.use
+			});
 			notes.write();
 			lists.write();
 			styles.write();
@@ -30667,7 +30880,7 @@ MAX: 9026 };
 				map.set(key, JSON.parse(newJson));
 				for (let i = 0; i < mediaDatas.length; i++) {
 					const { fileName } = mediaDatas[i];
-					appendRelationship(relationshipsJson, index + i, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", `media/${fileName}`);
+					appendRelationship(relationshipsJson, index + i, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", relativeTarget(key, `word/media/${fileName}`));
 				}
 			}
 			for (const { key, id, type, target, targetMode } of relationshipAdditions) {
