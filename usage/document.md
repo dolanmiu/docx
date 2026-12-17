@@ -82,6 +82,7 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | evenAndOddHeaderAndFooters | `boolean`                                              | Different odd/even headers                                                                                                                                    |
 | hyphenation                | `IHyphenationOptions`                                  | Hyphenation settings                                                                                                                                          |
 | protection                 | `IDocumentProtectionOptions`                           | What people can change in Word, and the password that turns that [protection](usage/document-protection.md) off                                               |
+| multiplePages              | `IMultiplePagesOptions`                                | How the pages are printed: with [mirrored margins, two to a sheet, or folded as a booklet](usage/page-layout.md#multiple-pages)                               |
 | pageNumbers                | `PageNumberEstimator`                                  | Writes the page numbers of tables of contents and page references, and the numbers of pages, with `estimatePageNumbers` from [`docx/layout`](usage/layout.md) |
 
 ### Compatibility
@@ -121,6 +122,7 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | theme                      | `IThemeOptions`                                          | Optional |
 | pageNumbers                | `PageNumberEstimator`                                    | Optional |
 | protection                 | `IDocumentProtectionOptions`                             | Optional |
+| multiplePages              | `IMultiplePagesOptions`                                  | Optional |
 
 ### Change background color of Document
 

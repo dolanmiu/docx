@@ -21328,6 +21328,92 @@ MAX: 9026 };
 			}));
 		}
 	};
+	// src/file/settings/multiple-pages.ts
+	/**
+	* Multiple pages module for WordprocessingML documents.
+	*
+	* How a document's pages are printed and bound, as Word's Page Setup offers it under Margins > Pages > Multiple pages:
+	* one to a page, with mirrored margins for pages printed on both sides, two to a sheet, or folded as a booklet.
+	*
+	* Reference: ISO/IEC 29500-1 17.15.1.57 (mirrorMargins), 17.15.1.68 (printTwoOnOne), 17.15.1.11 to 17.15.1.13
+	* (bookFoldPrinting, bookFoldPrintingSheets, bookFoldRevPrinting)
+	*
+	* @module
+	*/
+	/**
+	* How a document's pages are printed, as Word's Page Setup offers it under Margins > Pages > Multiple pages.
+	*
+	* @publicApi
+	*/
+	var MultiplePagesType = {
+		/**
+		* ## Normal
+		*
+		* Each page printed on a sheet of its own, with the same margins on every page. Word's default, which writes nothing.
+		*/
+		NORMAL: "normal",
+		/**
+		* ## Mirror margins
+		*
+		* Pages printed on both sides of the paper, facing each other, as in a book. The left margin and the gutter are on
+		* the inside of each page: on the left of odd pages and on the right of even ones (`w:mirrorMargins`).
+		*/
+		MIRROR_MARGINS: "mirrorMargins",
+		/**
+		* ## 2 pages per sheet
+		*
+		* Two pages printed on each sheet of paper, one above the other on a sheet the right way up (`w:printTwoOnOne`).
+		* Word for Windows prints each page on half of the section's page size, and Word for Mac on the whole of it.
+		*/
+		TWO_PAGES_PER_SHEET: "twoPagesPerSheet",
+		/**
+		* ## Book fold
+		*
+		* Pages printed two to each side of a sheet, in the order that makes a booklet when the sheets are folded in half
+		* (`w:bookFoldPrinting`). Word for Windows prints each page on half of the section's page size, which it turns
+		* sideways, and Word for Mac on the whole of it.
+		*/
+		BOOK_FOLD: "bookFold",
+		/**
+		* ## Reverse book fold
+		*
+		* A booklet folded the other way round, for text that runs from right to left (`w:bookFoldRevPrinting`). Word for
+		* Windows only offers it when a language written from right to left is turned on, and Word for Mac doesn't offer it.
+		*/
+		REVERSE_BOOK_FOLD: "reverseBookFold"
+	};
+	/**
+	* The settings that say how a document's pages are printed, in the order the schema has them in `CT_Settings`, each
+	* after the setting given beside it: `w:mirrorMargins` after `w:saveFormsData`, `w:bookFoldRevPrinting`,
+	* `w:bookFoldPrinting` and `w:bookFoldPrintingSheets` after `w:evenAndOddHeaders`, and `w:printTwoOnOne` after
+	* `w:characterSpacingControl`.
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:complexType name="CT_Settings">
+	*   <xsd:sequence>
+	*     <xsd:element name="mirrorMargins" type="CT_OnOff" minOccurs="0"/>
+	*     <!-- ... -->
+	*     <xsd:element name="evenAndOddHeaders" type="CT_OnOff" minOccurs="0"/>
+	*     <xsd:element name="bookFoldRevPrinting" type="CT_OnOff" minOccurs="0"/>
+	*     <xsd:element name="bookFoldPrinting" type="CT_OnOff" minOccurs="0"/>
+	*     <xsd:element name="bookFoldPrintingSheets" type="CT_DecimalNumber" minOccurs="0"/>
+	*     <!-- ... -->
+	*     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
+	*   </xsd:sequence>
+	* </xsd:complexType>
+	* ```
+	*
+	* @internal
+	*/
+	var createMultiplePages = ({ type, sheetsPerBooklet }) => {
+		const bookFold = type === MultiplePagesType.BOOK_FOLD || type === MultiplePagesType.REVERSE_BOOK_FOLD;
+		return {
+			mirrorMargins: type === MultiplePagesType.MIRROR_MARGINS ? [new OnOffElement("w:mirrorMargins", true)] : [],
+			bookFold: bookFold ? [new OnOffElement(type === MultiplePagesType.BOOK_FOLD ? "w:bookFoldPrinting" : "w:bookFoldRevPrinting", true), ...sheetsPerBooklet === void 0 ? [] : [new NumberValueElement("w:bookFoldPrintingSheets", sheetsPerBooklet)]] : [],
+			twoPagesPerSheet: type === MultiplePagesType.TWO_PAGES_PER_SHEET ? [new OnOffElement("w:printTwoOnOne", true)] : []
+		};
+	};
 	// src/file/settings/settings.ts
 	/**
 	* Settings module for WordprocessingML documents.
@@ -21385,6 +21471,7 @@ MAX: 9026 };
 	* <xsd:complexType name="CT_Settings">
 	*   <xsd:sequence>
 	*     <xsd:element name="embedTrueTypeFonts" type="CT_OnOff" minOccurs="0"/>
+	*     <xsd:element name="mirrorMargins" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="trackRevisions" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="documentProtection" type="CT_DocProtect" minOccurs="0"/>
 	*     <xsd:element name="defaultTabStop" type="CT_TwipsMeasure" minOccurs="0"/>
@@ -21393,6 +21480,10 @@ MAX: 9026 };
 	*     <xsd:element name="hyphenationZone" type="CT_TwipsMeasure" minOccurs="0"/>
 	*     <xsd:element name="doNotHyphenateCaps" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="evenAndOddHeaders" type="CT_OnOff" minOccurs="0"/>
+	*     <xsd:element name="bookFoldRevPrinting" type="CT_OnOff" minOccurs="0"/>
+	*     <xsd:element name="bookFoldPrinting" type="CT_OnOff" minOccurs="0"/>
+	*     <xsd:element name="bookFoldPrintingSheets" type="CT_DecimalNumber" minOccurs="0"/>
+	*     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="updateFields" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="compat" type="CT_Compat" minOccurs="0"/>
 	*     <!-- Additional elements omitted for brevity -->
@@ -21422,7 +21513,7 @@ MAX: 9026 };
 	*/
 	var Settings = class extends XmlComponent {
 		constructor(options) {
-			var _options$defaultTabSt, _options$hyphenation, _options$hyphenation2, _options$hyphenation3, _options$hyphenation4, _options$compatibilit, _ref, _options$compatibilit2, _options$compatibilit3;
+			var _options$multiplePage, _options$defaultTabSt, _options$hyphenation, _options$hyphenation2, _options$hyphenation3, _options$hyphenation4, _options$compatibilit, _ref, _options$compatibilit2, _options$compatibilit3;
 			super("w:settings");
 			this.root.push(new SettingsAttributes({
 				wpc: "http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas",
@@ -21445,6 +21536,8 @@ MAX: 9026 };
 			}));
 			this.root.push(new OnOffElement("w:displayBackgroundShape", true));
 			if (options.embedFonts !== void 0) this.root.push(new OnOffElement("w:embedTrueTypeFonts", options.embedFonts));
+			const multiplePages = createMultiplePages((_options$multiplePage = options.multiplePages) !== null && _options$multiplePage !== void 0 ? _options$multiplePage : { type: "normal" });
+			this.root.push(...multiplePages.mirrorMargins);
 			if (options.trackRevisions !== void 0) this.root.push(new OnOffElement("w:trackRevisions", options.trackRevisions));
 			if (options.protection !== void 0) this.root.push(new DocumentProtection(options.protection));
 			this.root.push(new NumberValueElement("w:defaultTabStop", (_options$defaultTabSt = options.defaultTabStop) !== null && _options$defaultTabSt !== void 0 ? _options$defaultTabSt : 720));
@@ -21453,6 +21546,7 @@ MAX: 9026 };
 			if (((_options$hyphenation3 = options.hyphenation) === null || _options$hyphenation3 === void 0 ? void 0 : _options$hyphenation3.hyphenationZone) !== void 0) this.root.push(new NumberValueElement("w:hyphenationZone", options.hyphenation.hyphenationZone));
 			if (((_options$hyphenation4 = options.hyphenation) === null || _options$hyphenation4 === void 0 ? void 0 : _options$hyphenation4.doNotHyphenateCaps) !== void 0) this.root.push(new OnOffElement("w:doNotHyphenateCaps", options.hyphenation.doNotHyphenateCaps));
 			if (options.evenAndOddHeaders !== void 0) this.root.push(new OnOffElement("w:evenAndOddHeaders", options.evenAndOddHeaders));
+			this.root.push(...multiplePages.bookFold, ...multiplePages.twoPagesPerSheet);
 			if (options.updateFields !== void 0) this.root.push(new OnOffElement("w:updateFields", options.updateFields));
 			this.root.push(new Compatibility(_objectSpread2(_objectSpread2({}, (_options$compatibilit = options.compatibility) !== null && _options$compatibilit !== void 0 ? _options$compatibilit : {}), {}, { version: (_ref = (_options$compatibilit2 = (_options$compatibilit3 = options.compatibility) === null || _options$compatibilit3 === void 0 ? void 0 : _options$compatibilit3.version) !== null && _options$compatibilit2 !== void 0 ? _options$compatibilit2 : options.compatibilityModeVersion) !== null && _ref !== void 0 ? _ref : 15 })));
 		}
@@ -24504,6 +24598,7 @@ MAX: 9026 };
 				embedFonts: ((_options$fonts = options.fonts) === null || _options$fonts === void 0 ? void 0 : _options$fonts.length) ? true : void 0,
 				defaultTabStop: options.defaultTabStop,
 				protection: options.protection,
+				multiplePages: options.multiplePages,
 				hyphenation: {
 					autoHyphenation: (_options$hyphenation = options.hyphenation) === null || _options$hyphenation === void 0 ? void 0 : _options$hyphenation.autoHyphenation,
 					hyphenationZone: (_options$hyphenation2 = options.hyphenation) === null || _options$hyphenation2 === void 0 ? void 0 : _options$hyphenation2.hyphenationZone,
@@ -30713,6 +30808,7 @@ MAX: 9026 };
 	exports.Media = Media;
 	exports.MonthLong = MonthLong;
 	exports.MonthShort = MonthShort;
+	exports.MultiplePagesType = MultiplePagesType;
 	exports.NextAttributeComponent = NextAttributeComponent;
 	exports.NoBreakHyphen = NoBreakHyphen;
 	exports.NonVisualDrawingProperties = NonVisualDrawingProperties;

@@ -7023,6 +7023,22 @@ export declare class ImportedXmlComponent extends XmlComponent {
 }
 
 /**
+ * Options for how a document's pages are printed, as Word's Page Setup offers them under Margins > Pages.
+ *
+ * @see {@link MultiplePagesType}
+ */
+export declare type IMultiplePagesOptions = {
+    /** How the pages are printed: one to a page, with mirrored margins, two to a sheet, or folded as a booklet */
+    readonly type: (typeof MultiplePagesType)[keyof typeof MultiplePagesType];
+    /**
+     * For a book fold, the number of pages in each booklet, from Word's "Sheets per booklet": a multiple of 4, as each
+     * sheet folded in half holds four pages. A long document is printed as several booklets of this many pages, to be
+     * bound one after another. Without it, all the pages are in one booklet (`w:bookFoldPrintingSheets`)
+     */
+    readonly sheetsPerBooklet?: number;
+};
+
+/**
  * XML component that can be initialized from another component.
  *
  * InitializableXmlComponent extends XmlComponent to support copying the internal
@@ -7635,6 +7651,7 @@ export declare type IPatch = ParagraphPatch | FilePatch;
  * @property macros - The document's VBA macros, which make it a macro-enabled document (.docm)
  * @property protection - What people can change in the document in Word, and the password that turns that protection off
  * @property bibliography - The sources the document's citations and bibliographies refer to
+ * @property multiplePages - How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet
  */
 export declare type IPropertiesOptions = {
     readonly sections: readonly ISectionOptions[];
@@ -7699,6 +7716,12 @@ export declare type IPropertiesOptions = {
      * APA. `createBibliography` from `docx/bibliography` writes them. Word lists them in its Source Manager
      */
     readonly bibliography?: DocumentBibliography;
+    /**
+     * How the pages are printed, as Word's Page Setup offers it under Margins > Pages > Multiple pages: with mirrored
+     * margins for pages printed on both sides, two to a sheet, or folded as a booklet. Normal, one page to a sheet, when
+     * not given
+     */
+    readonly multiplePages?: IMultiplePagesOptions;
 };
 
 /**
@@ -7938,6 +7961,8 @@ declare type ISettingsOptions = {
     readonly hyphenation?: IHyphenationOptions;
     /** What people can change in the document in Word, and the password that turns that protection off */
     readonly protection?: IDocumentProtectionOptions;
+    /** How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet */
+    readonly multiplePages?: IMultiplePagesOptions;
 };
 
 /**
@@ -10292,6 +10317,49 @@ export declare class MonthLong extends EmptyElement {
 export declare class MonthShort extends EmptyElement {
     constructor();
 }
+
+/**
+ * How a document's pages are printed, as Word's Page Setup offers it under Margins > Pages > Multiple pages.
+ *
+ * @publicApi
+ */
+export declare const MultiplePagesType: {
+    /**
+     * ## Normal
+     *
+     * Each page printed on a sheet of its own, with the same margins on every page. Word's default, which writes nothing.
+     */
+    readonly NORMAL: "normal";
+    /**
+     * ## Mirror margins
+     *
+     * Pages printed on both sides of the paper, facing each other, as in a book. The left margin and the gutter are on
+     * the inside of each page: on the left of odd pages and on the right of even ones (`w:mirrorMargins`).
+     */
+    readonly MIRROR_MARGINS: "mirrorMargins";
+    /**
+     * ## 2 pages per sheet
+     *
+     * Two pages printed on each sheet of paper, one above the other on a sheet the right way up (`w:printTwoOnOne`).
+     * Word for Windows prints each page on half of the section's page size, and Word for Mac on the whole of it.
+     */
+    readonly TWO_PAGES_PER_SHEET: "twoPagesPerSheet";
+    /**
+     * ## Book fold
+     *
+     * Pages printed two to each side of a sheet, in the order that makes a booklet when the sheets are folded in half
+     * (`w:bookFoldPrinting`). Word for Windows prints each page on half of the section's page size, which it turns
+     * sideways, and Word for Mac on the whole of it.
+     */
+    readonly BOOK_FOLD: "bookFold";
+    /**
+     * ## Reverse book fold
+     *
+     * A booklet folded the other way round, for text that runs from right to left (`w:bookFoldRevPrinting`). Word for
+     * Windows only offers it when a language written from right to left is turned on, and Word for Mac doesn't offer it.
+     */
+    readonly REVERSE_BOOK_FOLD: "reverseBookFold";
+};
 
 /**
  * Next-generation attribute component with explicit key-value pairs.
@@ -12929,6 +12997,7 @@ export declare class SequentialIdentifier extends Run {
  * <xsd:complexType name="CT_Settings">
  *   <xsd:sequence>
  *     <xsd:element name="embedTrueTypeFonts" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="mirrorMargins" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="trackRevisions" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="documentProtection" type="CT_DocProtect" minOccurs="0"/>
  *     <xsd:element name="defaultTabStop" type="CT_TwipsMeasure" minOccurs="0"/>
@@ -12937,6 +13006,10 @@ export declare class SequentialIdentifier extends Run {
  *     <xsd:element name="hyphenationZone" type="CT_TwipsMeasure" minOccurs="0"/>
  *     <xsd:element name="doNotHyphenateCaps" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="evenAndOddHeaders" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="bookFoldRevPrinting" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="bookFoldPrinting" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="bookFoldPrintingSheets" type="CT_DecimalNumber" minOccurs="0"/>
+ *     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="updateFields" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="compat" type="CT_Compat" minOccurs="0"/>
  *     <!-- Additional elements omitted for brevity -->

@@ -11927,16 +11927,41 @@ var docxLayout = (function(exports) {
 		};
 	};
 	// src/layout/floating-drawings.ts
-	/** What a drawing is placed against across the page */
-	var acrossBase = (from, { section, oddPage, column, character }) => {
-		const { pageWidth, marginLeft, marginRight } = section;
+	/**
+	* The margins across a page, in points: those on its left and right, and the gutter beside its text on each side. On a page
+	* whose margins are mirrored they swap sides, with the gutter (`word-multiple-pages-margins6.docx` MG6,
+	* `word-multiple-pages-mirror.docx` P4)
+	*/
+	var marginsAcross = ({ section, mirrored = false }) => {
+		const { marginLeft, marginRight, gutter } = section;
+		return mirrored ? {
+			left: marginRight,
+			right: marginLeft,
+			gutterLeft: 0,
+			gutterRight: gutter
+		} : {
+			left: marginLeft,
+			right: marginRight,
+			gutterLeft: gutter,
+			gutterRight: 0
+		};
+	};
+	/**
+	* What a drawing is placed against across the page. The margins are the room between them, as wide as the page's text,
+	* after the gutter beside it: a drawing an inch from the left margin of a page with a gutter of half an inch is an inch
+	* and a half from it (`word-multiple-pages-mirror.docx` and `word-multiple-pages-normal.docx` P3)
+	*/
+	var acrossBase = (from, frame) => {
+		const { section, oddPage, column, character } = frame;
+		const { pageWidth } = section;
+		const { left, right, gutterLeft, gutterRight } = marginsAcross(frame);
 		const leftMargin = {
 			start: 0,
-			length: marginLeft
+			length: left
 		};
 		const rightMargin = {
-			start: pageWidth - marginRight,
-			length: marginRight
+			start: pageWidth - right,
+			length: right
 		};
 		switch (from) {
 			case "page": return {
@@ -11944,8 +11969,8 @@ var docxLayout = (function(exports) {
 				length: pageWidth
 			};
 			case "margin": return {
-				start: marginLeft,
-				length: pageWidth - marginLeft - marginRight
+				start: left + gutterLeft,
+				length: pageWidth - left - right - gutterLeft - gutterRight
 			};
 			case "column": return {
 				start: column.start,
@@ -12026,16 +12051,18 @@ var docxLayout = (function(exports) {
 	* A drawing's size on its section's pages: its own, or a share of what it is sized by. The inside and outside margins are
 	* those it is placed against, by whether the page is odd or even (`word-stops-drawings.docx` DR4a to DR4d)
 	*/
-	var sizeOf$1 = (drawing, section, oddPage) => {
+	var sizeOf$1 = (drawing, frame) => {
 		var _widths$relativeWidth, _heights$relativeHeig;
-		const { pageWidth, pageHeight, marginLeft, marginRight, marginTop, marginBottom } = section;
+		const { section, oddPage } = frame;
+		const { pageWidth, pageHeight, marginTop, marginBottom } = section;
+		const { left, right, gutterLeft, gutterRight } = marginsAcross(frame);
 		const widths = {
 			page: pageWidth,
-			margin: pageWidth - marginLeft - marginRight,
-			leftMargin: marginLeft,
-			rightMargin: marginRight,
-			insideMargin: oddPage ? marginLeft : marginRight,
-			outsideMargin: oddPage ? marginRight : marginLeft
+			margin: pageWidth - left - right - gutterLeft - gutterRight,
+			leftMargin: left,
+			rightMargin: right,
+			insideMargin: oddPage ? left : right,
+			outsideMargin: oddPage ? right : left
 		};
 		const heights = {
 			page: pageHeight,
@@ -12059,7 +12086,7 @@ var docxLayout = (function(exports) {
 	* doing yet; lined up, its effects are lined up with it.
 	*/
 	var placeDrawing = (drawing, frame) => {
-		const size = sizeOf$1(drawing, frame.section, frame.oddPage);
+		const size = sizeOf$1(drawing, frame);
 		const across = acrossBase(drawing.horizontal.from, frame);
 		const down = downBase(drawing.vertical.from, frame);
 		if (size === void 0) return "a drawing sized by a share of what isn't followed yet";
@@ -45114,13 +45141,13 @@ var docxLayout = (function(exports) {
 		const unsupported = (_find4 = [
 			[mode < CURRENT_COMPATIBILITY_MODE && olderMode === void 0, "a document in a compatibility mode Word hasn't been seen laying out"],
 			[asksForUnfollowedCompatibility(compatibility, olderMode !== void 0), "a compatibility setting not yet followed"],
-			[onOff(settings, "w:linkStyles"), "styles updated from the document's template when Word opens it"]
+			[onOff(settings, "w:linkStyles"), "styles updated from the document's template when Word opens it"],
+			[onOff(settings, "w:printTwoOnOne") === true || onOff(settings, "w:bookFoldPrinting") === true || onOff(settings, "w:bookFoldRevPrinting") === true, "pages printed two to a sheet or folded as a booklet, which Word for Windows lays out on half the sheet and Word for Mac on the whole of it"]
 		].find(([applies]) => applies === true)) === null || _find4 === void 0 ? void 0 : _find4[1];
-		return _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({
+		return _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({
 			defaultTabStop: (_twips24 = twips(attributesOf(find(settings, "w:defaultTabStop"))["w:val"])) !== null && _twips24 !== void 0 ? _twips24 : 36,
-			evenAndOddHeaders: onOff(settings, "w:evenAndOddHeaders") === true,
-			addsParagraphSpacing: onOff(compatibility, "w:doNotUseHTMLParagraphAutoSpacing") === true
-		}, Object.keys(rules).length > 0 ? { breakRules: rules } : {}), onOff(settings, "w:autoHyphenation") === true ? { hyphenation: readHyphenation(settings) } : {}), olderMode === void 0 ? {} : { compatibilityMode: olderMode }), onOff(compatibility, "w:suppressTopSpacing") === true ? { suppressesTopSpacing: true } : {}), onOff(compatibility, "w:useFELayout") === true ? { feLayout: true } : {}), unsupported ? { unsupported } : {});
+			evenAndOddHeaders: onOff(settings, "w:evenAndOddHeaders") === true
+		}, onOff(settings, "w:mirrorMargins") === true ? { mirrorMargins: true } : {}), {}, { addsParagraphSpacing: onOff(compatibility, "w:doNotUseHTMLParagraphAutoSpacing") === true }, Object.keys(rules).length > 0 ? { breakRules: rules } : {}), onOff(settings, "w:autoHyphenation") === true ? { hyphenation: readHyphenation(settings) } : {}), olderMode === void 0 ? {} : { compatibilityMode: olderMode }), onOff(compatibility, "w:suppressTopSpacing") === true ? { suppressesTopSpacing: true } : {}), onOff(compatibility, "w:useFELayout") === true ? { feLayout: true } : {}), unsupported ? { unsupported } : {});
 	};
 	/**
 	* The faces of the fonts a document embeds, which Word draws text in those fonts in. Each is the face of the font the
@@ -45970,7 +45997,7 @@ var docxLayout = (function(exports) {
 	*/
 	var paginate = (content, { pageNumbers = /* @__PURE__ */ new Map(), places: givenPlaces = /* @__PURE__ */ new Map(), earlierPlaces = /* @__PURE__ */ new Map(), pageCount: givenPageCount, sectionPageCounts: givenSectionPageCounts = [], measurer = DEFAULT_MEASURER, guess = false } = {}) => {
 		var _content$blocks$0$sec, _content$blocks$, _laidOutLines$get;
-		const { sections, defaultTabStop, evenAndOddHeaders, addsParagraphSpacing, footnotes, footnoteSeparator, footnoteContinuationSeparator, endnotes, endnoteContinuationSeparator, breakRules, hyphenation, footnoteNumbers, footnotesOnEachPage = /* @__PURE__ */ new Map(), endnoteNumbers, compatibilityMode, suppressesTopSpacing, feLayout } = content;
+		const { sections, defaultTabStop, evenAndOddHeaders, mirrorMargins = false, addsParagraphSpacing, footnotes, footnoteSeparator, footnoteContinuationSeparator, endnotes, endnoteContinuationSeparator, breakRules, hyphenation, footnoteNumbers, footnotesOnEachPage = /* @__PURE__ */ new Map(), endnoteNumbers, compatibilityMode, suppressesTopSpacing, feLayout } = content;
 		const endnoteEnds = endnotes.map((_, index) => {
 			var _content$endnotesAfte, _content$endnotesAfte2;
 			return (_content$endnotesAfte = (_content$endnotesAfte2 = content.endnotesAfter) === null || _content$endnotesAfte2 === void 0 ? void 0 : _content$endnotesAfte2[index]) !== null && _content$endnotesAfte !== void 0 ? _content$endnotesAfte : sections.length - 1;
@@ -46693,6 +46720,7 @@ var docxLayout = (function(exports) {
 			finishPage();
 			const current = section();
 			const first = isFirstOfSection || current.start === "continuous" && firstPages.get(sectionIndex) === pageCount && !sectionOnPage();
+			if (first && !isFirstOfSection && (mirrorMargins || evenAndOddHeaders) && current.firstNumber !== void 0) stopAt("a continuous section numbered afresh that starts at the top of the next page, where even pages differ from odd ones");
 			pageNumber = first && current.firstNumber !== void 0 ? current.firstNumber : (_restNumber = restNumber) !== null && _restNumber !== void 0 ? _restNumber : ((_restart = restart) !== null && _restart !== void 0 ? _restart : pageNumber) + 1;
 			restart = void 0;
 			const down = current.textRunsDown;
@@ -46873,7 +46901,7 @@ var docxLayout = (function(exports) {
 		* one, after the columns before it are ended
 		*/
 		const startSection = (index, firstBlock) => {
-			var _pageColumns2, _end$format$spaceAfte, _restart2;
+			var _pageColumns2, _end$format$spaceAfte;
 			const previous = section();
 			const current = sections[index];
 			const restOnPages = carried !== void 0 && !startsInNextColumn(previous, current) && (deferred === void 0 || !continuesOnPage(previous, current));
@@ -46925,11 +46953,15 @@ var docxLayout = (function(exports) {
 				sharingPages.add(before).add(index);
 				return;
 			}
-			const nextNumber = ((_restart2 = restart) !== null && _restart2 !== void 0 ? _restart2 : pageNumber) + 1;
-			if (current.start === "evenPage" && nextNumber % 2 !== 0 || current.start === "oddPage" && nextNumber % 2 === 0) {
+			const nextNumber = () => {
+				var _restart2;
+				return ((_restart2 = restart) !== null && _restart2 !== void 0 ? _restart2 : pageNumber) + 1;
+			};
+			/** A blank page, so the section starts on an even or odd page, which isn't either section's */
+			const blankPage = () => {
 				finishPage();
 				pageCount++;
-				pageNumber = nextNumber;
+				pageNumber = nextNumber();
 				restart = void 0;
 				finished = pageCount;
 				placements.push({
@@ -46941,6 +46973,12 @@ var docxLayout = (function(exports) {
 					})
 				});
 				sharingPages.add(before).add(index);
+			};
+			if (current.start === "evenPage" && nextNumber() % 2 !== 0 || current.start === "oddPage" && nextNumber() % 2 === 0) blankPage();
+			const { firstNumber } = current;
+			if ((mirrorMargins || evenAndOddHeaders) && firstNumber !== void 0 && firstNumber % 2 !== nextNumber() % 2) {
+				if (current.start === "evenPage" || current.start === "oddPage") stopAt("a section that starts on an even page numbered from an odd number, or on an odd page from an even one");
+				else blankPage();
 			}
 			startPage(true);
 			firstPages.set(index, pageCount);
@@ -47165,11 +47203,20 @@ var docxLayout = (function(exports) {
 		};
 		/** The room footnotes take at the bottom of the page, as {@link noteStack} lays them out */
 		const areaOf = (notes, split, from, columns = noteColumns()) => notes.length === 0 && split === void 0 && from === void 0 ? 0 : noteStack(notes, split, from, columns).area;
+		/**
+		* Whether the page being laid out has its margins mirrored: an even page of a document with mirrored margins, whose
+		* left margin and gutter Word puts on its right, and its right margin on its left (`word-multiple-pages-mirror.docx` P2, P4).
+		* Word goes by the page's number, as for even headers, rather than where the page is in the document: the first page of
+		* a section numbered from 1 isn't mirrored (`word-multiple-pages-centred.docx` S2)
+		*/
+		const mirrored = () => mirrorMargins && pageNumber % 2 === 0;
+		/** Where a section's text starts across the page: after its left margin and gutter, or after its right margin when mirrored */
+		const textStart = (current) => mirrored() ? current.marginRight : current.marginLeft + current.gutter;
 		/** Where a section's text, or one of its columns, starts across the page, in points from its left edge */
 		const columnLeft = (current, index) => {
 			const { columns } = current;
 			const space = columns.length > 1 ? (textWidth(current) - sum(columns)) / (columns.length - 1) : 0;
-			return current.marginLeft + current.gutter + sum(columns.slice(0, index)) + index * space;
+			return textStart(current) + sum(columns.slice(0, index)) + index * space;
 		};
 		/**
 		* A line placed with its top at a height (`y`), in the room between its paragraph's indents in a width that starts at
@@ -47234,7 +47281,7 @@ var docxLayout = (function(exports) {
 					placed[stack.separatorCount + paragraph].push({
 						line: laidOut,
 						isFirst: start + line === 0,
-						left: noteSection.noteColumns === void 0 ? columnLeft(noteSection, noteColumn) : noteSection.marginLeft + noteSection.gutter + sum(noteWidths.slice(0, noteColumn)) + noteColumn * NOTE_COLUMN_SPACE,
+						left: noteSection.noteColumns === void 0 ? columnLeft(noteSection, noteColumn) : textStart(noteSection) + sum(noteWidths.slice(0, noteColumn)) + noteColumn * NOTE_COLUMN_SPACE,
 						y: notesTop + offset,
 						width: noteWidths[noteColumn]
 					});
@@ -47780,6 +47827,7 @@ var docxLayout = (function(exports) {
 				const where = placeDrawing(drawing, {
 					section: current,
 					oddPage: pageNumber % 2 === 1,
+					mirrored: mirrored(),
 					column: {
 						start: left,
 						end: left + width
@@ -48106,6 +48154,7 @@ var docxLayout = (function(exports) {
 				const box = placeOrStop(drawing, {
 					section: section(),
 					oddPage: pageNumber % 2 === 1,
+					mirrored: mirrored(),
 					column: {
 						start: left,
 						end: left + current.columns[column]
@@ -48296,6 +48345,7 @@ var docxLayout = (function(exports) {
 				const where = placeDrawing(drawing, {
 					section: section(),
 					oddPage: pageNumber % 2 === 1,
+					mirrored: mirrored(),
 					column: within,
 					paragraph: from > 0 ? rowsTop : paragraph.top,
 					line: {
@@ -49458,6 +49508,7 @@ var docxLayout = (function(exports) {
 				const box = placeOrStop(drawing, {
 					section: section(),
 					oddPage: pageNumber % 2 === 1,
+					mirrored: mirrored(),
 					column: {
 						start: left,
 						end: left + current.columns[column]
