@@ -1440,6 +1440,33 @@ describe("Paragraph", () => {
             );
         });
 
+        it("should add an external hyperlink's relationship to every part the paragraph is written to, once each", () => {
+            const paragraph = new Paragraph({
+                children: [new ExternalHyperlink({ link: "https://example.com", children: [new TextRun("link")] })],
+            });
+            const part = () => {
+                const addRelationship = vi.fn();
+                return { addRelationship, viewWrapper: { Relationships: { addRelationship } } as unknown as IViewWrapper };
+            };
+            const write = (viewWrapper: IViewWrapper) => new Formatter().format(paragraph, { viewWrapper, file: {} as File, stack: [] });
+            const firstPart = part();
+            const secondPart = part();
+
+            write(firstPart.viewWrapper);
+            write(firstPart.viewWrapper);
+            const tree = write(secondPart.viewWrapper);
+
+            expect(firstPart.addRelationship).toHaveBeenCalledOnce();
+            expect(secondPart.addRelationship).toHaveBeenCalledOnce();
+            expect(secondPart.addRelationship).toHaveBeenCalledWith(
+                "test-unique-id",
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+                "https://example.com",
+                "External",
+            );
+            expect(tree["w:p"][0]["w:hyperlink"][0]._attr["r:id"]).to.equal("rIdtest-unique-id");
+        });
+
         it("should set Internal Hyperlink", () => {
             const paragraph = new Paragraph({
                 children: [
@@ -1457,12 +1484,11 @@ describe("Paragraph", () => {
             } as unknown as IViewWrapper;
 
             const file = {} as unknown as File;
-            paragraph.prepForXml({
+            const tree = new Formatter().format(paragraph, {
                 viewWrapper: viewWrapperMock,
                 file: file,
                 stack: [],
             });
-            const tree = new Formatter().format(paragraph);
             expect(tree).to.deep.equal({
                 "w:p": [
                     {
