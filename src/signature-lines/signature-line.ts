@@ -65,7 +65,7 @@ const DEFAULT_PROVIDER = "{00000000-0000-0000-0000-000000000000}";
  * The signature line combines several elements:
  * - w:r (run container)
  * - w:pict (picture element containing VML)
- * - v:shape (the line's picture, inline with text)
+ * - v:shape (the line's picture, inline with text, in Office's picture frame)
  * - v:imagedata (the picture of the line)
  * - o:lock (which edits Word allows)
  * - o:signatureline (the line's setup)
@@ -125,8 +125,16 @@ export class SignatureLine extends Run {
                         name: "v:shape",
                         attributes: {
                             id: { key: "id", value: `SignatureLine${uniqueId()}` },
+                            // Office's picture frame, its preset shape 75, which Word and LibreOffice know without the
+                            // part defining it (`v:shapetype`), so the line doesn't define it again in a part with an
+                            // embedded file or a picture watermark, which would be two elements with the same id
+                            type: { key: "type", value: "#_x0000_t75" },
                             alt: { key: "alt", value: ALT_TEXT },
                             style: { key: "style", value: `width:${SIGNATURE_LINE_WIDTH}pt;height:${SIGNATURE_LINE_HEIGHT}pt` },
+                            // Neither filled nor outlined, as the picture frame isn't, for an application that doesn't
+                            // know it: a shape is white with a black outline by default
+                            filled: { key: "filled", value: "f" },
+                            stroked: { key: "stroked", value: "f" },
                         },
                         children: [
                             new BuilderElement({

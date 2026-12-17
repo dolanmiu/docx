@@ -5,6 +5,7 @@ import { File } from "@file/file";
 import { Document, FootnoteReferenceRun, Header, Packer, Paragraph, PatchType, Run, patchDocument } from "docx";
 import { textOf, unzip } from "tests/zip";
 
+import { EmbeddedFileRun } from "../embedded-files";
 import { SignatureLine } from "./signature-line";
 import { createSignatureLinePicture } from "./signature-line-picture";
 
@@ -27,8 +28,8 @@ const pack = async (doc: Document): Promise<ReadonlyMap<string, Uint8Array>> => 
 
 const read = (files: ReadonlyMap<string, Uint8Array>, path: string): string => textOf(files, path) ?? "";
 
-const documentWith = (...lines: readonly SignatureLine[]): Document =>
-    new Document({ sections: [{ children: [new Paragraph({ children: [...lines] })] }] });
+const documentWith = (...runs: readonly Run[]): Document =>
+    new Document({ sections: [{ children: [new Paragraph({ children: [...runs] })] }] });
 
 const GUID = /^\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}$/;
 
@@ -52,8 +53,11 @@ describe("SignatureLine", () => {
                                     {
                                         _attr: {
                                             id: expect.stringMatching(/^SignatureLine[0-9a-z_-]+$/),
+                                            type: "#_x0000_t75",
                                             alt: "Microsoft Office Signature Line...",
                                             style: "width:192pt;height:96pt",
+                                            filled: "f",
+                                            stroked: "f",
                                         },
                                     },
                                     { "v:imagedata": { _attr: { "r:id": expect.stringMatching(/^rId/), "o:title": "" } } },
@@ -135,6 +139,20 @@ describe("SignatureLine", () => {
                 `<Relationship Id="${pictureId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.emf"/>`,
             );
             expect(read(files, "[Content_Types].xml")).toContain('<Override ContentType="image/x-emf" PartName="/word/media/image1.emf"/>');
+        });
+
+        it("should use Office's picture frame without defining it, so a part with an embedded file defines it once", async () => {
+            const embeddedFile = new EmbeddedFileRun({
+                fileName: "budget.xlsx",
+                data: new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+                preview: { type: "png", data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+                transformation: { width: 100, height: 50 },
+            });
+            const files = await pack(documentWith(new SignatureLine(), embeddedFile, new SignatureLine()));
+            const document = read(files, "word/document.xml");
+
+            expect(document.split('<v:shapetype id="_x0000_t75"').length - 1).toBe(1);
+            expect(document.split('<v:shape id="SignatureLine').length - 1).toBe(2);
         });
 
         it("should give each line a picture of its own, and a line used twice one", async () => {
