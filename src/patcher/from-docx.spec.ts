@@ -803,6 +803,42 @@ describe("from-docx", () => {
                 }
             });
 
+            it("should give a hyperlink a relationship id of its own when the same paragraph patches a patched document", async () => {
+                const template = await Packer.toBuffer(
+                    new File({ sections: [{ children: [new Paragraph("{{a}}"), new Paragraph("{{b}}")] }] }),
+                );
+                const paragraph = new Paragraph({
+                    children: [new ExternalHyperlink({ link: "https://example.com", children: [new TextRun("Link")] })],
+                });
+                const first = await patchDocument({
+                    data: template,
+                    outputType: "nodebuffer",
+                    patches: { a: { type: PatchType.DOCUMENT, children: [paragraph] } },
+                });
+                const second = unzip(
+                    await patchDocument({
+                        data: first,
+                        outputType: "nodebuffer",
+                        patches: { b: { type: PatchType.DOCUMENT, children: [paragraph] } },
+                    }),
+                );
+                const xml = new DOMParser().parseFromString(textOf(second, "word/document.xml")!, "text/xml");
+                const ids = [...xml.getElementsByTagName("w:hyperlink")].map((hyperlink) => hyperlink.getAttribute("r:id"));
+                const relationships = [
+                    ...new DOMParser()
+                        .parseFromString(textOf(second, "word/_rels/document.xml.rels")!, "text/xml")
+                        .getElementsByTagName("Relationship"),
+                ];
+                const relationshipIds = relationships.map((relationship) => relationship.getAttribute("Id"));
+
+                expect(ids).to.have.length(2);
+                expect(new Set(relationshipIds).size).to.equal(relationshipIds.length);
+                for (const id of ids) {
+                    const matches = relationships.filter((relationship) => relationship.getAttribute("Id") === id);
+                    expect(matches.map((relationship) => relationship.getAttribute("Target"))).to.deep.equal(["https://example.com"]);
+                }
+            });
+
             it("should keep the line breaks a template's attributes write as character references, and read those written as themselves as spaces", async () => {
                 const template = zip({
                     "word/document.xml":

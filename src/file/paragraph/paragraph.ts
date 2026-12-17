@@ -118,11 +118,8 @@ export class Paragraph extends FileChild {
     public readonly options: IParagraphOptions;
     private readonly properties: ParagraphProperties;
     private readonly alignment: Pick<IParagraphOptions, "alignment" | "bidirectional">;
-    // The hyperlink each external hyperlink is written as, and the relationship lists its relationship was added to
-    private readonly concreteHyperlinks = new Map<
-        ExternalHyperlink,
-        { readonly hyperlink: ConcreteHyperlink; readonly target: string; readonly addedTo: WeakSet<object> }
-    >();
+    // The hyperlink each external hyperlink is written as, for each relationship list it was written to
+    private readonly concreteHyperlinks = new Map<ExternalHyperlink, WeakMap<object, ConcreteHyperlink>>();
 
     public constructor(options: string | IParagraphOptions) {
         super("w:p");
@@ -185,33 +182,32 @@ export class Paragraph extends FileChild {
     /**
      * The hyperlink an external hyperlink is written as, with its relationship added to the part being written.
      *
-     * It is made once, so its relationship id stays the same when the paragraph is written again, and its relationship
-     * is added to each part's relationships only once.
+     * It is made once for each relationship list, so writing the paragraph to the same part again reuses it and adds no
+     * second relationship. A part with other relationships, such as a document patched before, gets a new id, so the id
+     * can't be one the part already has.
      */
     private concreteHyperlinkFor(externalHyperlink: ExternalHyperlink, context: IContext): ConcreteHyperlink {
-        let written = this.concreteHyperlinks.get(externalHyperlink);
-        if (!written) {
-            const { options } = externalHyperlink;
-            const { target, anchor } = externalHyperlinkTarget(options.link);
-            // The full link goes with the split one, so pictures in the hyperlink can link to the address with its fragment
-            const hyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link, options.tooltip);
-            written = { hyperlink, target, addedTo: new WeakSet<object>() };
-            // eslint-disable-next-line functional/immutable-data
-            this.concreteHyperlinks.set(externalHyperlink, written);
-        }
-
         const relationships = context.viewWrapper.Relationships;
-        if (!written.addedTo.has(relationships)) {
-            written.addedTo.add(relationships);
-            relationships.addRelationship(
-                written.hyperlink.linkId,
-                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
-                written.target,
-                TargetModeType.EXTERNAL,
-            );
+        const byRelationships = this.concreteHyperlinks.get(externalHyperlink) ?? new WeakMap<object, ConcreteHyperlink>();
+        // eslint-disable-next-line functional/immutable-data
+        this.concreteHyperlinks.set(externalHyperlink, byRelationships);
+        const written = byRelationships.get(relationships);
+        if (written) {
+            return written;
         }
 
-        return written.hyperlink;
+        const { options } = externalHyperlink;
+        const { target, anchor } = externalHyperlinkTarget(options.link);
+        // The full link goes with the split one, so pictures in the hyperlink can link to the address with its fragment
+        const hyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link, options.tooltip);
+        relationships.addRelationship(
+            hyperlink.linkId,
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+            target,
+            TargetModeType.EXTERNAL,
+        );
+        byRelationships.set(relationships, hyperlink);
+        return hyperlink;
     }
 
     /**
