@@ -460,6 +460,23 @@ describe("estimatePageNumbers", () => {
         expect(pages).to.deep.include({ first: "1", second: "2" });
     });
 
+    it("should work out the page each bookmark starts on in a document whose styles number headings in external numbering's lists", () => {
+        const pages = pageNumbersOf({
+            externalStyles: `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style></w:styles>`,
+            externalNumbering: `<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`,
+            sections: [
+                {
+                    children: [
+                        heading("First", "first"),
+                        new Paragraph({ bullet: { level: 0 }, children: [new TextRun("Text"), new PageBreak()] }),
+                        heading("Second", "second"),
+                    ],
+                },
+            ],
+        });
+        expect(pages).to.deep.include({ first: "1", second: "2" });
+    });
+
     it("should lay the table of contents out with its page numbers, and again if they change how it wraps", () => {
         // An entry that just fits on a line without its page number, and wraps with it
         const long = "Heading ".repeat(9).trim();

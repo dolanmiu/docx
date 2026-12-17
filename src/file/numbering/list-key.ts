@@ -17,3 +17,9 @@
  */
 export const listKey = (reference: string, instance: number, restartedListId?: number): string =>
     restartedListId === undefined ? `${reference}-${instance}` : `${reference}-restart ${restartedListId}`;
+
+/**
+ * The reference of the bullet list every document has, which `bullet` paragraphs are in. Its list's id is written as a
+ * placeholder too, as it is the one after the ids of the lists given in `externalNumbering`, which come first.
+ */
+export const BULLET_LIST_REFERENCE = "default-bullet-numbering";
