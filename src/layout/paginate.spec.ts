@@ -2780,6 +2780,114 @@ describe("paginate", () => {
             expect(paginate(content, { measurer: MEASURER }).pages.map(({ pageNumber }) => pageNumber)).to.deep.equal(["1", "8", "9"]);
         });
 
+        it("should leave a blank page before a section numbered afresh from a number of the other side, where even pages differ, as Word does", () => {
+            /** Each page's number, and the first bookmark on it, of a section of pages after one of `before` pages */
+            const pagesAfter = (
+                before: number,
+                second: Partial<Section>,
+                changes: Partial<DocumentContent>,
+                first: Partial<Section> = {},
+            ): readonly (readonly [string | undefined, string | undefined])[] =>
+                paginate(
+                    document(
+                        [
+                            ...Array.from({ length: before }, (_, index) => [paragraph(`a${index + 1}`, 7), 0] as const),
+                            [paragraph("b", 1), 1],
+                        ],
+                        {
+                            sections: [
+                                { ...SECTION, ...first },
+                                { ...SECTION, ...second },
+                            ],
+                            ...changes,
+                        },
+                    ),
+                    { measurer: MEASURER },
+                ).pages.map(({ pageNumber, body }) => [pageNumber, body.length > 0 ? "text" : undefined] as const);
+            const mirrored = { mirrorMargins: true };
+            // From 1 after page 3, with mirrored margins and with even headers, after a blank page numbered 4
+            // (`word-multiple-pages-centred.docx` S2, `word-multiple-pages-restart3.docx` RS3)
+            for (const changes of [mirrored, { evenAndOddHeaders: true }]) {
+                expect(pagesAfter(3, { firstNumber: 1 }, changes)).to.deep.equal([
+                    ["1", "text"],
+                    ["2", "text"],
+                    ["3", "text"],
+                    ["4", undefined],
+                    ["1", "text"],
+                ]);
+            }
+            // Without either, on the next page
+            expect(pagesAfter(3, { firstNumber: 1 }, {}).map(([pageNumber]) => pageNumber)).to.deep.equal(["1", "2", "3", "1"]);
+            // From 2 after page 2 too (RS2), but from 1 after page 2 on the next (RS1)
+            expect(pagesAfter(2, { firstNumber: 2 }, mirrored).map(([pageNumber]) => pageNumber)).to.deep.equal(["1", "2", "3", "2"]);
+            expect(pagesAfter(2, { firstNumber: 1 }, mirrored).map(([pageNumber]) => pageNumber)).to.deep.equal(["1", "2", "1"]);
+            // A continuous one numbered from 1 on the page it starts on, page 3, the page after it numbered 2 (RS7)
+            const continuous = (lines: number, firstNumber = 1): DocumentContent =>
+                document(
+                    [
+                        [paragraph("a", 14), 0],
+                        [paragraph("a3", lines), 0],
+                        [paragraph("b", 8), 1],
+                    ],
+                    { sections: [SECTION, { ...SECTION, start: "continuous", firstNumber }], mirrorMargins: true },
+                );
+            expect(paginate(continuous(1), { measurer: MEASURER }).pages.map(({ pageNumber }) => pageNumber)).to.deep.equal([
+                "1",
+                "2",
+                "3",
+                "2",
+            ]);
+            // Whether Word leaves a blank page before one that starts at the top of the next page, as page 3 is full, isn't
+            // known, with mirrored margins or even headers
+            const atTop =
+                "a continuous section numbered afresh that starts at the top of the next page, where even pages differ from odd ones";
+            expect(numbersOf(continuous(7)).stoppedAt).to.equal(atTop);
+            expect(numbersOf(continuous(7, 4)).stoppedAt).to.equal(atTop);
+            expect(numbersOf({ ...continuous(7), mirrorMargins: undefined, evenAndOddHeaders: true }).stoppedAt).to.equal(atTop);
+            expect(numbersOf({ ...continuous(7), mirrorMargins: undefined }).stoppedAt).to.equal(undefined);
+            // One not numbered afresh starts there, numbered on
+            const numberedOn = { ...continuous(7), sections: [SECTION, { ...SECTION, start: "continuous" as const }] };
+            expect(paginate(numberedOn, { measurer: MEASURER }).pages.map(({ pageNumber }) => pageNumber)).to.deep.equal([
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+            ]);
+            // By the number the next page would have: from 1 after pages numbered 2 and 3 (RS8)
+            expect(pagesAfter(2, { firstNumber: 1 }, mirrored, { firstNumber: 2 }).map(([pageNumber]) => pageNumber)).to.deep.equal([
+                "2",
+                "3",
+                "4",
+                "1",
+            ]);
+            // One blank page before a section on an odd page numbered from 1 after page 3 (RS9)
+            expect(pagesAfter(3, { firstNumber: 1, start: "oddPage" }, mirrored).map(([pageNumber]) => pageNumber)).to.deep.equal([
+                "1",
+                "2",
+                "3",
+                "4",
+                "1",
+            ]);
+            // Whether Word leaves a second for one on an even page numbered from 1, or an odd one from 2, isn't known
+            const reason = "a section that starts on an even page numbered from an odd number, or on an odd page from an even one";
+            const unknown = document(
+                [
+                    [paragraph("a", 7), 0],
+                    [paragraph("b", 1), 1],
+                ],
+                { sections: [SECTION, { ...SECTION, start: "evenPage", firstNumber: 1 }], mirrorMargins: true },
+            );
+            expect(numbersOf(unknown).stoppedAt).to.equal(reason);
+            expect(numbersOf({ ...unknown, sections: [SECTION, { ...SECTION, start: "oddPage", firstNumber: 2 }] }).stoppedAt).to.equal(
+                reason,
+            );
+            // Guessing, it starts on the next page
+            const guessed = paginate(unknown, { measurer: MEASURER, guess: true });
+            expect(guessed.pages.map(({ pageNumber }) => pageNumber)).to.deep.equal(["1", "1"]);
+            expect(guessed.pages.flatMap(({ guesses = [] }) => guesses)).to.deep.equal([reason]);
+        });
+
         it("should take a gutter at the top from the page's height, below the top margin or a header taller than both, as Word does", () => {
             /** The top of each page's first line, and how many lines each page has */
             const linesOnPages = (section: Section): readonly (readonly [number, number])[] =>
@@ -6959,6 +7067,66 @@ describe("paginate", () => {
             blocks: readonly (Block | readonly [Block, number])[],
             changes: Partial<DocumentContent> = {},
         ): string | undefined => laidOut(blocks, changes).stoppedAt;
+
+        it("should put an even page's text and drawings against its margins swapped, with mirrored margins, by the page's number", () => {
+            // Margins of 10 on the left and 30 on the right, with a gutter of 10: text 150 wide, after the gutter on odd pages
+            // and after the right margin on even ones, its gutter on its right (`word-multiple-pages-mirror.docx` P2, P4)
+            const uneven: Section = { ...PAGE, marginRight: 30, gutter: 10, columns: [150] };
+            // A drawing 25 wide at the page's left edge, which the text after the gutter goes beside, but not the text after
+            // the right margin
+            const atEdge = floating({ width: 25, horizontal: { from: "page", offset: 0 } });
+            const blocks = [
+                prose("a", 3),
+                prose("b", 3, [atEdge], { pageBreakBefore: true }),
+                prose("c", 3, [atEdge], { pageBreakBefore: true }),
+            ];
+            const firstLines = (changes: Partial<DocumentContent>): readonly (readonly [number, number, number])[] =>
+                roomsOf(blocks, { sections: [uneven], ...changes }).map((lines) => lines[0]);
+            expect(firstLines({ mirrorMargins: true })).to.deep.equal([
+                [20, 10, 150],
+                [30, 10, 150],
+                [25, 10, 145],
+            ]);
+            expect(firstLines({})).to.deep.equal([
+                [20, 10, 150],
+                [25, 10, 145],
+                [25, 10, 145],
+            ]);
+            // Against the margins, a drawing goes with the text: at its start after the gutter, or after the right margin
+            const atMargin = floating({ width: 25, horizontal: { from: "margin", offset: 0 } });
+            expect(
+                roomsOf([prose("a", 3, [atMargin]), prose("b", 3, [atMargin], { pageBreakBefore: true })], {
+                    sections: [uneven],
+                    mirrorMargins: true,
+                }).map((lines) => lines[0]),
+            ).to.deep.equal([
+                [45, 10, 125],
+                [55, 10, 125],
+            ]);
+            // A section numbered from 1 after page 3 starts on an odd page, after a blank page, and isn't mirrored
+            // (`word-multiple-pages-centred.docx` S2)
+            const restarted = laidOut(
+                [
+                    [prose("a", 3), 0],
+                    [prose("b", 3, [], { pageBreakBefore: true }), 0],
+                    [prose("c", 3, [], { pageBreakBefore: true }), 0],
+                    [prose("d", 3), 1],
+                ],
+                {
+                    sections: [uneven, { ...uneven, firstNumber: 1 }],
+                    mirrorMargins: true,
+                },
+            );
+            const firstX = (body: readonly BlockLayout[]): number | undefined =>
+                body.flatMap((block) => (block.type === "paragraph" ? block.lines.map(({ x }) => x) : []))[0];
+            expect(restarted.pages.map(({ pageNumber, body }) => [pageNumber, firstX(body)])).to.deep.equal([
+                ["1", 20],
+                ["2", 30],
+                ["3", 20],
+                ["4", undefined],
+                ["1", 20],
+            ]);
+        });
 
         it("should lay out a line beside a drawing in compatibility mode as Word 2010 does, leaving a narrow gap beside a frame empty", () => {
             // word-stops-compat2-14.docx CN6a to CN6d, word-stops-compat3-14.docx CN13f, CN13g: text aligned left in gaps of 25

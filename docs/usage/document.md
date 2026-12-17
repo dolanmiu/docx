@@ -63,14 +63,15 @@ These properties appear in Word's File > Info panel and in file properties. Word
 
 ### Styling Options
 
-| Property       | Type                | Description                                                   |
-| -------------- | ------------------- | ------------------------------------------------------------- |
-| styles         | `IStylesOptions`    | Custom styles                                                 |
-| externalStyles | `string`            | External XML styles                                           |
-| numbering      | `INumberingOptions` | Numbering definitions                                         |
-| fonts          | `FontOptions[]`     | Embedded fonts                                                |
-| defaultTabStop | `number`            | Default tab stop (twips), 720 (half an inch) when not given   |
-| theme          | `IThemeOptions`     | The document's [theme](usage/themes.md): its colors and fonts |
+| Property          | Type                | Description                                                         |
+| ----------------- | ------------------- | ------------------------------------------------------------------- |
+| styles            | `IStylesOptions`    | Custom styles                                                       |
+| externalStyles    | `string`            | External XML styles                                                 |
+| externalNumbering | `string`            | The lists of a `numbering.xml`, which numbered `externalStyles` use |
+| numbering         | `INumberingOptions` | Numbering definitions                                               |
+| fonts             | `FontOptions[]`     | Embedded fonts                                                      |
+| defaultTabStop    | `number`            | Default tab stop (twips), 720 (half an inch) when not given         |
+| theme             | `IThemeOptions`     | The document's [theme](usage/themes.md): its colors and fonts       |
 
 ### Document Behavior
 
@@ -81,6 +82,7 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | evenAndOddHeaderAndFooters | `boolean`                                              | Different odd/even headers                                                                                                                                    |
 | hyphenation                | `IHyphenationOptions`                                  | Hyphenation settings                                                                                                                                          |
 | protection                 | `IDocumentProtectionOptions`                           | What people can change in Word, and the password that turns that [protection](usage/document-protection.md) off                                               |
+| multiplePages              | `IMultiplePagesOptions`                                | How the pages are printed: with [mirrored margins, two to a sheet, or folded as a booklet](usage/page-layout.md#multiple-pages)                               |
 | pageNumbers                | `PageNumberEstimator`                                  | Writes the page numbers of tables of contents and page references, and the numbers of pages, with `estimatePageNumbers` from [`docx/layout`](usage/layout.md) |
 
 ### Compatibility
@@ -103,6 +105,7 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | lastModifiedBy             | `string`                                                 | Optional |
 | revision                   | `number`                                                 | Optional |
 | externalStyles             | `string`                                                 | Optional |
+| externalNumbering          | `string`                                                 | Optional |
 | styles                     | `IStylesOptions`                                         | Optional |
 | numbering                  | `INumberingOptions`                                      | Optional |
 | comments                   | `ICommentsOptions`                                       | Optional |
@@ -119,6 +122,7 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | theme                      | `IThemeOptions`                                          | Optional |
 | pageNumbers                | `PageNumberEstimator`                                    | Optional |
 | protection                 | `IDocumentProtectionOptions`                             | Optional |
+| multiplePages              | `IMultiplePagesOptions`                                  | Optional |
 
 ### Change background color of Document
 
@@ -192,7 +196,7 @@ const doc = new Document({
 });
 ```
 
-Custom property values are text (`string`), so write numbers and true/false values as text, as above.
+Custom property values are text (`string`), so write numbers and true/false values as text, as above. To set them on a document made from a template, see [Custom Properties](usage/templates.md#custom-properties) in Templates.
 
 ### Document Features
 

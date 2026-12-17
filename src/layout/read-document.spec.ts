@@ -3283,6 +3283,40 @@ describe("readDocument", () => {
             expect([0, 1].map((index) => textOf(content, index))).to.deep.equal(["Chapter 1base", "1.Aderived"]);
         });
 
+        it("should number paragraphs in the lists of external numbering their styles give, and bullets and docx's lists in their own", () => {
+            const style = (id: string, index: number): string =>
+                `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="heading ${index + 1}"/><w:pPr><w:numPr><w:ilvl w:val="${index}"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style>`;
+            const level = (index: number, text: string): string =>
+                `<w:lvl w:ilvl="${index}"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="${text}"/></w:lvl>`;
+            const content = readWritten({
+                numbering,
+                externalStyles: `<w:styles xmlns:w="main">${style("Heading1", 0)}${style("Heading2", 1)}</w:styles>`,
+                // Lists and definitions of the ids docx gives its own when there is no external numbering
+                externalNumbering: `<w:numbering xmlns:w="main"><w:abstractNum w:abstractNumId="1">${level(0, "%1")}${level(
+                    1,
+                    "%1.%2",
+                )}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`,
+                sections: [
+                    {
+                        children: [
+                            new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Start")] }),
+                            new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("Part")] }),
+                            new Paragraph({ bullet: { level: 0 }, children: [new TextRun("bullet")] }),
+                            new Paragraph({ numbering: { reference: "chapters", level: 0 }, children: [new TextRun("chapter")] }),
+                            new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Next")] }),
+                        ],
+                    },
+                ],
+            });
+            expect([0, 1, 2, 3, 4].map((index) => textOf(content, index))).to.deep.equal([
+                "1Start",
+                "1.1Part",
+                "\u25CFbullet",
+                "Chapter 1chapter",
+                "2Next",
+            ]);
+        });
+
         it("should number a paragraph that gives its own level in its style's list, and in its own list when it gives one", () => {
             const content = readBody(
                 [
@@ -5713,17 +5747,26 @@ describe("readDocument", () => {
             ).to.equal(undefined);
         });
 
-        it("should lay out a document printed as a booklet as the section's pages, and mark one whose styles Word updates from its template as unsupported", () => {
-            // A folded booklet's pages Word lays out as the section's (word-stops-booklet2.docx BK2), folded the other way
-            // round too (word-stops-booklet3.docx BK3)
-            expect(readSettings({ "w:bookFoldPrinting": {} }).unsupported).to.equal(undefined);
-            expect(readSettings({ "w:bookFoldRevPrinting": {} }).unsupported).to.equal(undefined);
-            // word-stops-two-on-one.docx TO1: Word lays out the section's pages as without it, two to each sheet it prints
-            expect(readSettings({ "w:printTwoOnOne": {} }).unsupported).to.equal(undefined);
+        it("should mark a document printed two to a sheet or as a booklet as unsupported, and one whose styles Word updates from its template", () => {
+            // Word for Windows lays each page out on half the sheet, and Word for Mac on the whole of it
+            // (word-stops-booklet2.docx BK2, word-stops-booklet3.docx BK3, word-stops-two-on-one.docx TO1)
+            const twoWays =
+                "pages printed two to a sheet or folded as a booklet, which Word for Windows lays out on half the sheet and Word for Mac on the whole of it";
+            expect(readSettings({ "w:bookFoldPrinting": {} }).unsupported).to.equal(twoWays);
+            expect(readSettings({ "w:bookFoldRevPrinting": {} }).unsupported).to.equal(twoWays);
+            expect(readSettings({ "w:printTwoOnOne": {} }).unsupported).to.equal(twoWays);
             expect(readSettings({ "w:linkStyles": {} }).unsupported).to.equal(
                 "styles updated from the document's template when Word opens it",
             );
-            expect(readSettings(value("w:bookFoldPrinting", "false"), value("w:linkStyles", 0)).unsupported).to.equal(undefined);
+            expect(
+                readSettings(value("w:bookFoldPrinting", "false"), value("w:printTwoOnOne", 0), value("w:linkStyles", 0)).unsupported,
+            ).to.equal(undefined);
+        });
+
+        it("should read whether the document's margins are mirrored", () => {
+            expect(readSettings({ "w:mirrorMargins": {} }).mirrorMargins).to.equal(true);
+            expect(readSettings(value("w:mirrorMargins", "false")).mirrorMargins).to.equal(undefined);
+            expect(readSettings({ "w:mirrorMargins": {} }).unsupported).to.equal(undefined);
         });
 
         it("should read a document in the compatibility mode of Word 2010, 2007 or 2003, and stop at another before 2013", () => {

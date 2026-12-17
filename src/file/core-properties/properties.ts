@@ -12,6 +12,7 @@ import type { ICommentsOptions } from "@file/paragraph/run/comment-run";
 import type { IHyphenationOptions } from "@file/settings";
 import type { ICompatibilityOptions } from "@file/settings/compatibility";
 import type { IDocumentProtectionOptions } from "@file/settings/document-protection";
+import type { IMultiplePagesOptions } from "@file/settings/multiple-pages";
 import { StringContainer, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 import { dateTimeValue } from "@util/values";
 
@@ -38,6 +39,7 @@ import type { IThemeOptions } from "../theme";
  * @property lastModifiedBy - User who last modified the document
  * @property revision - Revision number
  * @property externalStyles - External stylesheet reference
+ * @property externalNumbering - The lists of a numbering.xml, such as that of the Word document externalStyles came from
  * @property styles - Document styles configuration
  * @property numbering - Numbering configuration
  * @property comments - Document comments configuration
@@ -56,6 +58,7 @@ import type { IThemeOptions } from "../theme";
  * @property macros - The document's VBA macros, which make it a macro-enabled document (.docm)
  * @property protection - What people can change in the document in Word, and the password that turns that protection off
  * @property bibliography - The sources the document's citations and bibliographies refer to
+ * @property multiplePages - How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet
  */
 export type IPropertiesOptions = {
     readonly sections: readonly ISectionOptions[];
@@ -67,6 +70,15 @@ export type IPropertiesOptions = {
     readonly lastModifiedBy?: string;
     readonly revision?: number;
     readonly externalStyles?: string;
+    /**
+     * The contents of a `numbering.xml`, such as the one in the Word document `externalStyles` came from. Its lists
+     * (`w:num`) and their definitions (`w:abstractNum`) are written to the document with the ids they have there, so the
+     * styles of that document that number their paragraphs, such as numbered headings, number them as they did there.
+     * The document's own lists, such as those of `numbering` and `bullet` paragraphs, are given the ids after theirs.
+     * Picture bullets (`w:numPicBullet`) aren't brought along: their levels are bulleted with the text Word gives them
+     * for applications without pictures (`w:lvlText`).
+     */
+    readonly externalNumbering?: string;
     readonly styles?: IStylesOptions;
     readonly numbering?: INumberingOptions;
     readonly comments?: ICommentsOptions;
@@ -111,6 +123,12 @@ export type IPropertiesOptions = {
      * APA. `createBibliography` from `docx/bibliography` writes them. Word lists them in its Source Manager
      */
     readonly bibliography?: DocumentBibliography;
+    /**
+     * How the pages are printed, as Word's Page Setup offers it under Margins > Pages > Multiple pages: with mirrored
+     * margins for pages printed on both sides, two to a sheet, or folded as a booklet. Normal, one page to a sheet, when
+     * not given
+     */
+    readonly multiplePages?: IMultiplePagesOptions;
 };
 
 /**

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Formatter } from "@export/formatter";
 import { Packer } from "@export/packer/packer";
 import { File } from "@file/file";
-import { Paragraph } from "@file/paragraph";
+import { HeadingLevel, Paragraph } from "@file/paragraph";
 import { Table, TableCell, TableRow } from "@file/table";
 import { textOf, unzip } from "tests/zip";
 
@@ -322,6 +322,143 @@ describe("Numbering", () => {
 
             expect(second).to.equal(first);
             expect(second.split("<w:abstractNum ").length - 1).to.equal(2);
+        });
+    });
+
+    describe("external numbering", () => {
+        // A numbering part as Word writes one: its definitions' ids start at 0, its lists' at 1, and it declares
+        // namespaces docx's numbering part doesn't, which it makes ignorable
+        const externalNumbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:w16se="http://schemas.microsoft.com/office/word/2015/wordml/symex" mc:Ignorable="w15 w16se">
+    <w:numPicBullet w:numPicBulletId="0"><w:pict/></w:numPicBullet>
+    <w:abstractNum w:abstractNumId="0" w15:restartNumberingAfterBreak="0">
+        <w:multiLevelType w:val="multilevel"/>
+        <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:pStyle w:val="Heading1"/><w:lvlText w:val="%1"/></w:lvl>
+    </w:abstractNum>
+    <w:abstractNum w:abstractNumId="3">
+        <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="upperRoman"/><w:lvlText w:val="%1."/></w:lvl>
+    </w:abstractNum>
+    <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+    <w:num w:numId="4"><w:abstractNumId w:val="3"/></w:num>
+    <w:numIdMacAtCleanup w:val="2"/>
+</w:numbering>`;
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const childrenOf = (numbering: Numbering): readonly any[] => new Formatter().format(numbering)["w:numbering"];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const idsOf = (children: readonly any[], name: string, attribute: string): readonly (string | number)[] =>
+            children.filter((child) => name in child).map((child) => child[name][0]._attr[attribute]);
+
+        it("should write its definitions and lists with their own ids, before docx's own, which take the ids after theirs", () => {
+            const numbering = new Numbering(
+                { config: [{ reference: "my-list", levels: [{ level: 0, format: LevelFormat.DECIMAL, text: "%1." }] }] },
+                externalNumbering,
+            );
+            numbering.createConcreteNumberingInstance("my-list", 0);
+            numbering.createConcreteNumberingInstance("my-list", 1);
+
+            const children = childrenOf(numbering);
+            // The definitions, then the lists, as CT_Numbering has them. Its picture bullets and numIdMacAtCleanup are left out
+            expect(children.slice(1).map((child) => Object.keys(child)[0])).to.deep.equal([
+                "w:abstractNum",
+                "w:abstractNum",
+                "w:abstractNum",
+                "w:abstractNum",
+                "w:num",
+                "w:num",
+                "w:num",
+                "w:num",
+                "w:num",
+            ]);
+            // The bullet list's definition, then my-list's
+            expect(idsOf(children, "w:abstractNum", "w:abstractNumId")).to.deep.equal(["0", "3", 4, 5]);
+            // The bullet list, then my-list's two instances
+            expect(idsOf(children, "w:num", "w:numId")).to.deep.equal(["1", "4", 5, 6, 7]);
+            expect(numbering.ConcreteNumbering.map(({ reference, numId }) => [reference, numId])).to.deep.equal([
+                ["default-bullet-numbering", 5],
+                ["my-list", 6],
+                ["my-list", 7],
+            ]);
+            // Its lists keep their definitions
+            expect(children[6]).to.deep.equal({
+                "w:num": [{ _attr: { "w:numId": "4" } }, { "w:abstractNumId": { _attr: { "w:val": "3" } } }],
+            });
+        });
+
+        it("should declare its namespaces, and those of docx's definitions it doesn't, with both ignorable", () => {
+            const [{ _attr: attributes }] = childrenOf(new Numbering({ config: [] }, externalNumbering));
+
+            expect(attributes).to.include({
+                "xmlns:w16se": "http://schemas.microsoft.com/office/word/2015/wordml/symex",
+                "xmlns:w14": "http://schemas.microsoft.com/office/word/2010/wordml",
+                "xmlns:wp14": "http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing",
+                "mc:Ignorable": "w15 w16se w14 wp14",
+            });
+        });
+
+        it("should write docx's lists with their usual ids and namespaces when it has no lists or attributes", () => {
+            const children = childrenOf(new Numbering({ config: [] }, "<w:numbering/>"));
+
+            expect(children[0]._attr).to.include({
+                "xmlns:w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                "mc:Ignorable": "w14 w15 wp14",
+            });
+            expect(idsOf(children, "w:abstractNum", "w:abstractNumId")).to.deep.equal([1]);
+            expect(idsOf(children, "w:num", "w:numId")).to.deep.equal([1]);
+        });
+
+        it("should keep the lists that external styles number their paragraphs in, and give bullets and docx's lists others", async () => {
+            const file = new File({
+                externalStyles: `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+    <w:style w:type="paragraph" w:styleId="Heading1">
+        <w:name w:val="heading 1"/>
+        <w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:outlineLvl w:val="0"/></w:pPr>
+    </w:style>
+</w:styles>`,
+                externalNumbering,
+                numbering: { config: [{ reference: "my-list", levels: [{ level: 0, format: LevelFormat.DECIMAL, text: "%1." }] }] },
+                sections: [
+                    {
+                        children: [
+                            new Paragraph({ text: "Numbered by its style", heading: HeadingLevel.HEADING_1 }),
+                            new Paragraph({ text: "A bullet", bullet: { level: 0 } }),
+                            new Paragraph({ text: "In my-list", numbering: { reference: "my-list", level: 0 } }),
+                        ],
+                    },
+                ],
+            });
+
+            const files = unzip(await Packer.toBuffer(file));
+            const document = textOf(files, "word/document.xml")!;
+            const numbering = textOf(files, "word/numbering.xml")!;
+
+            expect(textOf(files, "word/styles.xml")).to.contain('<w:numPr><w:numId w:val="1"/></w:numPr>');
+            expect(numbering).to.contain('<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>');
+            // The bullet list and my-list, after the external numbering's lists
+            expect([...document.matchAll(/<w:numId w:val="([^"]*)"\/>/g)].map(([, id]) => id)).to.deep.equal(["5", "6"]);
+            expect(numbering).to.match(/<w:num w:numId="5"><w:abstractNumId w:val="4"\/>/);
+            expect(numbering).to.match(/<w:num w:numId="6"><w:abstractNumId w:val="5"\/>/);
+        });
+
+        it("should leave out picture bullets and the references to them, which Word can't open the document with", () => {
+            const pictured = `<w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val="\uF0B7"/><w:lvlPicBulletId w:val="0"/></w:lvl>`;
+            const children = childrenOf(
+                new Numbering(
+                    { config: [] },
+                    `<w:numbering xmlns:w="main"><w:numPicBullet w:numPicBulletId="0"><w:pict/></w:numPicBullet><w:abstractNum w:abstractNumId="0">${pictured}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0">${pictured}</w:lvlOverride></w:num></w:numbering>`,
+                ),
+            );
+            const written = JSON.stringify(children);
+
+            expect(written).not.to.contain("w:numPicBullet");
+            expect(written).not.to.contain("w:lvlPicBulletId");
+            // The levels keep the bullet Word gives them for applications without pictures
+            expect(written.split('"w:lvlText":{"_attr":{"w:val":"\uF0B7"}}').length - 1).to.equal(2);
+        });
+
+        it("should say what to give it when it isn't a numbering part", () => {
+            expect(() => new Numbering({ config: [] }, "")).to.throw("externalNumbering has no numbering element (w:numbering)");
+            expect(() => new Numbering({ config: [] }, "<w:styles/>")).to.throw("Give it the contents of a numbering.xml");
         });
     });
 });

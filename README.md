@@ -220,6 +220,31 @@ const doc = new Document({
 
 In a page without a bundler, load `dist/bibliography.umd.cjs` after `dist/index.umd.cjs`. It adds the `docxBibliography` global. See the [citations and bibliography](https://docx.js.org/#/usage/bibliography) documentation.
 
+# Signature Lines
+
+Lines for people to sign a document on with a digital signature, as Word's Insert > Signature Line makes them, with `docx/signature-lines`:
+
+```ts
+import { Document, Paragraph } from "docx";
+import { SignatureLine } from "docx/signature-lines";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new SignatureLine({ signer: "Jane Doe", signerTitle: "Chief Executive Officer", signerEmail: "jane@example.com" }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+In a page without a bundler, load `dist/signature-lines.umd.cjs` after `dist/index.umd.cjs`. It adds the `docxSignatureLines` global. See the [signature lines](https://docx.js.org/#/usage/signature-lines) documentation.
+
 # Playground
 
 Experience `docx` in action through [Docx.js Editor][docxjs-editor-url], an interactive playground where you can code and preview the results in real-time.

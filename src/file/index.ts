@@ -44,3 +44,4 @@ export { type OleObjectRelationshipType, type RelationshipType } from "./relatio
 export { type IVmlShapeOptions, type LengthUnit, type VmlShapeStyle, createVmlShape } from "./vml";
 export { type IPropertiesOptions } from "./core-properties";
 export { DocumentProtectionType, type IDocumentProtectionOptions } from "./settings/document-protection";
+export { type IMultiplePagesOptions, MultiplePagesType } from "./settings/multiple-pages";

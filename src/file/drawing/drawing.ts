@@ -6,6 +6,7 @@ import type { DocPropertiesOptions } from "./doc-properties/doc-properties";
 import type { DrawingLinkOptions } from "./doc-properties/non-visual-drawing-properties";
 import type { EffectExtentAttributes } from "./effect-extent/effect-extent";
 import type { IFloating } from "./floating";
+import type { ImageLocksOptions } from "./image-locks";
 import { createInline } from "./inline";
 import type { ICropOptions } from "./inline/graphic/graphic-data/pic/blip/source-rectangle";
 import type { OutlineOptions } from "./inline/graphic/graphic-data/pic/shape-properties/outline/outline";
@@ -36,6 +37,8 @@ export type IDrawingOptions = DrawingLinkOptions & {
     readonly crop?: ICropOptions;
     /** How far the drawing's visible effects (such as a thick line) reach past its box, in EMUs */
     readonly effectExtent?: EffectExtentAttributes;
+    /** What Word stops a person doing to the picture, such as selecting or resizing it */
+    readonly locks?: ImageLocksOptions;
 };
 
 /**
@@ -70,6 +73,7 @@ export class Drawing extends XmlComponent {
                     solidFill: drawingOptions.solidFill,
                     crop: drawingOptions.crop,
                     effectExtent: drawingOptions.effectExtent,
+                    locks: drawingOptions.locks,
                     link: drawingOptions.link,
                     decorative: drawingOptions.decorative,
                 }),

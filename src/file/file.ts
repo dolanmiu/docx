@@ -232,7 +232,7 @@ export class File {
             lastModifiedBy: options.lastModifiedBy ?? "Un-named",
         });
 
-        this.numbering = new Numbering(options.numbering ? options.numbering : { config: [] });
+        this.numbering = new Numbering(options.numbering ? options.numbering : { config: [] }, options.externalNumbering);
 
         this.comments = new Comments(options.comments ?? { children: [] });
         // Build commentsExtended.xml when comments use reply threading (parentId)
@@ -280,6 +280,7 @@ export class File {
             embedFonts: options.fonts?.length ? true : undefined,
             defaultTabStop: options.defaultTabStop,
             protection: options.protection,
+            multiplePages: options.multiplePages,
             hyphenation: {
                 autoHyphenation: options.hyphenation?.autoHyphenation,
                 hyphenationZone: options.hyphenation?.hyphenationZone,

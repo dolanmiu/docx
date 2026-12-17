@@ -10,6 +10,7 @@ import type { Stream } from "stream";
 
 import { type ImageReference, ImageReplacer } from "@export/packer/image-replacer";
 import { xmlifyPackageParts } from "@export/packer/package-part-writer";
+import type { ICustomPropertyOptions } from "@file/custom-properties";
 import { DocumentAttributeNamespaces } from "@file/document";
 import type { ISectionPropertiesOptions } from "@file/document/body/section-properties/section-properties";
 import type { IViewWrapper } from "@file/document-wrapper";
@@ -25,13 +26,15 @@ import { type RelationshipType, TargetModeType } from "@file/relationships/relat
 import type { IContext } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
 import type { OutputByType, OutputType } from "@util/output-type";
-import { relationshipsPathOf } from "@util/package-paths";
+import { relationshipsPathOf, relativeTarget } from "@util/package-paths";
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 import { zipFiles, zipOutput } from "@util/zip";
 
 import { findBookmarkIds, renumberBookmarksAvoiding } from "./bookmark-ids";
+import { type PatchDocumentComment, patchComments } from "./comments";
 import { appendContentType, appendContentTypeOverride } from "./content-types-manager";
-import { type PatchDocumentProperties, patchCoreProperties } from "./core-properties";
+import { type PatchDocumentProperties, patchCoreProperties, readPart } from "./core-properties";
+import { patchCustomProperties } from "./custom-properties";
 import { findDrawingIds, renumberDrawingsAvoiding } from "./drawing-ids";
 import { type DrawingPatch, patchDrawings } from "./drawing-patch";
 import { findFitTextIds, renumberFitTextAvoiding } from "./fit-text-ids";
@@ -64,6 +67,7 @@ export { ImagePatch } from "./image-patch";
 export type { ImagePatchOptions, ImagePatchTransformation } from "./image-patch";
 export type { PatchedTemplate, TemplatePageNumberEstimator } from "./page-numbers";
 export type { PatchDocumentProperties } from "./core-properties";
+export type { PatchDocumentComment } from "./comments";
 
 /**
  * Patch definition for paragraph-level replacement.
@@ -236,6 +240,8 @@ export type PatchDocumentOutputType = OutputType;
  * @property numbering - The lists that the paragraphs in patches use, by their references
  * @property pageNumbers - Works out the page each bookmark is on, to write the page numbers of page references
  * @property properties - The document's properties to set, such as its title
+ * @property customProperties - The document's custom properties to set, as a `Document`'s `customProperties` give them
+ * @property comments - The comments to put on text in the document
  */
 export type PatchDocumentOptions<T extends PatchDocumentOutputType = PatchDocumentOutputType> = {
     /** Output format type */
@@ -287,6 +293,20 @@ export type PatchDocumentOptions<T extends PatchDocumentOutputType = PatchDocume
      * shows in File > Info. They replace the template's, and the template's other properties are kept
      */
     readonly properties?: PatchDocumentProperties;
+    /**
+     * The document's custom properties to set, as a `Document`'s `customProperties` give them, which Word shows in
+     * File > Properties > Custom. Each value is text. A property with a name the template's has, compared without regard
+     * to case as Word compares them, replaces it, and the template's other custom properties are kept
+     */
+    readonly customProperties?: readonly ICustomPropertyOptions[];
+    /**
+     * The comments to put on text in the document, as Word's New Comment puts one on the text that is selected, so a
+     * document needs no placeholders to be commented on. Each place the document's body has a comment's text gets a
+     * comment of its own, with an id that none of the document's comments have, and the document's own comments are
+     * kept. The text is found once the patches are applied, so a comment can be on text that a patch inserted. See
+     * {@link PatchDocumentComment}
+     */
+    readonly comments?: readonly PatchDocumentComment[];
 };
 
 /**
@@ -406,6 +426,8 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     numbering = { config: [] },
     pageNumbers,
     properties,
+    customProperties,
+    comments = [],
 }: PatchDocumentOptions<T>): Promise<OutputByType[T]> => {
     const zipContent = await loadZip(data);
     const contexts = new Map<string, IContext>();
@@ -672,6 +694,16 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
         }
     }
 
+    // The comments are put on their text once the patches are in, so they can be on text that a patch inserted
+    patchComments(comments, map, {
+        createContext,
+        addContentTypeOverride,
+        renumberBookmarks,
+        renumberDrawings,
+        renumberFitText,
+        renumberLists: lists.renumber,
+        useStyles: styles.use,
+    });
     notes.write();
     lists.write();
     styles.write();
@@ -708,7 +740,9 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                 relationshipsJson,
                 index + i,
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-                `media/${fileName}`,
+                // The pictures are in word/media, so from a part in a folder of its own, such as comments a template
+                // keeps in word/annotations, they are in the folder above
+                relativeTarget(key, `word/media/${fileName}`),
             );
         }
     }
@@ -732,12 +766,17 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
         patchCoreProperties(map, binaryContentMap, properties, { addContentTypeOverride });
     }
 
+    if (customProperties && customProperties.length > 0) {
+        patchCustomProperties(map, binaryContentMap, customProperties, { addContentTypeOverride });
+    }
+
     // The parts that patches added to the package, such as charts, which add their own parts as they are written, such
     // as a chart's workbook
     const packageParts = xmlifyPackageParts(file, undefined);
 
     if (hasMedia || contentTypeOverrides.length > 0) {
-        const contentTypesJson = map.get("[Content_Types].xml");
+        // Read as any part is, in UTF-16 too
+        const contentTypesJson = readPart(map, binaryContentMap, "[Content_Types].xml");
 
         if (!contentTypesJson) {
             throw new Error("Could not find content types file");

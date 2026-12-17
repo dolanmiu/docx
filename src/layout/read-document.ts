@@ -523,6 +523,11 @@ export type DocumentContent = {
     /** Whether even pages have headers and footers of their own */
     readonly evenAndOddHeaders: boolean;
     /**
+     * Whether its margins are mirrored for pages printed on both sides (`w:mirrorMargins`): on even pages, its left margin
+     * and gutter are on the right of the page, and its right margin on the left
+     */
+    readonly mirrorMargins?: boolean;
+    /**
      * Whether the space between paragraphs is the space after the first and the space before the second added together,
      * as it is with the compatibility setting `doNotUseHTMLParagraphAutoSpacing`, rather than the larger of them
      */
@@ -5762,6 +5767,7 @@ const readSettings = (
     DocumentContent,
     | "defaultTabStop"
     | "evenAndOddHeaders"
+    | "mirrorMargins"
     | "addsParagraphSpacing"
     | "breakRules"
     | "hyphenation"
@@ -5783,12 +5789,13 @@ const readSettings = (
     // Word 2007 and 2003 break Chinese and Japanese text only at its spaces (`word-stops-compat2-12.docx` CN10a to CN10c)
     const ideographsUnbroken = olderMode !== undefined && olderMode < WORD_2010_MODE;
     const rules: LineBreakRules = ideographsUnbroken ? { ...breakRules, ideographs: false } : breakRules;
-    // Pages printed folded as a booklet Word lays out as the section's pages, as it does without, and prints two to a sheet
-    // in the booklet's order: 50 lines of A4 to the first, as wide as without (`word-stops-booklet2.docx` BK2), and so it
-    // does those folded the other way round (`w:bookFoldRevPrinting`), for text that runs right to left, with the two
-    // pages of each sheet the other way round (`word-stops-booklet3.docx` BK3). Word updates a document's styles from its
-    // template when it opens it, with `w:linkStyles`. Pages printed two to a sheet (`w:printTwoOnOne`) Word lays out as
-    // the section's pages too: 51 lines on the first of 62 (`word-stops-two-on-one.docx` TO1)
+    // Pages printed two to a sheet (`w:printTwoOnOne`) or folded as a booklet (`w:bookFoldPrinting`, and
+    // `w:bookFoldRevPrinting` for text that runs right to left) Word for Windows lays out on half the sheet the section's
+    // page size gives, as the standard has it and Microsoft's help describes it. Word for Mac lays out the whole page
+    // instead: 50 lines of A4 to the first page of a booklet, folded either way, and 51 of 62 to the first of two to a sheet
+    // (`word-stops-booklet2.docx` BK2, `word-stops-booklet3.docx` BK3, `word-stops-two-on-one.docx` TO1), and it moves the
+    // margins and gutter round on every other page in ways of its own. As the two Words' pages differ, their page numbers
+    // aren't written. Word updates a document's styles from its template when it opens it, with `w:linkStyles`
     const unsupported = (
         [
             [
@@ -5797,11 +5804,18 @@ const readSettings = (
             ],
             [asksForUnfollowedCompatibility(compatibility, olderMode !== undefined), "a compatibility setting not yet followed"],
             [onOff(settings, "w:linkStyles"), "styles updated from the document's template when Word opens it"],
+            [
+                onOff(settings, "w:printTwoOnOne") === true ||
+                    onOff(settings, "w:bookFoldPrinting") === true ||
+                    onOff(settings, "w:bookFoldRevPrinting") === true,
+                "pages printed two to a sheet or folded as a booklet, which Word for Windows lays out on half the sheet and Word for Mac on the whole of it",
+            ],
         ] as const
     ).find(([applies]) => applies === true)?.[1];
     return {
         defaultTabStop: twips(attributesOf(find(settings, "w:defaultTabStop"))["w:val"]) ?? 36,
         evenAndOddHeaders: onOff(settings, "w:evenAndOddHeaders") === true,
+        ...(onOff(settings, "w:mirrorMargins") === true ? { mirrorMargins: true } : {}),
         addsParagraphSpacing: onOff(compatibility, "w:doNotUseHTMLParagraphAutoSpacing") === true,
         ...(Object.keys(rules).length > 0 ? { breakRules: rules } : {}),
         ...(onOff(settings, "w:autoHyphenation") === true ? { hyphenation: readHyphenation(settings) } : {}),

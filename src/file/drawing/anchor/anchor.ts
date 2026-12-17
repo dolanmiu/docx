@@ -148,7 +148,9 @@ export class Anchor extends XmlComponent {
         this.root.push(
             new DocProperties(drawingOptions.docProperties, { link: drawingOptions.link, decorative: drawingOptions.decorative }),
         );
-        this.root.push(createGraphicFrameProperties(mediaData.type !== "graphic" || mediaData.lockAspectRatio !== false));
+        this.root.push(
+            createGraphicFrameProperties(mediaData.type === "graphic" ? { aspectRatio: mediaData.lockAspectRatio } : drawingOptions.locks),
+        );
         this.root.push(
             new Graphic({
                 mediaData,
@@ -156,6 +158,7 @@ export class Anchor extends XmlComponent {
                 outline: drawingOptions.outline,
                 solidFill: drawingOptions.solidFill,
                 crop: drawingOptions.crop,
+                locks: drawingOptions.locks,
             }),
         );
     }

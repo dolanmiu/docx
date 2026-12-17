@@ -11,7 +11,7 @@
  * @module
  */
 import type { SectionProperties } from "@file/document/body/section-properties/section-properties";
-import { listKey } from "@file/numbering/list-key";
+import { BULLET_LIST_REFERENCE, listKey } from "@file/numbering/list-key";
 import type { NumberingDefinition } from "@file/numbering/numbering";
 import { ChangeAttributes, type IChangedAttributesProperties } from "@file/track-revision/track-revision";
 import { type IContext, type IXmlableObject, IgnoreIfEmptyXmlComponent, OnOffElement, XmlComponent } from "@file/xml-components";
@@ -436,7 +436,8 @@ export class ParagraphProperties extends IgnoreIfEmptyXmlComponent {
         }
 
         if (options.bullet) {
-            this.push(new NumberProperties(1, options.bullet.level));
+            // The bullet list's id is written as a placeholder, as it comes after those of the document's external numbering
+            this.push(new NumberProperties(listKey(BULLET_LIST_REFERENCE, 0), options.bullet.level));
         }
 
         if (options.numbering) {
