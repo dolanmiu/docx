@@ -18,8 +18,10 @@ import { createTextElementContents, getFirstLevelElements } from "./util";
 
 /**
  * A comment that `patchDocument` puts on text in the document, as Word's New Comment puts one on the text that is
- * selected. The text is found in the document's body, in its tables and text boxes too, as it is written, with its case,
- * within a paragraph. Each place the body has it gets a comment of its own, and text the body doesn't have gets none.
+ * selected. The text is found in the document's body, as it is written, with its case, within a paragraph. Each place the
+ * body has it gets a comment of its own, and text the body doesn't have gets none. Text in text boxes gets none, as Word
+ * has no comments in them, and a comment on text in a plain text content control is on the whole control, as Word puts
+ * it there.
  *
  * The comment has the `author`, `initials`, `date` and content (`children`) that a `Document`'s comments have.
  *
@@ -65,11 +67,11 @@ const COMMENTS = {
 const COMMENT_ELEMENTS = ["w:comment", "w:commentRangeStart", "w:commentRangeEnd", "w:commentReference"];
 
 // Marks where to split the run. U+FFFF is not allowed in XML, so it can never be in the document's own text.
-const SPLIT_TOKEN = "￿";
+const SPLIT_TOKEN = "\uFFFF";
 
 /**
- * The paragraphs of the body that have the text. Those in the copy of a text box that Word only reads when it can't read
- * the text box itself (mc:Fallback) are left out, as a comment can only be on one place.
+ * The paragraphs of the body that have the text. Those in text boxes are left out, as Word has no comments in them: it
+ * leaves out a comment on text in one when it opens the document.
  */
 const paragraphsWith = (body: Element, text: string): readonly Element[] =>
     traverse(body)
@@ -78,7 +80,7 @@ const paragraphsWith = (body: Element, text: string): readonly Element[] =>
         .map(({ pathToParagraph }) =>
             pathToParagraph.slice(1).reduce((chain, index) => [...chain, chain[chain.length - 1].elements![index]], [body]),
         )
-        .filter((chain) => !chain.some((element) => element.name === "mc:Fallback"))
+        .filter((chain) => !chain.some((element) => element.name === "w:txbxContent"))
         .map((chain) => chain[chain.length - 1]);
 
 const renderParagraph = (paragraph: Element): IRenderedParagraphNode =>
@@ -90,9 +92,15 @@ const hasContent = (run: Element): boolean =>
         (element) => element.type === "element" && element.name !== "w:rPr" && !(element.name === "w:t" && !element.elements?.length),
     );
 
+// Word only opens a plain text content control with text in it, so it puts a comment on text in one on the whole control
+const isPlainTextControl = (element: Element): boolean =>
+    element.name === "w:sdt" &&
+    !!element.elements?.find((child) => child.name === "w:sdtPr")?.elements?.some((property) => property.name === "w:text");
+
 /**
  * Splits the run with a character of the paragraph's text before or after the character, and puts elements between its
- * pieces, in what holds the run, such as a link. The paragraph's text stays as it was.
+ * pieces, in what holds the run, such as a link. The paragraph's text stays as it was. A run in a plain text content
+ * control isn't split, and the elements go before or after the control instead.
  */
 const insertAtCharacter = (paragraph: Element, index: number, side: "before" | "after", elements: readonly Element[]): void => {
     const [{ run, part }] = renderParagraph(paragraph).runs.flatMap((renderedRun) =>
@@ -100,6 +108,18 @@ const insertAtCharacter = (paragraph: Element, index: number, side: "before" | "
             .filter(({ start, end }) => start <= index && index <= end)
             .map((textPart) => ({ run: renderedRun, part: textPart })),
     );
+    const controlDepth = run.path.findIndex((_, depth) => isPlainTextControl(elementAtPath(paragraph, run.path.slice(0, depth + 1))));
+    if (controlDepth !== -1) {
+        const controlIndex = run.path[controlDepth];
+        // eslint-disable-next-line functional/immutable-data
+        elementAtPath(paragraph, run.path.slice(0, controlDepth)).elements!.splice(
+            side === "before" ? controlIndex : controlIndex + 1,
+            0,
+            ...elements,
+        );
+        return;
+    }
+
     const runElement = elementAtPath(paragraph, run.path);
     const offset = index - part.start + (side === "after" ? 1 : 0);
     // eslint-disable-next-line functional/immutable-data

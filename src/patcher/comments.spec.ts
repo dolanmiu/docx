@@ -163,22 +163,38 @@ describe("patchDocument's comments", () => {
         expect(bodyOf(read)).to.equal(`<w:p>\n  ${start(0)}<w:r><w:rPr><w:b/></w:rPr>${text("Whole run")}</w:r>${end(0)}\n</w:p>`);
     });
 
-    it("should only put a comment on the text box Word reads, rather than on its copy for applications that can't read it", async () => {
+    it("should leave text in text boxes, and their copies for applications that can't read them, without comments, as Word has none there", async () => {
         const textBox = (content: string): string => `<w:txbxContent><w:p><w:r><w:t>${content}</w:t></w:r></w:p></w:txbxContent>`;
+        const body =
+            `<w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${textBox("In a box")}</w:drawing></mc:Choice>` +
+            `<mc:Fallback><w:pict>${textBox("In a box")}</w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>`;
+        const read = await patchWith(templateWith({ body: `${body}<w:p><w:r><w:t>Not in a box</w:t></w:r></w:p>` }), {
+            comments: [{ text: "box", date: DATE, children: [new Paragraph("Boxed")] }],
+        });
+
+        expect(bodyOf(read)).to.equal(`${body}<w:p><w:r>${text("Not in a ")}</w:r>${start(0)}<w:r>${text("box")}</w:r>${end(0)}</w:p>`);
+        expect(read("word/comments.xml")!.match(/<w:comment /g)).to.have.length(1);
+    });
+
+    it("should put a comment on text in a plain text content control on the whole control, as Word does, and on text in a rich text one in it", async () => {
+        const control = (properties: string, content: string): string =>
+            `<w:sdt><w:sdtPr>${properties}</w:sdtPr><w:sdtContent><w:r><w:t>${content}</w:t></w:r></w:sdtContent></w:sdt>`;
         const read = await patchWith(
             templateWith({
-                body:
-                    `<w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${textBox("In a box")}</w:drawing></mc:Choice>` +
-                    `<mc:Fallback><w:pict>${textBox("In a box")}</w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>`,
+                body: `<w:p>${control(`<w:text/>`, "Plain 30 days")}</w:p><w:p>${control(`<w:alias w:val="Rich"/>`, "Rich 30 days")}</w:p>`,
             }),
-            { comments: [{ text: "box", date: DATE, children: [new Paragraph("Boxed")] }] },
+            {
+                comments: [
+                    { text: "30 days", date: DATE, children: [new Paragraph("Longer?")] },
+                    { text: "Plain 30", date: DATE, children: [new Paragraph("Plain")] },
+                ],
+            },
         );
 
         expect(bodyOf(read)).to.equal(
-            `<w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><w:txbxContent><w:p><w:r>${text("In a ")}</w:r>${start(0)}<w:r>${text("box")}</w:r>${end(0)}</w:p></w:txbxContent></w:drawing></mc:Choice>` +
-                `<mc:Fallback><w:pict>${textBox("In a box")}</w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>`,
+            `<w:p>${start(0)}${start(2)}${control(`<w:text/>`, "Plain 30 days")}${end(2)}${end(0)}</w:p>` +
+                `<w:p><w:sdt><w:sdtPr><w:alias w:val="Rich"/></w:sdtPr><w:sdtContent><w:r>${text("Rich ")}</w:r>${start(1)}<w:r>${text("30 days")}</w:r>${end(1)}</w:sdtContent></w:sdt></w:p>`,
         );
-        expect(read("word/comments.xml")!.match(/<w:comment /g)).to.have.length(1);
     });
 
     it("should leave a document without the text as it is, without adding a part for comments", async () => {

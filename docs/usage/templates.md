@@ -869,7 +869,8 @@ const doc = await patchDocument({
 fs.writeFileSync("output.docx", doc);
 ```
 
-- The text is found as it is written, with its case, within a paragraph, as a placeholder is. It can be in a table, a text box, a link or text typed with Track Changes on. Only the document's body is searched, rather than its headers, footers and notes.
+- The text is found as it is written, with its case, within a paragraph, as a placeholder is. It can be in a table, a link, a content control or text typed with Track Changes on. Text in a plain text content control gets a comment on the whole control, as Word puts one there.
+- Only the document's body is searched, but for its text boxes, as Word has no comments in text boxes, headers, footers and notes.
 - Each place the document has the text gets a comment of its own, so the example puts two comments on "30 days". Text the document doesn't have gets none.
 - The text stays as it is: the comment starts and ends where it does, in the runs it starts and ends in, so its formatting is kept.
 - A comment has the `author`, `initials`, `date` and content (`children`) of a `Document`'s comments (see [Comments](usage/comments.md)). Without a `date`, it is dated when the document is patched.
