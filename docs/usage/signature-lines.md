@@ -62,9 +62,13 @@ Word's **Instructions to the signer** aren't an option. Word reads them only as 
 
 docx writes the line unsigned. The signer signs it in Word for Windows, with their own digital certificate: they double-click the line, or right-click it and choose **Sign**, as Microsoft's [Add or remove a digital signature](https://support.microsoft.com/en-us/office/add-or-remove-a-digital-signature-in-office-files-70d26dc9-be10-46f1-8efa-719c8b3f1a2d) describes. Word then shows their signature on the line.
 
+Word for Mac shows the line, and keeps it when it saves the document, but has no command to sign it, or to make one. LibreOffice reads it as a signature line too, with its signer, their title and email, and its options.
+
 ## The picture
 
 Word keeps a picture of a signature line in the document, an Enhanced Metafile (EMF), and shows it until the line is signed. It doesn't draw it from the line's options, so `SignatureLine` draws one as Word does: an X, the line, and the signer's name and title under it, in Calibri, at Word's size for a new line, 192 by 96 points. Once the line is signed, Word draws the signature in its place.
+
+The picture's text has no font to fall back on, so characters Calibri doesn't have, such as Chinese or Japanese, show as boxes, or not at all, until the line is signed.
 
 A signature line goes anywhere a run does: in a table, a header, a footer or a footnote, and in a document `patchDocument` fills in.
 
