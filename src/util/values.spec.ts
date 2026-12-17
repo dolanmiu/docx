@@ -93,6 +93,9 @@ describe("values", () => {
             expect(() => longHexNumber("112233F ")).to.throw();
             expect(() => shortHexNumber("FFF ")).to.throw();
             expect(() => uCharHexNumber("F ")).to.throw();
+            // RegExp.test coerces its argument, so a non-string from a JS caller
+            // must be rejected rather than returned as-is.
+            expect(() => hexColorValue(["FF0000"] as unknown as string)).to.throw();
         });
     });
 

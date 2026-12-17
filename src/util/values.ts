@@ -149,7 +149,7 @@ const hexBinary = (val: string, length: number): string => {
     // A regular expression, not Number(`0x${val}`): Number tolerates trailing
     // whitespace, so "FF000 " passed as a 6-digit color and was written into
     // the XML as-is, where ST_HexColor does not allow it.
-    if (!new RegExp(`^[0-9a-fA-F]{${expectedLength}}$`).test(val)) {
+    if (typeof val !== "string" || !new RegExp(`^[0-9a-fA-F]{${expectedLength}}$`).test(val)) {
         throw new Error(`Invalid hex value '${val}'. Expected ${expectedLength} digit hex value`);
     }
     return val;
