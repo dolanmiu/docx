@@ -1,5 +1,5 @@
-// Locked images: a logo that can't be selected, so it can't be dragged out of place, and a picture that can't be
-// resized, rotated or cropped. See docs/usage/images.md.
+// Locked images: a logo that can't be selected, so it can't be dragged out of place, and a picture whose handles
+// won't resize or rotate it, and which can't be cropped. See docs/usage/images.md.
 
 import * as fs from "fs";
 import {
@@ -52,7 +52,7 @@ const doc = new Document({
                         }),
                     ],
                 }),
-                new Paragraph("The cat can be selected and moved, but not resized, rotated or cropped."),
+                new Paragraph("The cat can be selected and moved, but its handles won't resize or rotate it, and it can't be cropped."),
             ],
         },
     ],

@@ -6,16 +6,16 @@
 
 ## Common Use Cases
 
-| I want to...                              | Use                             | Example                      |
-| ----------------------------------------- | ------------------------------- | ---------------------------- |
-| Insert an image inline with text          | Inline (default)                | Logo next to company name    |
-| Position image at specific coordinates    | Floating with offset            | Letterhead logo at top-right |
-| Have text wrap around an image            | Floating with wrap              | Magazine-style layout        |
-| Put an image in a table cell              | Inline in TableCell             | Product catalog              |
-| Add image to header/footer                | Inline in Header/Footer         | Company letterhead           |
-| Trim edges off an image                   | `crop` option                   | Removing unwanted borders    |
-| Insert an image that's sharp at any size  | `type: "svg"` with a `fallback` | Vector logo                  |
-| Stop people dragging or resizing an image | `locks` option                  | Logo that stays in place     |
+| I want to...                             | Use                             | Example                      |
+| ---------------------------------------- | ------------------------------- | ---------------------------- |
+| Insert an image inline with text         | Inline (default)                | Logo next to company name    |
+| Position image at specific coordinates   | Floating with offset            | Letterhead logo at top-right |
+| Have text wrap around an image           | Floating with wrap              | Magazine-style layout        |
+| Put an image in a table cell             | Inline in TableCell             | Product catalog              |
+| Add image to header/footer               | Inline in Header/Footer         | Company letterhead           |
+| Trim edges off an image                  | `crop` option                   | Removing unwanted borders    |
+| Insert an image that's sharp at any size | `type: "svg"` with a `fallback` | Vector logo                  |
+| Stop people dragging an image            | `locks` option                  | Logo that stays in place     |
 
 ## Inline vs Floating: When to Use Which
 
@@ -807,7 +807,7 @@ const doc = new Document({
                         }),
                     ],
                 }),
-                new Paragraph("The cat can be moved, but not resized, rotated or cropped."),
+                new Paragraph("The cat can be moved, but its handles won't resize or rotate it, and it can't be cropped."),
             ],
         },
     ],
@@ -818,13 +818,13 @@ A lock isn't protection. An image that can't be selected is still deleted with t
 
 ### Options
 
-| Property    | Type      | Notes                     | What Word does                                                                                    |
-| ----------- | --------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| selection   | `boolean` | Optional                  | Doesn't select the image when it's clicked, so it can't be dragged, resized, rotated or formatted |
-| size        | `boolean` | Optional                  | Draws the image's sizing handles as locked, and doesn't resize it                                 |
-| aspectRatio | `boolean` | Optional. `true` if unset | "Lock aspect ratio": keeps the image's shape when it's resized. `false` lets it stretch           |
-| rotation    | `boolean` | Optional                  | Takes away the image's rotation handle                                                            |
-| cropping    | `boolean` | Optional                  | Turns off the Crop and Remove Background buttons                                                  |
+| Property    | Type      | Notes                     | What Word does                                                                                            |
+| ----------- | --------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| selection   | `boolean` | Optional                  | Doesn't select the image when it's clicked, so it can't be dragged, resized, rotated or formatted         |
+| size        | `boolean` | Optional                  | Locks the image's sizing handles, so dragging them doesn't resize it. The Height and Width boxes still do |
+| aspectRatio | `boolean` | Optional. `true` if unset | "Lock aspect ratio": keeps the image's shape when it's resized. `false` lets it stretch                   |
+| rotation    | `boolean` | Optional                  | Takes away the image's rotation handle                                                                    |
+| cropping    | `boolean` | Optional                  | Turns off the Crop and Remove Background buttons                                                          |
 
 `selection`, `size` and `aspectRatio` are written as `noSelect`, `noResize` and `noChangeAspect` on the drawing's `a:graphicFrameLocks`, and `rotation` and `cropping` as `noRot` and `noCrop` on the picture's `a:picLocks`, where Word for Mac reads them. Word ignores DrawingML's `noMove` lock, so there's no option for it: `selection` is the lock that keeps an image from being dragged.
 

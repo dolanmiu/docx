@@ -28,7 +28,10 @@ export type ImageLocksOptions = {
      * `noSelect` on `a:graphicFrameLocks`.
      */
     readonly selection?: boolean;
-    /** Stops the picture being resized with its sizing handles, which Word draws as locked. `noResize` on `a:graphicFrameLocks`. */
+    /**
+     * Locks the picture's sizing handles, so dragging them doesn't resize it. Word's Height and Width boxes still do.
+     * `noResize` on `a:graphicFrameLocks`.
+     */
     readonly size?: boolean;
     /**
      * Keeps the picture's aspect ratio when it's resized, Word's "Lock aspect ratio" setting. On unless it's `false`.
