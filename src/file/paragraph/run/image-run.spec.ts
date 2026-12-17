@@ -1660,18 +1660,39 @@ describe("ImageRun", () => {
             });
         });
 
-        it("should lock a floating image, such as a logo that can't be selected and dragged", () => {
-            const { frame } = locksOf(
-                new ImageRun({
-                    ...image,
-                    floating: { horizontalPosition: { offset: 0 }, verticalPosition: { offset: 0 } },
-                    locks: { selection: true },
-                }),
-                "wp:anchor",
-            );
+        it.each([
+            { lock: "selection", frame: { noSelect: 1 }, picture: {} },
+            { lock: "size", frame: { noResize: 1 }, picture: {} },
+            { lock: "rotation", frame: {}, picture: { noRot: 1 } },
+            { lock: "cropping", frame: {}, picture: { noCrop: 1 } },
+        ] as const)("should write the $lock lock alone as only its own attribute", ({ lock, frame, picture }) => {
+            expect(locksOf(new ImageRun({ ...image, locks: { [lock]: true } }), "wp:inline")).to.deep.equal({
+                frame: {
+                    "wp:cNvGraphicFramePr": [{ "a:graphicFrameLocks": { _attr: { "xmlns:a": namespace, noChangeAspect: 1, ...frame } } }],
+                },
+                picture: {
+                    "pic:cNvPicPr": [{ "a:picLocks": { _attr: { noChangeAspect: 1, noChangeArrowheads: 1, ...picture } } }],
+                },
+            });
+        });
 
-            expect(frame).to.deep.equal({
-                "wp:cNvGraphicFramePr": [{ "a:graphicFrameLocks": { _attr: { "xmlns:a": namespace, noSelect: 1, noChangeAspect: 1 } } }],
+        it("should lock a floating image, such as a logo that can't be selected and dragged", () => {
+            expect(
+                locksOf(
+                    new ImageRun({
+                        ...image,
+                        floating: { horizontalPosition: { offset: 0 }, verticalPosition: { offset: 0 } },
+                        locks: { selection: true, rotation: true },
+                    }),
+                    "wp:anchor",
+                ),
+            ).to.deep.equal({
+                frame: {
+                    "wp:cNvGraphicFramePr": [
+                        { "a:graphicFrameLocks": { _attr: { "xmlns:a": namespace, noSelect: 1, noChangeAspect: 1 } } },
+                    ],
+                },
+                picture: { "pic:cNvPicPr": [{ "a:picLocks": { _attr: { noRot: 1, noChangeAspect: 1, noChangeArrowheads: 1 } } }] },
             });
         });
 
