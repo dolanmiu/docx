@@ -71,6 +71,28 @@ describe("TableCellProperties", () => {
             });
         });
 
+        it("writes noWrap when the cell's text doesn't wrap, after its shading and before its margins, as the schema orders them", () => {
+            const properties = new TableCellProperties({
+                margins: { top: 100 },
+                wrapText: false,
+                shading: { fill: "ffffff" },
+            });
+            const tree = new Formatter().format(properties);
+            expect(tree).to.deep.equal({
+                "w:tcPr": [
+                    { "w:shd": { _attr: { "w:fill": "ffffff", "w:val": "clear" } } },
+                    { "w:noWrap": {} },
+                    { "w:tcMar": [{ "w:top": { _attr: { "w:type": "dxa", "w:w": 100 } } }] },
+                ],
+            });
+        });
+
+        it("writes nothing for text that wraps, as Word wraps a cell's text unless it says otherwise", () => {
+            const properties = new TableCellProperties({ wrapText: true, includeIfEmpty: true });
+            const tree = new Formatter().format(properties);
+            expect(tree).to.deep.equal({ "w:tcPr": {} });
+        });
+
         it("should set the TableCellBorders", () => {
             const properties = new TableCellProperties({
                 borders: {
