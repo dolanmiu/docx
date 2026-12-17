@@ -95,6 +95,8 @@ Given `estimatePageNumbers` from `docx/layout` as its `pageNumbers`, it writes t
 
 It also takes in `properties`, such as the document's title, tags and comments, which replace the template's. See [Document Properties](usage/templates.md#document-properties).
 
+It also takes in `customProperties`, as a `Document` takes them, which replace the template's custom properties of the same names. See [Custom Properties](usage/templates.md#custom-properties). It needs docx 9.18.0, which isn't released yet.
+
 It also takes in `comments`, to put on text in the document, wherever it has the text, so the document needs no placeholders for them. See [Comments](usage/templates.md#comments).
 
 ?> `comments` needs docx 9.18.0, which isn't released yet.

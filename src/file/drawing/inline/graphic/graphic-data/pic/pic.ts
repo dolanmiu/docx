@@ -9,6 +9,7 @@
  * @module
  */
 // http://officeopenxml.com/drwPic.php
+import type { ImageLocksOptions } from "@file/drawing/image-locks";
 import type { IMediaData, IMediaDataTransformation } from "@file/media";
 import { XmlComponent } from "@file/xml-components";
 
@@ -55,6 +56,7 @@ export class Pic extends XmlComponent {
         outline,
         solidFill,
         crop,
+        locks,
     }: {
         readonly mediaData: IMediaData;
         readonly transform: IMediaDataTransformation;
@@ -62,6 +64,8 @@ export class Pic extends XmlComponent {
         /** A fill behind the picture, which shows through its transparent parts */
         readonly solidFill?: SolidFillOptions;
         readonly crop?: ICropOptions;
+        /** What Word stops a person doing to the picture */
+        readonly locks?: ImageLocksOptions;
     }) {
         super("pic:pic");
 
@@ -71,7 +75,7 @@ export class Pic extends XmlComponent {
             }),
         );
 
-        this.root.push(new NonVisualPicProperties());
+        this.root.push(new NonVisualPicProperties(locks));
         this.root.push(new BlipFill(mediaData, crop));
         this.root.push(new ShapeProperties({ element: "pic", transform, outline, solidFill }));
     }

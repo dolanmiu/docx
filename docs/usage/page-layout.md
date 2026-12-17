@@ -142,6 +142,75 @@ const doc = new Document({
 | footer   | `number` | Footer margin                                                                                                                                                                            |
 | gutter   | `number` | Gutter margin (extra space for binding in double-sided printing)                                                                                                                         |
 
+## Multiple Pages
+
+Word's Page Setup has a choice of how the pages are printed, under Margins > Pages > Multiple pages: one to a sheet, with mirrored margins for pages printed on both sides of the paper, two to a sheet, or folded as a booklet. Set it for the whole document with `multiplePages`:
+
+```ts live
+import { Document, MultiplePagesType, PageBreak, Paragraph, convertInchesToTwip } from "docx";
+
+const doc = new Document({
+    multiplePages: { type: MultiplePagesType.MIRROR_MARGINS },
+    sections: [
+        {
+            properties: {
+                page: {
+                    margin: {
+                        left: convertInchesToTwip(1.25), // The inside margin, next to the binding
+                        right: convertInchesToTwip(0.75), // The outside margin
+                        gutter: convertInchesToTwip(0.5),
+                    },
+                },
+            },
+            children: [
+                new Paragraph("A right-hand page, with its gutter and inside margin on the left"),
+                new Paragraph({ children: [new PageBreak()] }),
+                new Paragraph("A left-hand page, with its gutter and inside margin on the right"),
+            ],
+        },
+    ],
+});
+```
+
+?> `multiplePages` needs docx 9.18.0, which isn't released yet.
+
+| `type`                                  | In Word           | What it does                                                                                                                                                                                  |
+| --------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MultiplePagesType.NORMAL`              | Normal            | Each page on a sheet of its own, with the same margins on every page. The default, which writes nothing                                                                                       |
+| `MultiplePagesType.MIRROR_MARGINS`      | Mirror margins    | Pages that face each other, as in a book: the left margin and the gutter are on the left of odd pages and on the right of even ones. Word calls the left and right margins Inside and Outside |
+| `MultiplePagesType.TWO_PAGES_PER_SHEET` | 2 pages per sheet | Two pages printed on each sheet of paper                                                                                                                                                      |
+| `MultiplePagesType.BOOK_FOLD`           | Book fold         | Pages printed two to each side of a sheet, in the order that makes a booklet when the sheets are folded in half                                                                               |
+| `MultiplePagesType.REVERSE_BOOK_FOLD`   | Reverse book fold | A booklet folded the other way round, for text that runs from right to left. Word for Windows offers it when a language written from right to left is turned on                               |
+
+A book fold puts all the pages in one booklet. To print a long document as several booklets, to be bound one after another, give the number of pages in each with `sheetsPerBooklet`, Word's "Sheets per booklet": a multiple of 4, as each sheet folded in half holds four pages.
+
+```ts live
+import { Document, MultiplePagesType, PageOrientation, Paragraph } from "docx";
+
+const doc = new Document({
+    multiplePages: { type: MultiplePagesType.BOOK_FOLD, sheetsPerBooklet: 8 },
+    sections: [
+        {
+            properties: {
+                page: {
+                    size: { orientation: PageOrientation.LANDSCAPE },
+                },
+            },
+            children: [new Paragraph("Printed as booklets of 8 pages, on 2 sheets each")],
+        },
+    ],
+});
+```
+
+?> `multiplePages` needs docx 9.18.0, which isn't released yet.
+
+How big each page is when it is printed two to a sheet or as a booklet differs between Word for Windows and Word for Mac:
+
+- Word for Windows, as the OOXML standard has it, prints each page on half of the section's page size, so give the section the size of the sheet of paper: an A4 sheet turned sideways for a booklet of A5 pages, as above. When you pick Book fold in its Page Setup, it turns the page sideways.
+- Word for Mac lays out and prints each page at the section's whole page size. When you pick 2 pages per sheet or Book fold in its Format > Document, it halves the section's page size itself.
+
+`docx` writes the section's page size as you give it, and doesn't change it. Mirrored margins are the same in both, so [`estimatePageNumbers`](usage/layout.md) lays out a document with mirrored margins as Word does, and leaves the page numbers blank in a document printed two to a sheet or as a booklet, as they depend on which Word opens it.
+
 ## Page Borders
 
 Add borders around pages:
@@ -314,3 +383,9 @@ _Source: https://github.com/dolanmiu/docx/blob/master/demo/page-layout/page-size
 [Example](https://raw.githubusercontent.com/dolanmiu/docx/master/demo/page-layout/landscape.ts ":include")
 
 _Source: https://github.com/dolanmiu/docx/blob/master/demo/page-layout/landscape.ts_
+
+### Multiple Pages
+
+[Example](https://raw.githubusercontent.com/dolanmiu/docx/master/demo/page-layout/multiple-pages.ts ":include")
+
+_Source: https://github.com/dolanmiu/docx/blob/master/demo/page-layout/multiple-pages.ts_

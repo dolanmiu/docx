@@ -824,6 +824,36 @@ fs.writeFileSync("My Document.docx", doc);
 
 They have the names that `Document` gives them (see [Document Properties](usage/document.md#metadata-properties)): `title`, `subject`, `creator` (the author), `keywords` (the tags), `description` (the comments), `lastModifiedBy` and `revision`. Each one replaces the template's, and an empty string clears it. The template's other properties, such as when it was created, are kept.
 
+### Custom Properties
+
+?> `customProperties` needs docx 9.18.0, which isn't released yet.
+
+Give `patchDocument` the document's `customProperties`, as a `Document` takes them (see [Custom Properties](usage/document.md#custom-properties)), to set the properties Word shows in File > Properties > Custom:
+
+```ts live
+import * as fs from "fs";
+import { patchDocument, PatchType, TextRun } from "docx";
+
+const doc = await patchDocument({
+    outputType: "nodebuffer",
+    data: fs.readFileSync("./demo/assets/simple-template.docx"),
+    patches: {
+        name: {
+            type: PatchType.PARAGRAPH,
+            children: [new TextRun("John Doe")],
+        },
+    },
+    customProperties: [
+        { name: "Client", value: "Acme Corporation" },
+        { name: "Invoice Number", value: "INV-2024-001" },
+    ],
+});
+
+fs.writeFileSync("My Document.docx", doc);
+```
+
+A custom property with a name the template already has replaces it. Word compares the names without regard to case, so `client` replaces `Client` too. The template's other custom properties are kept, and a template without any is given them. Their values are text, as in a `Document`, so write numbers, dates and true/false values as text.
+
 ## Comments
 
 Give `patchDocument` `comments` to put on text in the document, as Word's New Comment puts one on the text that is selected. The document needs no placeholders for them: each comment is put on its `text`, wherever the document has it.
