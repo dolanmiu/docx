@@ -4,6 +4,7 @@
  * @module
  */
 import type { IPropertiesOptions } from "@file/core-properties";
+import type { RelationshipType } from "@file/relationships/relationship/relationship";
 import { resolveTarget } from "@util/package-paths";
 import type { XmlElement as Element } from "@util/xml";
 
@@ -19,11 +20,7 @@ export type PatchDocumentProperties = Pick<
     "title" | "subject" | "creator" | "keywords" | "description" | "lastModifiedBy" | "revision"
 >;
 
-const CORE_PROPERTIES_RELATIONSHIP_TYPE = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
-const CORE_PROPERTIES_CONTENT_TYPE = "application/vnd.openxmlformats-package.core-properties+xml";
 const PACKAGE_RELATIONSHIPS_PATH = "_rels/.rels";
-// Where Word and docx put the core properties
-const CORE_PROPERTIES_PATH = "docProps/core.xml";
 
 const NAMESPACES = {
     cp: "http://schemas.openxmlformats.org/package/2006/metadata/core-properties",
@@ -44,21 +41,26 @@ const ELEMENTS: Readonly<Record<keyof PatchDocumentProperties, { readonly namesp
 // The text of a property's element. An empty value clears the property
 const textOf = (value: string | number): Element[] => (value === "" ? [] : [{ type: "text", text: String(value) }]);
 
-// An element's name without its namespace prefix, which a document may choose. The core properties' elements each have
-// a name of their own, whatever their namespace, so they are found by it
-const localName = (element: Element): string | undefined => element.name?.slice(element.name.indexOf(":") + 1);
+/**
+ * An element's name without its namespace prefix, which a document may choose. The elements of a properties part each
+ * have a name of their own, whatever their namespace, so they are found by it.
+ */
+export const localName = (element: Element): string | undefined => element.name?.slice(element.name.indexOf(":") + 1);
 
 /**
  * The prefix, with its colon, that the root gives a namespace, or none if it's the default one. A root without the
  * namespace is given it with its usual prefix.
+ *
+ * @param namespace - The namespace's URI
+ * @param usualPrefix - The prefix the namespace usually has, without its colon
  */
-const prefixOf = (root: Element, namespace: keyof typeof NAMESPACES): string => {
+export const prefixOf = (root: Element, namespace: string, usualPrefix: string): string => {
     const declaration = Object.entries({ ...root.attributes }).find(
-        ([name, value]) => (name === "xmlns" || name.startsWith("xmlns:")) && value === NAMESPACES[namespace],
+        ([name, value]) => (name === "xmlns" || name.startsWith("xmlns:")) && value === namespace,
     )?.[0];
     if (declaration === undefined) {
-        root.attributes = { ...root.attributes, [`xmlns:${namespace}`]: NAMESPACES[namespace] };
-        return `${namespace}:`;
+        root.attributes = { ...root.attributes, [`xmlns:${usualPrefix}`]: namespace };
+        return `${usualPrefix}:`;
     }
     return declaration === "xmlns" ? "" : `${declaration.slice("xmlns:".length)}:`;
 };
@@ -95,22 +97,75 @@ const readPart = (parts: Map<string, Element>, binaryParts: Map<string, Uint8Arr
 };
 
 /**
- * The path of the package's core properties part, found from its relationships. A package without one is given a
- * relationship to docProps/core.xml.
+ * A part of the package's properties, such as its core properties: how the package refers to it, and what it is when
+ * the package doesn't have it.
  */
-const corePropertiesPathOf = (parts: Map<string, Element>): string => {
+// eslint-disable-next-line functional/no-mixed-types -- the part for a package without one is made anew each time, as it's changed in place
+export type PropertiesPart = {
+    /** The type of the package's relationship to the part */
+    readonly relationshipType: RelationshipType;
+    /** The part's content type */
+    readonly contentType: string;
+    /** Where Word and docx put the part */
+    readonly path: string;
+    /** The part for a package without one */
+    readonly create: () => Element;
+};
+
+const CORE_PROPERTIES_PART: PropertiesPart = {
+    relationshipType: "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+    contentType: "application/vnd.openxmlformats-package.core-properties+xml",
+    path: "docProps/core.xml",
+    create: () => ({
+        declaration: { attributes: { version: "1.0", encoding: "UTF-8", standalone: "yes" } },
+        elements: [{ type: "element", name: "cp:coreProperties", attributes: { "xmlns:cp": NAMESPACES.cp }, elements: [] }],
+    }),
+};
+
+/**
+ * The path of one of the package's properties parts, found from its relationships. A package without one is given a
+ * relationship to the part's usual path.
+ */
+const propertiesPathOf = (parts: Map<string, Element>, { relationshipType, path }: PropertiesPart): string => {
     const relationships = parts.get(PACKAGE_RELATIONSHIPS_PATH) ?? createRelationshipFile();
     const target = getFirstLevelElements(relationships, "Relationships").find(
-        (relationship) => relationship.attributes?.Type === CORE_PROPERTIES_RELATIONSHIP_TYPE,
+        (relationship) => relationship.attributes?.Type === relationshipType,
     )?.attributes?.Target;
     if (typeof target === "string") {
         return resolveTarget("", target);
     }
 
-    appendRelationship(relationships, getNextRelationshipIndex(relationships), CORE_PROPERTIES_RELATIONSHIP_TYPE, CORE_PROPERTIES_PATH);
+    appendRelationship(relationships, getNextRelationshipIndex(relationships), relationshipType, path);
     // eslint-disable-next-line functional/immutable-data
     parts.set(PACKAGE_RELATIONSHIPS_PATH, relationships);
-    return CORE_PROPERTIES_PATH;
+    return path;
+};
+
+/**
+ * One of the package's properties parts, with its path, found from the package's relationships. A package without the
+ * part is given it, with a relationship to it and its content type.
+ *
+ * @param parts - The package's XML parts, by their paths, which the part is set in
+ * @param binaryParts - The package's other parts, by their paths, which the part is taken from if it's one of them
+ * @param addContentTypeOverride - Adds the content type of the part, if it's new
+ */
+export const readPropertiesPart = (
+    parts: Map<string, Element>,
+    binaryParts: Map<string, Uint8Array>,
+    propertiesPart: PropertiesPart,
+    addContentTypeOverride: (contentType: string, partName: string) => void,
+): { readonly path: string; readonly part: Element } => {
+    const path = propertiesPathOf(parts, propertiesPart);
+    const existing = readPart(parts, binaryParts, path);
+    if (existing !== undefined) {
+        return { path, part: existing };
+    }
+
+    const part = propertiesPart.create();
+    // eslint-disable-next-line functional/immutable-data
+    parts.set(path, part);
+    addContentTypeOverride(propertiesPart.contentType, `/${path}`);
+    return { path, part };
 };
 
 /**
@@ -127,18 +182,7 @@ export const patchCoreProperties = (
     properties: PatchDocumentProperties,
     { addContentTypeOverride }: { readonly addContentTypeOverride: (contentType: string, partName: string) => void },
 ): void => {
-    const path = corePropertiesPathOf(parts);
-    const existing = readPart(parts, binaryParts, path);
-    const part: Element = existing ?? {
-        declaration: { attributes: { version: "1.0", encoding: "UTF-8", standalone: "yes" } },
-        elements: [{ type: "element", name: "cp:coreProperties", attributes: { "xmlns:cp": NAMESPACES.cp }, elements: [] }],
-    };
-    if (existing === undefined) {
-        // eslint-disable-next-line functional/immutable-data
-        parts.set(path, part);
-        addContentTypeOverride(CORE_PROPERTIES_CONTENT_TYPE, `/${path}`);
-    }
-
+    const { path, part } = readPropertiesPart(parts, binaryParts, CORE_PROPERTIES_PART, addContentTypeOverride);
     const root = part.elements?.find((element) => localName(element) === "coreProperties");
     if (root === undefined) {
         throw new Error(`Could not find the core properties in ${path}`);
@@ -157,7 +201,11 @@ export const patchCoreProperties = (
             // eslint-disable-next-line functional/immutable-data
             element.elements = textOf(value);
         } else {
-            root.elements.push({ type: "element", name: `${prefixOf(root, namespace)}${name}`, elements: textOf(value) });
+            root.elements.push({
+                type: "element",
+                name: `${prefixOf(root, NAMESPACES[namespace], namespace)}${name}`,
+                elements: textOf(value),
+            });
         }
     }
 };
