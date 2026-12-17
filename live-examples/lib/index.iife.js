@@ -6043,22 +6043,14 @@ DOT: "dot" };
 		constructor(..._args) {
 			super(..._args);
 			_defineProperty(this, "xmlKeys", {
+				noRot: "noRot",
 				noChangeAspect: "noChangeAspect",
-				noChangeArrowheads: "noChangeArrowheads"
+				noChangeArrowheads: "noChangeArrowheads",
+				noCrop: "noCrop"
 			});
 		}
 	};
 	// src/file/drawing/inline/graphic/graphic-data/pic/non-visual-pic-properties/child-non-visual-pic-properties/pic-locks/pic-locks.ts
-	/**
-	* Picture locks module.
-	*
-	* This module provides locking settings for pictures that control
-	* which operations are allowed on the picture element.
-	*
-	* Reference: http://officeopenxml.com/drwPic.php
-	*
-	* @module
-	*/
 	/**
 	* Represents picture locking properties in DrawingML.
 	*
@@ -6088,31 +6080,26 @@ DOT: "dot" };
 	* </xsd:complexType>
 	* ```
 	*
+	* Word for Mac honours `noRot` and `noCrop` here. It ignores `noSelect`, `noMove` and `noResize`, which it reads from
+	* `a:graphicFrameLocks` instead, and reads the "Lock aspect ratio" setting from there too.
+	*
 	* @example
 	* ```typescript
-	* const locks = new PicLocks();
+	* const locks = new PicLocks({ rotation: true });
 	* ```
 	*/
 	var PicLocks = class extends XmlComponent {
-		constructor() {
+		constructor({ aspectRatio = true, rotation, cropping } = {}) {
 			super("a:picLocks");
 			this.root.push(new PicLocksAttributes({
-				noChangeAspect: 1,
-				noChangeArrowheads: 1
+				noRot: rotation ? 1 : void 0,
+				noChangeAspect: aspectRatio ? 1 : void 0,
+				noChangeArrowheads: 1,
+				noCrop: cropping ? 1 : void 0
 			}));
 		}
 	};
 	// src/file/drawing/inline/graphic/graphic-data/pic/non-visual-pic-properties/child-non-visual-pic-properties/child-non-visual-pic-properties.ts
-	/**
-	* Child non-visual picture properties module.
-	*
-	* This module provides picture-specific non-visual properties including
-	* locking settings that control operations on the picture.
-	*
-	* Reference: http://officeopenxml.com/drwPic.php
-	*
-	* @module
-	*/
 	/**
 	* Represents non-visual picture drawing properties.
 	*
@@ -6139,9 +6126,9 @@ DOT: "dot" };
 	* ```
 	*/
 	var ChildNonVisualProperties = class extends XmlComponent {
-		constructor() {
+		constructor(locks) {
 			super("pic:cNvPicPr");
-			this.root.push(new PicLocks());
+			this.root.push(new PicLocks(locks));
 		}
 	};
 	// src/file/drawing/inline/graphic/graphic-data/pic/non-visual-pic-properties/non-visual-properties/non-visual-properties-attributes.ts
@@ -6233,16 +6220,6 @@ DOT: "dot" };
 	};
 	// src/file/drawing/inline/graphic/graphic-data/pic/non-visual-pic-properties/non-visual-pic-properties.ts
 	/**
-	* Non-visual picture properties module.
-	*
-	* This module provides metadata and locking settings for pictures
-	* that don't affect their visual appearance.
-	*
-	* Reference: http://officeopenxml.com/drwPic.php
-	*
-	* @module
-	*/
-	/**
 	* Represents non-visual picture properties.
 	*
 	* This element specifies non-visual properties for a picture. These properties
@@ -6267,10 +6244,10 @@ DOT: "dot" };
 	* ```
 	*/
 	var NonVisualPicProperties = class extends XmlComponent {
-		constructor() {
+		constructor(locks) {
 			super("pic:nvPicPr");
 			this.root.push(new NonVisualProperties());
-			this.root.push(new ChildNonVisualProperties());
+			this.root.push(new ChildNonVisualProperties(locks));
 		}
 	};
 	// src/file/drawing/inline/graphic/graphic-data/pic/pic-attributes.ts
@@ -6324,10 +6301,10 @@ DOT: "dot" };
 	* ```
 	*/
 	var Pic = class extends XmlComponent {
-		constructor({ mediaData, transform, outline, solidFill, crop }) {
+		constructor({ mediaData, transform, outline, solidFill, crop, locks }) {
 			super("pic:pic");
 			this.root.push(new PicAttributes({ xmlns: "http://schemas.openxmlformats.org/drawingml/2006/picture" }));
-			this.root.push(new NonVisualPicProperties());
+			this.root.push(new NonVisualPicProperties(locks));
 			this.root.push(new BlipFill(mediaData, crop));
 			this.root.push(new ShapeProperties({
 				element: "pic",
@@ -6430,7 +6407,7 @@ DOT: "dot" };
 	* ```
 	*/
 	var GraphicData = class extends XmlComponent {
-		constructor({ mediaData, transform, outline, solidFill, crop }) {
+		constructor({ mediaData, transform, outline, solidFill, crop, locks }) {
 			super("a:graphicData");
 			if (mediaData.type === "graphic") {
 				this.root.push(new GraphicDataAttributes({ uri: mediaData.uri }));
@@ -6469,7 +6446,8 @@ DOT: "dot" };
 					transform,
 					outline,
 					solidFill,
-					crop
+					crop,
+					locks
 				});
 				this.root.push(pic);
 			}
@@ -6513,7 +6491,7 @@ DOT: "dot" };
 	* ```
 	*/
 	var Graphic = class extends XmlComponent {
-		constructor({ mediaData, transform, outline, solidFill, crop }) {
+		constructor({ mediaData, transform, outline, solidFill, crop, locks }) {
 			super("a:graphic");
 			_defineProperty(this, "data", void 0);
 			this.root.push(new GraphicAttributes({ a: "http://schemas.openxmlformats.org/drawingml/2006/main" }));
@@ -6522,7 +6500,8 @@ DOT: "dot" };
 				transform,
 				outline,
 				solidFill,
-				crop
+				crop,
+				locks
 			});
 			this.root.push(this.data);
 		}
@@ -7260,7 +7239,9 @@ EXTERNAL: "External" };
 			super(..._args);
 			_defineProperty(this, "xmlKeys", {
 				xmlns: "xmlns:a",
-				noChangeAspect: "noChangeAspect"
+				noSelect: "noSelect",
+				noChangeAspect: "noChangeAspect",
+				noResize: "noResize"
 			});
 		}
 	};
@@ -7289,17 +7270,22 @@ EXTERNAL: "External" };
 	* </xsd:complexType>
 	* ```
 	*
+	* Word for Mac honours `noSelect`, `noResize` and `noChangeAspect` here, for inline and floating pictures. It ignores
+	* `noMove`.
+	*
 	* @example
 	* ```typescript
-	* const locks = new GraphicFrameLocks();
+	* const locks = new GraphicFrameLocks({ aspectRatio: true, selection: true });
 	* ```
 	*/
 	var GraphicFrameLocks = class extends XmlComponent {
-		constructor() {
+		constructor({ selection, aspectRatio, size }) {
 			super("a:graphicFrameLocks");
 			this.root.push(new GraphicFrameLockAttributes({
 				xmlns: "http://schemas.openxmlformats.org/drawingml/2006/main",
-				noChangeAspect: 1
+				noSelect: selection ? 1 : void 0,
+				noChangeAspect: aspectRatio ? 1 : void 0,
+				noResize: size ? 1 : void 0
 			}));
 		}
 	};
@@ -7323,11 +7309,15 @@ EXTERNAL: "External" };
 	* </xsd:complexType>
 	* ```
 	*
-	* @param lockAspectRatio - Whether Word keeps the drawing's aspect ratio when it is resized
+	* @param locks - What Word stops a person doing to the drawing. Its aspect ratio is locked unless `aspectRatio` is `false`
 	*/
-	var createGraphicFrameProperties = (lockAspectRatio = true) => new BuilderElement({
+	var createGraphicFrameProperties = ({ aspectRatio = true, selection, size } = {}) => new BuilderElement({
 		name: "wp:cNvGraphicFramePr",
-		children: lockAspectRatio ? [new GraphicFrameLocks()] : []
+		children: aspectRatio || selection || size ? [new GraphicFrameLocks({
+			selection,
+			aspectRatio,
+			size
+		})] : []
 	});
 	// src/file/drawing/anchor/anchor-attributes.ts
 	/**
@@ -7457,18 +7447,19 @@ EXTERNAL: "External" };
 				link: drawingOptions.link,
 				decorative: drawingOptions.decorative
 			}));
-			this.root.push(createGraphicFrameProperties(mediaData.type !== "graphic" || mediaData.lockAspectRatio !== false));
+			this.root.push(createGraphicFrameProperties(mediaData.type === "graphic" ? { aspectRatio: mediaData.lockAspectRatio } : drawingOptions.locks));
 			this.root.push(new Graphic({
 				mediaData,
 				transform,
 				outline: drawingOptions.outline,
 				solidFill: drawingOptions.solidFill,
-				crop: drawingOptions.crop
+				crop: drawingOptions.crop,
+				locks: drawingOptions.locks
 			}));
 		}
 	};
 	// src/file/drawing/inline/inline.ts
-	var createInline = ({ mediaData, transform, docProperties, outline, solidFill, crop, effectExtent, link, decorative }) => {
+	var createInline = ({ mediaData, transform, docProperties, outline, solidFill, crop, effectExtent, locks, link, decorative }) => {
 		var _outline$width, _outline$width2, _outline$width3, _outline$width4;
 		return new BuilderElement({
 			name: "wp:inline",
@@ -7510,13 +7501,14 @@ EXTERNAL: "External" };
 					link,
 					decorative
 				}),
-				createGraphicFrameProperties(mediaData.type !== "graphic" || mediaData.lockAspectRatio !== false),
+				createGraphicFrameProperties(mediaData.type === "graphic" ? { aspectRatio: mediaData.lockAspectRatio } : locks),
 				new Graphic({
 					mediaData,
 					transform,
 					outline,
 					solidFill,
-					crop
+					crop,
+					locks
 				})
 			]
 		});
@@ -7551,6 +7543,7 @@ EXTERNAL: "External" };
 				solidFill: drawingOptions.solidFill,
 				crop: drawingOptions.crop,
 				effectExtent: drawingOptions.effectExtent,
+				locks: drawingOptions.locks,
 				link: drawingOptions.link,
 				decorative: drawingOptions.decorative
 			}));
@@ -7687,6 +7680,7 @@ EXTERNAL: "External" };
 				outline: options.outline,
 				solidFill: options.solidFill,
 				crop: options.crop,
+				locks: options.locks,
 				link: options.link,
 				decorative: options.decorative
 			});
