@@ -88,8 +88,8 @@ const record = (type: number, fields: readonly number[], text = "", textBytes = 
  * widths of its own.
  */
 const textRecord = (text: string, left: number, baseline: number): Uint8Array => {
-    // .01 mm in each unit, for GM_COMPATIBLE
-    const scale = floatBits(HUNDREDTHS_OF_A_MILLIMETER_PER_INCH / UNITS_PER_INCH / 100);
+    // The hundredths of a millimeter in each unit, for GM_COMPATIBLE
+    const scale = floatBits(HUNDREDTHS_OF_A_MILLIMETER_PER_INCH / UNITS_PER_INCH);
     // The record's fields before its text: its bounds, which aren't worked out, the graphics mode and scales, and the
     // text's EmrText: where it starts, its length, where it is in the record, no options, no clipping rectangle and no
     // character widths

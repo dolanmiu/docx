@@ -123,6 +123,16 @@ describe("createSignatureLinePicture", () => {
         ]);
     });
 
+    it("should draw the text in GDI's own graphics mode, with the hundredths of a millimeter in each unit as its scales", () => {
+        const texts = recordsOf(createSignatureLinePicture({ signer: "Jane Doe" })).filter(({ type }) => type === 84);
+
+        expect(texts.map(({ view }) => view.getUint32(24, true))).toEqual([1, 1]);
+        for (const { view } of texts) {
+            expect(view.getFloat32(28, true)).toBeCloseTo(2540 / 1440, 6);
+            expect(view.getFloat32(32, true)).toBeCloseTo(2540 / 1440, 6);
+        }
+    });
+
     it("should give the text no character widths, so the reader spaces it as the font does", () => {
         const texts = recordsOf(createSignatureLinePicture({ signer: "Jane Doe" })).filter(({ type }) => type === 84);
 
