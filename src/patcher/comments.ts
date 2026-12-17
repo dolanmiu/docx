@@ -12,7 +12,7 @@ import type { XmlElement as Element } from "@util/xml";
 
 import { type NotesHelpers, findIds, findOrAddPart, formatElement } from "./notes";
 import { splitRunElement } from "./paragraph-split-inject";
-import { elementAtPath, renderParagraphNode } from "./run-renderer";
+import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode } from "./run-renderer";
 import { traverse } from "./traverser";
 import { createTextElementContents, getFirstLevelElements } from "./util";
 
@@ -81,6 +81,9 @@ const paragraphsWith = (body: Element, text: string): readonly Element[] =>
         .filter((chain) => !chain.some((element) => element.name === "mc:Fallback"))
         .map((chain) => chain[chain.length - 1]);
 
+const renderParagraph = (paragraph: Element): IRenderedParagraphNode =>
+    renderParagraphNode({ element: paragraph, index: 0, parent: undefined });
+
 // Whether a piece of a split run has more than its properties and empty text, which is left out
 const hasContent = (run: Element): boolean =>
     run.elements!.some(
@@ -92,7 +95,7 @@ const hasContent = (run: Element): boolean =>
  * pieces, in what holds the run, such as a link. The paragraph's text stays as it was.
  */
 const insertAtCharacter = (paragraph: Element, index: number, side: "before" | "after", elements: readonly Element[]): void => {
-    const [{ run, part }] = renderParagraphNode({ element: paragraph, index: 0, parent: undefined }).runs.flatMap((renderedRun) =>
+    const [{ run, part }] = renderParagraph(paragraph).runs.flatMap((renderedRun) =>
         renderedRun.parts
             .filter(({ start, end }) => start <= index && index <= end)
             .map((textPart) => ({ run: renderedRun, part: textPart })),
@@ -159,7 +162,7 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
 
     for (const comment of comments) {
         for (const paragraph of paragraphsWith(body, comment.text)) {
-            let start = renderParagraphNode({ element: paragraph, index: 0, parent: undefined }).text.indexOf(comment.text);
+            let start = renderParagraph(paragraph).text.indexOf(comment.text);
             while (start !== -1) {
                 const id = ++highestId;
                 // eslint-disable-next-line functional/immutable-data
@@ -171,7 +174,7 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
                     formatElement(new TextRun({ children: [new CommentReference(id)] }), bodyContext),
                 ]);
                 insertAtCharacter(paragraph, start, "before", [formatElement(new CommentRangeStart(id), bodyContext)]);
-                start = renderParagraphNode({ element: paragraph, index: 0, parent: undefined }).text.indexOf(comment.text, end);
+                start = renderParagraph(paragraph).text.indexOf(comment.text, end);
             }
         }
     }
