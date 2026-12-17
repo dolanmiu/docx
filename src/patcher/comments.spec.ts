@@ -10,15 +10,25 @@ const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const COMMENTS_RELATIONSHIP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
 const DATE = new Date("2026-12-17T10:00:00.000Z");
 
-// A template with this body, and these comments if it has any, as Word saves one
-const templateWith = ({ body, comments }: { readonly body: string; readonly comments?: string }): Uint8Array =>
+// A template with this body, and these comments if it has any, in word/comments.xml as Word saves them or elsewhere in word
+const templateWith = ({
+    body,
+    comments,
+    commentsPath = "word/comments.xml",
+}: {
+    readonly body: string;
+    readonly comments?: string;
+    readonly commentsPath?: string;
+}): Uint8Array =>
     zip({
         "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`,
         "word/document.xml": `<w:document xmlns:w="${W}"><w:body>${body}</w:body></w:document>`,
         "word/_rels/document.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${
-            comments === undefined ? "" : `<Relationship Id="rId1" Type="${COMMENTS_RELATIONSHIP}" Target="comments.xml"/>`
+            comments === undefined
+                ? ""
+                : `<Relationship Id="rId1" Type="${COMMENTS_RELATIONSHIP}" Target="${commentsPath.slice("word/".length)}"/>`
         }</Relationships>`,
-        ...(comments === undefined ? {} : { "word/comments.xml": `<w:comments xmlns:w="${W}">${comments}</w:comments>` }),
+        ...(comments === undefined ? {} : { [commentsPath]: `<w:comments xmlns:w="${W}">${comments}</w:comments>` }),
     });
 
 // Patches a template with no patches but these options, and returns a reader for the patched parts
@@ -264,6 +274,32 @@ describe("patchDocument's comments", () => {
         // One relationship each, however many places the comment is on
         expect(relationships.match(/<Relationship /g)).to.have.length(2);
         expect([...comments.matchAll(/<wp:docPr id="(\d+)"/g)].map(([, id]) => Number(id))).to.deep.equal([1, 2]);
+    });
+
+    it("should link a comment's picture to the document's media from comments the template keeps in a folder of their own", async () => {
+        const read = await patchWith(
+            templateWith({
+                body: `<w:p><w:r><w:t>Pictured</w:t></w:r></w:p>`,
+                comments: "",
+                commentsPath: "word/annotations/comments.xml",
+            }),
+            {
+                comments: [
+                    {
+                        text: "Pictured",
+                        date: DATE,
+                        children: [
+                            new Paragraph({
+                                children: [new ImageRun({ type: "png", data: Buffer.from(""), transformation: { width: 10, height: 10 } })],
+                            }),
+                        ],
+                    },
+                ],
+            },
+        );
+
+        expect(read("word/annotations/comments.xml")).to.contain("<w:comment ");
+        expect(read("word/annotations/_rels/comments.xml.rels")).to.match(/Target="\.\.\/media\/[^"]+\.png"/);
     });
 
     it("should add the styles a comment's paragraphs use that the template doesn't have", async () => {

@@ -25,7 +25,7 @@ import { type RelationshipType, TargetModeType } from "@file/relationships/relat
 import type { IContext } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
 import type { OutputByType, OutputType } from "@util/output-type";
-import { relationshipsPathOf } from "@util/package-paths";
+import { relationshipsPathOf, relativeTarget } from "@util/package-paths";
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 import { zipFiles, zipOutput } from "@util/zip";
 
@@ -730,7 +730,9 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                 relationshipsJson,
                 index + i,
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-                `media/${fileName}`,
+                // The pictures are in word/media, so from a part in a folder of its own, such as comments a template
+                // keeps in word/annotations, they are in the folder above
+                relativeTarget(key, `word/media/${fileName}`),
             );
         }
     }
