@@ -93,7 +93,7 @@ const ENDNOTES: NoteKind = {
 /**
  * The patcher's helpers for what the notes' content refers to.
  */
-type NotesHelpers = {
+export type NotesHelpers = {
     /** A context to format content for a part with, which records the relationships the content adds to the part */
     readonly createContext: (path: string) => IContext;
     readonly addContentTypeOverride: (contentType: string, partName: string) => void;
@@ -127,10 +127,17 @@ export type NotesPatcher = {
     readonly write: () => void;
 };
 
-const formatElement = (component: XmlComponent, context: IContext): Element =>
+/**
+ * The element a component is written as, such as a note's paragraph, formatted for the part it goes in.
+ */
+export const formatElement = (component: XmlComponent, context: IContext): Element =>
     toJson(stringifyXmlable(formatter.format(component, context))).elements![0];
 
-const findIds = (element: Element, names: readonly string[]): readonly number[] => {
+/**
+ * The whole number ids (w:id) of the elements with the names given, such as the document's notes and the references to
+ * them, in an element and everything in it.
+ */
+export const findIds = (element: Element, names: readonly string[]): readonly number[] => {
     const id = names.includes(element.name ?? "") ? Number(element.attributes?.["w:id"]) : NaN;
     return [...(Number.isInteger(id) ? [id] : []), ...(element.elements ?? []).flatMap((child) => findIds(child, names))];
 };
@@ -149,6 +156,53 @@ const withMark = (content: readonly Element[], mark: Element): readonly Element[
     const elements = first.elements ?? [];
     const index = elements[0]?.name === "w:pPr" ? 1 : 0;
     return [{ ...first, elements: [...elements.slice(0, index), mark, ...elements.slice(index)] }, ...rest];
+};
+
+/**
+ * The path of one of the document's parts that its body refers to, such as its footnotes', which is added to the
+ * document, with its relationship and its content type, if it has none.
+ *
+ * @param parts - The document's XML parts, parsed, by their paths
+ * @param part - The part's relationship type, content type, where it goes in a document that doesn't have one, and its
+ * root element, without content, for a document that doesn't have one
+ * @param helpers - The patcher's helpers for the part's relationship and content type
+ */
+export const findOrAddPart = (
+    parts: Map<string, Element>,
+    {
+        path: defaultPath,
+        relationshipType,
+        contentType,
+        create,
+    }: {
+        readonly path: string;
+        readonly relationshipType: RelationshipType;
+        readonly contentType: string;
+        readonly create: () => XmlComponent;
+    },
+    { createContext, addContentTypeOverride }: Pick<NotesHelpers, "createContext" | "addContentTypeOverride">,
+): string => {
+    const relationship = getFirstLevelElements(parts.get(relationshipsPathOf(DOCUMENT_PATH)) ?? {}, "Relationships").find(
+        (element) => element.attributes?.Type === relationshipType,
+    );
+    const path = relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes!.Target)) : defaultPath;
+
+    if (!parts.has(path)) {
+        // eslint-disable-next-line functional/immutable-data
+        parts.set(path, {
+            declaration: { attributes: { version: "1.0", encoding: "UTF-8", standalone: "yes" } },
+            elements: [formatElement(create(), createContext(path))],
+        });
+        addContentTypeOverride(contentType, `/${path}`);
+    }
+    if (!relationship) {
+        createContext(DOCUMENT_PATH).viewWrapper.Relationships.addRelationship(
+            uniqueId(),
+            relationshipType,
+            relativeTarget(DOCUMENT_PATH, path),
+        );
+    }
+    return path;
 };
 
 const patchNotesOfKind = (
@@ -183,37 +237,12 @@ const patchNotesOfKind = (
         return { ...element, attributes: { ...element.attributes, "w:id": String(highestId) } };
     };
 
-    // The document's part for the notes, which is added to it if it has none
-    const findOrAddPart = (): string => {
-        const relationship = getFirstLevelElements(parts.get(relationshipsPathOf(DOCUMENT_PATH)) ?? {}, "Relationships").find(
-            (element) => element.attributes?.Type === kind.relationshipType,
-        );
-        const path = relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes!.Target)) : kind.path;
-
-        if (!parts.has(path)) {
-            // eslint-disable-next-line functional/immutable-data
-            parts.set(path, {
-                declaration: { attributes: { version: "1.0", encoding: "UTF-8", standalone: "yes" } },
-                elements: [formatElement(kind.create.part(), createContext(path))],
-            });
-            addContentTypeOverride(kind.contentType, `/${path}`);
-        }
-        if (!relationship) {
-            createContext(DOCUMENT_PATH).viewWrapper.Relationships.addRelationship(
-                uniqueId(),
-                kind.relationshipType,
-                relativeTarget(DOCUMENT_PATH, path),
-            );
-        }
-        return path;
-    };
-
     const write = (): void => {
         if (noteOfId.size === 0) {
             return;
         }
 
-        const path = findOrAddPart();
+        const path = findOrAddPart(parts, { ...kind, create: kind.create.part }, { createContext, addContentTypeOverride });
         const context = createContext(path);
         // A note is written once for each reference to it, but formatted once, so its relationships are only added once
         const contentOfNote = new Map(
