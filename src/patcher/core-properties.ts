@@ -128,11 +128,15 @@ const CORE_PROPERTIES_PART: PropertiesPart = {
 };
 
 /**
- * The path of one of the package's properties parts, found from its relationships. A package without one is given a
- * relationship to the part's usual path.
+ * The path of one of the package's properties parts, found from its relationships, which are read as any part is, in
+ * UTF-16 too. A package without one is given a relationship to the part's usual path.
  */
-const propertiesPathOf = (parts: Map<string, Element>, { relationshipType, path }: PropertiesPart): string => {
-    const relationships = parts.get(PACKAGE_RELATIONSHIPS_PATH) ?? createRelationshipFile();
+const propertiesPathOf = (
+    parts: Map<string, Element>,
+    binaryParts: Map<string, Uint8Array>,
+    { relationshipType, path }: PropertiesPart,
+): string => {
+    const relationships = readPart(parts, binaryParts, PACKAGE_RELATIONSHIPS_PATH) ?? createRelationshipFile();
     const target = getFirstLevelElements(relationships, "Relationships").find(
         (relationship) => relationship.attributes?.Type === relationshipType,
     )?.attributes?.Target;
@@ -160,7 +164,7 @@ export const readPropertiesPart = (
     propertiesPart: PropertiesPart,
     addContentTypeOverride: (contentType: string, partName: string) => void,
 ): { readonly path: string; readonly part: Element } => {
-    const path = propertiesPathOf(parts, propertiesPart);
+    const path = propertiesPathOf(parts, binaryParts, propertiesPart);
     const existing = readPart(parts, binaryParts, path);
     if (existing !== undefined) {
         return { path, part: existing };

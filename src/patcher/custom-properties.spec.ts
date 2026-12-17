@@ -28,6 +28,17 @@ const templateWithCustomProperties = (custom: string): Uint8Array =>
         "docProps/custom.xml": custom,
     });
 
+// Text in UTF-16, little-endian, with its byte order mark
+const utf16LittleEndian = (text: string): Uint8Array => {
+    const bytes = new Uint8Array(2 + text.length * 2);
+    const view = new DataView(bytes.buffer);
+    view.setUint16(0, 0xfeff, true);
+    for (let i = 0; i < text.length; i++) {
+        view.setUint16(2 + i * 2, text.charCodeAt(i), true);
+    }
+    return bytes;
+};
+
 const property = (pid: number, name: string, value: string): string =>
     `<property fmtid="${FORMAT_ID}" pid="${pid}" name="${name}"><vt:lpwstr>${value}</vt:lpwstr></property>`;
 
@@ -174,6 +185,21 @@ describe("patchDocument's customProperties", () => {
             `<vt:Properties xmlns:vt="${CUSTOM_PROPERTIES_NAMESPACE}" xmlns:vt1="${VARIANT_TYPES_NAMESPACE}">` +
                 `<vt:property fmtid="${FORMAT_ID}" pid="2" name="Client"><vt1:lpwstr>Acme</vt1:lpwstr></vt:property></vt:Properties>`,
         );
+    });
+
+    it("should add the relationship to the custom properties to package relationships in UTF-16, and write them in UTF-8", async () => {
+        const relationships = `<?xml version="1.0" encoding="UTF-16" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+        const template = zip({
+            "[Content_Types].xml": CONTENT_TYPES,
+            "word/document.xml": DOCUMENT,
+            "_rels/.rels": utf16LittleEndian(relationships),
+        });
+        const output = await patch(template, [{ name: "Client", value: "Acme" }]);
+
+        expect(textOf(output, "_rels/.rels")).to.equal(
+            `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="${CUSTOM_PROPERTIES_RELATIONSHIP_TYPE}" Target="docProps/custom.xml"/></Relationships>`,
+        );
+        expect(customPropertiesOf(output)).to.contain(property(2, "Client", "Acme"));
     });
 
     it("should escape the names and values", async () => {
