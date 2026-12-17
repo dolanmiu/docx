@@ -1,3 +1,4 @@
+import type { ImageLocksOptions } from "@file/drawing/image-locks";
 import { XmlComponent } from "@file/xml-components";
 
 import { GraphicFrameLockAttributes } from "./graphic-frame-lock-attributes";
@@ -26,19 +27,24 @@ import { GraphicFrameLockAttributes } from "./graphic-frame-lock-attributes";
  * </xsd:complexType>
  * ```
  *
+ * Word for Mac honours `noSelect`, `noResize` and `noChangeAspect` here, for inline and floating pictures. It ignores
+ * `noMove`.
+ *
  * @example
  * ```typescript
- * const locks = new GraphicFrameLocks();
+ * const locks = new GraphicFrameLocks({ aspectRatio: true, selection: true });
  * ```
  */
 export class GraphicFrameLocks extends XmlComponent {
-    public constructor() {
+    public constructor({ selection, aspectRatio, size }: Pick<ImageLocksOptions, "selection" | "aspectRatio" | "size">) {
         super("a:graphicFrameLocks");
 
         this.root.push(
             new GraphicFrameLockAttributes({
                 xmlns: "http://schemas.openxmlformats.org/drawingml/2006/main",
-                noChangeAspect: 1,
+                noSelect: selection ? 1 : undefined,
+                noChangeAspect: aspectRatio ? 1 : undefined,
+                noResize: size ? 1 : undefined,
             }),
         );
     }

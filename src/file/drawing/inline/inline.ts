@@ -7,6 +7,7 @@ import type { DrawingLinkOptions } from "./../doc-properties/non-visual-drawing-
 import { type EffectExtentAttributes, createEffectExtent } from "./../effect-extent/effect-extent";
 import { createExtent } from "./../extent/extent";
 import { createGraphicFrameProperties } from "./../graphic-frame/graphic-frame-properties";
+import type { ImageLocksOptions } from "./../image-locks";
 import { Graphic } from "./../inline/graphic";
 import type { ICropOptions } from "./graphic/graphic-data/pic/blip/source-rectangle";
 import type { OutlineOptions } from "./graphic/graphic-data/pic/shape-properties/outline/outline";
@@ -23,6 +24,7 @@ type InlineOptions = DrawingLinkOptions & {
     readonly solidFill?: SolidFillOptions;
     readonly crop?: ICropOptions;
     readonly effectExtent?: EffectExtentAttributes;
+    readonly locks?: ImageLocksOptions;
 };
 
 // <xsd:complexType name="CT_Inline">
@@ -47,6 +49,7 @@ export const createInline = ({
     solidFill,
     crop,
     effectExtent,
+    locks,
     link,
     decorative,
 }: InlineOptions): XmlComponent =>
@@ -84,7 +87,7 @@ export const createInline = ({
                         : { top: 0, right: 0, bottom: 0, left: 0 }),
             ),
             new DocProperties(docProperties, { link, decorative }),
-            createGraphicFrameProperties(mediaData.type !== "graphic" || mediaData.lockAspectRatio !== false),
-            new Graphic({ mediaData, transform, outline, solidFill, crop }),
+            createGraphicFrameProperties(mediaData.type === "graphic" ? { aspectRatio: mediaData.lockAspectRatio } : locks),
+            new Graphic({ mediaData, transform, outline, solidFill, crop, locks }),
         ],
     });

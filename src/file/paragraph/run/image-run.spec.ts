@@ -1615,6 +1615,77 @@ describe("ImageRun", () => {
         });
     });
 
+    describe("locks", () => {
+        // The drawing's frame locks, which Word reads selection, size and aspect ratio locks from, and its picture locks
+        const locksOf = (
+            imageRun: ImageRun,
+            placement: "wp:inline" | "wp:anchor",
+        ): { readonly frame: IXmlableObject; readonly picture: IXmlableObject } => {
+            const tree = new Formatter().format(imageRun, {
+                file: { Media: { addImage: vi.fn() } } as unknown as File,
+                viewWrapper: {} as unknown as IViewWrapper,
+                stack: [],
+            });
+            const drawing = tree["w:r"][0]["w:drawing"][0][placement];
+            const graphicData = drawing.find((child: IXmlableObject) => "a:graphic" in child)["a:graphic"][1]["a:graphicData"];
+            const pic = graphicData.find((child: IXmlableObject) => "pic:pic" in child)["pic:pic"];
+            const nonVisual = pic.find((child: IXmlableObject) => "pic:nvPicPr" in child)["pic:nvPicPr"];
+            return {
+                frame: drawing.find((child: IXmlableObject) => "wp:cNvGraphicFramePr" in child),
+                picture: nonVisual.find((child: IXmlableObject) => "pic:cNvPicPr" in child),
+            };
+        };
+        const image = { type: "png", data: Buffer.from(""), transformation: { width: 100, height: 100 } } as const;
+        const namespace = "http://schemas.openxmlformats.org/drawingml/2006/main";
+
+        it("should lock only the aspect ratio without locks, as before", () => {
+            expect(locksOf(new ImageRun(image), "wp:inline")).to.deep.equal({
+                frame: { "wp:cNvGraphicFramePr": [{ "a:graphicFrameLocks": { _attr: { "xmlns:a": namespace, noChangeAspect: 1 } } }] },
+                picture: { "pic:cNvPicPr": [{ "a:picLocks": { _attr: { noChangeAspect: 1, noChangeArrowheads: 1 } } }] },
+            });
+        });
+
+        it("should write selection and size locks on the frame, and rotation and cropping locks on the picture, where Word reads them", () => {
+            expect(
+                locksOf(new ImageRun({ ...image, locks: { selection: true, size: true, rotation: true, cropping: true } }), "wp:inline"),
+            ).to.deep.equal({
+                frame: {
+                    "wp:cNvGraphicFramePr": [
+                        { "a:graphicFrameLocks": { _attr: { "xmlns:a": namespace, noSelect: 1, noChangeAspect: 1, noResize: 1 } } },
+                    ],
+                },
+                picture: {
+                    "pic:cNvPicPr": [{ "a:picLocks": { _attr: { noRot: 1, noChangeAspect: 1, noChangeArrowheads: 1, noCrop: 1 } } }],
+                },
+            });
+        });
+
+        it("should lock a floating image, such as a logo that can't be selected and dragged", () => {
+            const { frame } = locksOf(
+                new ImageRun({
+                    ...image,
+                    floating: { horizontalPosition: { offset: 0 }, verticalPosition: { offset: 0 } },
+                    locks: { selection: true },
+                }),
+                "wp:anchor",
+            );
+
+            expect(frame).to.deep.equal({
+                "wp:cNvGraphicFramePr": [{ "a:graphicFrameLocks": { _attr: { "xmlns:a": namespace, noSelect: 1, noChangeAspect: 1 } } }],
+            });
+        });
+
+        it("should leave out the aspect ratio lock when it's turned off, and the frame's locks when none is left", () => {
+            expect(locksOf(new ImageRun({ ...image, locks: { aspectRatio: false } }), "wp:inline")).to.deep.equal({
+                frame: { "wp:cNvGraphicFramePr": {} },
+                picture: { "pic:cNvPicPr": [{ "a:picLocks": { _attr: { noChangeArrowheads: 1 } } }] },
+            });
+            expect(locksOf(new ImageRun({ ...image, locks: { aspectRatio: false, size: true } }), "wp:inline").frame).to.deep.equal({
+                "wp:cNvGraphicFramePr": [{ "a:graphicFrameLocks": { _attr: { "xmlns:a": namespace, noResize: 1 } } }],
+            });
+        });
+    });
+
     describe("size", () => {
         // A 5.5 by 3.09375 inch image, given in EMUs instead of pixels
         const emusAsPixels = { width: 5029200, height: 2828925 };

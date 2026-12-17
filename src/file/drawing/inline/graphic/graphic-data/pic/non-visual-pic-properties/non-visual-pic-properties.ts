@@ -8,6 +8,7 @@
  *
  * @module
  */
+import type { ImageLocksOptions } from "@file/drawing/image-locks";
 import { XmlComponent } from "@file/xml-components";
 
 import { ChildNonVisualProperties } from "./child-non-visual-pic-properties/child-non-visual-pic-properties";
@@ -38,10 +39,10 @@ import { NonVisualProperties } from "./non-visual-properties/non-visual-properti
  * ```
  */
 export class NonVisualPicProperties extends XmlComponent {
-    public constructor() {
+    public constructor(locks?: ImageLocksOptions) {
         super("pic:nvPicPr");
 
         this.root.push(new NonVisualProperties());
-        this.root.push(new ChildNonVisualProperties());
+        this.root.push(new ChildNonVisualProperties(locks));
     }
 }

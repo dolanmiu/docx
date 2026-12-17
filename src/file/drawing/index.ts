@@ -16,3 +16,4 @@ export {
 } from "./doc-properties/non-visual-drawing-properties";
 export type { EffectExtentAttributes } from "./effect-extent/effect-extent";
 export type { ICropOptions } from "./inline/graphic/graphic-data/pic/blip/source-rectangle";
+export type { ImageLocksOptions } from "./image-locks";
