@@ -165,6 +165,19 @@ describe("SignatureLine", () => {
             ]);
         });
 
+        it("should give a line used twice a shape id and a setup id of its own each time, as Word tells lines apart by them", async () => {
+            const line = new SignatureLine({ signer: "Jane Doe" });
+            const document = read(await pack(documentWith(line, line)), "word/document.xml");
+            const shapeIds = [...document.matchAll(/<v:shape id="([^"]+)"/g)].map(([, id]) => id);
+            const setupIds = [...document.matchAll(/<o:signatureline v:ext="edit" id="([^"]+)"/g)].map(([, id]) => id);
+            const pictureIds = [...document.matchAll(/<v:imagedata r:id="([^"]+)"/g)].map(([, id]) => id);
+
+            expect(new Set(shapeIds).size).toBe(2);
+            expect(new Set(setupIds).size).toBe(2);
+            expect(pictureIds).toHaveLength(2);
+            expect(new Set(pictureIds).size).toBe(1);
+        });
+
         it("should put a line in a header or a footnote, with the relationship to its picture from its part", async () => {
             const files = await pack(
                 new Document({

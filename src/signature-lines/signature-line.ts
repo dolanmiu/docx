@@ -6,7 +6,7 @@
  *
  * @module
  */
-import { BuilderElement, type IContext, type IXmlableObject, PackagePart, Run, uniqueId, uniqueUuid } from "docx";
+import { BuilderElement, type IContext, type IXmlableObject, PackagePart, Run, XmlComponent, uniqueId, uniqueUuid } from "docx";
 
 import { SIGNATURE_LINE_HEIGHT, SIGNATURE_LINE_WIDTH, createSignatureLinePicture } from "./signature-line-picture";
 
@@ -43,6 +43,89 @@ const ALT_TEXT = "Microsoft Office Signature Line...";
 
 // The signature provider Word signs with when none is chosen, which is Office's own
 const DEFAULT_PROVIDER = "{00000000-0000-0000-0000-000000000000}";
+
+/**
+ * The line's shape (`w:pict`), with a shape id and a setup id of its own, so that a line in a document twice is two
+ * lines: Word tells the lines of a document apart by their setup ids, and a signature says which line it signs by one.
+ */
+const createShape = (
+    { signer, signerTitle, signerEmail, showSignDate = true, allowComments = false }: SignatureLineOptions,
+    relationshipId: string,
+): BuilderElement =>
+    new BuilderElement({
+        name: "w:pict",
+        children: [
+            new BuilderElement({
+                name: "v:shape",
+                attributes: {
+                    id: { key: "id", value: `SignatureLine${uniqueId()}` },
+                    // Office's picture frame, its preset shape 75, which Word and LibreOffice know without the
+                    // part defining it (`v:shapetype`), so the line doesn't define it again in a part with an
+                    // embedded file or a picture watermark, which would be two elements with the same id
+                    type: { key: "type", value: "#_x0000_t75" },
+                    alt: { key: "alt", value: ALT_TEXT },
+                    style: { key: "style", value: `width:${SIGNATURE_LINE_WIDTH}pt;height:${SIGNATURE_LINE_HEIGHT}pt` },
+                    // Neither filled nor outlined, as the picture frame isn't, for an application that doesn't
+                    // know it: a shape is white with a black outline by default
+                    filled: { key: "filled", value: "f" },
+                    stroked: { key: "stroked", value: "f" },
+                },
+                children: [
+                    new BuilderElement({
+                        name: "v:imagedata",
+                        attributes: {
+                            id: { key: "r:id", value: relationshipId },
+                            title: { key: "o:title", value: "" },
+                        },
+                    }),
+                    // The edits Word allows a signature line: it can be moved and resized, but not cropped or rotated
+                    new BuilderElement({
+                        name: "o:lock",
+                        attributes: {
+                            extension: { key: "v:ext", value: "edit" },
+                            ungrouping: { key: "ungrouping", value: "t" },
+                            rotation: { key: "rotation", value: "t" },
+                            cropping: { key: "cropping", value: "t" },
+                            vertices: { key: "verticies", value: "t" },
+                            text: { key: "text", value: "t" },
+                            grouping: { key: "grouping", value: "t" },
+                        },
+                    }),
+                    new BuilderElement<SetupAttributes>({
+                        name: "o:signatureline",
+                        attributes: {
+                            extension: { key: "v:ext", value: "edit" },
+                            id: { key: "id", value: `{${uniqueUuid().toUpperCase()}}` },
+                            providerId: { key: "provid", value: DEFAULT_PROVIDER },
+                            signer: { key: "o:suggestedsigner", value: signer },
+                            signerTitle: { key: "o:suggestedsigner2", value: signerTitle },
+                            signerEmail: { key: "o:suggestedsigneremail", value: signerEmail },
+                            // Written, as Word writes them, when they aren't Word's defaults
+                            showSignDate: { key: "showsigndate", value: showSignDate ? undefined : "f" },
+                            allowComments: { key: "allowcomments", value: allowComments ? "t" : undefined },
+                            isSignatureLine: { key: "issignatureline", value: "t" },
+                        },
+                    }),
+                ],
+            }),
+        ],
+    });
+
+/**
+ * The line's shape, made again each time the line is written.
+ */
+class SignatureLineShape extends XmlComponent {
+    public constructor(
+        private readonly options: SignatureLineOptions,
+        private readonly relationshipId: string,
+    ) {
+        super("w:pict");
+    }
+
+    public prepForXml(context: IContext): IXmlableObject | undefined {
+        return createShape(this.options, this.relationshipId).prepForXml(context);
+    }
+}
 
 /**
  * Represents a signature line in a WordprocessingML document: a line for someone to sign the document on with a digital
@@ -104,7 +187,7 @@ const DEFAULT_PROVIDER = "{00000000-0000-0000-0000-000000000000}";
 export class SignatureLine extends Run {
     private readonly picture: PackagePart;
 
-    public constructor({ signer, signerTitle, signerEmail, showSignDate = true, allowComments = false }: SignatureLineOptions = {}) {
+    public constructor(options: SignatureLineOptions = {}) {
         // A run, so that it can be one of a paragraph's children. It has no formatting, so only the `w:r` is written
         super({});
 
@@ -114,69 +197,11 @@ export class SignatureLine extends Run {
             extension: "emf",
             contentType: "image/x-emf",
             relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-            content: createSignatureLinePicture({ signer, signerTitle }),
+            content: createSignatureLinePicture(options),
         });
 
-        this.root.push(
-            new BuilderElement({
-                name: "w:pict",
-                children: [
-                    new BuilderElement({
-                        name: "v:shape",
-                        attributes: {
-                            id: { key: "id", value: `SignatureLine${uniqueId()}` },
-                            // Office's picture frame, its preset shape 75, which Word and LibreOffice know without the
-                            // part defining it (`v:shapetype`), so the line doesn't define it again in a part with an
-                            // embedded file or a picture watermark, which would be two elements with the same id
-                            type: { key: "type", value: "#_x0000_t75" },
-                            alt: { key: "alt", value: ALT_TEXT },
-                            style: { key: "style", value: `width:${SIGNATURE_LINE_WIDTH}pt;height:${SIGNATURE_LINE_HEIGHT}pt` },
-                            // Neither filled nor outlined, as the picture frame isn't, for an application that doesn't
-                            // know it: a shape is white with a black outline by default
-                            filled: { key: "filled", value: "f" },
-                            stroked: { key: "stroked", value: "f" },
-                        },
-                        children: [
-                            new BuilderElement({
-                                name: "v:imagedata",
-                                attributes: {
-                                    id: { key: "r:id", value: this.picture.relationshipId },
-                                    title: { key: "o:title", value: "" },
-                                },
-                            }),
-                            // The edits Word allows a signature line: it can be moved and resized, but not cropped or rotated
-                            new BuilderElement({
-                                name: "o:lock",
-                                attributes: {
-                                    extension: { key: "v:ext", value: "edit" },
-                                    ungrouping: { key: "ungrouping", value: "t" },
-                                    rotation: { key: "rotation", value: "t" },
-                                    cropping: { key: "cropping", value: "t" },
-                                    vertices: { key: "verticies", value: "t" },
-                                    text: { key: "text", value: "t" },
-                                    grouping: { key: "grouping", value: "t" },
-                                },
-                            }),
-                            new BuilderElement<SetupAttributes>({
-                                name: "o:signatureline",
-                                attributes: {
-                                    extension: { key: "v:ext", value: "edit" },
-                                    id: { key: "id", value: `{${uniqueUuid().toUpperCase()}}` },
-                                    providerId: { key: "provid", value: DEFAULT_PROVIDER },
-                                    signer: { key: "o:suggestedsigner", value: signer },
-                                    signerTitle: { key: "o:suggestedsigner2", value: signerTitle },
-                                    signerEmail: { key: "o:suggestedsigneremail", value: signerEmail },
-                                    // Written, as Word writes them, when they aren't Word's defaults
-                                    showSignDate: { key: "showsigndate", value: showSignDate ? undefined : "f" },
-                                    allowComments: { key: "allowcomments", value: allowComments ? "t" : undefined },
-                                    isSignatureLine: { key: "issignatureline", value: "t" },
-                                },
-                            }),
-                        ],
-                    }),
-                ],
-            }),
-        );
+        // A line that is in the document twice has ids of its own each time, and shares its picture
+        this.root.push(new SignatureLineShape(options, this.picture.relationshipId));
     }
 
     public prepForXml(context: IContext): IXmlableObject | undefined {
