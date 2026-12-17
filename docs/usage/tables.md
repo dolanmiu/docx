@@ -532,6 +532,7 @@ const doc = new Document({
 | rowSpan       | `number`                           | Optional                                                                                                  |
 | borders       | `BorderOptions`                    | Optional                                                                                                  |
 | width         | `{ size: number type: WidthType }` | Optional                                                                                                  |
+| wrapText      | `boolean`                          | Optional. `false` keeps the text on one line. See [Text that doesn't wrap](#text-that-doesnt-wrap)        |
 
 #### Border Options
 
@@ -779,6 +780,44 @@ const doc = new Document({
     ],
 });
 ```
+
+### Text that doesn't wrap
+
+Give a cell `wrapText: false` to keep its text on one line, as Word's **Wrap text** cell option does when it's turned off (`w:noWrap`). In a table sized to its text, which is how `docx` writes a table unless its `layout` is fixed, Word widens the cell's column to fit the text and wraps the text of the other columns more instead:
+
+?> `wrapText` needs docx 9.18.0, which isn't released yet.
+
+```ts live
+import { Document, Paragraph, Table, TableCell, TableRow } from "docx";
+
+const notes = "Ships in two to three working days. Returns are free within thirty days of delivery, as long as the kettle is unused.";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Table({
+                    rows: [
+                        new TableRow({
+                            children: [
+                                new TableCell({ children: [new Paragraph("K-17")] }),
+                                new TableCell({
+                                    children: [new Paragraph("Deluxe stainless steel kettle, 1.7 litres")],
+                                    // On one line, with the notes wrapping around it
+                                    wrapText: false,
+                                }),
+                                new TableCell({ children: [new Paragraph(notes)] }),
+                            ],
+                        }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+Word still wraps the text when it can't make room for it: in a table whose `layout` is `TableLayoutType.FIXED`, where the columns keep their widths, or when the text is wider than the table can be.
 
 ## Merging cells together
 
@@ -1046,6 +1085,14 @@ Example showing how align text in a table cell
 [Example](https://raw.githubusercontent.com/dolanmiu/docx/master/demo/tables/cell-alignment-and-text-direction.ts ":include")
 
 _Source: https://github.com/dolanmiu/docx/blob/master/demo/tables/cell-alignment-and-text-direction.ts_
+
+### Text that doesn't wrap
+
+Example showing a cell whose text stays on one line
+
+[Example](https://raw.githubusercontent.com/dolanmiu/docx/master/demo/tables/cell-text-that-doesnt-wrap.ts ":include")
+
+_Source: https://github.com/dolanmiu/docx/blob/master/demo/tables/cell-text-that-doesnt-wrap.ts_
 
 ### Shading
 
