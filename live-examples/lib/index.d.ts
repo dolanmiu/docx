@@ -63,7 +63,9 @@ export declare class AbstractNumbering extends XmlComponent {
  *
  * Abstract numbering definitions define the appearance and behavior of lists.
  *
- * @returns A function that generates sequential IDs starting from 1
+ * @param highestTakenId - The highest id definitions already have, such as those of a numbering part made in Word. The
+ * ids start after it
+ * @returns A function that generates sequential IDs starting from 1, or from the one after `highestTakenId`
  *
  * @example
  * ```typescript
@@ -71,7 +73,7 @@ export declare class AbstractNumbering extends XmlComponent {
  * const id = idGen(); // Returns 1
  * ```
  */
-export declare const abstractNumUniqueNumericIdGen: () => UniqueNumericIdCreator;
+export declare const abstractNumUniqueNumericIdGen: (highestTakenId?: number) => UniqueNumericIdCreator;
 
 /**
  * Paragraph justification (alignment) types.
@@ -1413,7 +1415,9 @@ export declare class ConcreteNumbering extends XmlComponent {
  * used to apply numbering to paragraphs. Initial value is 1 because ID 1 is
  * reserved for "default-bullet-numbering".
  *
- * @returns A function that generates sequential IDs starting from 2
+ * @param highestTakenId - The highest id lists already have, such as those of a numbering part made in Word. The id
+ * after it is then the one reserved for "default-bullet-numbering", and the ids start after that
+ * @returns A function that generates sequential IDs starting from 2, or from two after `highestTakenId`
  *
  * @example
  * ```typescript
@@ -1421,7 +1425,7 @@ export declare class ConcreteNumbering extends XmlComponent {
  * const id = idGen(); // Returns 2 (1 is reserved)
  * ```
  */
-export declare const concreteNumUniqueNumericIdGen: () => UniqueNumericIdCreator;
+export declare const concreteNumUniqueNumericIdGen: (highestTakenId?: number) => UniqueNumericIdCreator;
 
 /**
  * Represents the Content Types part of an OPC package.
@@ -7560,6 +7564,7 @@ export declare type IPatch = ParagraphPatch | FilePatch;
  * @property lastModifiedBy - User who last modified the document
  * @property revision - Revision number
  * @property externalStyles - External stylesheet reference
+ * @property externalNumbering - The lists of a numbering.xml, such as that of the Word document externalStyles came from
  * @property styles - Document styles configuration
  * @property numbering - Numbering configuration
  * @property comments - Document comments configuration
@@ -7589,6 +7594,15 @@ export declare type IPropertiesOptions = {
     readonly lastModifiedBy?: string;
     readonly revision?: number;
     readonly externalStyles?: string;
+    /**
+     * The contents of a `numbering.xml`, such as the one in the Word document `externalStyles` came from. Its lists
+     * (`w:num`) and their definitions (`w:abstractNum`) are written to the document with the ids they have there, so the
+     * styles of that document that number their paragraphs, such as numbered headings, number them as they did there.
+     * The document's own lists, such as those of `numbering` and `bullet` paragraphs, are given the ids after theirs.
+     * Picture bullets (`w:numPicBullet`) aren't brought along: their levels are bulleted with the text Word gives them
+     * for applications without pictures (`w:lvlText`).
+     */
+    readonly externalNumbering?: string;
     readonly styles?: IStylesOptions;
     readonly numbering?: INumberingOptions;
     readonly comments?: ICommentsOptions;
@@ -10555,6 +10569,8 @@ export declare class Numbering extends XmlComponent {
     private readonly referenceConfigMap;
     private readonly abstractNumUniqueNumericId;
     private readonly concreteNumUniqueNumericId;
+    private readonly externalDefinitions;
+    private readonly externalLists;
     /**
      * Creates a new numbering definition collection.
      *
@@ -10562,8 +10578,11 @@ export declare class Numbering extends XmlComponent {
      * any custom numbering configurations provided in the options.
      *
      * @param options - Configuration options for numbering definitions
+     * @param externalNumbering - The contents of a numbering part made elsewhere, such as the `numbering.xml` of a Word
+     * document, whose definitions and lists are written with their own ids, so styles that refer to its lists, such as
+     * that document's, keep their numbering. docx's own definitions and lists are given the ids after theirs
      */
-    constructor(options: INumberingOptions);
+    constructor(options: INumberingOptions, externalNumbering?: string);
     /**
      * Prepares the numbering definitions for XML serialization.
      *

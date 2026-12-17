@@ -3429,7 +3429,9 @@ DOT: "dot" };
 	*
 	* Abstract numbering definitions define the appearance and behavior of lists.
 	*
-	* @returns A function that generates sequential IDs starting from 1
+	* @param highestTakenId - The highest id definitions already have, such as those of a numbering part made in Word. The
+	* ids start after it
+	* @returns A function that generates sequential IDs starting from 1, or from the one after `highestTakenId`
 	*
 	* @example
 	* ```typescript
@@ -3437,7 +3439,7 @@ DOT: "dot" };
 	* const id = idGen(); // Returns 1
 	* ```
 	*/
-	var abstractNumUniqueNumericIdGen = () => uniqueNumericIdCreator();
+	var abstractNumUniqueNumericIdGen = (highestTakenId = 0) => uniqueNumericIdCreator(highestTakenId);
 	/**
 	* Creates a unique numeric ID generator for concrete numbering instances.
 	*
@@ -3445,7 +3447,9 @@ DOT: "dot" };
 	* used to apply numbering to paragraphs. Initial value is 1 because ID 1 is
 	* reserved for "default-bullet-numbering".
 	*
-	* @returns A function that generates sequential IDs starting from 2
+	* @param highestTakenId - The highest id lists already have, such as those of a numbering part made in Word. The id
+	* after it is then the one reserved for "default-bullet-numbering", and the ids start after that
+	* @returns A function that generates sequential IDs starting from 2, or from two after `highestTakenId`
 	*
 	* @example
 	* ```typescript
@@ -3453,7 +3457,7 @@ DOT: "dot" };
 	* const id = idGen(); // Returns 2 (1 is reserved)
 	* ```
 	*/
-	var concreteNumUniqueNumericIdGen = () => uniqueNumericIdCreator(1);
+	var concreteNumUniqueNumericIdGen = (highestTakenId = 0) => uniqueNumericIdCreator(highestTakenId + 1);
 	/**
 	* Creates a unique numeric ID generator for document properties.
 	*
@@ -11251,6 +11255,11 @@ MAX: 9026 };
 	* @returns The list's key
 	*/
 	var listKey = (reference, instance, restartedListId) => restartedListId === void 0 ? `${reference}-${instance}` : `${reference}-restart ${restartedListId}`;
+	/**
+	* The reference of the bullet list every document has, which `bullet` paragraphs are in. Its list's id is written as a
+	* placeholder too, as it is the one after the ids of the lists given in `externalNumbering`, which come first.
+	*/
+	var BULLET_LIST_REFERENCE = "default-bullet-numbering";
 	// src/file/fonts/font.ts
 	/**
 	* Font module for WordprocessingML documents.
@@ -11950,7 +11959,7 @@ MAX: 9026 };
 			if (options.pageBreakBefore) this.push(new PageBreakBefore());
 			if (options.frame) this.push(createFrameProperties(options.frame));
 			if (options.widowControl !== void 0) this.push(new OnOffElement("w:widowControl", options.widowControl));
-			if (options.bullet) this.push(new NumberProperties(1, options.bullet.level));
+			if (options.bullet) this.push(new NumberProperties(listKey(BULLET_LIST_REFERENCE, 0), options.bullet.level));
 			if (options.numbering) {
 				const { reference: list, instance, level, restart } = options.numbering;
 				const reference = typeof list === "string" ? list : list.reference;
@@ -20324,6 +20333,52 @@ MAX: 9026 };
 	*
 	* @module
 	*/
+	var NAMESPACES$1 = [
+		"wpc",
+		"mc",
+		"o",
+		"r",
+		"m",
+		"v",
+		"wp14",
+		"wp",
+		"w10",
+		"w",
+		"w14",
+		"w15",
+		"wpg",
+		"wpi",
+		"wne",
+		"wps"
+	];
+	var IGNORABLE = [
+		"w14",
+		"w15",
+		"wp14"
+	];
+	/** An element without the references to picture bullets in it, at any depth */
+	var withoutPictureBullets = (element) => element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.filter((child) => child.name !== "w:lvlPicBulletId").map(withoutPictureBullets) });
+	var readExternalNumbering = (xml) => {
+		var _parseXml$elements, _root$elements;
+		const root = (_parseXml$elements = parseXml(xml).elements) === null || _parseXml$elements === void 0 ? void 0 : _parseXml$elements.find((element) => element.name === "w:numbering");
+		if (root === void 0) throw new Error("externalNumbering has no numbering element (w:numbering). Give it the contents of a numbering.xml");
+		const children = (_root$elements = root.elements) !== null && _root$elements !== void 0 ? _root$elements : [];
+		return {
+			attributes: root.attributes,
+			definitions: children.filter((element) => element.name === "w:abstractNum").map(withoutPictureBullets),
+			lists: children.filter((element) => element.name === "w:num").map(withoutPictureBullets)
+		};
+	};
+	/** The highest id that elements have in an attribute, or 0 when there are none */
+	var highestIdOf = (elements, attribute) => elements.reduce((highest, element) => Math.max(highest, Number(element.attributes[attribute])), 0);
+	/**
+	* The attributes of the numbering part: docx's, or with external numbering, its own, with those of docx's that its
+	* definitions use and it doesn't declare, such as w15's
+	*/
+	var rootAttributesOf = (external) => {
+		var _external$attributes$, _external$attributes;
+		return external === void 0 ? new DocumentAttributes(NAMESPACES$1, IGNORABLE.join(" ")) : new ImportedRootElementAttributes(_objectSpread2(_objectSpread2(_objectSpread2({}, Object.fromEntries(NAMESPACES$1.map((prefix) => [`xmlns:${prefix}`, DocumentAttributeNamespaces[prefix]]))), external.attributes), {}, { "mc:Ignorable": [.../* @__PURE__ */ new Set([...String((_external$attributes$ = (_external$attributes = external.attributes) === null || _external$attributes === void 0 ? void 0 : _external$attributes["mc:Ignorable"]) !== null && _external$attributes$ !== void 0 ? _external$attributes$ : "").split(" "), ...IGNORABLE])].filter((prefix) => prefix !== "").join(" ") }));
+	};
 	/**
 	* Represents the numbering definitions in a WordprocessingML document.
 	*
@@ -20393,32 +20448,27 @@ MAX: 9026 };
 		* any custom numbering configurations provided in the options.
 		*
 		* @param options - Configuration options for numbering definitions
+		* @param externalNumbering - The contents of a numbering part made elsewhere, such as the `numbering.xml` of a Word
+		* document, whose definitions and lists are written with their own ids, so styles that refer to its lists, such as
+		* that document's, keep their numbering. docx's own definitions and lists are given the ids after theirs
 		*/
-		constructor(options) {
+		constructor(options, externalNumbering) {
 			super("w:numbering");
 			_defineProperty(this, "abstractNumberingMap", /* @__PURE__ */ new Map());
 			_defineProperty(this, "concreteNumberingMap", /* @__PURE__ */ new Map());
 			_defineProperty(this, "referenceConfigMap", /* @__PURE__ */ new Map());
-			_defineProperty(this, "abstractNumUniqueNumericId", abstractNumUniqueNumericIdGen());
-			_defineProperty(this, "concreteNumUniqueNumericId", concreteNumUniqueNumericIdGen());
-			this.root.push(new DocumentAttributes([
-				"wpc",
-				"mc",
-				"o",
-				"r",
-				"m",
-				"v",
-				"wp14",
-				"wp",
-				"w10",
-				"w",
-				"w14",
-				"w15",
-				"wpg",
-				"wpi",
-				"wne",
-				"wps"
-			], "w14 w15 wp14"));
+			_defineProperty(this, "abstractNumUniqueNumericId", void 0);
+			_defineProperty(this, "concreteNumUniqueNumericId", void 0);
+			_defineProperty(this, "externalDefinitions", void 0);
+			_defineProperty(this, "externalLists", void 0);
+			const external = externalNumbering === void 0 ? void 0 : readExternalNumbering(externalNumbering);
+			const { definitions = [], lists = [] } = external !== null && external !== void 0 ? external : {};
+			this.root.push(rootAttributesOf(external));
+			this.externalDefinitions = definitions.map((element) => convertToXmlComponent(element));
+			this.externalLists = lists.map((element) => convertToXmlComponent(element));
+			const highestListId = highestIdOf(lists, "w:numId");
+			this.abstractNumUniqueNumericId = abstractNumUniqueNumericIdGen(highestIdOf(definitions, "w:abstractNumId"));
+			this.concreteNumUniqueNumericId = concreteNumUniqueNumericIdGen(highestListId);
 			const abstractNumbering = new AbstractNumbering(this.abstractNumUniqueNumericId(), [
 				{
 					level: 0,
@@ -20511,17 +20561,17 @@ MAX: 9026 };
 					} } }
 				}
 			]);
-			this.concreteNumberingMap.set("default-bullet-numbering", new ConcreteNumbering({
-				numId: 1,
+			this.concreteNumberingMap.set(BULLET_LIST_REFERENCE, new ConcreteNumbering({
+				numId: highestListId + 1,
 				abstractNumId: abstractNumbering.id,
-				reference: "default-bullet-numbering",
+				reference: BULLET_LIST_REFERENCE,
 				instance: 0,
 				overrideLevels: [{
 					num: 0,
 					start: 1
 				}]
 			}));
-			this.abstractNumberingMap.set("default-bullet-numbering", abstractNumbering);
+			this.abstractNumberingMap.set(BULLET_LIST_REFERENCE, abstractNumbering);
 			for (const con of options.config) {
 				this.abstractNumberingMap.set(con.reference, new AbstractNumbering(this.abstractNumUniqueNumericId(), con.levels));
 				this.referenceConfigMap.set(con.reference, con.levels);
@@ -20536,7 +20586,7 @@ MAX: 9026 };
 		* @returns The prepared XML object
 		*/
 		prepForXml(context) {
-			this.root.splice(1, this.root.length - 1, ...this.abstractNumberingMap.values(), ...this.concreteNumberingMap.values());
+			this.root.splice(1, this.root.length - 1, ...this.externalDefinitions, ...this.abstractNumberingMap.values(), ...this.externalLists, ...this.concreteNumberingMap.values());
 			return super.prepForXml(context);
 		}
 		/**
@@ -24425,7 +24475,7 @@ MAX: 9026 };
 				revision: (_options$revision = options.revision) !== null && _options$revision !== void 0 ? _options$revision : 1,
 				lastModifiedBy: (_options$lastModified = options.lastModifiedBy) !== null && _options$lastModified !== void 0 ? _options$lastModified : "Un-named"
 			}));
-			this.numbering = new Numbering(options.numbering ? options.numbering : { config: [] });
+			this.numbering = new Numbering(options.numbering ? options.numbering : { config: [] }, options.externalNumbering);
 			this.comments = new Comments((_options$comments = options.comments) !== null && _options$comments !== void 0 ? _options$comments : { children: [] });
 			if (this.comments.ThreadData) this.commentsExtended = new CommentsExtended(this.comments.ThreadData);
 			if (this.comments.CommentIdsData) this.commentsIds = new CommentsIds(this.comments.CommentIdsData);
@@ -28348,16 +28398,15 @@ MAX: 9026 };
 	var NUMBERING_PATH = "word/numbering.xml";
 	var NUMBERING_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml";
 	var NUMBERING_RELATIONSHIP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering";
-	var BULLET_REFERENCE = "default-bullet-numbering";
-	var BULLET_NUM_ID = "1";
+	var OLDER_BULLET_NUM_ID = "1";
 	var formatElement = (component, context) => toJson(stringifyXmlable(formatter$1.format(component, context))).elements[0];
 	var highestOf = (ids) => ids.reduce((highest, id) => Math.max(highest, id), 0);
 	/**
 	* Creates the writer of the lists that patches use.
 	*
 	* A paragraph in a patch is put in a list as in a Document, with `numbering: { reference, level }` for one of the
-	* numbering's references, or with `bullet`. It is written with a placeholder for its list's id, or for a bullet, with
-	* the id a Document's bullet list has, which a template's lists may have too.
+	* numbering's references, or with `bullet`. It is written with a placeholder for its list's id, which a bullet's is too,
+	* so it is never taken for a list of the template's own. A bullet of an older copy of docx is written with the id 1.
 	*
 	* @param numbering - The numbering the patches' paragraphs add their lists to as they are written
 	* @param parts - The document's XML parts, parsed, by their paths, which the lists are written to
@@ -28379,7 +28428,7 @@ MAX: 9026 };
 			return getFirstLevelElements((_parts$get2 = parts.get(numberingPath())) !== null && _parts$get2 !== void 0 ? _parts$get2 : {}, "w:numbering").filter((element) => element.name === name).map((element) => Number(element.attributes[attribute]));
 		};
 		const listOf = (numId) => {
-			if (numId === BULLET_NUM_ID) return numbering.ConcreteNumbering.find(({ reference }) => reference === BULLET_REFERENCE);
+			if (numId === OLDER_BULLET_NUM_ID) return numbering.ConcreteNumbering.find(({ reference }) => reference === BULLET_LIST_REFERENCE);
 			if (!numId.startsWith("{")) return;
 			const list = numbering.ConcreteNumbering.find(({ reference, instance }) => numId === `{${reference}-${instance}}`);
 			if (!list) {

@@ -14,14 +14,21 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="concretenumuniquenumericidgen"><span class="tsd-kind-call-signature">concreteNumUniqueNumericIdGen</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="../types/index.UniqueNumericIdCreator.html" class="tsd-signature-type tsd-kind-type-alias">UniqueNumericIdCreator</a><a href="#concretenumuniquenumericidgen" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="concretenumuniquenumericidgen"><span class="tsd-kind-call-signature">concreteNumUniqueNumericIdGen</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">highestTakenId</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../types/index.UniqueNumericIdCreator.html" class="tsd-signature-type tsd-kind-type-alias">UniqueNumericIdCreator</a><a href="#concretenumuniquenumericidgen" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Creates a unique numeric ID generator for concrete numbering instances.</p>
 <p>Concrete numbering instances reference abstract numbering definitions and are
 used to apply numbering to paragraphs. Initial value is 1 because ID 1 is
 reserved for &quot;default-bullet-numbering&quot;.</p>
 </div>
-<h4 class="tsd-returns-title">Returns <a href="../types/index.UniqueNumericIdCreator.html" class="tsd-signature-type tsd-kind-type-alias">UniqueNumericIdCreator</a></h4><p>A function that generates sequential IDs starting from 2</p>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">highestTakenId</span>: <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 0</span></span>
+<div class="tsd-comment tsd-typography"><p>The highest id lists already have, such as those of a numbering part made in Word. The id
+after it is then the one reserved for &quot;default-bullet-numbering&quot;, and the ids start after that</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <a href="../types/index.UniqueNumericIdCreator.html" class="tsd-signature-type tsd-kind-type-alias">UniqueNumericIdCreator</a></h4><p>A function that generates sequential IDs starting from 2, or from two after <code>highestTakenId</code></p>
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-example">
@@ -30,7 +37,7 @@ reserved for &quot;default-bullet-numbering&quot;.</p>
 
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/7143dd94bcff222e20911c03becf7deb6fc2da7f/src/util/convenience-functions.ts#L104">util/convenience-functions.ts:104</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/f3151315b196bb9afe10a92d5e7f1c32793e4851/src/util/convenience-functions.ts#L108">util/convenience-functions.ts:108</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

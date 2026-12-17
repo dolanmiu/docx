@@ -515,6 +515,12 @@ const doc = new Document({
 
 The `style.style` value must match the `id` of a paragraph style defined in `styles.paragraphStyles`. This creates a `<w:pStyle>` element inside the numbering level definition, linking the two.
 
+## Lists of a Word document's styles
+
+?> `externalNumbering` needs docx 9.18.0, which isn't released yet.
+
+Styles taken from a Word document with `externalStyles` may be numbered, such as numbered headings. Their lists are in that document's `numbering.xml`: give it as `externalNumbering`. See [Numbered styles](usage/styling-with-xml.md#numbered-styles).
+
 ## Lists in templates
 
 `patchDocument` takes the same `numbering` option, for the lists that the paragraphs in patches use. See [Lists](usage/templates.md#lists).
