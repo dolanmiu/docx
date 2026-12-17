@@ -12,6 +12,7 @@ import { NumberValueElement, OnOffElement, XmlAttributeComponent, XmlComponent }
 
 import { Compatibility, type ICompatibilityOptions } from "./compatibility";
 import { DocumentProtection, type IDocumentProtectionOptions } from "./document-protection";
+import { type IMultiplePagesOptions, createMultiplePages } from "./multiple-pages";
 
 /**
  * Attributes for the settings element with XML namespace declarations.
@@ -190,6 +191,8 @@ export type ISettingsOptions = {
     readonly hyphenation?: IHyphenationOptions;
     /** What people can change in the document in Word, and the password that turns that protection off */
     readonly protection?: IDocumentProtectionOptions;
+    /** How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet */
+    readonly multiplePages?: IMultiplePagesOptions;
 };
 
 /**
@@ -221,6 +224,7 @@ export type IHyphenationOptions = {
  * <xsd:complexType name="CT_Settings">
  *   <xsd:sequence>
  *     <xsd:element name="embedTrueTypeFonts" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="mirrorMargins" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="trackRevisions" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="documentProtection" type="CT_DocProtect" minOccurs="0"/>
  *     <xsd:element name="defaultTabStop" type="CT_TwipsMeasure" minOccurs="0"/>
@@ -229,6 +233,10 @@ export type IHyphenationOptions = {
  *     <xsd:element name="hyphenationZone" type="CT_TwipsMeasure" minOccurs="0"/>
  *     <xsd:element name="doNotHyphenateCaps" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="evenAndOddHeaders" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="bookFoldRevPrinting" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="bookFoldPrinting" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="bookFoldPrintingSheets" type="CT_DecimalNumber" minOccurs="0"/>
+ *     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="updateFields" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="compat" type="CT_Compat" minOccurs="0"/>
  *     <!-- Additional elements omitted for brevity -->
@@ -292,6 +300,9 @@ export class Settings extends XmlComponent {
             this.root.push(new OnOffElement("w:embedTrueTypeFonts", options.embedFonts));
         }
 
+        const multiplePages = createMultiplePages(options.multiplePages ?? { type: "normal" });
+        this.root.push(...multiplePages.mirrorMargins);
+
         // https://c-rex.net/projects/samples/ooxml/e1/Part4/OOXML_P4_DOCX_trackRevisions_topic_ID0EKXKY.html
         if (options.trackRevisions !== undefined) {
             this.root.push(new OnOffElement("w:trackRevisions", options.trackRevisions));
@@ -331,6 +342,8 @@ export class Settings extends XmlComponent {
         if (options.evenAndOddHeaders !== undefined) {
             this.root.push(new OnOffElement("w:evenAndOddHeaders", options.evenAndOddHeaders));
         }
+
+        this.root.push(...multiplePages.bookFold, ...multiplePages.twoPagesPerSheet);
 
         if (options.updateFields !== undefined) {
             this.root.push(new OnOffElement("w:updateFields", options.updateFields));

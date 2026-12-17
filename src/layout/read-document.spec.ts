@@ -5713,17 +5713,26 @@ describe("readDocument", () => {
             ).to.equal(undefined);
         });
 
-        it("should lay out a document printed as a booklet as the section's pages, and mark one whose styles Word updates from its template as unsupported", () => {
-            // A folded booklet's pages Word lays out as the section's (word-stops-booklet2.docx BK2), folded the other way
-            // round too (word-stops-booklet3.docx BK3)
-            expect(readSettings({ "w:bookFoldPrinting": {} }).unsupported).to.equal(undefined);
-            expect(readSettings({ "w:bookFoldRevPrinting": {} }).unsupported).to.equal(undefined);
-            // word-stops-two-on-one.docx TO1: Word lays out the section's pages as without it, two to each sheet it prints
-            expect(readSettings({ "w:printTwoOnOne": {} }).unsupported).to.equal(undefined);
+        it("should mark a document printed two to a sheet or as a booklet as unsupported, and one whose styles Word updates from its template", () => {
+            // Word for Windows lays each page out on half the sheet, and Word for Mac on the whole of it
+            // (word-stops-booklet2.docx BK2, word-stops-booklet3.docx BK3, word-stops-two-on-one.docx TO1)
+            const twoWays =
+                "pages printed two to a sheet or folded as a booklet, which Word for Windows lays out on half the sheet and Word for Mac on the whole of it";
+            expect(readSettings({ "w:bookFoldPrinting": {} }).unsupported).to.equal(twoWays);
+            expect(readSettings({ "w:bookFoldRevPrinting": {} }).unsupported).to.equal(twoWays);
+            expect(readSettings({ "w:printTwoOnOne": {} }).unsupported).to.equal(twoWays);
             expect(readSettings({ "w:linkStyles": {} }).unsupported).to.equal(
                 "styles updated from the document's template when Word opens it",
             );
-            expect(readSettings(value("w:bookFoldPrinting", "false"), value("w:linkStyles", 0)).unsupported).to.equal(undefined);
+            expect(
+                readSettings(value("w:bookFoldPrinting", "false"), value("w:printTwoOnOne", 0), value("w:linkStyles", 0)).unsupported,
+            ).to.equal(undefined);
+        });
+
+        it("should read whether the document's margins are mirrored", () => {
+            expect(readSettings({ "w:mirrorMargins": {} }).mirrorMargins).to.equal(true);
+            expect(readSettings(value("w:mirrorMargins", "false")).mirrorMargins).to.equal(undefined);
+            expect(readSettings({ "w:mirrorMargins": {} }).unsupported).to.equal(undefined);
         });
 
         it("should read a document in the compatibility mode of Word 2010, 2007 or 2003, and stop at another before 2013", () => {

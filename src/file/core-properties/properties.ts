@@ -12,6 +12,7 @@ import type { ICommentsOptions } from "@file/paragraph/run/comment-run";
 import type { IHyphenationOptions } from "@file/settings";
 import type { ICompatibilityOptions } from "@file/settings/compatibility";
 import type { IDocumentProtectionOptions } from "@file/settings/document-protection";
+import type { IMultiplePagesOptions } from "@file/settings/multiple-pages";
 import { StringContainer, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 import { dateTimeValue } from "@util/values";
 
@@ -56,6 +57,7 @@ import type { IThemeOptions } from "../theme";
  * @property macros - The document's VBA macros, which make it a macro-enabled document (.docm)
  * @property protection - What people can change in the document in Word, and the password that turns that protection off
  * @property bibliography - The sources the document's citations and bibliographies refer to
+ * @property multiplePages - How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet
  */
 export type IPropertiesOptions = {
     readonly sections: readonly ISectionOptions[];
@@ -111,6 +113,12 @@ export type IPropertiesOptions = {
      * APA. `createBibliography` from `docx/bibliography` writes them. Word lists them in its Source Manager
      */
     readonly bibliography?: DocumentBibliography;
+    /**
+     * How the pages are printed, as Word's Page Setup offers it under Margins > Pages > Multiple pages: with mirrored
+     * margins for pages printed on both sides, two to a sheet, or folded as a booklet. Normal, one page to a sheet, when
+     * not given
+     */
+    readonly multiplePages?: IMultiplePagesOptions;
 };
 
 /**

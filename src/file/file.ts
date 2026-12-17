@@ -280,6 +280,7 @@ export class File {
             embedFonts: options.fonts?.length ? true : undefined,
             defaultTabStop: options.defaultTabStop,
             protection: options.protection,
+            multiplePages: options.multiplePages,
             hyphenation: {
                 autoHyphenation: options.hyphenation?.autoHyphenation,
                 hyphenationZone: options.hyphenation?.hyphenationZone,
