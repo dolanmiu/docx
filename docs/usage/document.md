@@ -63,14 +63,15 @@ These properties appear in Word's File > Info panel and in file properties. Word
 
 ### Styling Options
 
-| Property       | Type                | Description                                                   |
-| -------------- | ------------------- | ------------------------------------------------------------- |
-| styles         | `IStylesOptions`    | Custom styles                                                 |
-| externalStyles | `string`            | External XML styles                                           |
-| numbering      | `INumberingOptions` | Numbering definitions                                         |
-| fonts          | `FontOptions[]`     | Embedded fonts                                                |
-| defaultTabStop | `number`            | Default tab stop (twips), 720 (half an inch) when not given   |
-| theme          | `IThemeOptions`     | The document's [theme](usage/themes.md): its colors and fonts |
+| Property          | Type                | Description                                                         |
+| ----------------- | ------------------- | ------------------------------------------------------------------- |
+| styles            | `IStylesOptions`    | Custom styles                                                       |
+| externalStyles    | `string`            | External XML styles                                                 |
+| externalNumbering | `string`            | The lists of a `numbering.xml`, which numbered `externalStyles` use |
+| numbering         | `INumberingOptions` | Numbering definitions                                               |
+| fonts             | `FontOptions[]`     | Embedded fonts                                                      |
+| defaultTabStop    | `number`            | Default tab stop (twips), 720 (half an inch) when not given         |
+| theme             | `IThemeOptions`     | The document's [theme](usage/themes.md): its colors and fonts       |
 
 ### Document Behavior
 
@@ -104,6 +105,7 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | lastModifiedBy             | `string`                                                 | Optional |
 | revision                   | `number`                                                 | Optional |
 | externalStyles             | `string`                                                 | Optional |
+| externalNumbering          | `string`                                                 | Optional |
 | styles                     | `IStylesOptions`                                         | Optional |
 | numbering                  | `INumberingOptions`                                      | Optional |
 | comments                   | `ICommentsOptions`                                       | Optional |

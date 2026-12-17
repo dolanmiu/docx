@@ -3283,6 +3283,40 @@ describe("readDocument", () => {
             expect([0, 1].map((index) => textOf(content, index))).to.deep.equal(["Chapter 1base", "1.Aderived"]);
         });
 
+        it("should number paragraphs in the lists of external numbering their styles give, and bullets and docx's lists in their own", () => {
+            const style = (id: string, index: number): string =>
+                `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="heading ${index + 1}"/><w:pPr><w:numPr><w:ilvl w:val="${index}"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style>`;
+            const level = (index: number, text: string): string =>
+                `<w:lvl w:ilvl="${index}"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="${text}"/></w:lvl>`;
+            const content = readWritten({
+                numbering,
+                externalStyles: `<w:styles xmlns:w="main">${style("Heading1", 0)}${style("Heading2", 1)}</w:styles>`,
+                // Lists and definitions of the ids docx gives its own when there is no external numbering
+                externalNumbering: `<w:numbering xmlns:w="main"><w:abstractNum w:abstractNumId="1">${level(0, "%1")}${level(
+                    1,
+                    "%1.%2",
+                )}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`,
+                sections: [
+                    {
+                        children: [
+                            new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Start")] }),
+                            new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun("Part")] }),
+                            new Paragraph({ bullet: { level: 0 }, children: [new TextRun("bullet")] }),
+                            new Paragraph({ numbering: { reference: "chapters", level: 0 }, children: [new TextRun("chapter")] }),
+                            new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Next")] }),
+                        ],
+                    },
+                ],
+            });
+            expect([0, 1, 2, 3, 4].map((index) => textOf(content, index))).to.deep.equal([
+                "1Start",
+                "1.1Part",
+                "\u25CFbullet",
+                "Chapter 1chapter",
+                "2Next",
+            ]);
+        });
+
         it("should number a paragraph that gives its own level in its style's list, and in its own list when it gives one", () => {
             const content = readBody(
                 [

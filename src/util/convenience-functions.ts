@@ -76,7 +76,9 @@ export const uniqueNumericIdCreator = (initial = 0): UniqueNumericIdCreator => {
  *
  * Abstract numbering definitions define the appearance and behavior of lists.
  *
- * @returns A function that generates sequential IDs starting from 1
+ * @param highestTakenId - The highest id definitions already have, such as those of a numbering part made in Word. The
+ * ids start after it
+ * @returns A function that generates sequential IDs starting from 1, or from the one after `highestTakenId`
  *
  * @example
  * ```typescript
@@ -84,7 +86,7 @@ export const uniqueNumericIdCreator = (initial = 0): UniqueNumericIdCreator => {
  * const id = idGen(); // Returns 1
  * ```
  */
-export const abstractNumUniqueNumericIdGen = (): UniqueNumericIdCreator => uniqueNumericIdCreator();
+export const abstractNumUniqueNumericIdGen = (highestTakenId = 0): UniqueNumericIdCreator => uniqueNumericIdCreator(highestTakenId);
 
 /**
  * Creates a unique numeric ID generator for concrete numbering instances.
@@ -93,7 +95,9 @@ export const abstractNumUniqueNumericIdGen = (): UniqueNumericIdCreator => uniqu
  * used to apply numbering to paragraphs. Initial value is 1 because ID 1 is
  * reserved for "default-bullet-numbering".
  *
- * @returns A function that generates sequential IDs starting from 2
+ * @param highestTakenId - The highest id lists already have, such as those of a numbering part made in Word. The id
+ * after it is then the one reserved for "default-bullet-numbering", and the ids start after that
+ * @returns A function that generates sequential IDs starting from 2, or from two after `highestTakenId`
  *
  * @example
  * ```typescript
@@ -101,7 +105,7 @@ export const abstractNumUniqueNumericIdGen = (): UniqueNumericIdCreator => uniqu
  * const id = idGen(); // Returns 2 (1 is reserved)
  * ```
  */
-export const concreteNumUniqueNumericIdGen = (): UniqueNumericIdCreator => uniqueNumericIdCreator(1);
+export const concreteNumUniqueNumericIdGen = (highestTakenId = 0): UniqueNumericIdCreator => uniqueNumericIdCreator(highestTakenId + 1);
 
 /**
  * Creates a unique numeric ID generator for document properties.

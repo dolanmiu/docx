@@ -39,6 +39,7 @@ import type { IThemeOptions } from "../theme";
  * @property lastModifiedBy - User who last modified the document
  * @property revision - Revision number
  * @property externalStyles - External stylesheet reference
+ * @property externalNumbering - The lists of a numbering.xml, such as that of the Word document externalStyles came from
  * @property styles - Document styles configuration
  * @property numbering - Numbering configuration
  * @property comments - Document comments configuration
@@ -69,6 +70,15 @@ export type IPropertiesOptions = {
     readonly lastModifiedBy?: string;
     readonly revision?: number;
     readonly externalStyles?: string;
+    /**
+     * The contents of a `numbering.xml`, such as the one in the Word document `externalStyles` came from. Its lists
+     * (`w:num`) and their definitions (`w:abstractNum`) are written to the document with the ids they have there, so the
+     * styles of that document that number their paragraphs, such as numbered headings, number them as they did there.
+     * The document's own lists, such as those of `numbering` and `bullet` paragraphs, are given the ids after theirs.
+     * Picture bullets (`w:numPicBullet`) aren't brought along: their levels are bulleted with the text Word gives them
+     * for applications without pictures (`w:lvlText`).
+     */
+    readonly externalNumbering?: string;
     readonly styles?: IStylesOptions;
     readonly numbering?: INumberingOptions;
     readonly comments?: ICommentsOptions;
