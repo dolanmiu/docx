@@ -1,5 +1,3 @@
-import { IContext } from 'docx';
-import { IXmlableObject } from 'docx';
 import { Run } from 'docx';
 
 /**
@@ -62,7 +60,6 @@ import { Run } from 'docx';
 export declare class SignatureLine extends Run {
     private readonly picture;
     constructor(options?: SignatureLineOptions);
-    prepForXml(context: IContext): IXmlableObject | undefined;
 }
 
 /**

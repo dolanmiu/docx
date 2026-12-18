@@ -608,40 +608,120 @@ var docxEmbeddedFiles = (function(exports, docx) {
 	* in, which is added to the package, with the relationship to it, when it is written.
 	*/
 	var OleObject = class extends docx.XmlComponent {
-		constructor(part, { progId, shapeId, displayAsIcon }) {
+		constructor(part, object) {
 			super("o:OLEObject");
 			_defineProperty(this, "part", void 0);
+			_defineProperty(this, "object", void 0);
 			this.part = part;
-			this.root.push(new docx.NextAttributeComponent({
-				type: {
-					key: "Type",
-					value: "Embed"
-				},
-				progId: {
-					key: "ProgID",
-					value: progId
-				},
-				shapeId: {
-					key: "ShapeID",
-					value: shapeId
-				},
-				drawAspect: {
-					key: "DrawAspect",
-					value: displayAsIcon ? "Icon" : "Content"
-				},
-				objectId: {
-					key: "ObjectID",
-					value: `_${objectNumber()}`
-				},
-				id: {
-					key: "r:id",
-					value: part.relationshipId
-				}
-			}));
+			this.object = object;
 		}
 		prepForXml(context) {
-			this.part.addTo(context);
-			return super.prepForXml(context);
+			const id = this.part.addTo(context);
+			return new docx.BuilderElement({
+				name: "o:OLEObject",
+				attributes: {
+					type: {
+						key: "Type",
+						value: "Embed"
+					},
+					progId: {
+						key: "ProgID",
+						value: this.object.progId
+					},
+					shapeId: {
+						key: "ShapeID",
+						value: this.object.shapeId
+					},
+					drawAspect: {
+						key: "DrawAspect",
+						value: this.object.displayAsIcon ? "Icon" : "Content"
+					},
+					objectId: {
+						key: "ObjectID",
+						value: `_${objectNumber()}`
+					},
+					id: {
+						key: "r:id",
+						value: id
+					}
+				}
+			}).prepForXml(context);
+		}
+	};
+	/**
+	* The object (`w:object`): its picture frame, its picture and its OLE data. It is made again each time the run is
+	* written, as its shape and object ids are unique in a document: a run that is in the document twice, or that fills in a
+	* document patchDocument filled in before, has ids of its own each time.
+	*/
+	var EmbeddedObject = class extends docx.XmlComponent {
+		constructor(setup) {
+			super("w:object");
+			_defineProperty(this, "setup", void 0);
+			_defineProperty(this, "shapeType", new PictureFrameShapeType());
+			this.setup = setup;
+		}
+		prepForXml(context) {
+			const { part, progId, displayAsIcon, width, height, altText, previewFileName } = this.setup;
+			const shapeId = `EmbeddedFile${(0, docx.uniqueId)()}`;
+			return new docx.BuilderElement({
+				name: "w:object",
+				attributes: {
+					width: {
+						key: "w:dxaOrig",
+						value: Math.round(width * 20)
+					},
+					height: {
+						key: "w:dyaOrig",
+						value: Math.round(height * 20)
+					}
+				},
+				children: [
+					this.shapeType,
+					new docx.BuilderElement({
+						name: "v:shape",
+						attributes: {
+							id: {
+								key: "id",
+								value: shapeId
+							},
+							type: {
+								key: "type",
+								value: "#_x0000_t75"
+							},
+							alt: {
+								key: "alt",
+								value: altText
+							},
+							style: {
+								key: "style",
+								value: `width:${width}pt;height:${height}pt`
+							},
+							ole: {
+								key: "o:ole",
+								value: ""
+							}
+						},
+						children: [new docx.BuilderElement({
+							name: "v:imagedata",
+							attributes: {
+								id: {
+									key: "r:id",
+									value: `rId{${previewFileName}}`
+								},
+								title: {
+									key: "o:title",
+									value: ""
+								}
+							}
+						})]
+					}),
+					new OleObject(part, {
+						progId,
+						shapeId,
+						displayAsIcon
+					})
+				]
+			}).prepForXml(context);
 		}
 	};
 	/**
@@ -732,65 +812,14 @@ var docxEmbeddedFiles = (function(exports, docx) {
 			};
 			const width = Math.round(transformation.width * POINTS_PER_PIXEL * 100) / 100;
 			const height = Math.round(transformation.height * POINTS_PER_PIXEL * 100) / 100;
-			const shapeId = `EmbeddedFile${(0, docx.uniqueId)()}`;
-			this.root.push(new docx.BuilderElement({
-				name: "w:object",
-				attributes: {
-					width: {
-						key: "w:dxaOrig",
-						value: Math.round(width * 20)
-					},
-					height: {
-						key: "w:dyaOrig",
-						value: Math.round(height * 20)
-					}
-				},
-				children: [
-					new PictureFrameShapeType(),
-					new docx.BuilderElement({
-						name: "v:shape",
-						attributes: {
-							id: {
-								key: "id",
-								value: shapeId
-							},
-							type: {
-								key: "type",
-								value: "#_x0000_t75"
-							},
-							alt: {
-								key: "alt",
-								value: altText
-							},
-							style: {
-								key: "style",
-								value: `width:${width}pt;height:${height}pt`
-							},
-							ole: {
-								key: "o:ole",
-								value: ""
-							}
-						},
-						children: [new docx.BuilderElement({
-							name: "v:imagedata",
-							attributes: {
-								id: {
-									key: "r:id",
-									value: `rId{${previewFileName}}`
-								},
-								title: {
-									key: "o:title",
-									value: ""
-								}
-							}
-						})]
-					}),
-					new OleObject(part, {
-						progId: fileType.progId,
-						shapeId,
-						displayAsIcon: packaged || displayAsIcon
-					})
-				]
+			this.root.push(new EmbeddedObject({
+				part,
+				progId: fileType.progId,
+				displayAsIcon: packaged || displayAsIcon,
+				width,
+				height,
+				altText,
+				previewFileName
 			}));
 		}
 		prepForXml(context) {

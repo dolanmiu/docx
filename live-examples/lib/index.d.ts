@@ -11014,8 +11014,8 @@ export declare const OverlapType: {
  * it from the part it is used in: the document, a header, a footer, the footnotes, the endnotes or the comments.
  *
  * The part is added once, however many times it is written, and parts are numbered in the order they are added, such
- * as word/charts/chart1.xml and word/charts/chart2.xml. The XML that refers to the part uses {@link relationshipId}, and
- * calls {@link addTo} from its `prepForXml`.
+ * as word/charts/chart1.xml and word/charts/chart2.xml. The XML that refers to the part calls {@link addTo} from its
+ * `prepForXml`, and writes the relationship id it returns.
  *
  * @publicApi
  *
@@ -11032,8 +11032,8 @@ export declare const OverlapType: {
  *
  * class ChartReference extends XmlComponent {
  *   public prepForXml(context: IContext): IXmlableObject | undefined {
- *     chart.addTo(context);
- *     return super.prepForXml(context);
+ *     const id = chart.addTo(context);
+ *     return new BuilderElement({ name: "c:chart", attributes: { id: { key: "r:id", value: id } } }).prepForXml(context);
  *   }
  * }
  * ```
@@ -11041,8 +11041,14 @@ export declare const OverlapType: {
 export declare class PackagePart<Relationship extends PackagePartRelationshipType = RelationshipType> {
     readonly options: PackagePartOptions<Relationship>;
     private readonly id;
-    /** The id of the relationship to the part, such as a chart's `r:id` in the document */
+    /**
+     * The id of the relationship to the part, such as a chart's `r:id` in the document, in the first package the part is
+     * written to: a document, however many times it is packed, or the output of one `patchDocument` call. The part's
+     * relationships in any other package have other ids, which {@link addTo} returns.
+     */
     readonly relationshipId: string;
+    private readonly ids;
+    private ownIdTaken;
     private readonly addedTo;
     /**
      * @throws If the folder isn't a single folder name, or is one of the folders docx writes parts of its own in
@@ -11051,8 +11057,18 @@ export declare class PackagePart<Relationship extends PackagePartRelationshipTyp
     constructor(options: PackagePartOptions<Relationship>);
     /**
      * Adds the part to the package being written, once, and a relationship to it from the part being written.
+     *
+     * @returns The id of the relationship, for the XML that refers to the part to write. It is {@link relationshipId} in
+     * the first package the part is written to, and a new id in each later one: a later package can be an earlier one's
+     * output patched again, such as by a second `patchDocument` call, whose relationships already have the first id.
      */
-    addTo(context: IContext): void;
+    addTo(context: IContext): string;
+    /**
+     * The id, without its "rId", of the part's relationships in a package: the part's own in the first package it is
+     * written to, and a new one in each later package. All of a package's relationships to the part, from each part it
+     * is written in, share the id.
+     */
+    private idIn;
 }
 
 /**

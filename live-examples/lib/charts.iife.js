@@ -1788,18 +1788,25 @@ var docxCharts = (function(exports, docx) {
 		constructor(name, part, { namespaces = {}, children = [] } = {}) {
 			super(name);
 			_defineProperty(this, "part", void 0);
+			_defineProperty(this, "namespaces", void 0);
+			_defineProperty(this, "children", void 0);
 			this.part = part;
-			this.root.push(new docx.NextAttributeComponent(_objectSpread2(_objectSpread2({}, Object.fromEntries(Object.entries(namespaces).map(([prefix, uri]) => [prefix, {
-				key: `xmlns:${prefix}`,
-				value: uri
-			}]))), {}, { id: {
-				key: "r:id",
-				value: part.relationshipId
-			} })), ...children);
+			this.namespaces = namespaces;
+			this.children = children;
 		}
 		prepForXml(context) {
-			this.part.addTo(context);
-			return super.prepForXml(context);
+			const id = this.part.addTo(context);
+			return new docx.BuilderElement({
+				name: this.rootKey,
+				attributes: _objectSpread2(_objectSpread2({}, Object.fromEntries(Object.entries(this.namespaces).map(([prefix, uri]) => [prefix, {
+					key: `xmlns:${prefix}`,
+					value: uri
+				}]))), {}, { id: {
+					key: "r:id",
+					value: id
+				} }),
+				children: this.children
+			}).prepForXml(context);
 		}
 	};
 	// src/charts/plot-area/series.ts

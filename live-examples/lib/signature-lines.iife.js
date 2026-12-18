@@ -359,15 +359,15 @@ var docxSignatureLines = (function(exports, docx) {
 	* The line's shape, made again each time the line is written.
 	*/
 	var SignatureLineShape = class extends docx.XmlComponent {
-		constructor(options, relationshipId) {
+		constructor(options, picture) {
 			super("w:pict");
 			_defineProperty(this, "options", void 0);
-			_defineProperty(this, "relationshipId", void 0);
+			_defineProperty(this, "picture", void 0);
 			this.options = options;
-			this.relationshipId = relationshipId;
+			this.picture = picture;
 		}
 		prepForXml(context) {
-			return createShape(this.options, this.relationshipId).prepForXml(context);
+			return createShape(this.options, this.picture.addTo(context)).prepForXml(context);
 		}
 	};
 	/**
@@ -440,11 +440,7 @@ var docxSignatureLines = (function(exports, docx) {
 				relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
 				content: createSignatureLinePicture(setup)
 			});
-			this.root.push(new SignatureLineShape(setup, this.picture.relationshipId));
-		}
-		prepForXml(context) {
-			this.picture.addTo(context);
-			return super.prepForXml(context);
+			this.root.push(new SignatureLineShape(setup, this.picture));
 		}
 	};
 	exports.SignatureLine = SignatureLine;

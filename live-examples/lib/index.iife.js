@@ -20671,8 +20671,8 @@ MAX: 9026 };
 	* it from the part it is used in: the document, a header, a footer, the footnotes, the endnotes or the comments.
 	*
 	* The part is added once, however many times it is written, and parts are numbered in the order they are added, such
-	* as word/charts/chart1.xml and word/charts/chart2.xml. The XML that refers to the part uses {@link relationshipId}, and
-	* calls {@link addTo} from its `prepForXml`.
+	* as word/charts/chart1.xml and word/charts/chart2.xml. The XML that refers to the part calls {@link addTo} from its
+	* `prepForXml`, and writes the relationship id it returns.
 	*
 	* @publicApi
 	*
@@ -20689,8 +20689,8 @@ MAX: 9026 };
 	*
 	* class ChartReference extends XmlComponent {
 	*   public prepForXml(context: IContext): IXmlableObject | undefined {
-	*     chart.addTo(context);
-	*     return super.prepForXml(context);
+	*     const id = chart.addTo(context);
+	*     return new BuilderElement({ name: "c:chart", attributes: { id: { key: "r:id", value: id } } }).prepForXml(context);
 	*   }
 	* }
 	* ```
@@ -20705,10 +20705,16 @@ MAX: 9026 };
 			_defineProperty(this, "id", uniqueId());
 			_defineProperty(
 				this,
-				/** The id of the relationship to the part, such as a chart's `r:id` in the document */
+				/**
+				* The id of the relationship to the part, such as a chart's `r:id` in the document, in the first package the part is
+				* written to: a document, however many times it is packed, or the output of one `patchDocument` call. The part's
+				* relationships in any other package have other ids, which {@link addTo} returns.
+				*/
 				"relationshipId",
 				`rId${this.id}`
 			);
+			_defineProperty(this, "ids", /* @__PURE__ */ new WeakMap());
+			_defineProperty(this, "ownIdTaken", false);
 			_defineProperty(this, "addedTo", /* @__PURE__ */ new WeakSet());
 			this.options = options;
 			if (!PATH_PART.test(options.folder) || RESERVED_FOLDERS.has(options.folder)) throw new Error(`Invalid package part folder "${options.folder}". Expected a folder name docx doesn't use, such as "charts"`);
@@ -20717,14 +20723,34 @@ MAX: 9026 };
 		}
 		/**
 		* Adds the part to the package being written, once, and a relationship to it from the part being written.
+		*
+		* @returns The id of the relationship, for the XML that refers to the part to write. It is {@link relationshipId} in
+		* the first package the part is written to, and a new id in each later one: a later package can be an earlier one's
+		* output patched again, such as by a second `patchDocument` call, whose relationships already have the first id.
 		*/
 		addTo(context) {
 			const parts = context.file.PackageParts;
 			const path = parts.add(this);
+			const id = this.idIn(parts);
 			const relationships = context.viewWrapper.Relationships;
-			if (this.addedTo.has(relationships)) return;
-			this.addedTo.add(relationships);
-			relationships.addRelationship(this.id, this.options.relationshipType, parts.getTarget(relationships, path));
+			if (!this.addedTo.has(relationships)) {
+				this.addedTo.add(relationships);
+				relationships.addRelationship(id, this.options.relationshipType, parts.getTarget(relationships, path));
+			}
+			return `rId${id}`;
+		}
+		/**
+		* The id, without its "rId", of the part's relationships in a package: the part's own in the first package it is
+		* written to, and a new one in each later package. All of a package's relationships to the part, from each part it
+		* is written in, share the id.
+		*/
+		idIn(parts) {
+			const taken = this.ids.get(parts);
+			if (taken !== void 0) return taken;
+			const id = this.ownIdTaken ? uniqueId() : this.id;
+			this.ownIdTaken = true;
+			this.ids.set(parts, id);
+			return id;
 		}
 	};
 	/**
