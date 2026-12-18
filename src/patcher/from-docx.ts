@@ -26,7 +26,7 @@ import { type RelationshipType, TargetModeType } from "@file/relationships/relat
 import type { IContext } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
 import type { OutputByType, OutputType } from "@util/output-type";
-import { pathIn, relationshipsPathOf, relativeTarget } from "@util/package-paths";
+import { isRelationshipsPath, pathIn, relationshipsPathOf, relativeTarget } from "@util/package-paths";
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 import { zipFiles, zipOutput } from "@util/zip";
 
@@ -482,7 +482,8 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
             continue;
         }
 
-        if (!key.endsWith(".xml") && !key.endsWith(".rels")) {
+        // A relationships part is read whatever the case of its extension, so the relationships patches add go in it
+        if (!key.endsWith(".xml") && !isRelationshipsPath(key)) {
             // eslint-disable-next-line functional/immutable-data
             binaryContentMap.set(key, binaryValue);
             continue;
@@ -573,7 +574,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
             drawingKeys: new Set(keysWhere((type) => type === PatchType.DRAWING)),
         };
         for (const [key, json] of map) {
-            if (key.startsWith("word/") && !key.endsWith(".rels")) {
+            if (key.startsWith("word/") && !isRelationshipsPath(key)) {
                 trimPlaceholdersIn(json, keys);
             }
         }
@@ -602,7 +603,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     ];
 
     for (const [key, json] of [...map]) {
-        if (!key.startsWith("word/") || key.endsWith(".xml.rels")) {
+        if (!key.startsWith("word/") || isRelationshipsPath(key)) {
             continue;
         }
         const context = createContext(key);

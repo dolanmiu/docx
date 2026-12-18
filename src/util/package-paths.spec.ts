@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { isSamePart, pathIn, relationshipsPathOf, relativeTarget, resolveTarget, sourceOfRelationships } from "./package-paths";
+import {
+    isRelationshipsPath,
+    isSamePart,
+    pathIn,
+    relationshipsPathOf,
+    relativeTarget,
+    resolveTarget,
+    sourceOfRelationships,
+} from "./package-paths";
 
 describe("relationshipsPathOf", () => {
     it("should give the relationships part of a part in word/", () => {
@@ -29,10 +37,29 @@ describe("sourceOfRelationships", () => {
         expect(sourceOfRelationships("_rels/.rels")).to.equal("");
     });
 
+    it("should find the folder and extension of a relationships part in any case, as the package compares names", () => {
+        expect(sourceOfRelationships("word/_RELS/header1.xml.rels")).to.equal("word/header1.xml");
+        expect(sourceOfRelationships("word/_rels/document.xml.RELS")).to.equal("word/document.xml");
+        expect(sourceOfRelationships("_Rels/.Rels")).to.equal("");
+    });
+
     it("should be the opposite of relationshipsPathOf", () => {
         for (const path of ["word/document.xml", "word/charts/chart10.xml", "a/b/c/d.xml", "x.xml"]) {
             expect(sourceOfRelationships(relationshipsPathOf(path))).to.equal(path);
         }
+    });
+});
+
+describe("isRelationshipsPath", () => {
+    it("should be a relationships part's path for the extension .rels, in any case", () => {
+        expect(isRelationshipsPath("word/_rels/document.xml.rels")).to.equal(true);
+        expect(isRelationshipsPath("word/_rels/document.xml.RELS")).to.equal(true);
+        expect(isRelationshipsPath("_rels/.rels")).to.equal(true);
+    });
+
+    it("should be another part's path for another extension", () => {
+        expect(isRelationshipsPath("word/document.xml")).to.equal(false);
+        expect(isRelationshipsPath("word/media/image1.relsx")).to.equal(false);
     });
 });
 

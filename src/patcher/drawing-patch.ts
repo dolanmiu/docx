@@ -12,7 +12,14 @@ import { Formatter } from "@export/formatter";
 import type { File } from "@file/file";
 import type { PackagePart } from "@file/package-part";
 import type { IContext, XmlComponent } from "@file/xml-components";
-import { pathIn, relationshipsPathOf, relativeTarget, resolveTarget, sourceOfRelationships } from "@util/package-paths";
+import {
+    isRelationshipsPath,
+    pathIn,
+    relationshipsPathOf,
+    relativeTarget,
+    resolveTarget,
+    sourceOfRelationships,
+} from "@util/package-paths";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
 import { removeContentTypeOverride } from "./content-types-manager";
@@ -241,14 +248,14 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
     const isReferenced = (path: string): boolean =>
         [...parts].some(
             ([relationshipsPath, relationships]) =>
-                relationshipsPath.endsWith(".rels") &&
+                isRelationshipsPath(relationshipsPath) &&
                 relationshipsOf(relationships).some(
                     (relationship) => pathOf(sourceOfRelationships(relationshipsPath), relationship) === path,
                 ),
         );
 
     const removeIfUnreferenced = (from: string, path: string | undefined): void => {
-        if (path === undefined || path === from || path === CONTENT_TYPES || path.endsWith(".rels") || isReferenced(path)) {
+        if (path === undefined || path === from || path === CONTENT_TYPES || isRelationshipsPath(path) || isReferenced(path)) {
             return;
         }
         const relationshipsPath = relationshipsPathFor(path);
@@ -374,7 +381,7 @@ export const patchDrawings = (
     const placeholders = patches.map(([key, patch]) => ({ placeholder: `${delimiters.start}${key}${delimiters.end}`, patch }));
 
     const found = [...parts]
-        .filter(([path]) => path.startsWith("word/") && !path.endsWith(".rels"))
+        .filter(([path]) => path.startsWith("word/") && !isRelationshipsPath(path))
         .flatMap(([path, xmlPart]) =>
             findDrawings(xmlPart).flatMap((drawing) => {
                 const altText = altTextOf(drawing.properties);

@@ -14,9 +14,16 @@ export const relationshipsPathOf = (path: string): string => {
 };
 
 /**
- * The part a relationships part belongs to, or "" for the package's own (_rels/.rels), whose targets are from its root.
+ * Whether a path is a relationships part's, by its extension, which the package can write in any case, as it compares
+ * part names without regard to case.
  */
-export const sourceOfRelationships = (path: string): string => path.replace(/(^|\/)_rels\/([^/]*)\.rels$/, "$1$2");
+export const isRelationshipsPath = (path: string): boolean => /\.rels$/i.test(path);
+
+/**
+ * The part a relationships part belongs to, or "" for the package's own (_rels/.rels), whose targets are from its root.
+ * Its folder and extension are found in any case, such as word/_RELS/document.xml.rels.
+ */
+export const sourceOfRelationships = (path: string): string => path.replace(/(^|\/)_rels\/([^/]*)\.rels$/i, "$1$2");
 
 // A part's folder, with its slash, such as "word/" for word/document.xml, or "" for a part at the package's root
 const folderOf = (path: string): string => path.slice(0, path.lastIndexOf("/") + 1);
