@@ -1066,7 +1066,7 @@ var docx = (function(exports) {
 	*/
 	var hexBinary = (val, length) => {
 		const expectedLength = length * 2;
-		if (val.length !== expectedLength || isNaN(Number(`0x${val}`))) throw new Error(`Invalid hex value '${val}'. Expected ${expectedLength} digit hex value`);
+		if (typeof val !== "string" || !new RegExp(`^[0-9a-fA-F]{${expectedLength}}$`).test(val)) throw new Error(`Invalid hex value '${val}'. Expected ${expectedLength} digit hex value`);
 		return val;
 	};
 	/**
