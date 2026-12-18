@@ -23258,9 +23258,15 @@ MAX: 9026 };
 		return `${path.slice(0, slash + 1)}_rels/${path.slice(slash + 1)}.rels`;
 	};
 	/**
-	* The part a relationships part belongs to, or "" for the package's own (_rels/.rels), whose targets are from its root.
+	* Whether a path is a relationships part's, by its extension, which the package can write in any case, as it compares
+	* part names without regard to case.
 	*/
-	var sourceOfRelationships = (path) => path.replace(/(^|\/)_rels\/([^/]*)\.rels$/, "$1$2");
+	var isRelationshipsPath = (path) => /\.rels$/i.test(path);
+	/**
+	* The part a relationships part belongs to, or "" for the package's own (_rels/.rels), whose targets are from its root.
+	* Its folder and extension are found in any case, such as word/_RELS/document.xml.rels.
+	*/
+	var sourceOfRelationships = (path) => path.replace(/(^|\/)_rels\/([^/]*)\.rels$/i, "$1$2");
 	var folderOf = (path) => path.slice(0, path.lastIndexOf("/") + 1);
 	/**
 	* The path of the part a relationship's target refers to: relative to the folder of the part the relationship belongs
@@ -23295,6 +23301,18 @@ MAX: 9026 };
 	* word/theme/theme1.xml.
 	*/
 	var isSamePart = (path, other) => path.toLowerCase() === other.toLowerCase();
+	/**
+	* The path a package has a part at, found as {@link isSamePart} compares paths, so a relationship's target such as
+	* "DocProps/custom.xml" finds docProps/custom.xml. The path itself when the package has it, or has no such part.
+	*
+	* @param path - The path to find, such as a relationship's resolved target
+	* @param packages - The package's parts, by their paths, in one map or several, such as its XML and its other parts
+	*/
+	var pathIn = (path, ...packages) => {
+		if (packages.some((parts) => parts.has(path))) return path;
+		for (const parts of packages) for (const key of parts.keys()) if (isSamePart(key, path)) return key;
+		return path;
+	};
 	// node_modules/fflate/esm/browser.js
 	var u8 = Uint8Array;
 	var u16 = Uint16Array;
@@ -27598,6 +27616,39 @@ MAX: 9026 };
 	*/
 	var patchSpaceAttribute = (element) => _objectSpread2(_objectSpread2({}, element), {}, { attributes: { "xml:space": "preserve" } });
 	/**
+	* An element's name without its namespace prefix, which a document may choose, such as "Relationships" for
+	* `pr:Relationships`.
+	*/
+	var localName = (element) => {
+		var _element$name;
+		return (_element$name = element.name) === null || _element$name === void 0 ? void 0 : _element$name.slice(element.name.indexOf(":") + 1);
+	};
+	/**
+	* The children of the root of one of the package's own parts, its content types or a part's relationships, which can be
+	* added to, with the name to give a new child: its local name in the root's namespace, such as `pr:Relationship` in a
+	* `pr:Relationships`.
+	*
+	* The root is found by its local name, as the Open Packaging Conventions allow it any prefix, though Word, LibreOffice
+	* and docx write none. A part without the root has no children, and what is added to them isn't kept.
+	*
+	* @param part - The part, parsed
+	* @param root - The root's local name
+	*/
+	var packageElementsOf = (part, root) => {
+		var _part$elements, _element$elements;
+		const element = (_part$elements = part.elements) === null || _part$elements === void 0 ? void 0 : _part$elements.find((child) => localName(child) === root);
+		if (element === void 0) return {
+			elements: [],
+			nameOf: (name) => name
+		};
+		(_element$elements = element.elements) !== null && _element$elements !== void 0 || (element.elements = []);
+		const prefix = element.name.slice(0, element.name.indexOf(":") + 1);
+		return {
+			elements: element.elements,
+			nameOf: (name) => `${prefix}${name}`
+		};
+	};
+	/**
 	* Retrieves first-level child elements by parent element name.
 	*
 	* Finds the first element with the specified name and returns its children, which elements can be added to.
@@ -27629,6 +27680,95 @@ MAX: 9026 };
 	var checkPlaceholderDelimiters = (delimiters) => {
 		if (!(delimiters === null || delimiters === void 0 ? void 0 : delimiters.start.trim()) || !(delimiters === null || delimiters === void 0 ? void 0 : delimiters.end.trim())) throw new Error("Both start and end delimiters must be non-empty strings.");
 	};
+	// src/patcher/relationship-manager.ts
+	/**
+	* Extracts the numeric ID from a relationship ID string.
+	*
+	* @param relationshipId - Relationship ID in format "rId123"
+	* @returns The numeric portion of the ID
+	*/
+	var getIdFromRelationshipId = (relationshipId) => {
+		const output = parseInt(relationshipId.substring(3), 10);
+		return isNaN(output) ? 0 : output;
+	};
+	/**
+	* Determines the next available relationship ID number.
+	*
+	* Scans all existing relationships and returns the next sequential ID number
+	* to use when adding a new relationship.
+	*
+	* @param relationships - The relationships XML element
+	* @returns The next available relationship ID number
+	*
+	* @example
+	* ```typescript
+	* const nextId = getNextRelationshipIndex(relationshipsElement);
+	* // If highest existing ID is rId5, returns 6
+	* ```
+	*/
+	var getNextRelationshipIndex = (relationships) => packageElementsOf(relationships, "Relationships").elements.map((e) => {
+		var _e$attributes$Id$toSt, _e$attributes;
+		return getIdFromRelationshipId((_e$attributes$Id$toSt = (_e$attributes = e.attributes) === null || _e$attributes === void 0 || (_e$attributes = _e$attributes.Id) === null || _e$attributes === void 0 ? void 0 : _e$attributes.toString()) !== null && _e$attributes$Id$toSt !== void 0 ? _e$attributes$Id$toSt : "");
+	}).reduce((acc, curr) => Math.max(acc, curr), 0) + 1;
+	/**
+	* Appends a new relationship to a .rels file structure.
+	*
+	* Relationships define connections between parts of an OOXML package,
+	* such as linking documents to images, hyperlinks, or other resources.
+	*
+	* @param relationships - The relationships XML element
+	* @param id - The relationship ID (number or string)
+	* @param type - The relationship type URI
+	* @param target - The target path or URI
+	* @param targetMode - Optional target mode (Internal or External)
+	* @returns The updated relationship elements array
+	*
+	* @example
+	* ```typescript
+	* appendRelationship(
+	*   relationshipsElement,
+	*   6,
+	*   "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+	*   "media/image1.png"
+	* );
+	* ```
+	*/
+	var appendRelationship = (relationships, id, type, target, targetMode) => {
+		const { elements, nameOf } = packageElementsOf(relationships, "Relationships");
+		elements.push({
+			attributes: {
+				Id: `rId${id}`,
+				Type: type,
+				Target: target,
+				TargetMode: targetMode
+			},
+			name: nameOf("Relationship"),
+			type: "element"
+		});
+		return elements;
+	};
+	/**
+	* The relationships of a relationships part, whatever the prefix of its root, `Relationships`.
+	*
+	* @param relationships - The relationships part, parsed, or undefined for a part without relationships
+	*/
+	var relationshipsOf = (relationships) => relationships === void 0 ? [] : packageElementsOf(relationships, "Relationships").elements.filter((element) => localName(element) === "Relationship");
+	/**
+	* Creates an empty relationships part, for a part that has none.
+	*/
+	var createRelationshipFile = () => ({
+		declaration: { attributes: {
+			version: "1.0",
+			encoding: "UTF-8",
+			standalone: "yes"
+		} },
+		elements: [{
+			type: "element",
+			name: "Relationships",
+			attributes: { xmlns: "http://schemas.openxmlformats.org/package/2006/relationships" },
+			elements: []
+		}]
+	});
 	// src/patcher/notes.ts
 	/**
 	* Footnotes and endnotes for content inserted into an existing document.
@@ -27711,13 +27851,11 @@ MAX: 9026 };
 	* @param helpers - The patcher's helpers for the part's relationship and content type
 	*/
 	var findOrAddPart = (parts, { path: defaultPath, relationshipType, contentType, create }, { createContext, addContentTypeOverride }) => {
-		var _parts$get, _find;
-		const relationship = getFirstLevelElements((_parts$get = parts.get(relationshipsPathOf(DOCUMENT_PATH$1))) !== null && _parts$get !== void 0 ? _parts$get : {}, "Relationships").find((element) => {
+		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$1), parts))).find((element) => {
 			var _element$attributes2;
 			return ((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2.Type) === relationshipType;
 		});
-		const target = relationship ? resolveTarget(DOCUMENT_PATH$1, String(relationship.attributes.Target)) : defaultPath;
-		const path = (_find = [...parts.keys()].find((key) => isSamePart(key, target))) !== null && _find !== void 0 ? _find : target;
+		const path = pathIn(relationship ? resolveTarget(DOCUMENT_PATH$1, String(relationship.attributes.Target)) : defaultPath, parts);
 		if (!parts.has(path)) {
 			parts.set(path, {
 				declaration: { attributes: {
@@ -28277,6 +28415,11 @@ MAX: 9026 };
 	};
 	// src/patcher/content-types-manager.ts
 	/**
+	* Content types manager for OOXML [Content_Types].xml management.
+	*
+	* @module
+	*/
+	/**
 	* Appends a content type definition to the [Content_Types].xml structure.
 	*
 	* The [Content_Types].xml file declares the MIME types for all file extensions
@@ -28294,17 +28437,17 @@ MAX: 9026 };
 	* ```
 	*/
 	var appendContentType = (element, contentType, extension) => {
-		const relationshipElements = getFirstLevelElements(element, "Types");
-		if (relationshipElements.some((el) => {
+		const { elements, nameOf } = packageElementsOf(element, "Types");
+		if (elements.some((el) => {
 			var _el$attributes, _el$attributes2;
-			return el.type === "element" && el.name === "Default" && (el === null || el === void 0 || (_el$attributes = el.attributes) === null || _el$attributes === void 0 ? void 0 : _el$attributes.ContentType) === contentType && (el === null || el === void 0 || (_el$attributes2 = el.attributes) === null || _el$attributes2 === void 0 ? void 0 : _el$attributes2.Extension) === extension;
+			return el.type === "element" && localName(el) === "Default" && (el === null || el === void 0 || (_el$attributes = el.attributes) === null || _el$attributes === void 0 ? void 0 : _el$attributes.ContentType) === contentType && (el === null || el === void 0 || (_el$attributes2 = el.attributes) === null || _el$attributes2 === void 0 ? void 0 : _el$attributes2.Extension) === extension;
 		})) return;
-		relationshipElements.push({
+		elements.push({
 			attributes: {
 				ContentType: contentType,
 				Extension: extension
 			},
-			name: "Default",
+			name: nameOf("Default"),
 			type: "element"
 		});
 	};
@@ -28317,17 +28460,17 @@ MAX: 9026 };
 	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
 	*/
 	var appendContentTypeOverride = (element, contentType, partName) => {
-		const contentTypeElements = getFirstLevelElements(element, "Types");
-		if (contentTypeElements.some((el) => {
+		const { elements, nameOf } = packageElementsOf(element, "Types");
+		if (elements.some((el) => {
 			var _el$attributes3;
-			return el.type === "element" && el.name === "Override" && ((_el$attributes3 = el.attributes) === null || _el$attributes3 === void 0 ? void 0 : _el$attributes3.PartName) === partName;
+			return el.type === "element" && localName(el) === "Override" && isSamePart(String((_el$attributes3 = el.attributes) === null || _el$attributes3 === void 0 ? void 0 : _el$attributes3.PartName), partName);
 		})) return;
-		contentTypeElements.push({
+		elements.push({
 			attributes: {
 				ContentType: contentType,
 				PartName: partName
 			},
-			name: "Override",
+			name: nameOf("Override"),
 			type: "element"
 		});
 	};
@@ -28340,98 +28483,13 @@ MAX: 9026 };
 	*/
 	var removeContentTypeOverride = (element, partName) => {
 		var _element$elements;
-		const types = (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((el) => el.name === "Types");
+		const types = (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((el) => localName(el) === "Types");
 		if ((types === null || types === void 0 ? void 0 : types.elements) === void 0) return;
 		types.elements = types.elements.filter((el) => {
 			var _el$attributes$PartNa, _el$attributes4;
-			return !(el.name === "Override" && String((_el$attributes$PartNa = (_el$attributes4 = el.attributes) === null || _el$attributes4 === void 0 ? void 0 : _el$attributes4.PartName) !== null && _el$attributes$PartNa !== void 0 ? _el$attributes$PartNa : "").toLowerCase() === partName.toLowerCase());
+			return !(localName(el) === "Override" && isSamePart(String((_el$attributes$PartNa = (_el$attributes4 = el.attributes) === null || _el$attributes4 === void 0 ? void 0 : _el$attributes4.PartName) !== null && _el$attributes$PartNa !== void 0 ? _el$attributes$PartNa : ""), partName));
 		});
 	};
-	// src/patcher/relationship-manager.ts
-	/**
-	* Extracts the numeric ID from a relationship ID string.
-	*
-	* @param relationshipId - Relationship ID in format "rId123"
-	* @returns The numeric portion of the ID
-	*/
-	var getIdFromRelationshipId = (relationshipId) => {
-		const output = parseInt(relationshipId.substring(3), 10);
-		return isNaN(output) ? 0 : output;
-	};
-	/**
-	* Determines the next available relationship ID number.
-	*
-	* Scans all existing relationships and returns the next sequential ID number
-	* to use when adding a new relationship.
-	*
-	* @param relationships - The relationships XML element
-	* @returns The next available relationship ID number
-	*
-	* @example
-	* ```typescript
-	* const nextId = getNextRelationshipIndex(relationshipsElement);
-	* // If highest existing ID is rId5, returns 6
-	* ```
-	*/
-	var getNextRelationshipIndex = (relationships) => {
-		return getFirstLevelElements(relationships, "Relationships").map((e) => {
-			var _e$attributes$Id$toSt, _e$attributes;
-			return getIdFromRelationshipId((_e$attributes$Id$toSt = (_e$attributes = e.attributes) === null || _e$attributes === void 0 || (_e$attributes = _e$attributes.Id) === null || _e$attributes === void 0 ? void 0 : _e$attributes.toString()) !== null && _e$attributes$Id$toSt !== void 0 ? _e$attributes$Id$toSt : "");
-		}).reduce((acc, curr) => Math.max(acc, curr), 0) + 1;
-	};
-	/**
-	* Appends a new relationship to a .rels file structure.
-	*
-	* Relationships define connections between parts of an OOXML package,
-	* such as linking documents to images, hyperlinks, or other resources.
-	*
-	* @param relationships - The relationships XML element
-	* @param id - The relationship ID (number or string)
-	* @param type - The relationship type URI
-	* @param target - The target path or URI
-	* @param targetMode - Optional target mode (Internal or External)
-	* @returns The updated relationship elements array
-	*
-	* @example
-	* ```typescript
-	* appendRelationship(
-	*   relationshipsElement,
-	*   6,
-	*   "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-	*   "media/image1.png"
-	* );
-	* ```
-	*/
-	var appendRelationship = (relationships, id, type, target, targetMode) => {
-		const relationshipElements = getFirstLevelElements(relationships, "Relationships");
-		relationshipElements.push({
-			attributes: {
-				Id: `rId${id}`,
-				Type: type,
-				Target: target,
-				TargetMode: targetMode
-			},
-			name: "Relationship",
-			type: "element"
-		});
-		return relationshipElements;
-	};
-	/**
-	* Creates an empty relationships part, for a part that has none.
-	*/
-	var createRelationshipFile = () => ({
-		declaration: { attributes: {
-			version: "1.0",
-			encoding: "UTF-8",
-			standalone: "yes"
-		} },
-		elements: [{
-			type: "element",
-			name: "Relationships",
-			attributes: { xmlns: "http://schemas.openxmlformats.org/package/2006/relationships" },
-			elements: []
-		}]
-	});
 	// src/patcher/core-properties.ts
 	var PACKAGE_RELATIONSHIPS_PATH = "_rels/.rels";
 	var NAMESPACES = {
@@ -28473,14 +28531,6 @@ MAX: 9026 };
 		text: String(value)
 	}];
 	/**
-	* An element's name without its namespace prefix, which a document may choose. The elements of a properties part each
-	* have a name of their own, whatever their namespace, so they are found by it.
-	*/
-	var localName = (element) => {
-		var _element$name;
-		return (_element$name = element.name) === null || _element$name === void 0 ? void 0 : _element$name.slice(element.name.indexOf(":") + 1);
-	};
-	/**
 	* The prefix, with its colon, that the root gives a namespace, or none if it's the default one. A root without the
 	* namespace is given it with its usual prefix, or with that prefix and a number if the root gives the prefix to another
 	* namespace.
@@ -28511,15 +28561,19 @@ MAX: 9026 };
 	* The package's part at a path, if it has one. The patcher keeps a part in UTF-16, or one whose name doesn't end in
 	* .xml, with its other parts, as it found it, so that is read and moved to its XML parts, to be written in UTF-8 with
 	* them, rather than written over them as it was.
+	*
+	* The path is the package's own name for the part, found with {@link pathIn}: part names are compared without regard to
+	* case, so a relationship can name a part in other case than the package does.
 	*/
 	var readPart = (parts, binaryParts, path) => {
 		var _part$declaration;
-		const bytes = binaryParts.get(path);
-		if (bytes === void 0) return parts.get(path);
+		const found = pathIn(path, parts, binaryParts);
+		const bytes = binaryParts.get(found);
+		if (bytes === void 0) return parts.get(found);
 		const part = toJson(decode(bytes));
 		if ((_part$declaration = part.declaration) === null || _part$declaration === void 0 ? void 0 : _part$declaration.attributes) part.declaration.attributes.encoding = "UTF-8";
-		binaryParts.delete(path);
-		parts.set(path, part);
+		binaryParts.delete(found);
+		parts.set(found, part);
 		return part;
 	};
 	var CORE_PROPERTIES_PART = {
@@ -28542,18 +28596,20 @@ MAX: 9026 };
 	};
 	/**
 	* The path of one of the package's properties parts, found from its relationships, which are read as any part is, in
-	* UTF-16 too. A package without one is given a relationship to the part's usual path.
+	* UTF-16 too: the package's own name for the part, which the relationship can give in other case. A package without one
+	* is given a relationship to the part's usual path.
 	*/
 	var propertiesPathOf = (parts, binaryParts, { relationshipType, path }) => {
-		var _readPart, _getFirstLevelElement;
-		const relationships = (_readPart = readPart(parts, binaryParts, PACKAGE_RELATIONSHIPS_PATH)) !== null && _readPart !== void 0 ? _readPart : createRelationshipFile();
-		const target = (_getFirstLevelElement = getFirstLevelElements(relationships, "Relationships").find((relationship) => {
+		var _readPart, _relationshipsOf$find;
+		const relationshipsPath = pathIn(PACKAGE_RELATIONSHIPS_PATH, parts, binaryParts);
+		const relationships = (_readPart = readPart(parts, binaryParts, relationshipsPath)) !== null && _readPart !== void 0 ? _readPart : createRelationshipFile();
+		const target = (_relationshipsOf$find = relationshipsOf(relationships).find((relationship) => {
 			var _relationship$attribu;
 			return ((_relationship$attribu = relationship.attributes) === null || _relationship$attribu === void 0 ? void 0 : _relationship$attribu.Type) === relationshipType;
-		})) === null || _getFirstLevelElement === void 0 || (_getFirstLevelElement = _getFirstLevelElement.attributes) === null || _getFirstLevelElement === void 0 ? void 0 : _getFirstLevelElement.Target;
-		if (typeof target === "string") return resolveTarget("", target);
+		})) === null || _relationshipsOf$find === void 0 || (_relationshipsOf$find = _relationshipsOf$find.attributes) === null || _relationshipsOf$find === void 0 ? void 0 : _relationshipsOf$find.Target;
+		if (typeof target === "string") return pathIn(resolveTarget("", target), parts, binaryParts);
 		appendRelationship(relationships, getNextRelationshipIndex(relationships), relationshipType, path);
-		parts.set(PACKAGE_RELATIONSHIPS_PATH, relationships);
+		parts.set(relationshipsPath, relationships);
 		return path;
 	};
 	/**
@@ -28826,15 +28882,16 @@ MAX: 9026 };
 	};
 	var CONTENT_TYPES$1 = "[Content_Types].xml";
 	/**
-	* A relationships part's relationships, which can be added to. A part without the `Relationships` element is given one.
+	* A relationships part's relationships, which can be added to, with the name to give a new one, in the namespace of the
+	* part's root, whatever its prefix. A part without the `Relationships` element is given one.
 	*/
 	var relationshipsIn = (relationships) => {
 		var _relationships$elemen;
-		if (!((_relationships$elemen = relationships.elements) === null || _relationships$elemen === void 0 ? void 0 : _relationships$elemen.some((element) => element.name === "Relationships"))) {
+		if (!((_relationships$elemen = relationships.elements) === null || _relationships$elemen === void 0 ? void 0 : _relationships$elemen.some((element) => localName(element) === "Relationships"))) {
 			var _relationships$elemen2;
 			relationships.elements = [...(_relationships$elemen2 = relationships.elements) !== null && _relationships$elemen2 !== void 0 ? _relationships$elemen2 : [], ...createRelationshipFile().elements];
 		}
-		return getFirstLevelElements(relationships, "Relationships");
+		return packageElementsOf(relationships, "Relationships");
 	};
 	var RELATIONSHIPS_NAMESPACE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 	/**
@@ -28878,35 +28935,35 @@ MAX: 9026 };
 			const lower = path.toLowerCase();
 			return [...parts.keys(), ...binaryParts.keys()].find((key) => key.toLowerCase() === lower);
 		};
-		const findRelationship = (from, id) => {
-			const relationships = parts.get(relationshipsPathOf(from));
-			return relationships === void 0 ? void 0 : getFirstLevelElements(relationships, "Relationships").find((relationship) => {
-				var _relationship$attribu;
-				return relationship.name === "Relationship" && ((_relationship$attribu = relationship.attributes) === null || _relationship$attribu === void 0 ? void 0 : _relationship$attribu.Id) === id;
-			});
-		};
+		const relationshipsPathFor = (from) => pathIn(relationshipsPathOf(from), parts);
+		const findRelationship = (from, id) => relationshipsOf(parts.get(relationshipsPathFor(from))).find((relationship) => {
+			var _relationship$attribu;
+			return ((_relationship$attribu = relationship.attributes) === null || _relationship$attribu === void 0 ? void 0 : _relationship$attribu.Id) === id;
+		});
 		const pathOf = (from, relationship) => {
 			var _relationship$attribu2, _relationship$attribu3;
 			const target = (_relationship$attribu2 = relationship.attributes) === null || _relationship$attribu2 === void 0 ? void 0 : _relationship$attribu2.Target;
 			return ((_relationship$attribu3 = relationship.attributes) === null || _relationship$attribu3 === void 0 ? void 0 : _relationship$attribu3.TargetMode) === "External" || target === void 0 ? void 0 : findPath(resolveTarget(from, String(target)));
 		};
-		const isReferenced = (path) => [...parts].some(([relationshipsPath, relationships]) => relationshipsPath.endsWith(".rels") && getFirstLevelElements(relationships, "Relationships").some((relationship) => pathOf(sourceOfRelationships(relationshipsPath), relationship) === path));
+		const isReferenced = (path) => [...parts].some(([relationshipsPath, relationships]) => isRelationshipsPath(relationshipsPath) && relationshipsOf(relationships).some((relationship) => pathOf(sourceOfRelationships(relationshipsPath), relationship) === path));
+		const hasUnreadRelationships = () => [...binaryParts.keys()].some(isRelationshipsPath);
 		const removeIfUnreferenced = (from, path) => {
-			if (path === void 0 || path === from || path === CONTENT_TYPES$1 || path.endsWith(".rels") || isReferenced(path)) return;
-			const relationships = parts.get(relationshipsPathOf(path));
+			if (path === void 0 || path === from || path === CONTENT_TYPES$1 || isRelationshipsPath(path) || isReferenced(path) || hasUnreadRelationships()) return;
+			const relationshipsPath = relationshipsPathFor(path);
+			const relationships = parts.get(relationshipsPath);
 			parts.delete(path);
 			binaryParts.delete(path);
-			parts.delete(relationshipsPathOf(path));
+			parts.delete(relationshipsPath);
 			const contentTypes = parts.get(CONTENT_TYPES$1);
 			if (contentTypes !== void 0) removeContentTypeOverride(contentTypes, `/${path}`);
-			for (const relationship of relationships === void 0 ? [] : getFirstLevelElements(relationships, "Relationships")) removeIfUnreferenced(path, pathOf(path, relationship));
+			for (const relationship of relationshipsOf(relationships)) removeIfUnreferenced(path, pathOf(path, relationship));
 		};
 		const removeRelationships = (from, ids) => {
 			var _parts$get, _relationships$elemen3;
-			const relationships = (_parts$get = parts.get(relationshipsPathOf(from))) === null || _parts$get === void 0 || (_parts$get = _parts$get.elements) === null || _parts$get === void 0 ? void 0 : _parts$get.find((element) => element.name === "Relationships");
+			const relationships = (_parts$get = parts.get(relationshipsPathFor(from))) === null || _parts$get === void 0 || (_parts$get = _parts$get.elements) === null || _parts$get === void 0 ? void 0 : _parts$get.find((element) => localName(element) === "Relationships");
 			const removed = ((_relationships$elemen3 = relationships === null || relationships === void 0 ? void 0 : relationships.elements) !== null && _relationships$elemen3 !== void 0 ? _relationships$elemen3 : []).filter((relationship) => {
 				var _relationship$attribu4;
-				return relationship.name === "Relationship" && ids.has(String((_relationship$attribu4 = relationship.attributes) === null || _relationship$attribu4 === void 0 ? void 0 : _relationship$attribu4.Id));
+				return localName(relationship) === "Relationship" && ids.has(String((_relationship$attribu4 = relationship.attributes) === null || _relationship$attribu4 === void 0 ? void 0 : _relationship$attribu4.Id));
 			});
 			if (relationships === void 0 || removed.length === 0) return;
 			relationships.elements = relationships.elements.filter((element) => !removed.includes(element));
@@ -28915,6 +28972,7 @@ MAX: 9026 };
 		return {
 			findRelationship,
 			pathOf,
+			relationshipsPathFor,
 			removeIfUnreferenced,
 			removeRelationships
 		};
@@ -28926,7 +28984,7 @@ MAX: 9026 };
 	* @param contents - Reads and changes the template's parts and the relationships between them
 	* @param context - The context to format XML with
 	*/
-	var createTemplatePackage = (parts, { findRelationship, pathOf, removeIfUnreferenced }, file, context) => {
+	var createTemplatePackage = (parts, { findRelationship, pathOf, relationshipsPathFor, removeIfUnreferenced }, file, context) => {
 		const formatter = new Formatter();
 		return {
 			getRelatedPart: (from, relationshipId) => {
@@ -28944,13 +29002,14 @@ MAX: 9026 };
 				const relationship = relationshipId === void 0 ? void 0 : findRelationship(from.path, relationshipId);
 				if (relationship === void 0) {
 					var _parts$get2;
-					const relationshipsPath = relationshipsPathOf(from.path);
+					const relationshipsPath = relationshipsPathFor(from.path);
 					const relationships = (_parts$get2 = parts.get(relationshipsPath)) !== null && _parts$get2 !== void 0 ? _parts$get2 : createRelationshipFile();
 					parts.set(relationshipsPath, relationships);
 					const id = relationshipId !== null && relationshipId !== void 0 ? relationshipId : `rId${getNextRelationshipIndex(relationships)}`;
-					relationshipsIn(relationships).push({
+					const { elements, nameOf } = relationshipsIn(relationships);
+					elements.push({
 						type: "element",
-						name: "Relationship",
+						name: nameOf("Relationship"),
 						attributes: {
 							Id: id,
 							Type: relationshipType,
@@ -28985,7 +29044,7 @@ MAX: 9026 };
 			placeholder: `${delimiters.start}${key}${delimiters.end}`,
 			patch
 		}));
-		const found = [...parts].filter(([path]) => path.startsWith("word/") && !path.endsWith(".rels")).flatMap(([path, xmlPart]) => findDrawings(xmlPart).flatMap((drawing) => {
+		const found = [...parts].filter(([path]) => path.startsWith("word/") && !isRelationshipsPath(path)).flatMap(([path, xmlPart]) => findDrawings(xmlPart).flatMap((drawing) => {
 			const altText = altTextOf(drawing.properties);
 			const matches = placeholders.filter(({ placeholder }) => altText.some((text) => text.includes(placeholder)));
 			if (matches.length > 1) {
@@ -29141,17 +29200,14 @@ MAX: 9026 };
 	var patchNumbering = (numbering, parts, { createContext, addContentTypeOverride }) => {
 		const newNumIds = /* @__PURE__ */ new Map();
 		let highestNumId;
-		const numberingRelationship = () => {
-			var _parts$get;
-			return getFirstLevelElements((_parts$get = parts.get(relationshipsPathOf(DOCUMENT_PATH))) !== null && _parts$get !== void 0 ? _parts$get : {}, "Relationships").find((element) => {
-				var _element$attributes;
-				return ((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes.Type) === NUMBERING_RELATIONSHIP;
-			});
-		};
-		const numberingPath = (relationship = numberingRelationship()) => relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes.Target)) : NUMBERING_PATH;
+		const numberingRelationship = () => relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH), parts))).find((element) => {
+			var _element$attributes;
+			return ((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes.Type) === NUMBERING_RELATIONSHIP;
+		});
+		const numberingPath = (relationship = numberingRelationship()) => pathIn(relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes.Target)) : NUMBERING_PATH, parts);
 		const idsInTemplate = (name, attribute) => {
-			var _parts$get2;
-			return getFirstLevelElements((_parts$get2 = parts.get(numberingPath())) !== null && _parts$get2 !== void 0 ? _parts$get2 : {}, "w:numbering").filter((element) => element.name === name).map((element) => Number(element.attributes[attribute]));
+			var _parts$get;
+			return getFirstLevelElements((_parts$get = parts.get(numberingPath())) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:numbering").filter((element) => element.name === name).map((element) => Number(element.attributes[attribute]));
 		};
 		const listOf = (numId) => {
 			if (numId === OLDER_BULLET_NUM_ID) return numbering.ConcreteNumbering.find(({ reference }) => reference === BULLET_LIST_REFERENCE);
@@ -29303,7 +29359,7 @@ MAX: 9026 };
 			const imported = /* @__PURE__ */ new Map();
 			for (const [path, relationships] of parts) {
 				var _rootOf$elements, _rootOf;
-				if (!path.endsWith(".rels")) continue;
+				if (!isRelationshipsPath(path)) continue;
 				for (const { attributes = {} } of (_rootOf$elements = (_rootOf = rootOf(relationships)) === null || _rootOf === void 0 ? void 0 : _rootOf.elements) !== null && _rootOf$elements !== void 0 ? _rootOf$elements : []) {
 					const target = resolveTarget(sourceOfRelationships(path), String(attributes.Target));
 					const data = binaryParts.get(target);
@@ -30755,7 +30811,7 @@ MAX: 9026 };
 					binaryContentMap.set(key, binaryValue);
 					continue;
 				}
-				if (!key.endsWith(".xml") && !key.endsWith(".rels")) {
+				if (!key.endsWith(".xml") && !isRelationshipsPath(key)) {
 					binaryContentMap.set(key, binaryValue);
 					continue;
 				}
@@ -30837,7 +30893,7 @@ MAX: 9026 };
 					tableRowsKeys: keysWhere((type) => type === PatchType.TABLE_ROWS),
 					drawingKeys: new Set(keysWhere((type) => type === PatchType.DRAWING))
 				};
-				for (const [key, json] of map) if (key.startsWith("word/") && !key.endsWith(".rels")) trimPlaceholders(json, keys);
+				for (const [key, json] of map) if (key.startsWith("word/") && !isRelationshipsPath(key)) trimPlaceholders(json, keys);
 			}
 			patchDrawings({
 				parts: map,
@@ -30852,7 +30908,7 @@ MAX: 9026 };
 			const textPatches = Object.entries(patches).flatMap(([key, patch]) => patch.type === PatchType.DRAWING ? [] : [[key, patch]]);
 			const patchesInOrder = [...textPatches.filter(([, patch]) => patch.type === PatchType.TABLE_ROWS), ...textPatches.filter(([, patch]) => patch.type !== PatchType.TABLE_ROWS)];
 			for (const [key, json] of [...map]) {
-				if (!key.startsWith("word/") || key.endsWith(".xml.rels")) continue;
+				if (!key.startsWith("word/") || isRelationshipsPath(key)) continue;
 				const context = createContext(key);
 				contexts.set(key, context);
 				const removeShapeTypes = removeShapeTypesIn(json);
@@ -30922,7 +30978,7 @@ MAX: 9026 };
 			lists.write();
 			styles.write();
 			for (const [key, json] of map) {
-				if (!key.startsWith("word/") || key.endsWith(".xml.rels")) continue;
+				if (!viewWrappers.has(key)) continue;
 				const mediaDatas = imageReplacer.getMediaData(JSON.stringify(json), file.Media);
 				if (mediaDatas.length > 0) {
 					hasMedia = true;
@@ -30934,7 +30990,7 @@ MAX: 9026 };
 			}
 			for (const { key, mediaDatas } of imageRelationshipAdditions) {
 				var _map$get;
-				const relationshipKey = relationshipsPathOf(key);
+				const relationshipKey = pathIn(relationshipsPathOf(key), map);
 				const relationshipsJson = (_map$get = map.get(relationshipKey)) !== null && _map$get !== void 0 ? _map$get : createRelationshipFile();
 				map.set(relationshipKey, relationshipsJson);
 				const index = getNextRelationshipIndex(relationshipsJson);
@@ -30947,7 +31003,7 @@ MAX: 9026 };
 			}
 			for (const { key, id, type, target, targetMode } of relationshipAdditions) {
 				var _map$get2;
-				const relationshipKey = relationshipsPathOf(key);
+				const relationshipKey = pathIn(relationshipsPathOf(key), map);
 				const relationshipsJson = (_map$get2 = map.get(relationshipKey)) !== null && _map$get2 !== void 0 ? _map$get2 : createRelationshipFile();
 				map.set(relationshipKey, relationshipsJson);
 				appendRelationship(relationshipsJson, id, type, target, targetMode);
