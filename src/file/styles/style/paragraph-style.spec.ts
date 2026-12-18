@@ -483,6 +483,29 @@ describe("ParagraphStyle", () => {
             });
         });
 
+        it("should write pageBreakBefore, wordWrap and overflowPunctuation set to false, so a style turns them off over its basedOn style", () => {
+            const style = new StyleForParagraph({
+                id: "myStyleId",
+                basedOn: "otherId",
+                paragraph: { pageBreakBefore: false, wordWrap: false, overflowPunctuation: false },
+            });
+            const tree = new Formatter().format(style);
+            expect(tree).to.deep.equal({
+                "w:style": [
+                    { _attr: { "w:type": "paragraph", "w:styleId": "myStyleId" } },
+                    { "w:basedOn": { _attr: { "w:val": "otherId" } } },
+                    {
+                        "w:pPr": [
+                            { "w:pageBreakBefore": { _attr: { "w:val": false } } },
+                            // `wordWrap: false` keeps words whole, which is w:wordWrap on
+                            { "w:wordWrap": EMPTY_OBJECT },
+                            { "w:overflowPunct": { _attr: { "w:val": false } } },
+                        ],
+                    },
+                ],
+            });
+        });
+
         it("#outlineLevel", () => {
             const style = new StyleForParagraph({
                 id: "myStyleId",

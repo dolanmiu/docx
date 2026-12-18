@@ -22,7 +22,6 @@ import { FontWrapper } from "../fonts/font-wrapper";
 import { type IShadingAttributesProperties, createShading } from "../shading";
 import { type AlignmentType, createAlignment } from "./formatting/alignment";
 import { Border, type IBordersOptions, ThematicBreak } from "./formatting/border";
-import { PageBreakBefore } from "./formatting/break";
 import { type IIndentAttributesProperties, createIndent } from "./formatting/indent";
 import { type ISpacingProperties, createSpacing } from "./formatting/spacing";
 import { type HeadingLevel, createParagraphStyle } from "./formatting/style";
@@ -154,7 +153,8 @@ export type IParagraphStylePropertiesOptions = {
     /**
      * Word's "Allow Latin text to wrap in the middle of a word". `true` writes `<w:wordWrap w:val="0"/>`, which lets lines
      * break inside the words of runs in an East Asian font or language, Latin and Korean words alike, where Word otherwise
-     * keeps words together. Words in other runs, such as English in Calibri, still break at their spaces. When it is unset, the
+     * keeps words together. Words in other runs, such as English in Calibri, still break at their spaces. `false` writes
+     * `<w:wordWrap/>`, which keeps words together where the paragraph's style lets them break. When it is unset, the
      * paragraph keeps its style's setting, so Latin and Korean text breaks at the spaces between words unless a style sets
      * `w:wordWrap` to `0`.
      */
@@ -423,8 +423,8 @@ export class ParagraphProperties extends IgnoreIfEmptyXmlComponent {
             this.push(new OnOffElement("w:keepLines", options.keepLines));
         }
 
-        if (options.pageBreakBefore) {
-            this.push(new PageBreakBefore());
+        if (options.pageBreakBefore !== undefined) {
+            this.push(new OnOffElement("w:pageBreakBefore", options.pageBreakBefore));
         }
 
         if (options.frame) {
@@ -491,11 +491,11 @@ export class ParagraphProperties extends IgnoreIfEmptyXmlComponent {
          *  FIX - END
          */
 
-        if (options.wordWrap) {
-            this.push(createWordWrap());
+        if (options.wordWrap !== undefined) {
+            this.push(createWordWrap(options.wordWrap));
         }
 
-        if (options.overflowPunctuation) {
+        if (options.overflowPunctuation !== undefined) {
             this.push(new OnOffElement("w:overflowPunct", options.overflowPunctuation));
         }
 
