@@ -200,7 +200,7 @@ Custom property values are text (`string`), so write numbers and true/false valu
 
 Word compares property names without regard to case, and can't open a document with two properties of the same name. So a property whose name differs from an earlier one's only in case, such as `department` after `Department`, replaces it, in its place.
 
-?> Replacing a property whose name differs only in case needs docx 9.18.0, which isn't released yet. Earlier versions write both, and Word can't open the document.
+?> Replacing a property whose name differs only in case needs docx 9.18.0. Earlier versions write both, and Word can't open the document.
 
 ### Document Features
 

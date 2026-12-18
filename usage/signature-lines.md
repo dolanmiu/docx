@@ -11,7 +11,7 @@ import { SignatureLine } from "docx/signature-lines";
 
 In a page without a bundler, load `dist/signature-lines.umd.cjs` after `dist/index.umd.cjs` (or `dist/signature-lines.iife.js` after `dist/index.iife.js`). It adds a `docxSignatureLines` global, such as `new docxSignatureLines.SignatureLine({ ... })`.
 
-?> `docx/signature-lines` needs docx 9.18.0, which isn't released yet.
+?> `docx/signature-lines` needs docx 9.18.0.
 
 ## Example
 
