@@ -76,6 +76,38 @@ export const patchSpaceAttribute = (element: Element): Element => ({
 });
 
 /**
+ * An element's name without its namespace prefix, which a document may choose, such as "Relationships" for
+ * `pr:Relationships`.
+ */
+export const localName = (element: Element): string | undefined => element.name?.slice(element.name.indexOf(":") + 1);
+
+/**
+ * The children of the root of one of the package's own parts, its content types or a part's relationships, which can be
+ * added to, with the name to give a new child: its local name in the root's namespace, such as `pr:Relationship` in a
+ * `pr:Relationships`.
+ *
+ * The root is found by its local name, as the Open Packaging Conventions allow it any prefix, though Word, LibreOffice
+ * and docx write none. A part without the root has no children, and what is added to them isn't kept.
+ *
+ * @param part - The part, parsed
+ * @param root - The root's local name
+ */
+export const packageElementsOf = (
+    part: Element,
+    root: "Types" | "Relationships",
+): { readonly elements: Element[]; readonly nameOf: (name: string) => string } => {
+    const element = part.elements?.find((child) => localName(child) === root);
+    if (element === undefined) {
+        return { elements: [], nameOf: (name) => name };
+    }
+    // An empty root, such as <Relationships/>, is given its list of children, so what is added to it is kept
+    // eslint-disable-next-line functional/immutable-data
+    element.elements ??= [];
+    const prefix = element.name!.slice(0, element.name!.indexOf(":") + 1);
+    return { elements: element.elements, nameOf: (name) => `${prefix}${name}` };
+};
+
+/**
  * Retrieves first-level child elements by parent element name.
  *
  * Finds the first element with the specified name and returns its children, which elements can be added to.

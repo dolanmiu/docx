@@ -5,11 +5,11 @@
  */
 import type { IPropertiesOptions } from "@file/core-properties";
 import type { RelationshipType } from "@file/relationships/relationship/relationship";
-import { resolveTarget } from "@util/package-paths";
+import { pathIn, resolveTarget } from "@util/package-paths";
 import type { XmlElement as Element } from "@util/xml";
 
-import { appendRelationship, createRelationshipFile, getNextRelationshipIndex } from "./relationship-manager";
-import { getFirstLevelElements, toJson } from "./util";
+import { appendRelationship, createRelationshipFile, getNextRelationshipIndex, relationshipsOf } from "./relationship-manager";
+import { localName, toJson } from "./util";
 
 /**
  * The properties of a document that `patchDocument` sets, with the names `Document` gives them. Word shows `keywords`
@@ -40,12 +40,6 @@ const ELEMENTS: Readonly<Record<keyof PatchDocumentProperties, { readonly namesp
 
 // The text of a property's element. An empty value clears the property
 const textOf = (value: string | number): Element[] => (value === "" ? [] : [{ type: "text", text: String(value) }]);
-
-/**
- * An element's name without its namespace prefix, which a document may choose. The elements of a properties part each
- * have a name of their own, whatever their namespace, so they are found by it.
- */
-export const localName = (element: Element): string | undefined => element.name?.slice(element.name.indexOf(":") + 1);
 
 /**
  * The prefix, with its colon, that the root gives a namespace, or none if it's the default one. A root without the
@@ -82,11 +76,15 @@ const decode = (bytes: Uint8Array): string => {
  * The package's part at a path, if it has one. The patcher keeps a part in UTF-16, or one whose name doesn't end in
  * .xml, with its other parts, as it found it, so that is read and moved to its XML parts, to be written in UTF-8 with
  * them, rather than written over them as it was.
+ *
+ * The path is the package's own name for the part, found with {@link pathIn}: part names are compared without regard to
+ * case, so a relationship can name a part in other case than the package does.
  */
 export const readPart = (parts: Map<string, Element>, binaryParts: Map<string, Uint8Array>, path: string): Element | undefined => {
-    const bytes = binaryParts.get(path);
+    const found = pathIn(path, parts, binaryParts);
+    const bytes = binaryParts.get(found);
     if (bytes === undefined) {
-        return parts.get(path);
+        return parts.get(found);
     }
 
     const part = toJson(decode(bytes));
@@ -95,9 +93,9 @@ export const readPart = (parts: Map<string, Element>, binaryParts: Map<string, U
         part.declaration.attributes.encoding = "UTF-8";
     }
     // eslint-disable-next-line functional/immutable-data
-    binaryParts.delete(path);
+    binaryParts.delete(found);
     // eslint-disable-next-line functional/immutable-data
-    parts.set(path, part);
+    parts.set(found, part);
     return part;
 };
 
@@ -129,24 +127,25 @@ const CORE_PROPERTIES_PART: PropertiesPart = {
 
 /**
  * The path of one of the package's properties parts, found from its relationships, which are read as any part is, in
- * UTF-16 too. A package without one is given a relationship to the part's usual path.
+ * UTF-16 too: the package's own name for the part, which the relationship can give in other case. A package without one
+ * is given a relationship to the part's usual path.
  */
 const propertiesPathOf = (
     parts: Map<string, Element>,
     binaryParts: Map<string, Uint8Array>,
     { relationshipType, path }: PropertiesPart,
 ): string => {
-    const relationships = readPart(parts, binaryParts, PACKAGE_RELATIONSHIPS_PATH) ?? createRelationshipFile();
-    const target = getFirstLevelElements(relationships, "Relationships").find(
-        (relationship) => relationship.attributes?.Type === relationshipType,
-    )?.attributes?.Target;
+    const relationshipsPath = pathIn(PACKAGE_RELATIONSHIPS_PATH, parts, binaryParts);
+    const relationships = readPart(parts, binaryParts, relationshipsPath) ?? createRelationshipFile();
+    const target = relationshipsOf(relationships).find((relationship) => relationship.attributes?.Type === relationshipType)?.attributes
+        ?.Target;
     if (typeof target === "string") {
-        return resolveTarget("", target);
+        return pathIn(resolveTarget("", target), parts, binaryParts);
     }
 
     appendRelationship(relationships, getNextRelationshipIndex(relationships), relationshipType, path);
     // eslint-disable-next-line functional/immutable-data
-    parts.set(PACKAGE_RELATIONSHIPS_PATH, relationships);
+    parts.set(relationshipsPath, relationships);
     return path;
 };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isSamePart, relationshipsPathOf, relativeTarget, resolveTarget, sourceOfRelationships } from "./package-paths";
+import { isSamePart, pathIn, relationshipsPathOf, relativeTarget, resolveTarget, sourceOfRelationships } from "./package-paths";
 
 describe("relationshipsPathOf", () => {
     it("should give the relationships part of a part in word/", () => {
@@ -106,5 +106,33 @@ describe("isSamePart", () => {
     it("should be another part for another path", () => {
         expect(isSamePart("word/theme/theme1.xml", "word/theme/theme2.xml")).to.equal(false);
         expect(isSamePart("word/theme1.xml", "word/theme/theme1.xml")).to.equal(false);
+    });
+});
+
+describe("pathIn", () => {
+    const xml = new Map([
+        ["docProps/custom.xml", 1],
+        ["word/document.xml", 2],
+    ]);
+    const binary = new Map([["word/media/Image1.PNG", 3]]);
+
+    it("should give the path itself when the package has a part at it", () => {
+        expect(pathIn("word/document.xml", xml, binary)).to.equal("word/document.xml");
+    });
+
+    it("should give the package's own name for a part named in other case, in any of its maps", () => {
+        expect(pathIn("DocProps/Custom.xml", xml, binary)).to.equal("docProps/custom.xml");
+        expect(pathIn("word/media/image1.png", xml, binary)).to.equal("word/media/Image1.PNG");
+    });
+
+    it("should prefer the part at the path itself to one whose name differs only in case", () => {
+        expect(pathIn("Word/Document.xml", new Map([["word/document.xml", 1]]), new Map([["Word/Document.xml", 2]]))).to.equal(
+            "Word/Document.xml",
+        );
+    });
+
+    it("should give the path itself when the package has no such part", () => {
+        expect(pathIn("docProps/core.xml", xml, binary)).to.equal("docProps/core.xml");
+        expect(pathIn("docProps/core.xml")).to.equal("docProps/core.xml");
     });
 });

@@ -9,8 +9,8 @@ import { Formatter } from "@export/formatter";
 import { CustomProperties, CustomProperty, type ICustomPropertyOptions } from "@file/custom-properties";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
-import { type PropertiesPart, localName, prefixOf, readPropertiesPart } from "./core-properties";
-import { toJson } from "./util";
+import { type PropertiesPart, prefixOf, readPropertiesPart } from "./core-properties";
+import { localName, toJson } from "./util";
 
 const formatter = new Formatter();
 

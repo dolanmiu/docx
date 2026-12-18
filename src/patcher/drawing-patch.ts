@@ -12,13 +12,13 @@ import { Formatter } from "@export/formatter";
 import type { File } from "@file/file";
 import type { PackagePart } from "@file/package-part";
 import type { IContext, XmlComponent } from "@file/xml-components";
-import { relationshipsPathOf, relativeTarget, resolveTarget, sourceOfRelationships } from "@util/package-paths";
+import { pathIn, relationshipsPathOf, relativeTarget, resolveTarget, sourceOfRelationships } from "@util/package-paths";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
 import { removeContentTypeOverride } from "./content-types-manager";
 import { PatchType } from "./patch-type";
-import { createRelationshipFile, getNextRelationshipIndex } from "./relationship-manager";
-import { getFirstLevelElements, toJson } from "./util";
+import { createRelationshipFile, getNextRelationshipIndex, relationshipsOf } from "./relationship-manager";
+import { localName, packageElementsOf, toJson } from "./util";
 
 /**
  * A part of a template's package, as a {@link DrawingPatch} sees it.
@@ -138,14 +138,15 @@ export const altTextOf = (properties: Element): readonly string[] =>
 const CONTENT_TYPES = "[Content_Types].xml";
 
 /**
- * A relationships part's relationships, which can be added to. A part without the `Relationships` element is given one.
+ * A relationships part's relationships, which can be added to, with the name to give a new one, in the namespace of the
+ * part's root, whatever its prefix. A part without the `Relationships` element is given one.
  */
-const relationshipsIn = (relationships: Element): Element[] => {
-    if (!relationships.elements?.some((element) => element.name === "Relationships")) {
+const relationshipsIn = (relationships: Element): ReturnType<typeof packageElementsOf> => {
+    if (!relationships.elements?.some((element) => localName(element) === "Relationships")) {
         // eslint-disable-next-line functional/immutable-data
         relationships.elements = [...(relationships.elements ?? []), ...createRelationshipFile().elements!];
     }
-    return getFirstLevelElements(relationships, "Relationships");
+    return packageElementsOf(relationships, "Relationships");
 };
 
 // The relationships namespace, whose attributes, such as a picture's r:embed, refer to relationships by their ids
@@ -182,6 +183,8 @@ const relationshipIdsIn = (element: Element, prefixes: ReadonlySet<string>): Rea
 type TemplateContents = {
     /** The relationship of a part with an id */
     readonly findRelationship: (from: string, id: string) => Element | undefined;
+    /** The path of a part's relationships part, as the package names it */
+    readonly relationshipsPathFor: (from: string) => string;
     /** The path of the part inside the package that a relationship refers to, if the package has it */
     readonly pathOf: (from: string, relationship: Element) => string | undefined;
     /**
@@ -222,14 +225,11 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
         return [...parts.keys(), ...binaryParts.keys()].find((key) => key.toLowerCase() === lower);
     };
 
-    const findRelationship = (from: string, id: string): Element | undefined => {
-        const relationships = parts.get(relationshipsPathOf(from));
-        return relationships === undefined
-            ? undefined
-            : getFirstLevelElements(relationships, "Relationships").find(
-                  (relationship) => relationship.name === "Relationship" && relationship.attributes?.Id === id,
-              );
-    };
+    // The path of a part's relationships part, which the package can name in other case than the part
+    const relationshipsPathFor = (from: string): string => pathIn(relationshipsPathOf(from), parts);
+
+    const findRelationship = (from: string, id: string): Element | undefined =>
+        relationshipsOf(parts.get(relationshipsPathFor(from))).find((relationship) => relationship.attributes?.Id === id);
 
     const pathOf = (from: string, relationship: Element): string | undefined => {
         const target = relationship.attributes?.Target;
@@ -242,7 +242,7 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
         [...parts].some(
             ([relationshipsPath, relationships]) =>
                 relationshipsPath.endsWith(".rels") &&
-                getFirstLevelElements(relationships, "Relationships").some(
+                relationshipsOf(relationships).some(
                     (relationship) => pathOf(sourceOfRelationships(relationshipsPath), relationship) === path,
                 ),
         );
@@ -251,26 +251,27 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
         if (path === undefined || path === from || path === CONTENT_TYPES || path.endsWith(".rels") || isReferenced(path)) {
             return;
         }
-        const relationships = parts.get(relationshipsPathOf(path));
+        const relationshipsPath = relationshipsPathFor(path);
+        const relationships = parts.get(relationshipsPath);
         /* eslint-disable functional/immutable-data */
         parts.delete(path);
         binaryParts.delete(path);
-        parts.delete(relationshipsPathOf(path));
+        parts.delete(relationshipsPath);
         /* eslint-enable functional/immutable-data */
         const contentTypes = parts.get(CONTENT_TYPES);
         if (contentTypes !== undefined) {
             removeContentTypeOverride(contentTypes, `/${path}`);
         }
         // The parts only it referred to, such as a chart's workbook
-        for (const relationship of relationships === undefined ? [] : getFirstLevelElements(relationships, "Relationships")) {
+        for (const relationship of relationshipsOf(relationships)) {
             removeIfUnreferenced(path, pathOf(path, relationship));
         }
     };
 
     const removeRelationships = (from: string, ids: ReadonlySet<string>): void => {
-        const relationships = parts.get(relationshipsPathOf(from))?.elements?.find((element) => element.name === "Relationships");
+        const relationships = parts.get(relationshipsPathFor(from))?.elements?.find((element) => localName(element) === "Relationships");
         const removed = (relationships?.elements ?? []).filter(
-            (relationship) => relationship.name === "Relationship" && ids.has(String(relationship.attributes?.Id)),
+            (relationship) => localName(relationship) === "Relationship" && ids.has(String(relationship.attributes?.Id)),
         );
         if (relationships === undefined || removed.length === 0) {
             return;
@@ -282,7 +283,7 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
         }
     };
 
-    return { findRelationship, pathOf, removeIfUnreferenced, removeRelationships };
+    return { findRelationship, pathOf, relationshipsPathFor, removeIfUnreferenced, removeRelationships };
 };
 
 /**
@@ -294,7 +295,7 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
  */
 const createTemplatePackage = (
     parts: Map<string, Element>,
-    { findRelationship, pathOf, removeIfUnreferenced }: TemplateContents,
+    { findRelationship, pathOf, relationshipsPathFor, removeIfUnreferenced }: TemplateContents,
     file: File,
     context: IContext,
 ): TemplatePackage => {
@@ -314,15 +315,16 @@ const createTemplatePackage = (
             const relationship = relationshipId === undefined ? undefined : findRelationship(from.path, relationshipId);
 
             if (relationship === undefined) {
-                const relationshipsPath = relationshipsPathOf(from.path);
+                const relationshipsPath = relationshipsPathFor(from.path);
                 const relationships = parts.get(relationshipsPath) ?? createRelationshipFile();
                 // eslint-disable-next-line functional/immutable-data
                 parts.set(relationshipsPath, relationships);
                 const id = relationshipId ?? `rId${getNextRelationshipIndex(relationships)}`;
+                const { elements, nameOf } = relationshipsIn(relationships);
                 // eslint-disable-next-line functional/immutable-data
-                relationshipsIn(relationships).push({
+                elements.push({
                     type: "element",
-                    name: "Relationship",
+                    name: nameOf("Relationship"),
                     attributes: { Id: id, Type: relationshipType, Target: target },
                 });
                 return id;

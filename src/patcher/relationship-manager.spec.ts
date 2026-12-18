@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { TargetModeType } from "@file/relationships/relationship/relationship";
 
-import { appendRelationship, getNextRelationshipIndex } from "./relationship-manager";
+import { appendRelationship, getNextRelationshipIndex, relationshipsOf } from "./relationship-manager";
+import { toJson } from "./util";
 
 describe("relationship-manager", () => {
     describe("getNextRelationshipIndex", () => {
@@ -83,6 +84,40 @@ describe("relationship-manager", () => {
                     type: "element",
                 },
             ]);
+        });
+    });
+
+    describe("with a root that has a prefix", () => {
+        const prefixed = (): ReturnType<typeof toJson> =>
+            toJson(
+                '<pr:Relationships xmlns:pr="http://schemas.openxmlformats.org/package/2006/relationships"><pr:Relationship Id="rId4" Target="a.xml"/></pr:Relationships>',
+            );
+
+        it("should number a new relationship after the root's", () => {
+            expect(getNextRelationshipIndex(prefixed())).to.equal(5);
+        });
+
+        it("should append a relationship in the root's namespace", () => {
+            const part = prefixed();
+            appendRelationship(part, 5, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", "media/image1.png");
+
+            expect(part.elements![0].elements!.map((element) => element.name)).to.deep.equal(["pr:Relationship", "pr:Relationship"]);
+            expect(relationshipsOf(part).map((relationship) => relationship.attributes?.Id)).to.deep.equal(["rId4", "rId5"]);
+        });
+    });
+
+    describe("relationshipsOf", () => {
+        it("should give the relationships, and not the root's other children, such as text", () => {
+            const part = toJson(
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"> <Relationship Id="rId1"/> </Relationships>',
+            );
+
+            expect(relationshipsOf(part).map((relationship) => relationship.attributes?.Id)).to.deep.equal(["rId1"]);
+        });
+
+        it("should give none for a part without relationships", () => {
+            expect(relationshipsOf(undefined)).to.deep.equal([]);
+            expect(relationshipsOf(toJson("<Types/>"))).to.deep.equal([]);
         });
     });
 });

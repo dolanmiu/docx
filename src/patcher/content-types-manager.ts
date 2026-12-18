@@ -4,9 +4,10 @@
  * @module
  */
 
+import { isSamePart } from "@util/package-paths";
 import type { XmlElement as Element } from "@util/xml";
 
-import { getFirstLevelElements } from "./util";
+import { localName, packageElementsOf } from "./util";
 
 /**
  * Appends a content type definition to the [Content_Types].xml structure.
@@ -26,12 +27,12 @@ import { getFirstLevelElements } from "./util";
  * ```
  */
 export const appendContentType = (element: Element, contentType: string, extension: string): void => {
-    const relationshipElements = getFirstLevelElements(element, "Types");
+    const { elements, nameOf } = packageElementsOf(element, "Types");
 
-    const exist = relationshipElements.some(
+    const exist = elements.some(
         (el) =>
             el.type === "element" &&
-            el.name === "Default" &&
+            localName(el) === "Default" &&
             el?.attributes?.ContentType === contentType &&
             el?.attributes?.Extension === extension,
     );
@@ -40,12 +41,13 @@ export const appendContentType = (element: Element, contentType: string, extensi
     }
 
     // eslint-disable-next-line functional/immutable-data
-    relationshipElements.push({
+    elements.push({
         attributes: {
             ContentType: contentType,
             Extension: extension,
         },
-        name: "Default",
+        // In the root's namespace, whatever its prefix
+        name: nameOf("Default"),
         type: "element",
     });
 };
@@ -59,19 +61,24 @@ export const appendContentType = (element: Element, contentType: string, extensi
  * @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
  */
 export const appendContentTypeOverride = (element: Element, contentType: string, partName: string): void => {
-    const contentTypeElements = getFirstLevelElements(element, "Types");
+    const { elements, nameOf } = packageElementsOf(element, "Types");
 
-    if (contentTypeElements.some((el) => el.type === "element" && el.name === "Override" && el.attributes?.PartName === partName)) {
+    if (
+        elements.some(
+            (el) => el.type === "element" && localName(el) === "Override" && isSamePart(String(el.attributes?.PartName), partName),
+        )
+    ) {
         return;
     }
 
     // eslint-disable-next-line functional/immutable-data
-    contentTypeElements.push({
+    elements.push({
         attributes: {
             ContentType: contentType,
             PartName: partName,
         },
-        name: "Override",
+        // In the root's namespace, whatever its prefix
+        name: nameOf("Override"),
         type: "element",
     });
 };
@@ -84,13 +91,14 @@ export const appendContentTypeOverride = (element: Element, contentType: string,
  * @param partName - The part's path in the package (e.g., "/word/embeddings/Microsoft_Excel_Worksheet1.xlsx")
  */
 export const removeContentTypeOverride = (element: Element, partName: string): void => {
-    const types = element.elements?.find((el) => el.name === "Types");
+    // Found by its local name, as it can have a prefix
+    const types = element.elements?.find((el) => localName(el) === "Types");
     if (types?.elements === undefined) {
         return;
     }
 
     // eslint-disable-next-line functional/immutable-data
     types.elements = types.elements.filter(
-        (el) => !(el.name === "Override" && String(el.attributes?.PartName ?? "").toLowerCase() === partName.toLowerCase()),
+        (el) => !(localName(el) === "Override" && isSamePart(String(el.attributes?.PartName ?? ""), partName)),
     );
 };

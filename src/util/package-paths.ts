@@ -61,3 +61,24 @@ export const relativeTarget = (from: string, to: string): string => {
  * word/theme/theme1.xml.
  */
 export const isSamePart = (path: string, other: string): boolean => path.toLowerCase() === other.toLowerCase();
+
+/**
+ * The path a package has a part at, found as {@link isSamePart} compares paths, so a relationship's target such as
+ * "DocProps/custom.xml" finds docProps/custom.xml. The path itself when the package has it, or has no such part.
+ *
+ * @param path - The path to find, such as a relationship's resolved target
+ * @param packages - The package's parts, by their paths, in one map or several, such as its XML and its other parts
+ */
+export const pathIn = (path: string, ...packages: readonly ReadonlyMap<string, unknown>[]): string => {
+    if (packages.some((parts) => parts.has(path))) {
+        return path;
+    }
+    for (const parts of packages) {
+        for (const key of parts.keys()) {
+            if (isSamePart(key, path)) {
+                return key;
+            }
+        }
+    }
+    return path;
+};

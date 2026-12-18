@@ -205,6 +205,29 @@ describe("ImagePatch", () => {
             );
         });
 
+        it("should replace the picture of a template whose roots have prefixes, and whose relationships part is named in other case than its part", async () => {
+            const output = await patchLogo(undefined, {
+                "[Content_Types].xml": CONTENT_TYPES.replace(/<(\/?)(Types|Default|Override)\b/g, "<$1ct:$2").replace(
+                    "xmlns=",
+                    "xmlns:ct=",
+                ),
+                "word/_rels/document.xml.rels": undefined,
+                "word/_rels/Document.xml.rels": relationshipsOf(relationship("rId5", IMAGE_RELATIONSHIP, "media/image1.png"))
+                    .replace(/<(\/?)(Relationships|Relationship)\b/g, "<$1pr:$2")
+                    .replace("xmlns=", "xmlns:pr="),
+            });
+            const relationships = read(output, "word/_rels/Document.xml.rels");
+
+            expect(read(output, "word/document.xml")).to.contain('<a:blip r:embed="rId6"/>');
+            expect(relationships).to.contain(`<pr:Relationship Id="rId6" Type="${IMAGE_RELATIONSHIP}" Target="media/image1.jpg"/>`);
+            expect(relationships).not.to.contain("image1.png");
+            expect(output.has("word/_rels/document.xml.rels")).to.equal(false);
+            expect(output.has("word/media/image1.png")).to.equal(false);
+            expect(read(output, "[Content_Types].xml")).to.contain(
+                '<ct:Override ContentType="image/jpeg" PartName="/word/media/image1.jpg"/>',
+            );
+        });
+
         it("should add each type of image with its content type", async () => {
             for (const [type, data, contentType] of [
                 ["png", PNG, "image/png"],

@@ -7,7 +7,7 @@
 import type { RelationshipType, TargetModeType } from "@file/relationships/relationship/relationship";
 import type { XmlElement as Element } from "@util/xml";
 
-import { getFirstLevelElements } from "./util";
+import { localName, packageElementsOf } from "./util";
 
 /**
  * Extracts the numeric ID from a relationship ID string.
@@ -35,15 +35,10 @@ const getIdFromRelationshipId = (relationshipId: string): number => {
  * // If highest existing ID is rId5, returns 6
  * ```
  */
-export const getNextRelationshipIndex = (relationships: Element): number => {
-    const relationshipElements = getFirstLevelElements(relationships, "Relationships");
-
-    return (
-        relationshipElements
-            .map((e) => getIdFromRelationshipId(e.attributes?.Id?.toString() ?? ""))
-            .reduce((acc, curr) => Math.max(acc, curr), 0) + 1
-    );
-};
+export const getNextRelationshipIndex = (relationships: Element): number =>
+    packageElementsOf(relationships, "Relationships")
+        .elements.map((e) => getIdFromRelationshipId(e.attributes?.Id?.toString() ?? ""))
+        .reduce((acc, curr) => Math.max(acc, curr), 0) + 1;
 
 /**
  * Appends a new relationship to a .rels file structure.
@@ -75,21 +70,32 @@ export const appendRelationship = (
     target: string,
     targetMode?: (typeof TargetModeType)[keyof typeof TargetModeType],
 ): readonly Element[] => {
-    const relationshipElements = getFirstLevelElements(relationships, "Relationships");
+    const { elements, nameOf } = packageElementsOf(relationships, "Relationships");
     // eslint-disable-next-line functional/immutable-data
-    relationshipElements.push({
+    elements.push({
         attributes: {
             Id: `rId${id}`,
             Type: type,
             Target: target,
             TargetMode: targetMode,
         },
-        name: "Relationship",
+        // In the root's namespace, whatever its prefix
+        name: nameOf("Relationship"),
         type: "element",
     });
 
-    return relationshipElements;
+    return elements;
 };
+
+/**
+ * The relationships of a relationships part, whatever the prefix of its root, `Relationships`.
+ *
+ * @param relationships - The relationships part, parsed, or undefined for a part without relationships
+ */
+export const relationshipsOf = (relationships: Element | undefined): readonly Element[] =>
+    relationships === undefined
+        ? []
+        : packageElementsOf(relationships, "Relationships").elements.filter((element) => localName(element) === "Relationship");
 
 /**
  * Creates an empty relationships part, for a part that has none.
