@@ -11611,16 +11611,19 @@ MAX: 9026 };
 	/**
 	* Creates word wrap settings element for a WordprocessingML document.
 	*
-	* The wordWrap element specifies whether word wrap should be disabled
-	* for the paragraph.
+	* The wordWrap element specifies whether lines break only between words. Off, they may also break inside the words of
+	* East Asian runs.
+	*
+	* @param breakInsideWords - Whether lines may break inside words: `true` writes w:wordWrap off, as Word does, with
+	* `w:val="0"`, and `false` writes it on, which keeps words whole where a style lets them break
 	*/
-	var createWordWrap = () => new BuilderElement({
+	var createWordWrap = (breakInsideWords) => breakInsideWords ? new BuilderElement({
 		name: "w:wordWrap",
 		attributes: { val: {
 			key: "w:val",
 			value: 0
 		} }
-	});
+	}) : new OnOffElement("w:wordWrap");
 	// src/file/paragraph/frame/frame-properties.ts
 	/**
 	* Drop cap types for paragraph frames.
@@ -11950,7 +11953,7 @@ MAX: 9026 };
 			else if (implicitListParagraphStyle && (options.bullet || options.numbering && !options.numbering.custom)) this.push(createParagraphStyle("ListParagraph"));
 			if (options.keepNext !== void 0) this.push(new OnOffElement("w:keepNext", options.keepNext));
 			if (options.keepLines !== void 0) this.push(new OnOffElement("w:keepLines", options.keepLines));
-			if (options.pageBreakBefore) this.push(new PageBreakBefore());
+			if (options.pageBreakBefore !== void 0) this.push(new OnOffElement("w:pageBreakBefore", options.pageBreakBefore));
 			if (options.frame) this.push(createFrameProperties(options.frame));
 			if (options.widowControl !== void 0) this.push(new OnOffElement("w:widowControl", options.widowControl));
 			if (options.bullet) this.push(new NumberProperties(listKey(BULLET_LIST_REFERENCE, 0), options.bullet.level));
@@ -11991,8 +11994,8 @@ MAX: 9026 };
 			/**
 			*  FIX - END
 			*/
-			if (options.wordWrap) this.push(createWordWrap());
-			if (options.overflowPunctuation) this.push(new OnOffElement("w:overflowPunct", options.overflowPunctuation));
+			if (options.wordWrap !== void 0) this.push(createWordWrap(options.wordWrap));
+			if (options.overflowPunctuation !== void 0) this.push(new OnOffElement("w:overflowPunct", options.overflowPunctuation));
 			if (options.autoSpaceLatinAndEastAsianText !== void 0) this.push(new OnOffElement("w:autoSpaceDE", options.autoSpaceLatinAndEastAsianText));
 			if (options.autoSpaceEastAsianText !== void 0) this.push(new OnOffElement("w:autoSpaceDN", options.autoSpaceEastAsianText));
 			if (options.bidirectional !== void 0) this.push(new OnOffElement("w:bidi", options.bidirectional));
