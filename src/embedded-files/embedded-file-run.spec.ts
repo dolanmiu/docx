@@ -4,7 +4,7 @@ import { Formatter } from "@export/formatter";
 import { File } from "@file/file";
 import { Document, Footer, FootnoteReferenceRun, Header, Packer, Paragraph, PatchType, Run, TextRun, patchDocument } from "docx";
 import { readCompoundFile } from "tests/compound-file";
-import { textOf, unzip, zip } from "tests/zip";
+import { relationshipTargetsOf, textOf, unzip, zip } from "tests/zip";
 
 import { EmbeddedFileRun, type EmbeddedFileRunOptions } from "./embedded-file-run";
 
@@ -24,9 +24,9 @@ const format = (run: EmbeddedFileRun, file = new File({ sections: [] })): Record
 
 type Element = Record<string, readonly unknown[]>;
 
-// The attributes of an element of the object (`w:object`), by its name
-const attributesOf = (run: EmbeddedFileRun, name: string): Record<string, unknown> => {
-    const [object] = format(run)["w:r"] as readonly Element[];
+// The attributes of an element of the object (`w:object`) in a formatted run, by its name
+const attributesIn = (tree: Record<string, unknown>, name: string): Record<string, unknown> => {
+    const [object] = tree["w:r"] as readonly Element[];
     const children = object["w:object"] as readonly Element[];
     const shape = children.find((child) => "v:shape" in child)!["v:shape"] as readonly Element[];
     // An element with only attributes is formatted as an object, and one with children as an array
@@ -34,6 +34,9 @@ const attributesOf = (run: EmbeddedFileRun, name: string): Record<string, unknow
     const element = Array.isArray(value) ? value[0] : value;
     return (element as { readonly _attr: Record<string, unknown> })._attr;
 };
+
+// The attributes of an element of the object, by its name, when the run is written
+const attributesOf = (run: EmbeddedFileRun, name: string): Record<string, unknown> => attributesIn(format(run), name);
 
 const pack = async (doc: Document): Promise<ReadonlyMap<string, Uint8Array>> => unzip(await Packer.toBuffer(doc));
 
@@ -46,9 +49,8 @@ describe("EmbeddedFileRun", () => {
 
     describe("#constructor()", () => {
         it("should write the object as Word does: its picture frame, its picture and its OLE data", () => {
-            const run = new EmbeddedFileRun(workbook);
-            const tree = format(run);
-            const { ShapeID: shapeId } = attributesOf(run, "o:OLEObject");
+            const tree = format(new EmbeddedFileRun(workbook));
+            const { ShapeID: shapeId } = attributesIn(tree, "o:OLEObject");
 
             expect(tree).toStrictEqual({
                 "w:r": [
@@ -96,6 +98,15 @@ describe("EmbeddedFileRun", () => {
 
             expect(first.ShapeID).not.toBe(second.ShapeID);
             expect(first.ObjectID).not.toBe(second.ObjectID);
+        });
+
+        it("should give the object shape and object ids of its own each time it is written, as they're unique in a document", () => {
+            const run = new EmbeddedFileRun(workbook);
+            const [first, second] = [attributesOf(run, "o:OLEObject"), attributesOf(run, "o:OLEObject")];
+
+            expect(first.ShapeID).not.toBe(second.ShapeID);
+            expect(first.ObjectID).not.toBe(second.ObjectID);
+            expect(attributesOf(run, "v:shape").id).toMatch(/^EmbeddedFile/);
         });
 
         it("should draw the object at its size in points, rounded to hundredths, with its original size in twentieths of a point", () => {
@@ -373,6 +384,50 @@ describe("EmbeddedFileRun", () => {
             expect(read(files, "word/document.xml")).toContain('ProgID="Excel.Sheet.12"');
             expect(files.get("word/embeddings/Microsoft_Excel_Worksheet1.xlsx")).toEqual(WORKBOOK);
             expect([...files.keys()].some((path) => /^word\/media\/image\d+\.png$/.test(path))).toBe(true);
+        });
+
+        it("should write a run that is in the document twice with shape and object ids of its own each time", async () => {
+            const run = new EmbeddedFileRun(workbook);
+            const document = read(
+                await pack(
+                    new Document({ sections: [{ children: [new Paragraph({ children: [run] }), new Paragraph({ children: [run] })] }] }),
+                ),
+                "word/document.xml",
+            );
+            const shapeIds = [...document.matchAll(/<v:shape id="([^"]+)"/g)].map(([, id]) => id);
+            const objects = [...document.matchAll(/<o:OLEObject [^>]*?ShapeID="([^"]+)"[^>]*?ObjectID="([^"]+)"/g)];
+
+            expect(new Set(shapeIds).size).toBe(2);
+            // Each object's OLE data names its own shape
+            expect(objects.map(([, shapeId]) => shapeId)).toEqual(shapeIds);
+            expect(new Set(objects.map(([, , objectId]) => objectId)).size).toBe(2);
+        });
+
+        it("should give the file a relationship id of its own when the same run fills in a document patchDocument filled in before", async () => {
+            const template = await Packer.toBuffer(
+                new Document({ sections: [{ children: [new Paragraph("{{a}}"), new Paragraph("{{b}}")] }] }),
+            );
+            const run = new EmbeddedFileRun(workbook);
+            const first = await patchDocument({
+                outputType: "uint8array",
+                data: template,
+                patches: { a: { type: PatchType.PARAGRAPH, children: [run] } },
+            });
+            const files = unzip(
+                await patchDocument({
+                    outputType: "uint8array",
+                    data: first,
+                    patches: { b: { type: PatchType.PARAGRAPH, children: [run] } },
+                }),
+            );
+            const targets = relationshipTargetsOf(files, "word/_rels/document.xml.rels");
+            const ids = [...read(files, "word/document.xml").matchAll(/<o:OLEObject [^>]*?r:id="([^"]+)"/g)].map(([, id]) => id);
+
+            expect(ids.map((id) => targets.get(id))).toEqual([
+                ["embeddings/Microsoft_Excel_Worksheet1.xlsx"],
+                ["embeddings/Microsoft_Excel_Worksheet2.xlsx"],
+            ]);
+            expect([...targets.values()].filter((list) => list.length > 1)).toEqual([]);
         });
     });
 });

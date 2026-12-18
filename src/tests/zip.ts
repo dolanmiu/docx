@@ -19,6 +19,19 @@ export const textOf = (files: ReadonlyMap<string, Uint8Array>, path: string): st
     return file === undefined ? undefined : new TextDecoder().decode(file);
 };
 
+/**
+ * The targets of the relationships in a relationships part, by their ids. An id with more than one relationship lists each
+ * target, which a reader can't tell apart, so a well-formed part lists one for each id.
+ */
+export const relationshipTargetsOf = (files: ReadonlyMap<string, Uint8Array>, path: string): ReadonlyMap<string, readonly string[]> => {
+    const relationships = [...new DOMParser().parseFromString(textOf(files, path)!, "text/xml").getElementsByTagName("Relationship")];
+    const targetsOf = (id: string | null): readonly string[] =>
+        relationships
+            .filter((relationship) => relationship.getAttribute("Id") === id)
+            .map((relationship) => relationship.getAttribute("Target")!);
+    return new Map(relationships.map((relationship) => [relationship.getAttribute("Id")!, targetsOf(relationship.getAttribute("Id"))]));
+};
+
 /** A zip file of files given as text, which is written as UTF-8, or bytes, such as a template to patch */
 export const zip = (files: Readonly<Record<string, ZipFileData>>): Uint8Array => zipFiles(Object.entries(files));
 

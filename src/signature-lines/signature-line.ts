@@ -117,13 +117,15 @@ const createShape = (
 class SignatureLineShape extends XmlComponent {
     public constructor(
         private readonly options: SignatureLineOptions,
-        private readonly relationshipId: string,
+        private readonly picture: PackagePart,
     ) {
         super("w:pict");
     }
 
     public prepForXml(context: IContext): IXmlableObject | undefined {
-        return createShape(this.options, this.relationshipId).prepForXml(context);
+        // The picture's id is the one it has in the package being written, so it is only known now: a line that fills in
+        // a document patchDocument filled in before is related to its picture by a new id there
+        return createShape(this.options, this.picture.addTo(context)).prepForXml(context);
     }
 }
 
@@ -204,11 +206,6 @@ export class SignatureLine extends Run {
         });
 
         // A line that is in the document twice has ids of its own each time, and shares its picture
-        this.root.push(new SignatureLineShape(setup, this.picture.relationshipId));
-    }
-
-    public prepForXml(context: IContext): IXmlableObject | undefined {
-        this.picture.addTo(context);
-        return super.prepForXml(context);
+        this.root.push(new SignatureLineShape(setup, this.picture));
     }
 }
