@@ -70,6 +70,14 @@ describe("values", () => {
         });
     });
 
+    describe("uCharHexNumber", () => {
+        it("should throw on a non-string from a JavaScript caller, which RegExp.test would coerce to valid hex and return as-is", () => {
+            // uCharHexNumber goes straight to the check, where hexColorValue
+            // would throw earlier, at charAt, without reaching it.
+            expect(() => uCharHexNumber(["FF"] as unknown as string)).to.throw();
+        });
+    });
+
     describe("hexColorValue", () => {
         it("should allow valid values", () => {
             expect(hexColorValue("auto")).to.eq("auto");
@@ -93,10 +101,6 @@ describe("values", () => {
             expect(() => longHexNumber("112233F ")).to.throw();
             expect(() => shortHexNumber("FFF ")).to.throw();
             expect(() => uCharHexNumber("F ")).to.throw();
-            // RegExp.test coerces its argument, so a non-string from a JS caller
-            // must be rejected rather than returned as-is. uCharHexNumber goes
-            // straight to the check: hexColorValue would throw earlier, at charAt.
-            expect(() => uCharHexNumber(["FF"] as unknown as string)).to.throw();
         });
     });
 
