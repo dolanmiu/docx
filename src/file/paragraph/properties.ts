@@ -135,14 +135,6 @@ export type IParagraphStylePropertiesOptions = {
               readonly custom?: boolean;
           }
         | false;
-} & ILevelParagraphStylePropertiesOptions;
-
-export type IParagraphPropertiesOptionsBase = {
-    /**
-     * Heading level (Heading1, Heading2, etc.) - applies predefined heading style. A paragraph has one style, so with a
-     * `style` too, the paragraph is in `style`
-     */
-    readonly heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel];
     /**
      * Whether to lay the paragraph out right-to-left, for languages such as Arabic and Hebrew.
      * A right-to-left paragraph starts on the right of the page, so it is right-aligned unless `alignment` says otherwise.
@@ -153,16 +145,6 @@ export type IParagraphPropertiesOptionsBase = {
     readonly pageBreakBefore?: boolean;
     /** Custom tab stop positions and alignments */
     readonly tabStops?: readonly TabStopDefinition[];
-    /** Style ID to apply to this paragraph. A paragraph has one style, so this takes the place of `heading` */
-    readonly style?: string;
-    /**
-     * Bullet list configuration. The paragraph is given Word's built-in `ListParagraph` style, unless it has a `style` or a
-     * `heading` of its own, which it keeps, as a paragraph in a numbered list does
-     */
-    readonly bullet?: {
-        /** Indentation level for the bullet (0-8) */
-        readonly level: number;
-    };
     /** Whether to prevent single lines at top/bottom of page (widow/orphan control) */
     readonly widowControl?: boolean;
     /** Frame properties for positioning the paragraph */
@@ -179,6 +161,24 @@ export type IParagraphPropertiesOptionsBase = {
     readonly wordWrap?: boolean;
     /** Whether to allow punctuation to extend beyond text margins */
     readonly overflowPunctuation?: boolean;
+} & ILevelParagraphStylePropertiesOptions;
+
+export type IParagraphPropertiesOptionsBase = {
+    /**
+     * Heading level (Heading1, Heading2, etc.) - applies predefined heading style. A paragraph has one style, so with a
+     * `style` too, the paragraph is in `style`
+     */
+    readonly heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel];
+    /** Style ID to apply to this paragraph. A paragraph has one style, so this takes the place of `heading` */
+    readonly style?: string;
+    /**
+     * Bullet list configuration. The paragraph is given Word's built-in `ListParagraph` style, unless it has a `style` or a
+     * `heading` of its own, which it keeps, as a paragraph in a numbered list does
+     */
+    readonly bullet?: {
+        /** Indentation level for the bullet (0-8) */
+        readonly level: number;
+    };
     /** Character scaling percentage (e.g., 200 for 200%) */
     readonly scale?: number;
     /**
