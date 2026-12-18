@@ -18058,6 +18058,9 @@ MAX: 9026 };
 	* Custom properties allow storing arbitrary metadata as name-value pairs.
 	* Each property is assigned a unique ID starting from 2 (per Office specification).
 	*
+	* Word compares the names without regard to case, and can't open a document with two properties of one name, so a
+	* property replaces one added before whose name differs from its own only in case, if any, keeping its place and ID.
+	*
 	* Reference: ISO-IEC29500-4_2016 shared-documentPropertiesCustom.xsd
 	*
 	* ## XSD Schema
@@ -18090,11 +18093,24 @@ MAX: 9026 };
 			for (const property of properties) this.addCustomProperty(property);
 		}
 		prepForXml(context) {
-			this.root.splice(1, this.root.length - 1, ...this.properties);
+			this.root.splice(1, this.root.length - 1, ...this.properties.map(({ element }) => element));
 			return super.prepForXml(context);
 		}
+		/**
+		* Adds a property, or replaces the one added before whose name is the same without regard to case, as Word
+		* compares them. The property replaced keeps its place and ID, as `patchDocument`'s custom properties replace a
+		* template's.
+		*/
 		addCustomProperty(property) {
-			this.properties.push(new CustomProperty(this.nextId++, property));
+			const index = this.properties.findIndex(({ name }) => name.toLowerCase() === property.name.toLowerCase());
+			const id = index === -1 ? this.nextId++ : this.properties[index].id;
+			const added = {
+				name: property.name,
+				id,
+				element: new CustomProperty(id, property)
+			};
+			if (index === -1) this.properties.push(added);
+			else this.properties[index] = added;
 		}
 	};
 	// src/file/document/body/section-properties/properties/column.ts

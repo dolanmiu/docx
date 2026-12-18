@@ -2935,6 +2935,9 @@ export declare const createWrapTopAndBottom: (margins?: IMargins) => XmlComponen
  * Custom properties allow storing arbitrary metadata as name-value pairs.
  * Each property is assigned a unique ID starting from 2 (per Office specification).
  *
+ * Word compares the names without regard to case, and can't open a document with two properties of one name, so a
+ * property replaces one added before whose name differs from its own only in case, if any, keeping its place and ID.
+ *
  * Reference: ISO-IEC29500-4_2016 shared-documentPropertiesCustom.xsd
  *
  * ## XSD Schema
@@ -2959,6 +2962,11 @@ declare class CustomProperties extends XmlComponent {
     private readonly properties;
     constructor(properties: readonly ICustomPropertyOptions[]);
     prepForXml(context: IContext): IXmlableObject | undefined;
+    /**
+     * Adds a property, or replaces the one added before whose name is the same without regard to case, as Word
+     * compares them. The property replaced keeps its place and ID, as `patchDocument`'s custom properties replace a
+     * template's.
+     */
     addCustomProperty(property: ICustomPropertyOptions): void;
 }
 
