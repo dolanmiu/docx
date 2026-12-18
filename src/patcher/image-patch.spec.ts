@@ -205,6 +205,29 @@ describe("ImagePatch", () => {
             );
         });
 
+        it("should replace the picture of a template whose roots have prefixes, and whose relationships part is named in other case than its part", async () => {
+            const output = await patchLogo(undefined, {
+                "[Content_Types].xml": CONTENT_TYPES.replace(/<(\/?)(Types|Default|Override)\b/g, "<$1ct:$2").replace(
+                    "xmlns=",
+                    "xmlns:ct=",
+                ),
+                "word/_rels/document.xml.rels": undefined,
+                "word/_rels/Document.xml.rels": relationshipsOf(relationship("rId5", IMAGE_RELATIONSHIP, "media/image1.png"))
+                    .replace(/<(\/?)(Relationships|Relationship)\b/g, "<$1pr:$2")
+                    .replace("xmlns=", "xmlns:pr="),
+            });
+            const relationships = read(output, "word/_rels/Document.xml.rels");
+
+            expect(read(output, "word/document.xml")).to.contain('<a:blip r:embed="rId6"/>');
+            expect(relationships).to.contain(`<pr:Relationship Id="rId6" Type="${IMAGE_RELATIONSHIP}" Target="media/image1.jpg"/>`);
+            expect(relationships).not.to.contain("image1.png");
+            expect(output.has("word/_rels/document.xml.rels")).to.equal(false);
+            expect(output.has("word/media/image1.png")).to.equal(false);
+            expect(read(output, "[Content_Types].xml")).to.contain(
+                '<ct:Override ContentType="image/jpeg" PartName="/word/media/image1.jpg"/>',
+            );
+        });
+
         it("should add each type of image with its content type", async () => {
             for (const [type, data, contentType] of [
                 ["png", PNG, "image/png"],
@@ -254,6 +277,20 @@ describe("ImagePatch", () => {
             });
 
             expect(read(output, "word/_rels/document.xml.rels")).to.not.contain("media/image1.png");
+            expect(bytes(output, "word/media/image1.png")).to.deep.equal(TEMPLATE_IMAGE);
+        });
+
+        it("should keep the template's image while a part's relationships, which are in UTF-16 and so aren't read, may show it", async () => {
+            // The header's relationships, in UTF-16 with its byte order mark, as the patcher keeps them unread
+            const header = relationshipsOf(relationship("rId5", IMAGE_RELATIONSHIP, "media/image1.png")).replace("UTF-8", "UTF-16");
+            const utf16 = new Uint8Array([0xff, 0xfe, ...Array.from(header, (character) => [character.charCodeAt(0), 0]).flat()]);
+            const output = await patchLogo(undefined, {
+                "word/header1.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NAMESPACES}>${pictureOf({})}</w:hdr>`,
+                "word/_rels/header1.xml.rels": utf16,
+            });
+
+            expect(read(output, "word/_rels/document.xml.rels")).to.not.contain("media/image1.png");
+            expect(bytes(output, "word/_rels/header1.xml.rels")).to.deep.equal(utf16);
             expect(bytes(output, "word/media/image1.png")).to.deep.equal(TEMPLATE_IMAGE);
         });
 

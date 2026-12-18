@@ -26,7 +26,7 @@ import { type RelationshipType, TargetModeType } from "@file/relationships/relat
 import type { IContext } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
 import type { OutputByType, OutputType } from "@util/output-type";
-import { relationshipsPathOf, relativeTarget } from "@util/package-paths";
+import { isRelationshipsPath, pathIn, relationshipsPathOf, relativeTarget } from "@util/package-paths";
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 import { zipFiles, zipOutput } from "@util/zip";
 
@@ -482,7 +482,8 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
             continue;
         }
 
-        if (!key.endsWith(".xml") && !key.endsWith(".rels")) {
+        // A relationships part is read whatever the case of its extension, so the relationships patches add go in it
+        if (!key.endsWith(".xml") && !isRelationshipsPath(key)) {
             // eslint-disable-next-line functional/immutable-data
             binaryContentMap.set(key, binaryValue);
             continue;
@@ -573,7 +574,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
             drawingKeys: new Set(keysWhere((type) => type === PatchType.DRAWING)),
         };
         for (const [key, json] of map) {
-            if (key.startsWith("word/") && !key.endsWith(".rels")) {
+            if (key.startsWith("word/") && !isRelationshipsPath(key)) {
                 trimPlaceholdersIn(json, keys);
             }
         }
@@ -602,7 +603,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     ];
 
     for (const [key, json] of [...map]) {
-        if (!key.startsWith("word/") || key.endsWith(".xml.rels")) {
+        if (!key.startsWith("word/") || isRelationshipsPath(key)) {
             continue;
         }
         const context = createContext(key);
@@ -708,8 +709,11 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     lists.write();
     styles.write();
 
+    // The pictures in the parts patches were written into, which each have a view wrapper, are given their relationships,
+    // wherever the parts are: the notes and comments, which a template can keep outside word/, as well as the body,
+    // headers and footers
     for (const [key, json] of map) {
-        if (!key.startsWith("word/") || key.endsWith(".xml.rels")) {
+        if (!viewWrappers.has(key)) {
             continue;
         }
         const mediaDatas = imageReplacer.getMediaData(JSON.stringify(json), file.Media);
@@ -724,7 +728,8 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     }
 
     for (const { key, mediaDatas } of imageRelationshipAdditions) {
-        const relationshipKey = relationshipsPathOf(key);
+        // The part's relationships part, which the package can name in other case than the part
+        const relationshipKey = pathIn(relationshipsPathOf(key), map);
         const relationshipsJson = map.get(relationshipKey) ?? createRelationshipFile();
         // eslint-disable-next-line functional/immutable-data
         map.set(relationshipKey, relationshipsJson);
@@ -748,7 +753,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     }
 
     for (const { key, id, type, target, targetMode } of relationshipAdditions) {
-        const relationshipKey = relationshipsPathOf(key);
+        const relationshipKey = pathIn(relationshipsPathOf(key), map);
 
         const relationshipsJson = map.get(relationshipKey) ?? createRelationshipFile();
         // eslint-disable-next-line functional/immutable-data

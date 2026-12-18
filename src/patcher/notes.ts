@@ -21,12 +21,13 @@ import {
 } from "@file/styles/style/default-styles";
 import type { IContext, XmlComponent } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
-import { isSamePart, relationshipsPathOf, relativeTarget, resolveTarget } from "@util/package-paths";
+import { pathIn, relationshipsPathOf, relativeTarget, resolveTarget } from "@util/package-paths";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
 import type { RenumberBookmarks } from "./bookmark-ids";
 import type { RenumberDrawings } from "./drawing-ids";
 import type { RenumberFitText } from "./fit-text-ids";
+import { relationshipsOf } from "./relationship-manager";
 import { getFirstLevelElements, toJson } from "./util";
 
 const formatter = new Formatter();
@@ -182,12 +183,12 @@ export const findOrAddPart = (
     },
     { createContext, addContentTypeOverride }: Pick<NotesHelpers, "createContext" | "addContentTypeOverride">,
 ): string => {
-    const relationship = getFirstLevelElements(parts.get(relationshipsPathOf(DOCUMENT_PATH)) ?? {}, "Relationships").find(
+    const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH), parts))).find(
         (element) => element.attributes?.Type === relationshipType,
     );
     const target = relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes!.Target)) : defaultPath;
     // Part names are compared without regard to case, so the relationship can name the part with other case than its own
-    const path = [...parts.keys()].find((key) => isSamePart(key, target)) ?? target;
+    const path = pathIn(target, parts);
 
     if (!parts.has(path)) {
         // eslint-disable-next-line functional/immutable-data

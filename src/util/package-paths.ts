@@ -14,9 +14,16 @@ export const relationshipsPathOf = (path: string): string => {
 };
 
 /**
- * The part a relationships part belongs to, or "" for the package's own (_rels/.rels), whose targets are from its root.
+ * Whether a path is a relationships part's, by its extension, which the package can write in any case, as it compares
+ * part names without regard to case.
  */
-export const sourceOfRelationships = (path: string): string => path.replace(/(^|\/)_rels\/([^/]*)\.rels$/, "$1$2");
+export const isRelationshipsPath = (path: string): boolean => /\.rels$/i.test(path);
+
+/**
+ * The part a relationships part belongs to, or "" for the package's own (_rels/.rels), whose targets are from its root.
+ * Its folder and extension are found in any case, such as word/_RELS/document.xml.rels.
+ */
+export const sourceOfRelationships = (path: string): string => path.replace(/(^|\/)_rels\/([^/]*)\.rels$/i, "$1$2");
 
 // A part's folder, with its slash, such as "word/" for word/document.xml, or "" for a part at the package's root
 const folderOf = (path: string): string => path.slice(0, path.lastIndexOf("/") + 1);
@@ -61,3 +68,24 @@ export const relativeTarget = (from: string, to: string): string => {
  * word/theme/theme1.xml.
  */
 export const isSamePart = (path: string, other: string): boolean => path.toLowerCase() === other.toLowerCase();
+
+/**
+ * The path a package has a part at, found as {@link isSamePart} compares paths, so a relationship's target such as
+ * "DocProps/custom.xml" finds docProps/custom.xml. The path itself when the package has it, or has no such part.
+ *
+ * @param path - The path to find, such as a relationship's resolved target
+ * @param packages - The package's parts, by their paths, in one map or several, such as its XML and its other parts
+ */
+export const pathIn = (path: string, ...packages: readonly ReadonlyMap<string, unknown>[]): string => {
+    if (packages.some((parts) => parts.has(path))) {
+        return path;
+    }
+    for (const parts of packages) {
+        for (const key of parts.keys()) {
+            if (isSamePart(key, path)) {
+                return key;
+            }
+        }
+    }
+    return path;
+};

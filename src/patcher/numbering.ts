@@ -9,9 +9,10 @@ import type { ConcreteNumbering, Numbering } from "@file/numbering";
 import { BULLET_LIST_REFERENCE } from "@file/numbering/list-key";
 import type { IContext, XmlComponent } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
-import { relationshipsPathOf, relativeTarget, resolveTarget } from "@util/package-paths";
+import { pathIn, relationshipsPathOf, relativeTarget, resolveTarget } from "@util/package-paths";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
+import { relationshipsOf } from "./relationship-manager";
 import { getFirstLevelElements, toJson } from "./util";
 
 const formatter = new Formatter();
@@ -80,11 +81,13 @@ export const patchNumbering = (
     let highestNumId: number | undefined;
 
     const numberingRelationship = (): Element | undefined =>
-        getFirstLevelElements(parts.get(relationshipsPathOf(DOCUMENT_PATH)) ?? {}, "Relationships").find(
+        relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH), parts))).find(
             (element) => element.attributes?.Type === NUMBERING_RELATIONSHIP,
         );
+    // The package's own name for the part, which the relationship can give in other case, as part names are compared
+    // without regard to case
     const numberingPath = (relationship = numberingRelationship()): string =>
-        relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes!.Target)) : NUMBERING_PATH;
+        pathIn(relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes!.Target)) : NUMBERING_PATH, parts);
     const idsInTemplate = (name: string, attribute: string): readonly number[] =>
         getFirstLevelElements(parts.get(numberingPath()) ?? {}, "w:numbering")
             .filter((element) => element.name === name)

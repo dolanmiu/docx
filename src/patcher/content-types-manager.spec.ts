@@ -125,4 +125,41 @@ describe("content-types-manager", () => {
             }
         });
     });
+
+    describe("with a Types root that has a prefix", () => {
+        const prefixed = (): ReturnType<typeof toJson> =>
+            toJson(
+                '<ct:Types xmlns:ct="http://schemas.openxmlformats.org/package/2006/content-types"><ct:Default Extension="png" ContentType="image/png"/>' +
+                    '<ct:Override PartName="/word/charts/chart1.xml" ContentType="a"/></ct:Types>',
+            );
+
+        it("should add content types in the root's namespace, once", () => {
+            const element = prefixed();
+            appendContentType(element, "image/png", "png");
+            appendContentType(element, "image/gif", "gif");
+            appendContentTypeOverride(element, "a", "/word/charts/chart1.xml");
+            appendContentTypeOverride(element, "a", "/word/charts/chart2.xml");
+
+            expect(element.elements![0].elements!.map(({ name, attributes }) => ({ name, attributes }))).to.deep.equal([
+                { name: "ct:Default", attributes: { Extension: "png", ContentType: "image/png" } },
+                { name: "ct:Override", attributes: { PartName: "/word/charts/chart1.xml", ContentType: "a" } },
+                { name: "ct:Default", attributes: { ContentType: "image/gif", Extension: "gif" } },
+                { name: "ct:Override", attributes: { ContentType: "a", PartName: "/word/charts/chart2.xml" } },
+            ]);
+        });
+
+        it("should remove a part's content type", () => {
+            const element = prefixed();
+            removeContentTypeOverride(element, "/word/charts/chart1.xml");
+
+            expect(element.elements![0].elements!.map(({ name }) => name)).to.deep.equal(["ct:Default"]);
+        });
+    });
+
+    it("should not add a content type for a part whose name differs only in case from one that has one", () => {
+        const element = toJson('<Types><Override PartName="/DocProps/Core.xml" ContentType="a"/></Types>');
+        appendContentTypeOverride(element, "a", "/docProps/core.xml");
+
+        expect(element.elements![0].elements).to.have.length(1);
+    });
 });

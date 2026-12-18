@@ -7,7 +7,7 @@
 
 import { type ElementTree, fillBodyFields, fillPartFields } from "@file/document/body/page-number-fields";
 import type { EstimatedPageNumbers } from "@file/document/body/page-numbers";
-import { relationshipsPathOf, resolveTarget, sourceOfRelationships } from "@util/package-paths";
+import { isRelationshipsPath, relationshipsPathOf, resolveTarget, sourceOfRelationships } from "@util/package-paths";
 import type { XmlElement as Element } from "@util/xml";
 import { unzipFiles } from "@util/zip";
 
@@ -113,7 +113,7 @@ const readImportedDocuments = async (
 ): Promise<ReadonlyMap<string, PatchedTemplate>> => {
     const imported = new Map<string, PatchedTemplate>();
     for (const [path, relationships] of parts) {
-        if (!path.endsWith(".rels")) {
+        if (!isRelationshipsPath(path)) {
             continue;
         }
         for (const { attributes = {} } of rootOf(relationships)?.elements ?? []) {
