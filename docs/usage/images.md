@@ -782,7 +782,7 @@ const doc = new Document({
 });
 ```
 
-?> `locks` needs docx 9.18.0, which isn't released yet.
+?> `locks` needs docx 9.18.0.
 
 The other locks leave the image free to select and move, and stop one change:
 

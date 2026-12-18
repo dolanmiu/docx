@@ -826,7 +826,7 @@ They have the names that `Document` gives them (see [Document Properties](usage/
 
 ### Custom Properties
 
-?> `customProperties` needs docx 9.18.0, which isn't released yet.
+?> `customProperties` needs docx 9.18.0.
 
 Give `patchDocument` the document's `customProperties`, as a `Document` takes them (see [Custom Properties](usage/document.md#custom-properties)), to set the properties Word shows in File > Properties > Custom:
 
@@ -858,7 +858,7 @@ A custom property with a name the template already has replaces it. Word compare
 
 Give `patchDocument` `comments` to put on text in the document, as Word's New Comment puts one on the text that is selected. The document needs no placeholders for them: each comment is put on its `text`, wherever the document has it.
 
-?> `comments` needs docx 9.18.0, which isn't released yet.
+?> `comments` needs docx 9.18.0.
 
 ```ts live
 import * as fs from "fs";

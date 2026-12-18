@@ -172,7 +172,7 @@ const doc = new Document({
 });
 ```
 
-?> `multiplePages` needs docx 9.18.0, which isn't released yet.
+?> `multiplePages` needs docx 9.18.0.
 
 | `type`                                  | In Word           | What it does                                                                                                                                                                                  |
 | --------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -202,7 +202,7 @@ const doc = new Document({
 });
 ```
 
-?> `multiplePages` needs docx 9.18.0, which isn't released yet.
+?> `multiplePages` needs docx 9.18.0.
 
 How big each page is when it is printed two to a sheet or as a booklet differs between Word for Windows and Word for Mac:
 

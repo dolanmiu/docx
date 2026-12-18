@@ -785,7 +785,7 @@ const doc = new Document({
 
 Give a cell `wrapText: false` to keep its text on one line, as Word's **Wrap text** cell option does when it's turned off (`w:noWrap`). In a table sized to its text, which is how `docx` writes a table unless its `layout` is fixed, Word widens the cell's column to fit the text and wraps the text of the other columns more instead:
 
-?> `wrapText` needs docx 9.18.0, which isn't released yet.
+?> `wrapText` needs docx 9.18.0.
 
 ```ts live
 import { Document, Paragraph, Table, TableCell, TableRow } from "docx";

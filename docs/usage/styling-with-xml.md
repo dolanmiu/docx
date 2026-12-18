@@ -78,7 +78,7 @@ const doc = new Document({
 
 ## Numbered styles
 
-?> `externalNumbering` needs docx 9.18.0, which isn't released yet.
+?> `externalNumbering` needs docx 9.18.0.
 
 Styles can number their paragraphs: headings numbered 1, 1.1 and 1.1.1, set up in Word with **Multilevel List** on the Home tab, or Word's `List Number` style. Such a style names its list by its id in the document's numbering, as `<w:numId w:val="1"/>`, and the list is in `numbering.xml`, next to `styles.xml`. Give that file's contents as `externalNumbering`. Its lists are written with the ids they have there, so the styles number paragraphs as they do in Word:
 

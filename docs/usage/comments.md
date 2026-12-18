@@ -347,7 +347,7 @@ Packer.toBuffer(doc).then((buffer) => {
 
 To put comments on text in a document that is already written, such as one made in Word, give `patchDocument` `comments`, each with the `text` it is on. See [Comments](usage/templates.md#comments) in Templates.
 
-?> `comments` needs docx 9.18.0, which isn't released yet.
+?> `comments` needs docx 9.18.0.
 
 ## Demo
 
