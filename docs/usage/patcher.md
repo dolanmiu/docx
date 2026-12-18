@@ -95,11 +95,11 @@ Given `estimatePageNumbers` from `docx/layout` as its `pageNumbers`, it writes t
 
 It also takes in `properties`, such as the document's title, tags and comments, which replace the template's. See [Document Properties](usage/templates.md#document-properties).
 
-It also takes in `customProperties`, as a `Document` takes them, which replace the template's custom properties of the same names. See [Custom Properties](usage/templates.md#custom-properties). It needs docx 9.18.0, which isn't released yet.
+It also takes in `customProperties`, as a `Document` takes them, which replace the template's custom properties of the same names. See [Custom Properties](usage/templates.md#custom-properties). It needs docx 9.18.0.
 
 It also takes in `comments`, to put on text in the document, wherever it has the text, so the document needs no placeholders for them. See [Comments](usage/templates.md#comments).
 
-?> `comments` needs docx 9.18.0, which isn't released yet.
+?> `comments` needs docx 9.18.0.
 
 A patch can also be for a drawing whose alt text holds the placeholder, rather than for text: `ImagePatch` gives a picture in the template a new image, keeping its size, position and border (see [Replacing a Picture](usage/templates.md#replacing-a-picture)), and `ChartDataPatch` from `docx/charts` gives a chart made in Word new data, keeping its look (see [Charts in Templates](usage/chart-templates.md)).
 
