@@ -9,18 +9,23 @@
  *
  * @module
  */
-import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { BuilderElement, OnOffElement, type XmlComponent } from "@file/xml-components";
 
 /**
  * Creates word wrap settings element for a WordprocessingML document.
  *
- * The wordWrap element specifies whether word wrap should be disabled
- * for the paragraph.
+ * The wordWrap element specifies whether lines break only between words. Off, they may also break inside the words of
+ * East Asian runs.
+ *
+ * @param breakInsideWords - Whether lines may break inside words: `true` writes w:wordWrap off, as Word does, with
+ * `w:val="0"`, and `false` writes it on, which keeps words whole where a style lets them break
  */
-export const createWordWrap = (): XmlComponent =>
-    new BuilderElement<{ readonly val: 0 }>({
-        name: "w:wordWrap",
-        attributes: {
-            val: { key: "w:val", value: 0 },
-        },
-    });
+export const createWordWrap = (breakInsideWords: boolean): XmlComponent =>
+    breakInsideWords
+        ? new BuilderElement<{ readonly val: 0 }>({
+              name: "w:wordWrap",
+              attributes: {
+                  val: { key: "w:val", value: 0 },
+              },
+          })
+        : new OnOffElement("w:wordWrap");

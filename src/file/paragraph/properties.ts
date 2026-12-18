@@ -22,7 +22,6 @@ import { FontWrapper } from "../fonts/font-wrapper";
 import { type IShadingAttributesProperties, createShading } from "../shading";
 import { type AlignmentType, createAlignment } from "./formatting/alignment";
 import { Border, type IBordersOptions, ThematicBreak } from "./formatting/border";
-import { PageBreakBefore } from "./formatting/break";
 import { type IIndentAttributesProperties, createIndent } from "./formatting/indent";
 import { type ISpacingProperties, createSpacing } from "./formatting/spacing";
 import { type HeadingLevel, createParagraphStyle } from "./formatting/style";
@@ -135,14 +134,6 @@ export type IParagraphStylePropertiesOptions = {
               readonly custom?: boolean;
           }
         | false;
-} & ILevelParagraphStylePropertiesOptions;
-
-export type IParagraphPropertiesOptionsBase = {
-    /**
-     * Heading level (Heading1, Heading2, etc.) - applies predefined heading style. A paragraph has one style, so with a
-     * `style` too, the paragraph is in `style`
-     */
-    readonly heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel];
     /**
      * Whether to lay the paragraph out right-to-left, for languages such as Arabic and Hebrew.
      * A right-to-left paragraph starts on the right of the page, so it is right-aligned unless `alignment` says otherwise.
@@ -153,6 +144,31 @@ export type IParagraphPropertiesOptionsBase = {
     readonly pageBreakBefore?: boolean;
     /** Custom tab stop positions and alignments */
     readonly tabStops?: readonly TabStopDefinition[];
+    /** Whether to prevent single lines at top/bottom of page (widow/orphan control) */
+    readonly widowControl?: boolean;
+    /** Frame properties for positioning the paragraph */
+    readonly frame?: IFrameOptions;
+    /** Whether to suppress line numbers for this paragraph */
+    readonly suppressLineNumbers?: boolean;
+    /**
+     * Word's "Allow Latin text to wrap in the middle of a word". `true` writes `<w:wordWrap w:val="0"/>`, which lets lines
+     * break inside the words of runs in an East Asian font or language, Latin and Korean words alike, where Word otherwise
+     * keeps words together. Words in other runs, such as English in Calibri, still break at their spaces. `false` writes
+     * `<w:wordWrap/>`, which keeps words together where the paragraph's style lets them break. When it is unset, the
+     * paragraph keeps its style's setting, so Latin and Korean text breaks at the spaces between words unless a style sets
+     * `w:wordWrap` to `0`.
+     */
+    readonly wordWrap?: boolean;
+    /** Whether to allow punctuation to extend beyond text margins */
+    readonly overflowPunctuation?: boolean;
+} & ILevelParagraphStylePropertiesOptions;
+
+export type IParagraphPropertiesOptionsBase = {
+    /**
+     * Heading level (Heading1, Heading2, etc.) - applies predefined heading style. A paragraph has one style, so with a
+     * `style` too, the paragraph is in `style`
+     */
+    readonly heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel];
     /** Style ID to apply to this paragraph. A paragraph has one style, so this takes the place of `heading` */
     readonly style?: string;
     /**
@@ -163,22 +179,6 @@ export type IParagraphPropertiesOptionsBase = {
         /** Indentation level for the bullet (0-8) */
         readonly level: number;
     };
-    /** Whether to prevent single lines at top/bottom of page (widow/orphan control) */
-    readonly widowControl?: boolean;
-    /** Frame properties for positioning the paragraph */
-    readonly frame?: IFrameOptions;
-    /** Whether to suppress line numbers for this paragraph */
-    readonly suppressLineNumbers?: boolean;
-    /**
-     * Word's "Allow Latin text to wrap in the middle of a word". `true` writes `<w:wordWrap w:val="0"/>`, which lets lines
-     * break inside the words of runs in an East Asian font or language, Latin and Korean words alike, where Word otherwise
-     * keeps words together. Words in other runs, such as English in Calibri, still break at their spaces. When it is unset, the
-     * paragraph keeps its style's setting, so Latin and Korean text breaks at the spaces between words unless a style sets
-     * `w:wordWrap` to `0`.
-     */
-    readonly wordWrap?: boolean;
-    /** Whether to allow punctuation to extend beyond text margins */
-    readonly overflowPunctuation?: boolean;
     /** Character scaling percentage (e.g., 200 for 200%) */
     readonly scale?: number;
     /**
@@ -423,8 +423,8 @@ export class ParagraphProperties extends IgnoreIfEmptyXmlComponent {
             this.push(new OnOffElement("w:keepLines", options.keepLines));
         }
 
-        if (options.pageBreakBefore) {
-            this.push(new PageBreakBefore());
+        if (options.pageBreakBefore !== undefined) {
+            this.push(new OnOffElement("w:pageBreakBefore", options.pageBreakBefore));
         }
 
         if (options.frame) {
@@ -491,11 +491,11 @@ export class ParagraphProperties extends IgnoreIfEmptyXmlComponent {
          *  FIX - END
          */
 
-        if (options.wordWrap) {
-            this.push(createWordWrap());
+        if (options.wordWrap !== undefined) {
+            this.push(createWordWrap(options.wordWrap));
         }
 
-        if (options.overflowPunctuation) {
+        if (options.overflowPunctuation !== undefined) {
             this.push(new OnOffElement("w:overflowPunct", options.overflowPunctuation));
         }
 

@@ -269,6 +269,29 @@ describe("ParagraphProperties", () => {
             });
         });
 
+        it("should write wordWrap false as w:wordWrap on, which keeps words whole where the paragraph's style lets them break", () => {
+            const properties = new ParagraphProperties({
+                wordWrap: false,
+            });
+            const tree = new Formatter().format(properties);
+
+            expect(tree).to.deep.equal({
+                "w:pPr": [{ "w:wordWrap": {} }],
+            });
+        });
+
+        it("should write pageBreakBefore and overflowPunctuation set to false, which turn off what the paragraph's style turns on", () => {
+            const properties = new ParagraphProperties({
+                pageBreakBefore: false,
+                overflowPunctuation: false,
+            });
+            const tree = new Formatter().format(properties);
+
+            expect(tree).to.deep.equal({
+                "w:pPr": [{ "w:pageBreakBefore": { _attr: { "w:val": false } } }, { "w:overflowPunct": { _attr: { "w:val": false } } }],
+            });
+        });
+
         it("should create with the overflowPunct property", () => {
             const properties = new ParagraphProperties({
                 overflowPunctuation: true,

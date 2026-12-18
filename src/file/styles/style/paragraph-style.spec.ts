@@ -4,10 +4,11 @@ import { Formatter } from "@export/formatter";
 import { BorderStyle } from "@file/border";
 import { DocumentWrapper } from "@file/document-wrapper";
 import type { File } from "@file/file";
-import { AlignmentType, EmphasisMarkType, TabStopPosition } from "@file/paragraph";
+import { AlignmentType, EmphasisMarkType, FrameAnchorType, TabStopPosition, TabStopType } from "@file/paragraph";
 import { HighlightColor } from "@file/paragraph/run";
 import { UnderlineType } from "@file/paragraph/run/underline";
 import { ShadingType } from "@file/shading";
+import { HorizontalPositionAlign, VerticalPositionAlign } from "@file/shared";
 import { EMPTY_OBJECT } from "@file/xml-components";
 
 import { StyleForParagraph } from "./paragraph-style";
@@ -427,6 +428,80 @@ describe("ParagraphStyle", () => {
                         },
                     },
                     { "w:pPr": [{ "w:keepNext": EMPTY_OBJECT }] },
+                ],
+            });
+        });
+
+        it("should write the other paragraph options a style can have", () => {
+            const style = new StyleForParagraph({
+                id: "myStyleId",
+                paragraph: {
+                    bidirectional: true,
+                    pageBreakBefore: true,
+                    tabStops: [{ type: TabStopType.CENTER, position: 2000 }],
+                    widowControl: false,
+                    frame: {
+                        type: "alignment",
+                        width: 4000,
+                        height: 1000,
+                        anchor: { horizontal: FrameAnchorType.MARGIN, vertical: FrameAnchorType.MARGIN },
+                        alignment: { x: HorizontalPositionAlign.CENTER, y: VerticalPositionAlign.TOP },
+                    },
+                    suppressLineNumbers: true,
+                    wordWrap: true,
+                    overflowPunctuation: true,
+                },
+            });
+            const tree = new Formatter().format(style);
+            expect(tree).to.deep.equal({
+                "w:style": [
+                    { _attr: { "w:type": "paragraph", "w:styleId": "myStyleId" } },
+                    {
+                        "w:pPr": [
+                            { "w:pageBreakBefore": EMPTY_OBJECT },
+                            {
+                                "w:framePr": {
+                                    _attr: {
+                                        "w:w": 4000,
+                                        "w:h": 1000,
+                                        "w:hAnchor": "margin",
+                                        "w:vAnchor": "margin",
+                                        "w:xAlign": "center",
+                                        "w:yAlign": "top",
+                                    },
+                                },
+                            },
+                            { "w:widowControl": { _attr: { "w:val": false } } },
+                            { "w:suppressLineNumbers": EMPTY_OBJECT },
+                            { "w:tabs": [{ "w:tab": { _attr: { "w:val": "center", "w:pos": 2000 } } }] },
+                            { "w:wordWrap": { _attr: { "w:val": 0 } } },
+                            { "w:overflowPunct": EMPTY_OBJECT },
+                            { "w:bidi": EMPTY_OBJECT },
+                        ],
+                    },
+                ],
+            });
+        });
+
+        it("should write pageBreakBefore, wordWrap and overflowPunctuation set to false, so a style turns them off over its basedOn style", () => {
+            const style = new StyleForParagraph({
+                id: "myStyleId",
+                basedOn: "otherId",
+                paragraph: { pageBreakBefore: false, wordWrap: false, overflowPunctuation: false },
+            });
+            const tree = new Formatter().format(style);
+            expect(tree).to.deep.equal({
+                "w:style": [
+                    { _attr: { "w:type": "paragraph", "w:styleId": "myStyleId" } },
+                    { "w:basedOn": { _attr: { "w:val": "otherId" } } },
+                    {
+                        "w:pPr": [
+                            { "w:pageBreakBefore": { _attr: { "w:val": false } } },
+                            // `wordWrap: false` keeps words whole, which is w:wordWrap on
+                            { "w:wordWrap": EMPTY_OBJECT },
+                            { "w:overflowPunct": { _attr: { "w:val": false } } },
+                        ],
+                    },
                 ],
             });
         });
