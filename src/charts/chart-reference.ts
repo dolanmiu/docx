@@ -3,7 +3,7 @@
  *
  * @module
  */
-import { type IContext, type IXmlableObject, NextAttributeComponent, type PackagePart, XmlComponent } from "docx";
+import { BuilderElement, type IContext, type IXmlableObject, type PackagePart, XmlComponent } from "docx";
 
 /**
  * An element that refers to a part of the package by its relationship id (`r:id`), and adds the part, and the
@@ -11,6 +11,9 @@ import { type IContext, type IXmlableObject, NextAttributeComponent, type Packag
  * (`c:externalData`).
  */
 export class PartReference extends XmlComponent {
+    private readonly namespaces: Readonly<Record<string, string>>;
+    private readonly children: readonly XmlComponent[];
+
     public constructor(
         name: string,
         private readonly part: PackagePart,
@@ -20,17 +23,23 @@ export class PartReference extends XmlComponent {
         }: { readonly namespaces?: Readonly<Record<string, string>>; readonly children?: readonly XmlComponent[] } = {},
     ) {
         super(name);
-        this.root.push(
-            new NextAttributeComponent<Record<string, string>>({
-                ...Object.fromEntries(Object.entries(namespaces).map(([prefix, uri]) => [prefix, { key: `xmlns:${prefix}`, value: uri }])),
-                id: { key: "r:id", value: part.relationshipId },
-            }),
-            ...children,
-        );
+        this.namespaces = namespaces;
+        this.children = children;
     }
 
     public prepForXml(context: IContext): IXmlableObject | undefined {
-        this.part.addTo(context);
-        return super.prepForXml(context);
+        // The id is the one the part has in the package being written, so it is only known now: a chart that fills in a
+        // document patchDocument filled in before is related by a new id there
+        const id = this.part.addTo(context);
+        return new BuilderElement<Record<string, string>>({
+            name: this.rootKey,
+            attributes: {
+                ...Object.fromEntries(
+                    Object.entries(this.namespaces).map(([prefix, uri]) => [prefix, { key: `xmlns:${prefix}`, value: uri }]),
+                ),
+                id: { key: "r:id", value: id },
+            },
+            children: this.children,
+        }).prepForXml(context);
     }
 }

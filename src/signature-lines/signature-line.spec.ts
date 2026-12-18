@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Formatter } from "@export/formatter";
 import { File } from "@file/file";
 import { Document, FootnoteReferenceRun, Header, Packer, Paragraph, PatchType, Run, patchDocument } from "docx";
-import { textOf, unzip } from "tests/zip";
+import { relationshipTargetsOf, textOf, unzip } from "tests/zip";
 
 import { EmbeddedFileRun } from "../embedded-files";
 import { SignatureLine } from "./signature-line";
@@ -221,6 +221,30 @@ describe("SignatureLine", () => {
             expect(read(files, "word/document.xml")).toContain('o:suggestedsigner="Jane Doe"');
             expect(read(files, "word/_rels/document.xml.rels")).toMatch(/Target="media\/image1\.emf"/);
             expect(read(files, "[Content_Types].xml")).toContain('<Override ContentType="image/x-emf" PartName="/word/media/image1.emf"/>');
+        });
+
+        it("should give the picture a relationship id of its own when the same line fills in a document patchDocument filled in before", async () => {
+            const template = await Packer.toBuffer(
+                new Document({ sections: [{ children: [new Paragraph("{{a}}"), new Paragraph("{{b}}")] }] }),
+            );
+            const line = new SignatureLine({ signer: "Jane Doe" });
+            const first = await patchDocument({
+                outputType: "uint8array",
+                data: template,
+                patches: { a: { type: PatchType.PARAGRAPH, children: [line] } },
+            });
+            const files = unzip(
+                await patchDocument({
+                    outputType: "uint8array",
+                    data: first,
+                    patches: { b: { type: PatchType.PARAGRAPH, children: [line] } },
+                }),
+            );
+            const targets = relationshipTargetsOf(files, "word/_rels/document.xml.rels");
+            const ids = [...read(files, "word/document.xml").matchAll(/<v:imagedata [^>]*?r:id="([^"]+)"/g)].map(([, id]) => id);
+
+            expect(ids.map((id) => targets.get(id))).toEqual([["media/image1.emf"], ["media/image2.emf"]]);
+            expect([...targets.values()].filter((list) => list.length > 1)).toEqual([]);
         });
     });
 });

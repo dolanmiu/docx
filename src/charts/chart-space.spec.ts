@@ -53,9 +53,14 @@ describe("createChartSpace", () => {
     });
 
     it("should refer to the workbook, which Word doesn't update the chart from when the document is opened", () => {
-        const externalData = child(chartSpace(), "c:externalData");
+        const relationships = new Relationships();
+        const full: ChartRunOptions = { type: "column", categories: ["A"], series: [{ name: "S", values: [1] }] };
+        const space = parseXml(format(createChartSpace(full, createChartData(full), workbook), relationships)).elements![0];
+        const externalData = child(space, "c:externalData");
+        const [relationship] = format(relationships).match(/Id="[^"]+"/g)!;
 
-        expect(externalData.attributes).to.deep.equal({ "r:id": workbook.relationshipId });
+        // The id is the one the workbook's relationship has in the package the chart is written to
+        expect(relationship).to.equal(`Id="${externalData.attributes!["r:id"]}"`);
         expect(names(externalData)).to.deep.equal(["c:autoUpdate"]);
         expect(value(externalData, "c:autoUpdate")).to.equal("0");
     });

@@ -5,7 +5,7 @@ import { File } from "@file/file";
 import type { IRunOptions } from "@file/paragraph";
 import * as convenienceFunctions from "@util/convenience-functions";
 import { Document, Packer, Paragraph, PatchType, Run, patchDocument } from "docx";
-import { textOf, unzip } from "tests/zip";
+import { relationshipTargetsOf, textOf, unzip } from "tests/zip";
 
 import type { ChartRunOptions } from "./chart-options";
 import { ChartRun } from "./chart-run";
@@ -127,6 +127,34 @@ describe("ChartRun", () => {
         expect(read("[Content_Types].xml")).to.contain(
             '<Override ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml" PartName="/word/charts/chart1.xml"/>',
         );
+    });
+
+    it("should give the chart a relationship id of its own when the same run fills in a document patchDocument filled in before", async () => {
+        const template = await Packer.toBuffer(
+            new Document({ sections: [{ children: [new Paragraph("{{a}}"), new Paragraph("{{b}}")] }] }),
+        );
+        const chart = new ChartRun(column);
+        const first = await patchDocument({
+            outputType: "nodebuffer",
+            data: template,
+            patches: { a: { type: PatchType.PARAGRAPH, children: [chart] } },
+        });
+        const files = unzip(
+            await patchDocument({
+                outputType: "nodebuffer",
+                data: first,
+                patches: { b: { type: PatchType.PARAGRAPH, children: [chart] } },
+            }),
+        );
+        const targets = relationshipTargetsOf(files, "word/_rels/document.xml.rels");
+        const ids = [...textOf(files, "word/document.xml")!.matchAll(/<c:chart [^>]*?r:id="([^"]+)"/g)].map(([, id]) => id);
+
+        expect(ids.map((id) => targets.get(id))).to.deep.equal([["charts/chart1.xml"], ["charts/chart2.xml"]]);
+        expect([...targets.values()].filter((list) => list.length > 1)).to.deep.equal([]);
+        // The second chart refers to a workbook of its own
+        expect([...relationshipTargetsOf(files, "word/charts/_rels/chart2.xml.rels").values()]).to.deep.equal([
+            ["../embeddings/Microsoft_Excel_Worksheet2.xlsx"],
+        ]);
     });
 
     it("should throw where it is made when an option is wrong", () => {

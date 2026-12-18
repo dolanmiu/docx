@@ -27,6 +27,30 @@ class PartReference extends XmlComponent {
     }
 }
 
+// Writes the relationship id addTo returns, as docx's own runs do, and keeps each id it writes
+class IdRecordingReference extends XmlComponent {
+    public constructor(
+        private readonly part: PackagePart,
+        private readonly ids: string[],
+    ) {
+        super("c:chart");
+    }
+
+    public prepForXml(context: IContext): IXmlableObject | undefined {
+        const id = this.part.addTo(context);
+        // eslint-disable-next-line functional/immutable-data
+        this.ids.push(id);
+        return new BuilderElement({ name: "c:chart", attributes: { id: { key: "r:id", value: id } } }).prepForXml(context);
+    }
+}
+
+class IdRecordingRun extends Run {
+    public constructor(part: PackagePart, ids: string[]) {
+        super({});
+        this.root.push(new IdRecordingReference(part, ids));
+    }
+}
+
 class PartRun extends Run {
     public constructor(part: PackagePart<PackagePartRelationshipType>) {
         super({});
@@ -267,6 +291,57 @@ describe("PackagePart", () => {
             expect(count(read(zip, "word/_rels/document.xml.rels"), chart.relationshipId)).to.equal(1);
             expect(count(read(zip, "word/_rels/header1.xml.rels"), chart.relationshipId)).to.equal(1);
             expect(count(read(zip, "[Content_Types].xml"), "/word/charts/chart1.xml")).to.equal(1);
+        });
+
+        it("should return the relationship's id, the part's own in each part of the first document it is written to", async () => {
+            const chart = createChart();
+            const ids: string[] = [];
+            const file = new File({
+                sections: [
+                    {
+                        headers: { default: new Header({ children: [paragraphWith(chart)] }) },
+                        children: [new Paragraph({ children: [new IdRecordingRun(chart, ids)] }), paragraphWith(chart)],
+                    },
+                ],
+            });
+
+            await pack(file);
+            const zip = await pack(file);
+
+            expect(new Set(ids)).to.deep.equal(new Set([chart.relationshipId]));
+            expect(read(zip, "word/_rels/document.xml.rels")).to.contain(`Id="${chart.relationshipId}"`);
+            expect(read(zip, "word/_rels/header1.xml.rels")).to.contain(`Id="${chart.relationshipId}"`);
+        });
+
+        it("should relate a part by a new id in a package written after another, the same id in each of its parts", async () => {
+            // A second patchDocument call on the first one's output has the relationships the first one wrote, so the
+            // part's own id would be written twice there
+            const chart = createChart();
+            await pack(new File({ sections: [{ children: [paragraphWith(chart)] }] }));
+            const ids: string[] = [];
+            const zip = await pack(
+                new File({
+                    sections: [
+                        {
+                            headers: { default: new Header({ children: [new Paragraph({ children: [new IdRecordingRun(chart, ids)] })] }) },
+                            children: [new Paragraph({ children: [new IdRecordingRun(chart, ids)] })],
+                        },
+                    ],
+                }),
+            );
+            const [id] = ids;
+
+            expect(id).to.match(/^rId/);
+            expect(id).to.not.equal(chart.relationshipId);
+            expect(new Set(ids)).to.deep.equal(new Set([id]));
+            expect(read(zip, "word/document.xml")).to.contain(`<c:chart r:id="${id}"/>`);
+            expect(read(zip, "word/_rels/document.xml.rels")).to.contain(
+                `<Relationship Id="${id}" Type="${CHART_RELATIONSHIP}" Target="charts/chart1.xml"/>`,
+            );
+            expect(read(zip, "word/_rels/header1.xml.rels")).to.contain(
+                `<Relationship Id="${id}" Type="${CHART_RELATIONSHIP}" Target="charts/chart1.xml"/>`,
+            );
+            expect(read(zip, "word/_rels/document.xml.rels")).to.not.contain(chart.relationshipId);
         });
 
         it("should add the parts a part's XML refers to, with relationships relative to its folder", async () => {
