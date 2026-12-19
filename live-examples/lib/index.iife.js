@@ -1114,6 +1114,18 @@ var docx = (function(exports) {
 	* ```
 	*/
 	var uCharHexNumber = (val) => hexBinary(val, 1);
+	var UNIVERSAL_MEASURE_PATTERN = /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*(mm|cm|in|pt|pc|pi)$/;
+	var PERCENTAGE_PATTERN = /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*%$/;
+	var parseUniversalMeasure = (val) => {
+		const match = typeof val === "string" ? UNIVERSAL_MEASURE_PATTERN.exec(val) : null;
+		if (!match) throw new Error(`Invalid universal measure '${val}'. Expected a number followed by mm, cm, in, pt, pc or pi.`);
+		const amount = Number(match[1]);
+		if (!Number.isFinite(amount)) throw new Error(`Invalid universal measure '${val}'. Expected a finite number followed by mm, cm, in, pt, pc or pi.`);
+		return {
+			amount,
+			unit: match[2]
+		};
+	};
 	/**
 	* Normalizes a universal measure value by parsing and reformatting.
 	*
@@ -1130,9 +1142,8 @@ var docx = (function(exports) {
 	* ```
 	*/
 	var universalMeasureValue = (val) => {
-		const unit = val.slice(-2);
-		const amount = val.substring(0, val.length - 2);
-		return `${Number(amount)}${unit}`;
+		const { amount, unit } = parseUniversalMeasure(val);
+		return `${amount}${unit}`;
 	};
 	/**
 	* Twips per unit for each universal measure suffix.
@@ -1165,11 +1176,10 @@ var docx = (function(exports) {
 	*/
 	var universalMeasureToTwips = (val) => {
 		if (typeof val === "number") return val;
-		const unit = val.slice(-2);
-		const amount = Number(val.substring(0, val.length - 2));
-		const twipsPerUnit = TWIPS_PER_UNIT[unit];
-		if (twipsPerUnit === void 0 || Number.isNaN(amount)) throw new Error(`Invalid universal measure '${val}'. Expected a number followed by mm, cm, in, pt, pc or pi.`);
-		return amount * twipsPerUnit;
+		const { amount, unit } = parseUniversalMeasure(val);
+		const twips = amount * TWIPS_PER_UNIT[unit];
+		if (!Number.isFinite(twips)) throw new Error(`Invalid universal measure '${val}'. Expected an amount small enough to be written in twips.`);
+		return twips;
 	};
 	/**
 	* Validates and normalizes a positive universal measure value.
@@ -1298,8 +1308,11 @@ var docx = (function(exports) {
 	* ```
 	*/
 	var percentageValue = (val) => {
-		const percent = val.substring(0, val.length - 1);
-		return `${Number(percent)}%`;
+		const match = typeof val === "string" ? PERCENTAGE_PATTERN.exec(val) : null;
+		if (!match) throw new Error(`Invalid percentage value '${val}'. Expected a number followed by %.`);
+		const amount = Number(match[1]);
+		if (!Number.isFinite(amount)) throw new Error(`Invalid percentage value '${val}'. Expected a finite number followed by %.`);
+		return `${amount}%`;
 	};
 	/**
 	* Validates a measurement value that can be expressed as a number, percentage, or universal measure.
