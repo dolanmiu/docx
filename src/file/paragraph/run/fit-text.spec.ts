@@ -26,6 +26,13 @@ describe("createFitText", () => {
         expect(valOf("10mm")).to.equal(567);
     });
 
+    it("should write a width too small to be a whole twip as 0, though it is normalized to an exponent", () => {
+        const tree = new Formatter().format(createFitText({ width: "0.0000001in", group: 1 }));
+        expect(tree).to.deep.equal({
+            "w:fitText": { _attr: { "w:val": 0, "w:id": 1 } },
+        });
+    });
+
     it("should write a group of 0", () => {
         const tree = new Formatter().format(createFitText({ width: 1440, group: 0 }));
         expect(tree).to.deep.equal({
@@ -49,9 +56,10 @@ describe("createFitText", () => {
         expect(second).to.not.equal(first);
     });
 
-    it("should throw for a negative width, rather than write it as w:val", () => {
+    it("should throw for a negative width, or one too large to be a number of twips, rather than write it as w:val", () => {
         expect(() => createFitText({ width: -1440 })).to.throw();
         expect(() => createFitText({ width: "-1in" as `${number}in` })).to.throw();
+        expect(() => createFitText({ width: "1e308in" })).to.throw();
     });
 
     it("should throw for a group that isn't a number, rather than write it as w:id", () => {

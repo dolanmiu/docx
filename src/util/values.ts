@@ -203,6 +203,24 @@ export const shortHexNumber = (val: string): string => hexBinary(val, 2);
  */
 export const uCharHexNumber = (val: string): string => hexBinary(val, 1);
 
+// The amount is a decimal number, as `${number}` allows: whitespace before it, an optional sign, and an optional
+// exponent, which is how a number such as 0.0000001 is written as a string ("1e-7"), so the measures these functions
+// write can be read again
+const UNIVERSAL_MEASURE_PATTERN = /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*(mm|cm|in|pt|pc|pi)$/;
+const PERCENTAGE_PATTERN = /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*%$/;
+
+const parseUniversalMeasure = (val: UniversalMeasure): { readonly amount: number; readonly unit: string } => {
+    const match = typeof val === "string" ? UNIVERSAL_MEASURE_PATTERN.exec(val) : null;
+    if (!match) {
+        throw new Error(`Invalid universal measure '${val}'. Expected a number followed by mm, cm, in, pt, pc or pi.`);
+    }
+    const amount = Number(match[1]);
+    if (!Number.isFinite(amount)) {
+        throw new Error(`Invalid universal measure '${val}'. Expected a finite number followed by mm, cm, in, pt, pc or pi.`);
+    }
+    return { amount, unit: match[2] };
+};
+
 /**
  * Normalizes a universal measure value by parsing and reformatting.
  *
@@ -219,9 +237,8 @@ export const uCharHexNumber = (val: string): string => hexBinary(val, 1);
  * ```
  */
 export const universalMeasureValue = (val: UniversalMeasure): UniversalMeasure => {
-    const unit = val.slice(-2);
-    const amount = val.substring(0, val.length - 2);
-    return `${Number(amount)}${unit}` as UniversalMeasure;
+    const { amount, unit } = parseUniversalMeasure(val);
+    return `${amount}${unit}` as UniversalMeasure;
 };
 
 /**
@@ -258,13 +275,13 @@ export const universalMeasureToTwips = (val: UniversalMeasure | number): number 
     if (typeof val === "number") {
         return val;
     }
-    const unit = val.slice(-2);
-    const amount = Number(val.substring(0, val.length - 2));
-    const twipsPerUnit = TWIPS_PER_UNIT[unit];
-    if (twipsPerUnit === undefined || Number.isNaN(amount)) {
-        throw new Error(`Invalid universal measure '${val}'. Expected a number followed by mm, cm, in, pt, pc or pi.`);
+    const { amount, unit } = parseUniversalMeasure(val);
+    // An amount can be finite in its unit and too large once converted, such as "1e308in"
+    const twips = amount * TWIPS_PER_UNIT[unit];
+    if (!Number.isFinite(twips)) {
+        throw new Error(`Invalid universal measure '${val}'. Expected an amount small enough to be written in twips.`);
     }
-    return amount * twipsPerUnit;
+    return twips;
 };
 
 /**
@@ -411,8 +428,15 @@ export const twipsMeasureValue = (val: PositiveUniversalMeasure | number): Posit
  * ```
  */
 export const percentageValue = (val: Percentage): Percentage => {
-    const percent = val.substring(0, val.length - 1);
-    return `${Number(percent)}%`;
+    const match = typeof val === "string" ? PERCENTAGE_PATTERN.exec(val) : null;
+    if (!match) {
+        throw new Error(`Invalid percentage value '${val}'. Expected a number followed by %.`);
+    }
+    const amount = Number(match[1]);
+    if (!Number.isFinite(amount)) {
+        throw new Error(`Invalid percentage value '${val}'. Expected a finite number followed by %.`);
+    }
+    return `${amount}%`;
 };
 
 /**

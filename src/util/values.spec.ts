@@ -29,6 +29,33 @@ describe("values", () => {
             expect(universalMeasureValue("5.22pc")).to.eq("5.22pc");
             expect(universalMeasureValue("100 pi")).to.eq("100pi");
         });
+        it("should allow a sign and an exponent, as numbers written as strings can have", () => {
+            expect(universalMeasureValue("+5mm")).to.eq("5mm");
+            expect(universalMeasureValue("1e2in")).to.eq("100in");
+            expect(universalMeasureValue("1.5E-1cm")).to.eq("0.15cm");
+            expect(universalMeasureValue("0.0000001in")).to.eq("1e-7in");
+            expect(universalMeasureValue(universalMeasureValue("0.0000001in"))).to.eq("1e-7in");
+        });
+        it("should allow whitespace before the amount, as the type does", () => {
+            expect(universalMeasureValue(" 1in" as never)).to.eq("1in");
+            expect(universalMeasureValue("\t-2.5 mm" as never)).to.eq("-2.5mm");
+        });
+        it("should throw on invalid units, empty/non-numeric amounts, or non-strings", () => {
+            expect(() => universalMeasureValue("10px" as never)).to.throw();
+            expect(() => universalMeasureValue("mm" as never)).to.throw();
+            expect(() => universalMeasureValue("   mm" as never)).to.throw();
+            /* cspell:disable-next-line */
+            expect(() => universalMeasureValue("abcmm" as never)).to.throw();
+            /* cspell:disable-next-line */
+            expect(() => universalMeasureValue("Infinitymm" as never)).to.throw();
+            expect(() => universalMeasureValue(`${"9".repeat(400)}mm` as never)).to.throw();
+            expect(() => universalMeasureValue("1e400mm" as never)).to.throw();
+            expect(() => universalMeasureValue("1e" as never)).to.throw();
+            expect(() => universalMeasureValue("1emm" as never)).to.throw();
+            expect(() => universalMeasureValue("0x10pt" as never)).to.throw();
+            expect(() => universalMeasureValue("1.2.3in" as never)).to.throw();
+            expect(() => universalMeasureValue(["10mm"] as never)).to.throw();
+        });
     });
 
     describe("positiveUniversalMeasureValue", () => {
@@ -43,6 +70,9 @@ describe("values", () => {
         it("should throw on invalid values", () => {
             expect(() => positiveUniversalMeasureValue("-9mm")).to.throw();
             expect(() => positiveUniversalMeasureValue("-0.5in")).to.throw();
+            expect(() => positiveUniversalMeasureValue("10px" as never)).to.throw();
+            /* cspell:disable-next-line */
+            expect(() => positiveUniversalMeasureValue("abcmm" as never)).to.throw();
         });
     });
 
@@ -183,6 +213,25 @@ describe("values", () => {
             expect(percentageValue("100%")).to.eq("100%");
             expect(percentageValue("1000%")).to.eq("1000%");
         });
+        it("should allow a sign and an exponent, as numbers written as strings can have", () => {
+            expect(percentageValue("+5%")).to.eq("5%");
+            expect(percentageValue("1.2e3%")).to.eq("1200%");
+        });
+        it("should allow whitespace before the amount, as the type does", () => {
+            expect(percentageValue("\t5%" as never)).to.eq("5%");
+            expect(percentageValue(" -20 %" as never)).to.eq("-20%");
+        });
+        it("should throw on missing %, empty/non-numeric amounts, or non-strings", () => {
+            expect(() => percentageValue("50" as never)).to.throw();
+            expect(() => percentageValue("%" as never)).to.throw();
+            expect(() => percentageValue("   %" as never)).to.throw();
+            expect(() => percentageValue("abc%" as never)).to.throw();
+            expect(() => percentageValue("Infinity%" as never)).to.throw();
+            expect(() => percentageValue(`${"9".repeat(400)}%` as never)).to.throw();
+            expect(() => percentageValue("1e400%" as never)).to.throw();
+            expect(() => percentageValue("0x10%" as never)).to.throw();
+            expect(() => percentageValue(["50%"] as never)).to.throw();
+        });
     });
 
     describe("measurementOrPercentValue", () => {
@@ -223,9 +272,25 @@ describe("values", () => {
             expect(universalMeasureToTwips("-1in")).to.equal(-1440);
         });
 
+        it("should convert an amount with an exponent, as universalMeasureValue writes small and large amounts", () => {
+            expect(universalMeasureToTwips("1e-7in")).to.be.closeTo(0.000144, 1e-12);
+            expect(universalMeasureToTwips("1e1pt")).to.equal(200);
+        });
+
+        it("should convert an amount with whitespace before it", () => {
+            expect(universalMeasureToTwips(" 1in" as never)).to.equal(1440);
+        });
+
         it("should throw on an unknown unit or a malformed amount", () => {
             expect(() => universalMeasureToTwips("10px" as never)).to.throw();
             expect(() => universalMeasureToTwips("1.2.3in" as never)).to.throw();
+            expect(() => universalMeasureToTwips("mm" as never)).to.throw();
+            expect(() => universalMeasureToTwips("   in" as never)).to.throw();
+            /* cspell:disable-next-line */
+            expect(() => universalMeasureToTwips("Infinityin" as never)).to.throw();
+            expect(() => universalMeasureToTwips("0x10pt" as never)).to.throw();
+            expect(() => universalMeasureToTwips(["1in"] as never)).to.throw();
+            expect(() => universalMeasureToTwips("1e308in" as never)).to.throw();
         });
     });
 });
