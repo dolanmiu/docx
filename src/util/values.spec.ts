@@ -36,6 +36,10 @@ describe("values", () => {
             expect(universalMeasureValue("0.0000001in")).to.eq("1e-7in");
             expect(universalMeasureValue(universalMeasureValue("0.0000001in"))).to.eq("1e-7in");
         });
+        it("should allow whitespace before the amount, as the type does", () => {
+            expect(universalMeasureValue(" 1in" as never)).to.eq("1in");
+            expect(universalMeasureValue("\t-2.5 mm" as never)).to.eq("-2.5mm");
+        });
         it("should throw on invalid units, empty/non-numeric amounts, or non-strings", () => {
             expect(() => universalMeasureValue("10px" as never)).to.throw();
             expect(() => universalMeasureValue("mm" as never)).to.throw();
@@ -213,6 +217,10 @@ describe("values", () => {
             expect(percentageValue("+5%")).to.eq("5%");
             expect(percentageValue("1.2e3%")).to.eq("1200%");
         });
+        it("should allow whitespace before the amount, as the type does", () => {
+            expect(percentageValue("\t5%" as never)).to.eq("5%");
+            expect(percentageValue(" -20 %" as never)).to.eq("-20%");
+        });
         it("should throw on missing %, empty/non-numeric amounts, or non-strings", () => {
             expect(() => percentageValue("50" as never)).to.throw();
             expect(() => percentageValue("%" as never)).to.throw();
@@ -267,6 +275,10 @@ describe("values", () => {
         it("should convert an amount with an exponent, as universalMeasureValue writes small and large amounts", () => {
             expect(universalMeasureToTwips("1e-7in")).to.be.closeTo(0.000144, 1e-12);
             expect(universalMeasureToTwips("1e1pt")).to.equal(200);
+        });
+
+        it("should convert an amount with whitespace before it", () => {
+            expect(universalMeasureToTwips(" 1in" as never)).to.equal(1440);
         });
 
         it("should throw on an unknown unit or a malformed amount", () => {
