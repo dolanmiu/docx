@@ -13,6 +13,7 @@ import { SpaceType } from "@file/shared";
 import { XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 
 import { createBegin, createEnd } from "./field";
+import type { IRunOptions } from "./run";
 import { TextAttributes } from "./text-attributes";
 import { TextRun } from "./text-run";
 
@@ -84,6 +85,9 @@ export type ISimpleFieldOptions = {
  * // Simple field with cached value
  * new SimpleField("DATE", "2024-01-01");
  *
+ * // Cached value with the formatting of its run, such as a character style
+ * new SimpleField("NOTEREF _Ref1 \\h", { text: "1", style: "FootnoteReference" });
+ *
  * // Locked field, Word keeps the cached value when fields are updated
  * new SimpleField("DATE", "2024-01-01", { locked: true });
  *
@@ -95,7 +99,7 @@ export class SimpleField extends XmlComponent {
     // Only in the type: with no members of its own, any component, such as a Paragraph, would type check as one
     declare private readonly brand: "SimpleField";
 
-    public constructor(instruction: string, cachedValue?: string, options: ISimpleFieldOptions = {}) {
+    public constructor(instruction: string, cachedValue?: string | IRunOptions, options: ISimpleFieldOptions = {}) {
         const marker = MARKER_FIELD.test(instruction);
         super(marker ? "w:r" : "w:fldSimple");
         if (marker) {

@@ -156,14 +156,17 @@ const FORMATTED: ElementTree<Element> = {
             };
         }
     },
-    // A simple field written without a result is only its attributes
+    // A simple field written without a result is only its attributes. The result keeps the formatting of the run it was
+    // written with, such as a character style, as Word keeps it when it updates the field
     setSimpleFieldResult: (element, text) => {
         const content = (element as Record<string, unknown>)["w:fldSimple"];
-        const attributes = (Array.isArray(content) ? content : [content]).filter(
-            (child) => typeof child === "object" && child !== null && "_attr" in child,
-        );
+        const children = Array.isArray(content) ? content : [content];
+        const attributes = children.filter((child) => typeof child === "object" && child !== null && "_attr" in child);
+        const run = children.find((child) => nameOf(child) === "w:r") as Record<string, unknown> | undefined;
+        const runContent = run?.["w:r"];
+        const properties = Array.isArray(runContent) ? runContent.filter((child) => nameOf(child) === "w:rPr") : [];
         // eslint-disable-next-line functional/immutable-data
-        (element as Record<string, unknown>)["w:fldSimple"] = [...attributes, { "w:r": [textElement(text)] }];
+        (element as Record<string, unknown>)["w:fldSimple"] = [...attributes, { "w:r": [...properties, textElement(text)] }];
     },
 };
 
