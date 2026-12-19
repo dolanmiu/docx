@@ -308,7 +308,7 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
             this.push(new OnOffElement("w:b", options.bold));
         }
 
-        if ((options.boldComplexScript === undefined && options.bold !== undefined) || options.boldComplexScript) {
+        if (options.boldComplexScript !== undefined || options.bold !== undefined) {
             this.push(new OnOffElement("w:bCs", options.boldComplexScript ?? options.bold));
         }
 
@@ -316,7 +316,7 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
             this.push(new OnOffElement("w:i", options.italics));
         }
 
-        if ((options.italicsComplexScript === undefined && options.italics !== undefined) || options.italicsComplexScript) {
+        if (options.italicsComplexScript !== undefined || options.italics !== undefined) {
             this.push(new OnOffElement("w:iCs", options.italicsComplexScript ?? options.italics));
         }
 

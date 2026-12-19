@@ -6265,7 +6265,7 @@ describe("readDocument", () => {
         expect(itemsOf(content)).to.deep.equal([{ type: "text", text: "Heading", font: { italic: true } }]);
         expect(itemsOf(content, 1)).to.deep.equal([
             { type: "text", text: "a", font: { italic: true, rightToLeft: true } },
-            { type: "text", text: "b", font: { rightToLeft: true } },
+            { type: "text", text: "b", font: { italic: false, rightToLeft: true } },
         ]);
     });
 
