@@ -203,6 +203,21 @@ export const shortHexNumber = (val: string): string => hexBinary(val, 2);
  */
 export const uCharHexNumber = (val: string): string => hexBinary(val, 1);
 
+const UNIVERSAL_MEASURE_PATTERN = /^(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(mm|cm|in|pt|pc|pi)$/;
+const PERCENTAGE_PATTERN = /^(-?(?:\d+(?:\.\d*)?|\.\d+))\s*%$/;
+
+const parseUniversalMeasure = (val: UniversalMeasure): { readonly amount: number; readonly unit: string } => {
+    const match = typeof val === "string" ? UNIVERSAL_MEASURE_PATTERN.exec(val) : null;
+    if (!match) {
+        throw new Error(`Invalid universal measure '${val}'. Expected a number followed by mm, cm, in, pt, pc or pi.`);
+    }
+    const amount = Number(match[1]);
+    if (!Number.isFinite(amount)) {
+        throw new Error(`Invalid universal measure '${val}'. Expected a finite number followed by mm, cm, in, pt, pc or pi.`);
+    }
+    return { amount, unit: match[2] };
+};
+
 /**
  * Normalizes a universal measure value by parsing and reformatting.
  *
@@ -219,9 +234,8 @@ export const uCharHexNumber = (val: string): string => hexBinary(val, 1);
  * ```
  */
 export const universalMeasureValue = (val: UniversalMeasure): UniversalMeasure => {
-    const unit = val.slice(-2);
-    const amount = val.substring(0, val.length - 2);
-    return `${Number(amount)}${unit}` as UniversalMeasure;
+    const { amount, unit } = parseUniversalMeasure(val);
+    return `${amount}${unit}` as UniversalMeasure;
 };
 
 /**
@@ -258,13 +272,8 @@ export const universalMeasureToTwips = (val: UniversalMeasure | number): number 
     if (typeof val === "number") {
         return val;
     }
-    const unit = val.slice(-2);
-    const amount = Number(val.substring(0, val.length - 2));
-    const twipsPerUnit = TWIPS_PER_UNIT[unit];
-    if (twipsPerUnit === undefined || Number.isNaN(amount)) {
-        throw new Error(`Invalid universal measure '${val}'. Expected a number followed by mm, cm, in, pt, pc or pi.`);
-    }
-    return amount * twipsPerUnit;
+    const { amount, unit } = parseUniversalMeasure(val);
+    return amount * TWIPS_PER_UNIT[unit];
 };
 
 /**
@@ -411,8 +420,15 @@ export const twipsMeasureValue = (val: PositiveUniversalMeasure | number): Posit
  * ```
  */
 export const percentageValue = (val: Percentage): Percentage => {
-    const percent = val.substring(0, val.length - 1);
-    return `${Number(percent)}%`;
+    const match = typeof val === "string" ? PERCENTAGE_PATTERN.exec(val) : null;
+    if (!match) {
+        throw new Error(`Invalid percentage value '${val}'. Expected a number followed by %.`);
+    }
+    const amount = Number(match[1]);
+    if (!Number.isFinite(amount)) {
+        throw new Error(`Invalid percentage value '${val}'. Expected a finite number followed by %.`);
+    }
+    return `${amount}%`;
 };
 
 /**

@@ -29,6 +29,19 @@ describe("values", () => {
             expect(universalMeasureValue("5.22pc")).to.eq("5.22pc");
             expect(universalMeasureValue("100 pi")).to.eq("100pi");
         });
+        it("should throw on invalid units, empty/non-numeric amounts, or non-strings", () => {
+            expect(() => universalMeasureValue("10px" as never)).to.throw();
+            expect(() => universalMeasureValue("mm" as never)).to.throw();
+            expect(() => universalMeasureValue("   mm" as never)).to.throw();
+            /* cspell:disable-next-line */
+            expect(() => universalMeasureValue("abcmm" as never)).to.throw();
+            /* cspell:disable-next-line */
+            expect(() => universalMeasureValue("Infinitymm" as never)).to.throw();
+            expect(() => universalMeasureValue(`${"9".repeat(400)}mm` as never)).to.throw();
+            expect(() => universalMeasureValue("0x10pt" as never)).to.throw();
+            expect(() => universalMeasureValue("1.2.3in" as never)).to.throw();
+            expect(() => universalMeasureValue(["10mm"] as never)).to.throw();
+        });
     });
 
     describe("positiveUniversalMeasureValue", () => {
@@ -43,6 +56,9 @@ describe("values", () => {
         it("should throw on invalid values", () => {
             expect(() => positiveUniversalMeasureValue("-9mm")).to.throw();
             expect(() => positiveUniversalMeasureValue("-0.5in")).to.throw();
+            expect(() => positiveUniversalMeasureValue("10px" as never)).to.throw();
+            /* cspell:disable-next-line */
+            expect(() => positiveUniversalMeasureValue("abcmm" as never)).to.throw();
         });
     });
 
@@ -183,6 +199,16 @@ describe("values", () => {
             expect(percentageValue("100%")).to.eq("100%");
             expect(percentageValue("1000%")).to.eq("1000%");
         });
+        it("should throw on missing %, empty/non-numeric amounts, or non-strings", () => {
+            expect(() => percentageValue("50" as never)).to.throw();
+            expect(() => percentageValue("%" as never)).to.throw();
+            expect(() => percentageValue("   %" as never)).to.throw();
+            expect(() => percentageValue("abc%" as never)).to.throw();
+            expect(() => percentageValue("Infinity%" as never)).to.throw();
+            expect(() => percentageValue(`${"9".repeat(400)}%` as never)).to.throw();
+            expect(() => percentageValue("0x10%" as never)).to.throw();
+            expect(() => percentageValue(["50%"] as never)).to.throw();
+        });
     });
 
     describe("measurementOrPercentValue", () => {
@@ -226,6 +252,12 @@ describe("values", () => {
         it("should throw on an unknown unit or a malformed amount", () => {
             expect(() => universalMeasureToTwips("10px" as never)).to.throw();
             expect(() => universalMeasureToTwips("1.2.3in" as never)).to.throw();
+            expect(() => universalMeasureToTwips("mm" as never)).to.throw();
+            expect(() => universalMeasureToTwips("   in" as never)).to.throw();
+            /* cspell:disable-next-line */
+            expect(() => universalMeasureToTwips("Infinityin" as never)).to.throw();
+            expect(() => universalMeasureToTwips("0x10pt" as never)).to.throw();
+            expect(() => universalMeasureToTwips(["1in"] as never)).to.throw();
         });
     });
 });
