@@ -285,6 +285,31 @@ describe("fillPageNumbers", () => {
         expect(paragraphsOf(body).slice(1).map(textOf)).to.deep.equal(["old", "today5"]);
     });
 
+    it("should keep the formatting of a simple field's result when it writes the page number into it", () => {
+        const body = bodyWith(
+            [new Paragraph({ children: [new SimpleField("PAGEREF target", { text: "old", bold: true, style: "Strong" })] })],
+            {
+                target: "5",
+            },
+        );
+
+        expect(paragraphsOf(body)[0]).to.deep.equal({
+            "w:p": [
+                {
+                    "w:fldSimple": [
+                        { _attr: { "w:instr": "PAGEREF target" } },
+                        {
+                            "w:r": [
+                                { "w:rPr": [{ "w:rStyle": { _attr: { "w:val": "Strong" } } }, { "w:b": {} }, { "w:bCs": {} }] },
+                                { "w:t": [{ _attr: { "xml:space": "preserve" } }, "5"] },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        });
+    });
+
     it("should write the page number into a simple field in a table of contents, unless it writes a SEQ field's number before it", () => {
         const tableWith = (instruction: string): Paragraph =>
             new Paragraph({
