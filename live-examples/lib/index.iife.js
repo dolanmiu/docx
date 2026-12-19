@@ -7962,6 +7962,9 @@ EXTERNAL: "External" };
 	* // Simple field with cached value
 	* new SimpleField("DATE", "2024-01-01");
 	*
+	* // Cached value with the formatting of its run, such as a character style
+	* new SimpleField("NOTEREF _Ref1 \\h", { text: "1", style: "FootnoteReference" });
+	*
 	* // Locked field, Word keeps the cached value when fields are updated
 	* new SimpleField("DATE", "2024-01-01", { locked: true });
 	*
@@ -8992,7 +8995,12 @@ EXTERNAL: "External" };
 		},
 		setSimpleFieldResult: (element, text) => {
 			const content = element["w:fldSimple"];
-			element["w:fldSimple"] = [...(Array.isArray(content) ? content : [content]).filter((child) => typeof child === "object" && child !== null && "_attr" in child), { "w:r": [textElement(text)] }];
+			const children = Array.isArray(content) ? content : [content];
+			const attributes = children.filter((child) => typeof child === "object" && child !== null && "_attr" in child);
+			const run = children.find((child) => nameOf$3(child) === "w:r");
+			const runContent = run === null || run === void 0 ? void 0 : run["w:r"];
+			const properties = Array.isArray(runContent) ? runContent.filter((child) => nameOf$3(child) === "w:rPr") : [];
+			element["w:fldSimple"] = [...attributes, { "w:r": [...properties, textElement(text)] }];
 		}
 	};
 	/** The estimate of each document's pages, and the numbers of pages its headers and footers show, once its body is written */

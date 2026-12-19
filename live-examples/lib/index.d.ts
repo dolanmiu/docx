@@ -13284,6 +13284,9 @@ export declare const signedTwipsMeasureValue: (val: UniversalMeasure | number) =
  * // Simple field with cached value
  * new SimpleField("DATE", "2024-01-01");
  *
+ * // Cached value with the formatting of its run, such as a character style
+ * new SimpleField("NOTEREF _Ref1 \\h", { text: "1", style: "FootnoteReference" });
+ *
  * // Locked field, Word keeps the cached value when fields are updated
  * new SimpleField("DATE", "2024-01-01", { locked: true });
  *
@@ -13293,7 +13296,7 @@ export declare const signedTwipsMeasureValue: (val: UniversalMeasure | number) =
  */
 export declare class SimpleField extends XmlComponent {
     private readonly brand;
-    constructor(instruction: string, cachedValue?: string, options?: ISimpleFieldOptions);
+    constructor(instruction: string, cachedValue?: string | IRunOptions, options?: ISimpleFieldOptions);
 }
 
 /**
