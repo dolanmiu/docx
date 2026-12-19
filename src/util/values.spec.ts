@@ -290,6 +290,7 @@ describe("values", () => {
             expect(() => universalMeasureToTwips("Infinityin" as never)).to.throw();
             expect(() => universalMeasureToTwips("0x10pt" as never)).to.throw();
             expect(() => universalMeasureToTwips(["1in"] as never)).to.throw();
+            expect(() => universalMeasureToTwips("1e308in" as never)).to.throw();
         });
     });
 });

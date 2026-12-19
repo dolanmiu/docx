@@ -276,7 +276,12 @@ export const universalMeasureToTwips = (val: UniversalMeasure | number): number 
         return val;
     }
     const { amount, unit } = parseUniversalMeasure(val);
-    return amount * TWIPS_PER_UNIT[unit];
+    // An amount can be finite in its unit and too large once converted, such as "1e308in"
+    const twips = amount * TWIPS_PER_UNIT[unit];
+    if (!Number.isFinite(twips)) {
+        throw new Error(`Invalid universal measure '${val}'. Expected an amount small enough to be written in twips.`);
+    }
+    return twips;
 };
 
 /**

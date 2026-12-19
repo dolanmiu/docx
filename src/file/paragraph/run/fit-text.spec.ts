@@ -56,9 +56,10 @@ describe("createFitText", () => {
         expect(second).to.not.equal(first);
     });
 
-    it("should throw for a negative width, rather than write it as w:val", () => {
+    it("should throw for a negative width, or one too large to be a number of twips, rather than write it as w:val", () => {
         expect(() => createFitText({ width: -1440 })).to.throw();
         expect(() => createFitText({ width: "-1in" as `${number}in` })).to.throw();
+        expect(() => createFitText({ width: "1e308in" })).to.throw();
     });
 
     it("should throw for a group that isn't a number, rather than write it as w:id", () => {
