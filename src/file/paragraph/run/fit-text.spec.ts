@@ -26,6 +26,13 @@ describe("createFitText", () => {
         expect(valOf("10mm")).to.equal(567);
     });
 
+    it("should write a width too small to be a whole twip as 0, though it is normalized to an exponent", () => {
+        const tree = new Formatter().format(createFitText({ width: "0.0000001in", group: 1 }));
+        expect(tree).to.deep.equal({
+            "w:fitText": { _attr: { "w:val": 0, "w:id": 1 } },
+        });
+    });
+
     it("should write a group of 0", () => {
         const tree = new Formatter().format(createFitText({ width: 1440, group: 0 }));
         expect(tree).to.deep.equal({

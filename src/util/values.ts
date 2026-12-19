@@ -203,8 +203,10 @@ export const shortHexNumber = (val: string): string => hexBinary(val, 2);
  */
 export const uCharHexNumber = (val: string): string => hexBinary(val, 1);
 
-const UNIVERSAL_MEASURE_PATTERN = /^(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(mm|cm|in|pt|pc|pi)$/;
-const PERCENTAGE_PATTERN = /^(-?(?:\d+(?:\.\d*)?|\.\d+))\s*%$/;
+// The amount is a decimal number, as `${number}` allows: an optional sign, and an optional exponent, which is how a
+// number such as 0.0000001 is written as a string ("1e-7"), so the measures these functions write can be read again
+const UNIVERSAL_MEASURE_PATTERN = /^([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*(mm|cm|in|pt|pc|pi)$/;
+const PERCENTAGE_PATTERN = /^([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*%$/;
 
 const parseUniversalMeasure = (val: UniversalMeasure): { readonly amount: number; readonly unit: string } => {
     const match = typeof val === "string" ? UNIVERSAL_MEASURE_PATTERN.exec(val) : null;
