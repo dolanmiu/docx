@@ -11,6 +11,7 @@ import { createBreak } from "../../paragraph/run/break";
 import { createBegin, createEnd, createSeparate } from "../../paragraph/run/field";
 import { RunProperties } from "../../paragraph/run/properties";
 import { type IRunOptions, PageNumber, Run } from "../../paragraph/run/run";
+import { textWithBreaks } from "../../paragraph/run/run-components/text";
 import { ChangeAttributes, type IChangedAttributesProperties } from "../track-revision";
 import { DeletedNumberOfPages, DeletedNumberOfPagesSection, DeletedPage } from "./deleted-page-number";
 import { DeletedText } from "./deleted-text";
@@ -153,20 +154,27 @@ class DeletedTextRunWrapper extends XmlComponent {
                         break;
                     }
 
-                    this.root.push(new DeletedText(child));
+                    this.pushText(child);
                     continue;
                 }
 
                 this.root.push(child);
             }
         } else if (options.text) {
-            this.root.push(new DeletedText(options.text));
+            this.pushText(options.text);
         }
 
         if (options.break) {
             for (let i = 0; i < options.break; i++) {
                 this.root.splice(1, 0, createBreak());
             }
+        }
+    }
+
+    private pushText(text: string): void {
+        // One at a time, as in Run, as push(...) throws a RangeError for more components than a call takes as arguments
+        for (const component of textWithBreaks(text, (line) => new DeletedText(line))) {
+            this.root.push(component);
         }
     }
 

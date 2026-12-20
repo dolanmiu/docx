@@ -20,7 +20,7 @@ import {
 import { Table, TableCell, TableRow } from "@file/table";
 import { Textbox } from "@file/textbox";
 import { DeletedTextRun, InsertedTextRun } from "@file/track-revision";
-import type { IXmlableObject } from "@file/xml-components";
+import { type IXmlableObject, ImportedXmlComponent } from "@file/xml-components";
 
 import { TableOfContents } from "./table-of-contents";
 import { StyleLevel } from "./table-of-contents-properties";
@@ -416,6 +416,55 @@ describe("Table of contents filled in from the headings", () => {
             },
             { "w:r": [{ "w:br": {} }, { "w:t": [{ _attr: { "xml:space": "preserve" } }, "C"] }] },
         ]);
+    });
+
+    it("reads a \\r\\n or \\r in a heading's text as one line ending, written as a space, or with \\x as one break", () => {
+        const title = new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            children: [ImportedXmlComponent.fromXmlString("<w:r><w:t>A\r\nB\rC</w:t></w:r>") as unknown as ParagraphChild],
+        });
+        // The title's runs and the tab after them, after the paragraph's properties and the run that begins the field
+        const titleOf = (preserveNewLineInEntries: boolean, runs: number): readonly unknown[] =>
+            tableOfContentsIn(
+                bodyOf({
+                    sections: [
+                        { children: [new TableOfContents("Contents", { headingStyleRange: "1-3", preserveNewLineInEntries }), title] },
+                    ],
+                }),
+            )[0]["w:p"].slice(2, 3 + runs);
+        const t = (text: string): Record<string, unknown> => ({ "w:t": [{ _attr: { "xml:space": "preserve" } }, text] });
+        const tab = { "w:r": [{ "w:tab": {} }] };
+
+        expect(titleOf(false, 1)).to.deep.equal([{ "w:r": [t("A B C")] }, tab]);
+        expect(titleOf(true, 3)).to.deep.equal([
+            { "w:r": [t("A")] },
+            { "w:r": [{ "w:br": {} }, t("B")] },
+            { "w:r": [{ "w:br": {} }, t("C")] },
+            tab,
+        ]);
+    });
+
+    it("writes a heading's text as text, even when it is named like a page number field or has a \\v the heading drops", () => {
+        const headings = [
+            heading("SECTION"),
+            heading("CURRENT"),
+            new Paragraph({
+                heading: HeadingLevel.HEADING_1,
+                children: [ImportedXmlComponent.fromXmlString("<w:r><w:t>A&#11;B</w:t></w:r>") as unknown as ParagraphChild],
+            }),
+        ];
+        const tableOfContents = tableOfContentsIn(
+            bodyOf({ sections: [{ children: [new TableOfContents("Contents", { headingStyleRange: "1-3" }), ...headings] }] }),
+        );
+        const t = (text: string): Record<string, unknown> => ({ "w:t": [{ _attr: { "xml:space": "preserve" } }, text] });
+
+        const tab = { "w:r": [{ "w:tab": {} }] };
+
+        // Each title, then the tab before its page number. The first entry begins with the run that begins the field
+        expect(tableOfContents[0]["w:p"].slice(2, 4)).to.deep.equal([{ "w:r": [t("SECTION")] }, tab]);
+        expect(tableOfContents[1]["w:p"].slice(1, 3)).to.deep.equal([{ "w:r": [t("CURRENT")] }, tab]);
+        // Written as the heading's text is, which leaves out the \v
+        expect(tableOfContents[2]["w:p"].slice(1, 3)).to.deep.equal([{ "w:r": [t("A\vB")] }, tab]);
     });
 
     it("writes entries without links when hyperlink (\\h) isn't set", () => {

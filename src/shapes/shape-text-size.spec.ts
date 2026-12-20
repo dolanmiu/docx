@@ -25,6 +25,16 @@ describe("createTextParagraphs", () => {
         });
     });
 
+    it("should make a paragraph for each line after a \\r\\n or \\r, without a break at its end, and keep a \\v as a break in its line", () => {
+        const text = (line: string): Record<string, unknown> => ({ "w:t": [{ _attr: { "xml:space": "preserve" } }, line] });
+        const runs = createTextParagraphs("One\r\nTwo\rThree\vFour").map((paragraph) => new Formatter().format(paragraph)["w:p"][1]);
+        expect(runs).to.deep.equal([
+            { "w:r": [text("One")] },
+            { "w:r": [text("Two")] },
+            { "w:r": [text("Three"), { "w:br": {} }, text("Four")] },
+        ]);
+    });
+
     it("should leave out the space the document puts before and after paragraphs", () => {
         const [paragraph] = createTextParagraphs("One", stylesOf({ paragraph: { spacing: { after: 160 } } }));
         expect(new Formatter().format(paragraph)["w:p"][0]).to.deep.equal({

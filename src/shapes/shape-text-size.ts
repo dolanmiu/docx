@@ -44,12 +44,14 @@ const DEFAULT_MARGINS = { top: 3.6, right: 7.2, bottom: 3.6, left: 7.2 };
 const FIT_ALLOWANCE = 2;
 
 /**
- * Creates the paragraphs for a shape's `text`: one centred paragraph for each line. When the document's paragraphs
- * have space before or after them, these don't, so the text stays in the middle of the shape.
+ * Creates the paragraphs for a shape's `text`: one centred paragraph for each line, after a `\n`, `\r\n` or `\r`. A `\v`
+ * is a line break in its paragraph, as in a `TextRun`. When the document's paragraphs have space before or after them,
+ * these don't, so the text stays in the middle of the shape.
  */
 export const createTextParagraphs = (text: string, styles: TextStyles = WORD_DEFAULT_STYLES): readonly Paragraph[] => {
     const spacing = hasDefaultParagraphSpacing(styles) ? { before: 0, after: 0 } : undefined;
-    return text.split("\n").map((line) => new Paragraph({ alignment: AlignmentType.CENTER, spacing, children: [new TextRun(line)] }));
+    // Split at every line ending a TextRun writes a break for but \v, or the \r of a \r\n would end each line with a break
+    return text.split(/\r\n?|\n/).map((line) => new Paragraph({ alignment: AlignmentType.CENTER, spacing, children: [new TextRun(line)] }));
 };
 
 /**

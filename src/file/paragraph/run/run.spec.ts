@@ -8,6 +8,7 @@ import { ShadingType } from "@file/shading";
 
 import { TwoLinesInOneBrackets } from "./east-asian-layout";
 import { EmphasisMarkType } from "./emphasis-mark";
+import { Tab } from "./empty-children";
 import { HighlightColor, TextEffect } from "./properties";
 import { PageNumber, Run } from "./run";
 import { UnderlineType } from "./underline";
@@ -380,6 +381,48 @@ describe("Run", () => {
                     },
                 ],
             });
+        });
+    });
+
+    describe("line endings in the text", () => {
+        const t = (text: string): Record<string, unknown> => ({ "w:t": [{ _attr: { "xml:space": "preserve" } }, text] });
+
+        it("should write a break at each line ending in the text, as Word shows a line ending in w:t as a space", () => {
+            const tree = new Formatter().format(new Run({ text: "Packing list\r\n  Paper\n\nReady" }));
+            expect(tree).to.deep.equal({
+                "w:r": [t("Packing list"), { "w:br": {} }, t("  Paper"), { "w:br": {} }, { "w:br": {} }, t("Ready")],
+            });
+        });
+
+        it("should write a break at each line ending in a string in the children, and keep the other children", () => {
+            const tree = new Formatter().format(new Run({ children: ["a\nb", new Tab(), "c"] }));
+            expect(tree).to.deep.equal({
+                "w:r": [t("a"), { "w:br": {} }, t("b"), { "w:tab": {} }, t("c")],
+            });
+        });
+
+        it("should write the breaks of the break option before the text and its own breaks", () => {
+            const tree = new Formatter().format(new Run({ text: "a\nb", break: 1 }));
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:br": {} }, t("a"), { "w:br": {} }, t("b")],
+            });
+        });
+
+        it("should give the text after a line ending the run's properties, as it is in the same run", () => {
+            const tree = new Formatter().format(new Run({ text: "a\nb", bold: true }));
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:b": {} }, { "w:bCs": {} }] }, t("a"), { "w:br": {} }, t("b")],
+            });
+        });
+
+        it("should write a string of more lines than a call can take as arguments, in the text or the children", () => {
+            // 100,000 lines give 200,000 texts and breaks, more than push(...) takes before it throws a RangeError
+            const text = "a\n".repeat(100_000);
+            for (const run of [new Run({ text }), new Run({ children: [text] })]) {
+                const children = new Formatter().format(run)["w:r"] as readonly Record<string, unknown>[];
+                expect(children).to.have.length(200_000);
+                expect(children.at(-1)).to.deep.equal({ "w:br": {} });
+            }
         });
     });
 

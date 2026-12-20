@@ -24,6 +24,7 @@ import {
 } from "@file/paragraph";
 import { Run, Tab, TextRun } from "@file/paragraph/run";
 import { createBegin, createBeginDirtyWithoutPageNumbers, createEnd, createSeparate } from "@file/paragraph/run/field";
+import { Text } from "@file/paragraph/run/run-components/text";
 import type { IContext, IXmlableObject, XmlComponent } from "@file/xml-components";
 import { bookmarkUniqueNumericId } from "@util/convenience-functions";
 
@@ -166,9 +167,13 @@ const TEXT_CONTAINERS = new Set([
 const textOfRunContent = (element: unknown): string => {
     switch (nameOf(element)) {
         case "w:t":
+            // A Run writes a break for each line ending, but text from imported XML can still have them. They're read as
+            // \n, which a table of contents writes as a space or, with \x, a break, so a TextRun of the title doesn't
+            // write a break for the \r of a \r\n as well
             return childrenOf(element)
                 .filter((child) => typeof child === "string")
-                .join("");
+                .join("")
+                .replace(/\r\n?/g, "\n");
         case "w:tab":
             return "\t";
         case "w:br":
@@ -387,13 +392,15 @@ const levelIn = (
 const titleRunsOf = (title: string, properties: ITableOfContentsOptions): readonly TextRun[] => {
     const text = properties.preserveTabInEntries ? title : title.replace(/\t/g, " ");
     const lines = properties.preserveNewLineInEntries ? text.split("\n") : [text.replace(/\n/g, " ")];
+    // Each part is written as a Text, not a string child: a TextRun would write a heading titled "SECTION" or "CURRENT"
+    // as a page number field, and a break for a \v that the heading's own text drops
     return lines.map(
         (line, index) =>
             new TextRun({
                 break: index > 0 ? 1 : undefined,
                 children: line
                     .split("\t")
-                    .flatMap((part, partIndex) => [...(partIndex > 0 ? [new Tab()] : []), ...(part === "" ? [] : [part])]),
+                    .flatMap((part, partIndex) => [...(partIndex > 0 ? [new Tab()] : []), ...(part === "" ? [] : [new Text(part)])]),
             }),
     );
 };

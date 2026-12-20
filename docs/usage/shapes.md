@@ -501,7 +501,7 @@ An `Arrowhead` is one of `"triangle"`, `"stealth"`, `"diamond"`, `"oval"` or `"a
 
 ## Text in Shapes
 
-`text` puts a line of text in the middle of a shape, in the document's default font. Each `\n` starts a new, centred paragraph. If the document's paragraphs have space before or after them, these paragraphs don't, so the text stays in the middle:
+`text` puts a line of text in the middle of a shape, in the document's default font. Each `\n` or `\r\n` starts a new, centred paragraph. If the document's paragraphs have space before or after them, these paragraphs don't, so the text stays in the middle:
 
 ```ts live
 import { Document, Paragraph } from "docx";
