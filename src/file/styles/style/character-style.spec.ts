@@ -612,7 +612,11 @@ describe("CharacterStyle", () => {
             {
                 bold: true,
                 boldComplexScript: false,
-                expected: [{ "w:b": {} }],
+                expected: [{ "w:b": {} }, { "w:bCs": { _attr: { "w:val": false } } }],
+            },
+            {
+                boldComplexScript: false,
+                expected: [{ "w:bCs": { _attr: { "w:val": false } } }],
             },
         ];
         boldTests.forEach(({ bold, boldComplexScript, expected }) => {
@@ -656,7 +660,11 @@ describe("CharacterStyle", () => {
             {
                 italics: true,
                 italicsComplexScript: false,
-                expected: [{ "w:i": {} }],
+                expected: [{ "w:i": {} }, { "w:iCs": { _attr: { "w:val": false } } }],
+            },
+            {
+                italicsComplexScript: false,
+                expected: [{ "w:iCs": { _attr: { "w:val": false } } }],
             },
         ];
         italicsTests.forEach(({ italics, italicsComplexScript, expected }) => {

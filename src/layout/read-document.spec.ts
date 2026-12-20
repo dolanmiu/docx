@@ -6265,7 +6265,37 @@ describe("readDocument", () => {
         expect(itemsOf(content)).to.deep.equal([{ type: "text", text: "Heading", font: { italic: true } }]);
         expect(itemsOf(content, 1)).to.deep.equal([
             { type: "text", text: "a", font: { italic: true, rightToLeft: true } },
-            { type: "text", text: "b", font: { rightToLeft: true } },
+            { type: "text", text: "b", font: { italic: false, rightToLeft: true } },
+        ]);
+    });
+
+    it("should let a right-to-left run turn off the complex-script bold and italics its style turns on", () => {
+        const content = readWritten({
+            styles: {
+                characterStyles: [{ id: "StrongCs", name: "Strong CS", run: { boldComplexScript: true, italicsComplexScript: true } }],
+            },
+            sections: [
+                {
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new TextRun({ text: "a", style: "StrongCs", rightToLeft: true }),
+                                new TextRun({
+                                    text: "b",
+                                    style: "StrongCs",
+                                    boldComplexScript: false,
+                                    italicsComplexScript: false,
+                                    rightToLeft: true,
+                                }),
+                            ],
+                        }),
+                    ],
+                },
+            ],
+        });
+        expect(itemsOf(content)).to.deep.equal([
+            { type: "text", text: "a", font: { bold: true, italic: true, rightToLeft: true } },
+            { type: "text", text: "b", font: { bold: false, italic: false, rightToLeft: true } },
         ]);
     });
 

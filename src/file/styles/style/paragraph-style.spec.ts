@@ -738,7 +738,7 @@ describe("ParagraphStyle", () => {
             {
                 bold: true,
                 boldComplexScript: false,
-                expected: [{ "w:b": {} }],
+                expected: [{ "w:b": {} }, { "w:bCs": { _attr: { "w:val": false } } }],
             },
         ];
         boldTests.forEach(({ bold, boldComplexScript, expected }) => {
@@ -767,7 +767,7 @@ describe("ParagraphStyle", () => {
             {
                 italics: true,
                 italicsComplexScript: false,
-                expected: [{ "w:i": {} }],
+                expected: [{ "w:i": {} }, { "w:iCs": { _attr: { "w:val": false } } }],
             },
         ];
         italicsTests.forEach(({ italics, italicsComplexScript, expected }) => {
