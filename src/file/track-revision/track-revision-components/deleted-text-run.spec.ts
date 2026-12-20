@@ -158,6 +158,17 @@ describe("DeletedTextRun", () => {
             const tree = new Formatter().format(new DeletedTextRun({ children: ["a\n\nb"], id: 0, date: "123", author: "Author" }));
             expect(tree).to.deep.equal(del([delText("a"), { "w:br": {} }, { "w:br": {} }, delText("b")]));
         });
+
+        it("should write a string of more lines than a call can take as arguments, in the text or the children", () => {
+            // 100,000 lines give 200,000 texts and breaks, more than push(...) takes before it throws a RangeError
+            const text = "a\n".repeat(100_000);
+            for (const options of [{ text }, { children: [text] }]) {
+                const tree = new Formatter().format(new DeletedTextRun({ ...options, id: 0, date: "123", author: "Author" }));
+                const run = (tree["w:del"] as readonly Record<string, unknown>[])[1]["w:r"] as readonly Record<string, unknown>[];
+                expect(run).to.have.length(200_000);
+                expect(run.at(-1)).to.deep.equal({ "w:br": {} });
+            }
+        });
     });
 
     describe("page numbering", () => {

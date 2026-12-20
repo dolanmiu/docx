@@ -414,6 +414,16 @@ describe("Run", () => {
                 "w:r": [{ "w:rPr": [{ "w:b": {} }, { "w:bCs": {} }] }, t("a"), { "w:br": {} }, t("b")],
             });
         });
+
+        it("should write a string of more lines than a call can take as arguments, in the text or the children", () => {
+            // 100,000 lines give 200,000 texts and breaks, more than push(...) takes before it throws a RangeError
+            const text = "a\n".repeat(100_000);
+            for (const run of [new Run({ text }), new Run({ children: [text] })]) {
+                const children = new Formatter().format(run)["w:r"] as readonly Record<string, unknown>[];
+                expect(children).to.have.length(200_000);
+                expect(children.at(-1)).to.deep.equal({ "w:br": {} });
+            }
+        });
     });
 
     describe("#font()", () => {

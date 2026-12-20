@@ -154,20 +154,27 @@ class DeletedTextRunWrapper extends XmlComponent {
                         break;
                     }
 
-                    this.root.push(...textWithBreaks(child, (line) => new DeletedText(line)));
+                    this.pushText(child);
                     continue;
                 }
 
                 this.root.push(child);
             }
         } else if (options.text) {
-            this.root.push(...textWithBreaks(options.text, (line) => new DeletedText(line)));
+            this.pushText(options.text);
         }
 
         if (options.break) {
             for (let i = 0; i < options.break; i++) {
                 this.root.splice(1, 0, createBreak());
             }
+        }
+    }
+
+    private pushText(text: string): void {
+        // One at a time, as in Run, as push(...) throws a RangeError for more components than a call takes as arguments
+        for (const component of textWithBreaks(text, (line) => new DeletedText(line))) {
+            this.root.push(component);
         }
     }
 

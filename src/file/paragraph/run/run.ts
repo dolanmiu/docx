@@ -238,14 +238,22 @@ export class Run extends XmlComponent {
                         break;
                     }
 
-                    this.root.push(...textWithBreaks(child, (line) => new Text(line)));
+                    this.pushText(child);
                     continue;
                 }
 
                 this.root.push(child);
             }
         } else if (options.text !== undefined) {
-            this.root.push(...textWithBreaks(options.text, (line) => new Text(line)));
+            this.pushText(options.text);
+        }
+    }
+
+    private pushText(text: string): void {
+        // One at a time rather than spread into push: a string of tens of thousands of lines gives more components
+        // than a call can take as arguments, and push(...) throws a RangeError
+        for (const component of textWithBreaks(text, (line) => new Text(line))) {
+            this.root.push(component);
         }
     }
 
