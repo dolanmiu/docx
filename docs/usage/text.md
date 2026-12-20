@@ -547,6 +547,21 @@ const doc = new Document({
 });
 ```
 
+### Keep line breaks from a string
+
+To keep several lines in one paragraph, split the string at each line ending and put a break before every line after the first. The pattern treats a Windows line ending (`\r\n`) as one break. Keep the empty strings so blank lines survive.
+
+```ts live
+import { Document, Paragraph, TextRun } from "docx";
+
+const text = "Packing list\r\n  Paper\r\n  Ink\r\n\r\nReady to ship";
+const runs = text.split(/\r\n?|\n/).map((line, index) => new TextRun({ text: line, break: index === 0 ? 0 : 1 }));
+
+const doc = new Document({
+    sections: [{ children: [new Paragraph({ children: runs })] }],
+});
+```
+
 ## Hyphens
 
 `NoBreakHyphen` is a hyphen that a line never breaks at, the character Word inserts for Ctrl+Shift+-. It keeps a negative number or a hyphenated name on one line. `SoftHyphen` is an optional hyphen: it's hidden unless Word breaks the line there.
