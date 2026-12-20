@@ -20,7 +20,7 @@ import {
 import { Table, TableCell, TableRow } from "@file/table";
 import { Textbox } from "@file/textbox";
 import { DeletedTextRun, InsertedTextRun } from "@file/track-revision";
-import type { IXmlableObject } from "@file/xml-components";
+import { type IXmlableObject, ImportedXmlComponent } from "@file/xml-components";
 
 import { TableOfContents } from "./table-of-contents";
 import { StyleLevel } from "./table-of-contents-properties";
@@ -415,6 +415,30 @@ describe("Table of contents filled in from the headings", () => {
                 ],
             },
             { "w:r": [{ "w:br": {} }, { "w:t": [{ _attr: { "xml:space": "preserve" } }, "C"] }] },
+        ]);
+    });
+
+    it("reads a \\r\\n or \\r in a heading's text as one line ending, written as a space, or with \\x as one break", () => {
+        const title = new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            children: [ImportedXmlComponent.fromXmlString("<w:r><w:t>A\r\nB\rC</w:t></w:r>") as unknown as ParagraphChild],
+        });
+        // The title's runs, after the paragraph's properties and the run that begins the field
+        const titleOf = (preserveNewLineInEntries: boolean, runs: number): readonly unknown[] =>
+            tableOfContentsIn(
+                bodyOf({
+                    sections: [
+                        { children: [new TableOfContents("Contents", { headingStyleRange: "1-3", preserveNewLineInEntries }), title] },
+                    ],
+                }),
+            )[0]["w:p"].slice(2, 2 + runs);
+        const t = (text: string): Record<string, unknown> => ({ "w:t": [{ _attr: { "xml:space": "preserve" } }, text] });
+
+        expect(titleOf(false, 1)).to.deep.equal([{ "w:r": [t("A B C")] }]);
+        expect(titleOf(true, 3)).to.deep.equal([
+            { "w:r": [t("A")] },
+            { "w:r": [{ "w:br": {} }, t("B")] },
+            { "w:r": [{ "w:br": {} }, t("C")] },
         ]);
     });
 

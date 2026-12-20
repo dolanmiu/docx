@@ -166,9 +166,13 @@ const TEXT_CONTAINERS = new Set([
 const textOfRunContent = (element: unknown): string => {
     switch (nameOf(element)) {
         case "w:t":
+            // A Run writes a break for each line ending, but text from imported XML can still have them. They're read as
+            // \n, which a table of contents writes as a space or, with \x, a break, so a TextRun of the title doesn't
+            // write a break for the \r of a \r\n as well
             return childrenOf(element)
                 .filter((child) => typeof child === "string")
-                .join("");
+                .join("")
+                .replace(/\r\n?/g, "\n");
         case "w:tab":
             return "\t";
         case "w:br":
