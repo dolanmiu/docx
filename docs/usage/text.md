@@ -551,6 +551,8 @@ const doc = new Document({
 
 A line ending in a run's text starts a new line in the same paragraph, as `break` does. A line feed (`\n`), a Windows line ending (`\r\n`), a carriage return (`\r`) and a vertical tab (`\v`, the character Word uses for a manual line break) each write one break. Empty lines and the spaces a line starts with are kept, so text such as indented JSON keeps its shape.
 
+?> Line breaks from line endings need docx 9.18.1, which isn't released yet. Earlier versions write the line endings in the text, where Word shows each as a space, and drop a `\v`.
+
 ```ts live
 import { Document, Paragraph, TextRun } from "docx";
 
