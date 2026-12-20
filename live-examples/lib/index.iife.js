@@ -4262,6 +4262,7 @@ DOT: "dot" };
 	*/
 	var RunProperties = class extends IgnoreIfEmptyXmlComponent {
 		constructor(options) {
+			var _options$boldComplexS, _options$italicsCompl;
 			super("w:rPr");
 			if (!options) return;
 			if (options.style) this.push(new StringValueElement("w:rStyle", options.style));
@@ -4271,15 +4272,11 @@ DOT: "dot" };
 				else this.push(createRunFonts(options.font));
 			}
 			if (options.bold !== void 0) this.push(new OnOffElement("w:b", options.bold));
-			if (options.boldComplexScript === void 0 && options.bold !== void 0 || options.boldComplexScript) {
-				var _options$boldComplexS;
-				this.push(new OnOffElement("w:bCs", (_options$boldComplexS = options.boldComplexScript) !== null && _options$boldComplexS !== void 0 ? _options$boldComplexS : options.bold));
-			}
+			const boldComplexScript = (_options$boldComplexS = options.boldComplexScript) !== null && _options$boldComplexS !== void 0 ? _options$boldComplexS : options.bold;
+			if (boldComplexScript !== void 0) this.push(new OnOffElement("w:bCs", boldComplexScript));
 			if (options.italics !== void 0) this.push(new OnOffElement("w:i", options.italics));
-			if (options.italicsComplexScript === void 0 && options.italics !== void 0 || options.italicsComplexScript) {
-				var _options$italicsCompl;
-				this.push(new OnOffElement("w:iCs", (_options$italicsCompl = options.italicsComplexScript) !== null && _options$italicsCompl !== void 0 ? _options$italicsCompl : options.italics));
-			}
+			const italicsComplexScript = (_options$italicsCompl = options.italicsComplexScript) !== null && _options$italicsCompl !== void 0 ? _options$italicsCompl : options.italics;
+			if (italicsComplexScript !== void 0) this.push(new OnOffElement("w:iCs", italicsComplexScript));
 			if (options.smallCaps !== void 0) this.push(new OnOffElement("w:smallCaps", options.smallCaps));
 			else if (options.allCaps !== void 0) this.push(new OnOffElement("w:caps", options.allCaps));
 			if (options.strike !== void 0) this.push(new OnOffElement("w:strike", options.strike));

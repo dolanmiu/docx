@@ -7777,8 +7777,10 @@ export declare type IRunPropertiesOptions = {
 export declare type IRunStylePropertiesOptions = {
     readonly noProof?: boolean;
     readonly bold?: boolean;
+    /** Bold for complex script characters (`w:bCs`). Defaults to `bold`; `false` turns it off even where a style turns it on. */
     readonly boldComplexScript?: boolean;
     readonly italics?: boolean;
+    /** Italics for complex script characters (`w:iCs`). Defaults to `italics`; `false` turns it off even where a style turns it on. */
     readonly italicsComplexScript?: boolean;
     readonly underline?: {
         readonly color?: string | ThemeColor;
