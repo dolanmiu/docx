@@ -4393,6 +4393,22 @@ DOT: "dot" };
 			}
 		}
 	};
+	var LINE_ENDING = /\r\n?|[\n\v]/;
+	/**
+	* Writes a string as text with a `<w:br/>` at each line ending in it, \r\n, \r, \n or \v.
+	*
+	* Word shows a line ending written in `<w:t>` as a space, so a string of several lines would be written on one. Each
+	* line is written with `write`, and a line that is empty, such as between two line endings, writes no text, only its
+	* break. A string with no line ending in it is written as one text, even when empty.
+	*
+	* @param text - The string to write
+	* @param write - Writes a line of the string, such as in a `<w:t>` or a `<w:delText>`
+	* @returns The text and breaks, in order
+	*/
+	var textWithBreaks = (text, write) => {
+		const lines = text.split(LINE_ENDING);
+		return lines.length === 1 ? [write(text)] : lines.flatMap((line, index) => [...index > 0 ? [createBreak()] : [], ...line === "" ? [] : [write(line)]]);
+	};
 	// src/file/paragraph/run/run.ts
 	/**
 	* Constants for page number field types.
@@ -4507,12 +4523,15 @@ DOT: "dot" };
 						this.following = [...parts.map((part) => runOf([part])), ...rest.length > 0 ? [runOf(rest)] : []];
 						break;
 					}
-					this.root.push(new Text(child));
+					this.pushText(child);
 					continue;
 				}
 				this.root.push(child);
 			}
-			else if (options.text !== void 0) this.root.push(new Text(options.text));
+			else if (options.text !== void 0) this.pushText(options.text);
+		}
+		pushText(text) {
+			for (const component of textWithBreaks(text, (line) => new Text(line))) this.root.push(component);
 		}
 		get writtenAs() {
 			return this.following.length > 0 ? [this, ...this.following.flatMap((run) => {
@@ -8533,7 +8552,7 @@ EXTERNAL: "External" };
 	/** The text an element in a run stands for, such as `\t` for a tab. A page or column break isn't text */
 	var textOfRunContent = (element) => {
 		switch (nameOf$4(element)) {
-			case "w:t": return childrenOf$1(element).filter((child) => typeof child === "string").join("");
+			case "w:t": return childrenOf$1(element).filter((child) => typeof child === "string").join("").replace(/\r\n?/g, "\n");
 			case "w:tab": return "	";
 			case "w:br": return [void 0, "textWrapping"].includes(attributeOf(element, "w:type")) ? "\n" : "";
 			case "w:cr": return "\n";
@@ -8681,7 +8700,7 @@ EXTERNAL: "External" };
 		const text = properties.preserveTabInEntries ? title : title.replace(/\t/g, " ");
 		return (properties.preserveNewLineInEntries ? text.split("\n") : [text.replace(/\n/g, " ")]).map((line, index) => new TextRun({
 			break: index > 0 ? 1 : void 0,
-			children: line.split("	").flatMap((part, partIndex) => [...partIndex > 0 ? [new Tab()] : [], ...part === "" ? [] : [part]])
+			children: line.split("	").flatMap((part, partIndex) => [...partIndex > 0 ? [new Tab()] : [], ...part === "" ? [] : [new Text(part)]])
 		}));
 	};
 	/**
@@ -15897,13 +15916,16 @@ MAX: 9026 };
 						this.following = [...parts.map((part) => runOf([part])), ...rest.length > 0 ? [runOf(rest)] : []];
 						break;
 					}
-					this.root.push(new DeletedText(child));
+					this.pushText(child);
 					continue;
 				}
 				this.root.push(child);
 			}
-			else if (options.text) this.root.push(new DeletedText(options.text));
+			else if (options.text) this.pushText(options.text);
 			if (options.break) for (let i = 0; i < options.break; i++) this.root.splice(1, 0, createBreak());
+		}
+		pushText(text) {
+			for (const component of textWithBreaks(text, (line) => new DeletedText(line))) this.root.push(component);
 		}
 		get writtenAs() {
 			return this.following.length > 0 ? [this, ...this.following.flatMap((run) => {

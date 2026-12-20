@@ -6913,15 +6913,16 @@ var docxShapes = (function(exports, docx) {
 	};
 	var FIT_ALLOWANCE = 2;
 	/**
-	* Creates the paragraphs for a shape's `text`: one centred paragraph for each line. When the document's paragraphs
-	* have space before or after them, these don't, so the text stays in the middle of the shape.
+	* Creates the paragraphs for a shape's `text`: one centred paragraph for each line, after a `\n`, `\r\n` or `\r`. A `\v`
+	* is a line break in its paragraph, as in a `TextRun`. When the document's paragraphs have space before or after them,
+	* these don't, so the text stays in the middle of the shape.
 	*/
 	var createTextParagraphs = (text, styles = WORD_DEFAULT_STYLES) => {
 		const spacing = hasDefaultParagraphSpacing(styles) ? {
 			before: 0,
 			after: 0
 		} : void 0;
-		return text.split("\n").map((line) => new docx.Paragraph({
+		return text.split(/\r\n?|\n/).map((line) => new docx.Paragraph({
 			alignment: docx.AlignmentType.CENTER,
 			spacing,
 			children: [new docx.TextRun(line)]
