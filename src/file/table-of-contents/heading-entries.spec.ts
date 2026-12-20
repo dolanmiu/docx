@@ -442,6 +442,29 @@ describe("Table of contents filled in from the headings", () => {
         ]);
     });
 
+    it("writes a heading's text as text, even when it is named like a page number field or has a \\v the heading drops", () => {
+        const headings = [
+            heading("SECTION"),
+            heading("CURRENT"),
+            new Paragraph({
+                heading: HeadingLevel.HEADING_1,
+                children: [ImportedXmlComponent.fromXmlString("<w:r><w:t>A&#11;B</w:t></w:r>") as unknown as ParagraphChild],
+            }),
+        ];
+        const tableOfContents = tableOfContentsIn(
+            bodyOf({ sections: [{ children: [new TableOfContents("Contents", { headingStyleRange: "1-3" }), ...headings] }] }),
+        );
+        const t = (text: string): Record<string, unknown> => ({ "w:t": [{ _attr: { "xml:space": "preserve" } }, text] });
+
+        const tab = { "w:r": [{ "w:tab": {} }] };
+
+        // Each title, then the tab before its page number. The first entry begins with the run that begins the field
+        expect(tableOfContents[0]["w:p"].slice(2, 4)).to.deep.equal([{ "w:r": [t("SECTION")] }, tab]);
+        expect(tableOfContents[1]["w:p"].slice(1, 3)).to.deep.equal([{ "w:r": [t("CURRENT")] }, tab]);
+        // Written as the heading's text is, which leaves out the \v
+        expect(tableOfContents[2]["w:p"].slice(1, 3)).to.deep.equal([{ "w:r": [t("A\vB")] }, tab]);
+    });
+
     it("writes entries without links when hyperlink (\\h) isn't set", () => {
         const body = bodyOf({ sections: [{ children: [new TableOfContents("Contents", { headingStyleRange: "1-3" }), heading("One")] }] });
 
