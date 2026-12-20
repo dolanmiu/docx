@@ -71,6 +71,56 @@ describe("Run", () => {
         });
     });
 
+    describe("complex script bold and italics", () => {
+        const rPrOf = (options: ConstructorParameters<typeof Run>[0]) =>
+            (new Formatter().format(new Run(options)) as { readonly "w:r": readonly [{ readonly "w:rPr": unknown }] })["w:r"][0]["w:rPr"];
+        const off = { _attr: { "w:val": false } };
+
+        it("should write w:bCs off when only boldComplexScript is false", () => {
+            expect(rPrOf({ boldComplexScript: false })).to.deep.equal([{ "w:bCs": off }]);
+        });
+
+        it("should write w:bCs on when only boldComplexScript is true", () => {
+            expect(rPrOf({ boldComplexScript: true })).to.deep.equal([{ "w:bCs": {} }]);
+        });
+
+        it("should write w:b on and w:bCs off when bold is true and boldComplexScript is false", () => {
+            expect(rPrOf({ bold: true, boldComplexScript: false })).to.deep.equal([{ "w:b": {} }, { "w:bCs": off }]);
+        });
+
+        it("should write w:b off and w:bCs on when bold is false and boldComplexScript is true", () => {
+            expect(rPrOf({ bold: false, boldComplexScript: true })).to.deep.equal([{ "w:b": off }, { "w:bCs": {} }]);
+        });
+
+        it("should mirror bold false into w:bCs when boldComplexScript is not given", () => {
+            expect(rPrOf({ bold: false })).to.deep.equal([{ "w:b": off }, { "w:bCs": off }]);
+        });
+
+        it("should write w:iCs off when only italicsComplexScript is false", () => {
+            expect(rPrOf({ italicsComplexScript: false })).to.deep.equal([{ "w:iCs": off }]);
+        });
+
+        it("should write w:iCs on when only italicsComplexScript is true", () => {
+            expect(rPrOf({ italicsComplexScript: true })).to.deep.equal([{ "w:iCs": {} }]);
+        });
+
+        it("should write w:i on and w:iCs off when italics is true and italicsComplexScript is false", () => {
+            expect(rPrOf({ italics: true, italicsComplexScript: false })).to.deep.equal([{ "w:i": {} }, { "w:iCs": off }]);
+        });
+
+        it("should write w:i off and w:iCs on when italics is false and italicsComplexScript is true", () => {
+            expect(rPrOf({ italics: false, italicsComplexScript: true })).to.deep.equal([{ "w:i": off }, { "w:iCs": {} }]);
+        });
+
+        it("should mirror italics false into w:iCs when italicsComplexScript is not given", () => {
+            expect(rPrOf({ italics: false })).to.deep.equal([{ "w:i": off }, { "w:iCs": off }]);
+        });
+
+        it("should write nothing when neither bold nor italics options are given", () => {
+            expect(new Formatter().format(new Run({}))).to.deep.equal({ "w:r": {} });
+        });
+    });
+
     describe("#underline()", () => {
         it("should default to 'single' and no color", () => {
             const run = new Run({

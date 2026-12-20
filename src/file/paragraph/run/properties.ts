@@ -161,8 +161,10 @@ export const HighlightColor = {
 export type IRunStylePropertiesOptions = {
     readonly noProof?: boolean;
     readonly bold?: boolean;
+    /** Bold for complex script characters (`w:bCs`). Defaults to `bold`; `false` turns it off even where a style turns it on. */
     readonly boldComplexScript?: boolean;
     readonly italics?: boolean;
+    /** Italics for complex script characters (`w:iCs`). Defaults to `italics`; `false` turns it off even where a style turns it on. */
     readonly italicsComplexScript?: boolean;
     readonly underline?: {
         readonly color?: string | ThemeColor;
@@ -308,16 +310,19 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
             this.push(new OnOffElement("w:b", options.bold));
         }
 
-        if (options.boldComplexScript !== undefined || options.bold !== undefined) {
-            this.push(new OnOffElement("w:bCs", options.boldComplexScript ?? options.bold));
+        // An explicit `false` is written too, so a run can turn off what its style turns on.
+        const boldComplexScript = options.boldComplexScript ?? options.bold;
+        if (boldComplexScript !== undefined) {
+            this.push(new OnOffElement("w:bCs", boldComplexScript));
         }
 
         if (options.italics !== undefined) {
             this.push(new OnOffElement("w:i", options.italics));
         }
 
-        if (options.italicsComplexScript !== undefined || options.italics !== undefined) {
-            this.push(new OnOffElement("w:iCs", options.italicsComplexScript ?? options.italics));
+        const italicsComplexScript = options.italicsComplexScript ?? options.italics;
+        if (italicsComplexScript !== undefined) {
+            this.push(new OnOffElement("w:iCs", italicsComplexScript));
         }
 
         // These two are mutually exclusive
