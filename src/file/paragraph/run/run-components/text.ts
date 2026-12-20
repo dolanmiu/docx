@@ -8,6 +8,7 @@
 import { SpaceType } from "@file/shared";
 import { XmlComponent } from "@file/xml-components";
 
+import { createBreak } from "../break";
 import { TextAttributes } from "../text-attributes";
 
 // <xsd:complexType name="CT_Text">
@@ -58,3 +59,25 @@ export class Text extends XmlComponent {
         }
     }
 }
+
+// A Windows line ending (\r\n) is one line ending. \v is the character Word writes for a manual line break (Shift+Enter)
+// when it gives the text of a document, and isn't allowed in XML, so it would be dropped rather than written
+const LINE_ENDING = /\r\n?|[\n\v]/;
+
+/**
+ * Writes a string as text with a `<w:br/>` at each line ending in it, \r\n, \r, \n or \v.
+ *
+ * Word shows a line ending written in `<w:t>` as a space, so a string of several lines would be written on one. Each
+ * line is written with `write`, and a line that is empty, such as between two line endings, writes no text, only its
+ * break. A string with no line ending in it is written as one text, even when empty.
+ *
+ * @param text - The string to write
+ * @param write - Writes a line of the string, such as in a `<w:t>` or a `<w:delText>`
+ * @returns The text and breaks, in order
+ */
+export const textWithBreaks = (text: string, write: (line: string) => XmlComponent): readonly XmlComponent[] => {
+    const lines = text.split(LINE_ENDING);
+    return lines.length === 1
+        ? [write(text)]
+        : lines.flatMap((line, index) => [...(index > 0 ? [createBreak()] : []), ...(line === "" ? [] : [write(line)])]);
+};

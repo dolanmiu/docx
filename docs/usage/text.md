@@ -547,20 +547,21 @@ const doc = new Document({
 });
 ```
 
-### Keep line breaks from a string
+### Line breaks in a string
 
-To keep several lines in one paragraph, split the string at each line ending and put a break before every line after the first. The pattern treats a Windows line ending (`\r\n`) as one break. Keep the empty strings so blank lines survive.
+A line ending in a run's text starts a new line in the same paragraph, as `break` does. A line feed (`\n`), a Windows line ending (`\r\n`), a carriage return (`\r`) and a vertical tab (`\v`, the character Word uses for a manual line break) each write one break. Empty lines and the spaces a line starts with are kept, so text such as indented JSON keeps its shape.
 
 ```ts live
 import { Document, Paragraph, TextRun } from "docx";
 
 const text = "Packing list\r\n  Paper\r\n  Ink\r\n\r\nReady to ship";
-const runs = text.split(/\r\n?|\n/).map((line, index) => new TextRun({ text: line, break: index === 0 ? 0 : 1 }));
 
 const doc = new Document({
-    sections: [{ children: [new Paragraph({ children: runs })] }],
+    sections: [{ children: [new Paragraph({ children: [new TextRun(text)] })] }],
 });
 ```
+
+A line ending at the end of the text writes a break there too, so the paragraph ends with an empty line. Trim the text first if you don't want one.
 
 ## Hyphens
 

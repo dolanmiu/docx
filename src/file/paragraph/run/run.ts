@@ -35,7 +35,7 @@ import type {
 import { createBegin, createEnd, createSeparate } from "./field";
 import { CurrentSection, NumberOfPages, NumberOfPagesSection, Page } from "./page-number";
 import { type IParagraphRunPropertiesOptions, type IRunPropertiesOptions, RunProperties } from "./properties";
-import { Text } from "./run-components/text";
+import { Text, textWithBreaks } from "./run-components/text";
 
 type IRunOptionsBase = {
     // <xsd:choice>
@@ -98,6 +98,10 @@ type IRunOptionsBase = {
         | string
     )[];
     readonly break?: number;
+    /**
+     * The run's text. Each line ending in it, `\r\n`, `\r`, `\n` or `\v`, is written as a line break, as Word shows a line
+     * ending in the text of a run as a space. A string in the children is written the same way.
+     */
     readonly text?: string;
 };
 
@@ -234,14 +238,14 @@ export class Run extends XmlComponent {
                         break;
                     }
 
-                    this.root.push(new Text(child));
+                    this.root.push(...textWithBreaks(child, (line) => new Text(line)));
                     continue;
                 }
 
                 this.root.push(child);
             }
         } else if (options.text !== undefined) {
-            this.root.push(new Text(options.text));
+            this.root.push(...textWithBreaks(options.text, (line) => new Text(line)));
         }
     }
 

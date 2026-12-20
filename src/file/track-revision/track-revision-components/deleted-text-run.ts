@@ -11,6 +11,7 @@ import { createBreak } from "../../paragraph/run/break";
 import { createBegin, createEnd, createSeparate } from "../../paragraph/run/field";
 import { RunProperties } from "../../paragraph/run/properties";
 import { type IRunOptions, PageNumber, Run } from "../../paragraph/run/run";
+import { textWithBreaks } from "../../paragraph/run/run-components/text";
 import { ChangeAttributes, type IChangedAttributesProperties } from "../track-revision";
 import { DeletedNumberOfPages, DeletedNumberOfPagesSection, DeletedPage } from "./deleted-page-number";
 import { DeletedText } from "./deleted-text";
@@ -153,14 +154,14 @@ class DeletedTextRunWrapper extends XmlComponent {
                         break;
                     }
 
-                    this.root.push(new DeletedText(child));
+                    this.root.push(...textWithBreaks(child, (line) => new DeletedText(line)));
                     continue;
                 }
 
                 this.root.push(child);
             }
         } else if (options.text) {
-            this.root.push(new DeletedText(options.text));
+            this.root.push(...textWithBreaks(options.text, (line) => new DeletedText(line)));
         }
 
         if (options.break) {
