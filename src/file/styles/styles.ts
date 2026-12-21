@@ -1,7 +1,7 @@
 /**
  * Styles module for WordprocessingML documents.
  *
- * This module provides style definitions for paragraphs and characters.
+ * This module provides style definitions for paragraphs, characters and tables.
  *
  * Reference: http://officeopenxml.com/WPstyles.php
  *
@@ -10,9 +10,10 @@
 import type { IDefaultStylesOptions } from "@file/styles/factory";
 import { type BaseXmlComponent, type IContext, type IXmlableObject, type ImportedXmlComponent, XmlComponent } from "@file/xml-components";
 
-import { StyleForCharacter, StyleForParagraph, isDefaultTableOfContentsStyle } from "./style";
+import { StyleForCharacter, StyleForParagraph, StyleForTable, isDefaultTableOfContentsStyle } from "./style";
 import type { ICharacterStyleOptions } from "./style/character-style";
 import type { IParagraphStyleOptions } from "./style/paragraph-style";
+import type { ITableStyleOptions } from "./style/table-style";
 
 /**
  * Options for configuring document styles.
@@ -21,6 +22,7 @@ import type { IParagraphStyleOptions } from "./style/paragraph-style";
  * @property initialStyles - Initial base XML component for styles root element
  * @property paragraphStyles - Array of custom paragraph style definitions
  * @property characterStyles - Array of custom character style definitions
+ * @property tableStyles - Array of custom table style definitions
  * @property importedStyles - Array of styles imported from external sources
  *
  * @see {@link Styles}
@@ -37,6 +39,11 @@ export type IStylesOptions = {
     readonly paragraphStyles?: readonly IParagraphStyleOptions[];
     /** Array of custom character style definitions. Each takes the place of a default or external style with its id */
     readonly characterStyles?: readonly ICharacterStyleOptions[];
+    /**
+     * Array of custom table style definitions, which a `Table` takes by giving its id as `style`. Each takes the place of
+     * a default or external style with its id
+     */
+    readonly tableStyles?: readonly ITableStyleOptions[];
     /** Array of styles imported from external sources */
     readonly importedStyles?: readonly (XmlComponent | StyleForParagraph | StyleForCharacter | ImportedXmlComponent)[];
 };
@@ -57,16 +64,25 @@ const styleNameOf = (style: IXmlableObject): string | undefined => {
     return name === undefined ? undefined : String(name).toLowerCase();
 };
 
-/** Whether a formatted element is a paragraph style, as a `w:style` is when its type isn't given */
-const isParagraphStyle = (child: unknown): child is IXmlableObject =>
-    nameOf(child) === "w:style" && (attributesOf(child as IXmlableObject)?.["w:type"] ?? "paragraph") === "paragraph";
+/** Whether a formatted element is a style of a type, as a `w:style` is a paragraph style when its type isn't given */
+const isStyleOfType = (child: unknown, type: string): child is IXmlableObject =>
+    nameOf(child) === "w:style" && (attributesOf(child as IXmlableObject)?.["w:type"] ?? "paragraph") === type;
 
-/** Whether a formatted element is a paragraph style marked as the default for paragraphs */
-const isDefaultParagraphStyle = (child: unknown): boolean => {
-    const attributes = isParagraphStyle(child) ? attributesOf(child) : undefined;
+/** Whether a formatted element is a paragraph style, as a `w:style` is when its type isn't given */
+const isParagraphStyle = (child: unknown): child is IXmlableObject => isStyleOfType(child, "paragraph");
+
+/** Whether a formatted element is a style marked as the default for its type */
+const isDefaultStyleOfType = (child: unknown, type: string): boolean => {
+    const attributes = isStyleOfType(child, type) ? attributesOf(child) : undefined;
     // ST_OnOff is off as 0, false or off
     return attributes?.["w:default"] !== undefined && !["0", "false", "off"].includes(String(attributes["w:default"]));
 };
+
+/**
+ * The id of the style marked as the default for each type when no style of the type is: Normal for paragraphs, and
+ * Normal Table for tables
+ */
+const DEFAULT_STYLE_IDS = { paragraph: "Normal", table: "TableNormal" } as const;
 
 /** A formatted `w:style`, marked as the default for its type */
 const markedAsDefault = (style: IXmlableObject): IXmlableObject => ({
@@ -77,7 +93,7 @@ const markedAsDefault = (style: IXmlableObject): IXmlableObject => ({
  * Represents the styles definitions in a WordprocessingML document.
  *
  * The styles element contains document defaults, latent styles, and
- * individual style definitions for paragraphs and characters. Styles provide
+ * individual style definitions for paragraphs, characters and tables. Styles provide
  * a way to define consistent formatting across a document.
  *
  * Reference: http://officeopenxml.com/WPstyles.php
@@ -136,15 +152,22 @@ export class Styles extends XmlComponent {
                 this.root.push(new StyleForCharacter(style));
             }
         }
+
+        if (options.tableStyles) {
+            for (const style of options.tableStyles) {
+                this.root.push(new StyleForTable(style));
+            }
+        }
     }
 
     /**
      * Writes the styles in the schema's order: the document defaults, the latent styles, then the styles. A style id
      * can only be used once, so a style replaces an earlier one with its id. That way external styles replace docx's
-     * default styles, and paragraph and character styles replace the default and imported ones. docx's TOC 1 to TOC 9
-     * styles are also replaced by a paragraph style with their name, such as a template's in another language, with an id
-     * of its own. Of several document defaults, or several latent styles, the last is kept. Normal is marked as the
-     * default paragraph style when no style is.
+     * default styles, and paragraph, character and table styles replace the default and imported ones. docx's TOC 1 to
+     * TOC 9 styles are also replaced by a paragraph style with their name, such as a template's in another language, with
+     * an id of its own. Of several document defaults, or several latent styles, the last is kept. Normal is marked as the
+     * default paragraph style when no paragraph style is, and Normal Table as the default table style when no table style
+     * is.
      */
     public prepForXml(context: IContext): IXmlableObject {
         const xml = super.prepForXml(context) as IXmlableObject;
@@ -168,10 +191,13 @@ export class Styles extends XmlComponent {
             (child) => !isDefaultTableOfContentsStyle(child as object) || !otherNames.has(styleNameOf(child as IXmlableObject)),
         );
         // Word takes Normal as the default paragraph style when no style is marked as the default, such as when Normal
-        // comes from paragraphStyles. Other applications need the mark: Pages draws math tiny without it
-        const styles = kept.some(isDefaultParagraphStyle)
-            ? kept
-            : kept.map((child) => (isParagraphStyle(child) && styleIdOf(child) === "Normal" ? markedAsDefault(child) : child));
+        // comes from paragraphStyles. Other applications need the mark: Pages draws math tiny without it. Word only takes
+        // Normal Table as the default table style with the mark, such as when it comes from tableStyles: without it, tables
+        // without a style lose Normal Table's cell margins
+        const unmarked = Object.entries(DEFAULT_STYLE_IDS).filter(([type]) => !kept.some((child) => isDefaultStyleOfType(child, type)));
+        const styles = kept.map((child) =>
+            unmarked.some(([type, id]) => isStyleOfType(child, type) && styleIdOf(child) === id) ? markedAsDefault(child) : child,
+        );
         return {
             "w:styles": [...named("_attr"), ...named("w:docDefaults").slice(-1), ...named("w:latentStyles").slice(-1), ...styles],
         };

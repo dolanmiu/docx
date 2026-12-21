@@ -8,7 +8,7 @@ import { File } from "./file";
 import { Footer, Header } from "./header";
 import { Paragraph, TextRun } from "./paragraph";
 import { createDefaultStyles } from "./styles/factory";
-import { StyleForCharacter, StyleForParagraph } from "./styles/style";
+import { StyleForCharacter, StyleForParagraph, StyleForTable } from "./styles/style";
 
 const PAGE_SIZE_DEFAULTS = {
     "w:h": sectionPageSizeDefaults.HEIGHT,
@@ -1127,7 +1127,7 @@ describe("File", () => {
             ]);
         });
 
-        it("should keep the paragraph and character styles given with external styles, in place of those of the same id", () => {
+        it("should keep the paragraph, character and table styles given with external styles, in place of those of the same id", () => {
             const doc = new File({
                 sections: [],
                 externalStyles: `
@@ -1135,10 +1135,14 @@ describe("File", () => {
                         <w:style w:type="paragraph" w:styleId="Quote">
                             <w:name w:val="Quote"/>
                         </w:style>
+                        <w:style w:type="table" w:styleId="TableGrid">
+                            <w:name w:val="Table Grid"/>
+                        </w:style>
                     </w:styles>`,
                 styles: {
                     paragraphStyles: [{ id: "Quote", name: "Quote", run: { italics: true } }],
                     characterStyles: [{ id: "Highlight", name: "Highlight", run: { color: "FF0000" } }],
+                    tableStyles: [{ id: "TableGrid", name: "Table Grid", basedOn: "TableNormal" }],
                 },
             });
 
@@ -1155,6 +1159,10 @@ describe("File", () => {
             );
             expect(tree[ids.indexOf("Highlight")]).to.deep.equal(
                 new Formatter().format(new StyleForCharacter({ id: "Highlight", name: "Highlight", run: { color: "FF0000" } })),
+            );
+            expect(ids.filter((id: string) => id === "TableGrid")).to.have.length(1);
+            expect(tree[ids.indexOf("TableGrid")]).to.deep.equal(
+                new Formatter().format(new StyleForTable({ id: "TableGrid", name: "Table Grid", basedOn: "TableNormal" })),
             );
         });
 

@@ -53,7 +53,10 @@ export type ITableOptions = {
     readonly indent?: ITableWidthProperties;
     readonly float?: ITableFloatOptions;
     readonly layout?: (typeof TableLayoutType)[keyof typeof TableLayoutType];
-    /** The id of a table style, such as one from `externalStyles`, whose borders, shading and margins the table takes. */
+    /**
+     * The id of a table style, such as one from `styles.tableStyles` or `externalStyles`, whose borders, shading and
+     * margins the table takes.
+     */
     readonly style?: string;
     /**
      * Borders of the table. Without a `style`, the sides not given are thin single lines. With a `style`, only the
