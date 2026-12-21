@@ -153,7 +153,65 @@ describe("Styles", () => {
         });
     });
 
+    describe("#createTableStyle", () => {
+        it("should create a new table style and push it onto this collection", () => {
+            const styles = new Styles({
+                tableStyles: [{ id: "TableGrid", name: "Table Grid", basedOn: "TableNormal", run: { color: "C00000" } }],
+            });
+            const tree = new Formatter().format(styles)["w:styles"].filter((x: any) => !x._attr);
+            expect(tree).to.deep.equal([
+                {
+                    "w:style": [
+                        { _attr: { "w:type": "table", "w:styleId": "TableGrid" } },
+                        { "w:name": { _attr: { "w:val": "Table Grid" } } },
+                        { "w:basedOn": { _attr: { "w:val": "TableNormal" } } },
+                        { "w:rPr": [{ "w:color": { _attr: { "w:val": "C00000" } } }] },
+                    ],
+                },
+            ]);
+        });
+
+        it("should write the table styles after the paragraph and character styles", () => {
+            const styles = new Styles({
+                tableStyles: [{ id: "TableGrid" }],
+                characterStyles: [{ id: "Strong" }],
+                paragraphStyles: [{ id: "Quote" }],
+            });
+            const children: readonly any[] = new Formatter().format(styles)["w:styles"];
+            const ids = children.map((x) => [x["w:style"]].flat().find((part: any) => part?._attr)?._attr["w:styleId"]);
+            expect(ids).to.deep.equal(["Quote", "Strong", "TableGrid"]);
+        });
+    });
+
     describe("#prepForXml", () => {
+        it("should replace a default style with a table style of the same id", () => {
+            const styles = new Styles({
+                ...new DefaultStylesFactory().newInstance(),
+                tableStyles: [{ id: "TableNormal", name: "Normal Table", table: { margins: { left: 144, right: 144 } } }],
+            });
+            const tree = new Formatter().format(styles)["w:styles"];
+            const tables = tree.filter((x: any) => [x["w:style"]].flat().some((part: any) => part?._attr?.["w:type"] === "table"));
+            expect(tables).to.deep.equal([
+                {
+                    "w:style": [
+                        // Marked as the default table style, as docx's Normal Table it replaces is
+                        { _attr: { "w:type": "table", "w:styleId": "TableNormal", "w:default": "1" } },
+                        { "w:name": { _attr: { "w:val": "Normal Table" } } },
+                        {
+                            "w:tblPr": [
+                                {
+                                    "w:tblCellMar": [
+                                        { "w:left": { _attr: { "w:type": "dxa", "w:w": 144 } } },
+                                        { "w:right": { _attr: { "w:type": "dxa", "w:w": 144 } } },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ]);
+        });
+
         it("should replace a default style with a paragraph style of the same id", () => {
             const styles = new Styles({
                 ...new DefaultStylesFactory().newInstance(),
@@ -173,12 +231,12 @@ describe("Styles", () => {
         });
 
         it("should put the document defaults and the latent styles first, and keep the last of each", () => {
-            const external = new ExternalStylesFactory().newInstance(`<w:styles xmlns:w="main">
+            const imported = new ExternalStylesFactory().newInstance(`<w:styles xmlns:w="main">
                 <w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
                 <w:latentStyles w:defQFormat="0"/>
                 <w:docDefaults><w:rPrDefault/></w:docDefaults>
             </w:styles>`);
-            const styles = new Styles({ ...external, importedStyles: [new DocumentDefaults({}), ...external.importedStyles!] });
+            const styles = new Styles({ ...imported, importedStyles: [new DocumentDefaults({}), ...imported.importedStyles!] });
             expect(new Formatter().format(styles)).to.deep.equal({
                 "w:styles": [
                     { _attr: { "xmlns:w": "main" } },
@@ -194,23 +252,23 @@ describe("Styles", () => {
             });
         });
 
-        describe("the default paragraph style", () => {
-            const stylesOf = (styles: Styles): readonly { readonly id: string; readonly attributes: Record<string, unknown> }[] => {
-                const children: readonly any[] = new Formatter().format(styles)["w:styles"];
-                return children
-                    .filter((child) => child["w:style"])
-                    .map((child) => {
-                        const attributes = [child["w:style"]].flat().find((part: any) => part._attr)._attr;
-                        return { id: attributes["w:styleId"], attributes };
-                    });
-            };
-            const defaults = (styles: Styles): readonly string[] =>
-                stylesOf(styles)
-                    .filter(({ attributes }) => attributes["w:default"] !== undefined)
-                    .map(({ id }) => id);
-            const external = (xml: string): Styles =>
-                new Styles(new ExternalStylesFactory().newInstance(`<w:styles xmlns:w="main">${xml}</w:styles>`));
+        const stylesOf = (styles: Styles): readonly { readonly id: string; readonly attributes: Record<string, unknown> }[] => {
+            const children: readonly any[] = new Formatter().format(styles)["w:styles"];
+            return children
+                .filter((child) => child["w:style"])
+                .map((child) => {
+                    const attributes = [child["w:style"]].flat().find((part: any) => part._attr)._attr;
+                    return { id: attributes["w:styleId"], attributes };
+                });
+        };
+        const defaults = (styles: Styles): readonly string[] =>
+            stylesOf(styles)
+                .filter(({ attributes }) => attributes["w:default"] !== undefined)
+                .map(({ id }) => id);
+        const external = (xml: string): Styles =>
+            new Styles(new ExternalStylesFactory().newInstance(`<w:styles xmlns:w="main">${xml}</w:styles>`));
 
+        describe("the default paragraph style", () => {
             it("is docx's own Normal, which has no formatting and comes first", () => {
                 const styles = new Styles(new DefaultStylesFactory().newInstance());
                 const tree = new Formatter().format(styles)["w:styles"];
@@ -275,6 +333,36 @@ describe("Styles", () => {
 
             it("isn't marked when there is no Normal", () => {
                 expect(defaults(new Styles({ paragraphStyles: [{ id: "Body", name: "Body" }] }))).to.deep.equal([]);
+            });
+        });
+
+        describe("the default table style", () => {
+            it("is a Normal Table from tableStyles, which takes the place of docx's", () => {
+                const styles = new Styles({
+                    ...new DefaultStylesFactory().newInstance(),
+                    tableStyles: [{ id: "TableNormal", name: "Normal Table" }],
+                });
+                expect(defaults(styles)).to.deep.equal(["Normal", "TableNormal"]);
+                expect(stylesOf(styles).filter(({ id }) => id === "TableNormal")).to.have.length(1);
+            });
+
+            it("is an external Normal Table without the mark, as Word only takes Normal Table as the default with it", () => {
+                expect(defaults(external('<w:style w:type="table" w:styleId="TableNormal"/>'))).to.deep.equal(["TableNormal"]);
+            });
+
+            it("is left as it is when another table style is marked as the default", () => {
+                const styles = new Styles({
+                    ...new ExternalStylesFactory().newInstance(
+                        '<w:styles xmlns:w="main"><w:style w:type="table" w:default="1" w:styleId="Wide"/></w:styles>',
+                    ),
+                    tableStyles: [{ id: "TableNormal", name: "Normal Table" }],
+                });
+                expect(defaults(styles)).to.deep.equal(["Wide"]);
+            });
+
+            it("isn't a paragraph style called TableNormal, and isn't marked when there is no Normal Table", () => {
+                expect(defaults(new Styles({ paragraphStyles: [{ id: "TableNormal" }] }))).to.deep.equal([]);
+                expect(defaults(new Styles({ tableStyles: [{ id: "TableGrid" }] }))).to.deep.equal([]);
             });
         });
 
