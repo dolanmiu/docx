@@ -221,7 +221,7 @@ const doc = new Document({
 
 A table style formats whole tables: their borders, shading and cell margins, and the paragraphs and text in them. Give it in `tableStyles`, and give its id as a table's `style`. Every table in the style can then be changed at once, in `docx` or in Word's Table Design tab, which borders set on each table can't.
 
-?> `tableStyles` needs docx 9.19.0, which isn't released yet.
+?> `tableStyles` needs docx 9.19.0.
 
 ```ts live
 import { BorderStyle, Document, Paragraph, Table, TableCell, TableRow } from "docx";
