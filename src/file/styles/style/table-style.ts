@@ -25,8 +25,11 @@ import { type IStyleOptions, Style } from "./style";
  * ([MS-OI29500 §17.7.6.4](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/9110e397-e8e2-4e23-af71-2fa84eab74f5)).
  */
 export type ITableStylePropertiesOptions = {
-    /** How the table is lined up across the page (`w:jc`) */
-    readonly alignment?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    /**
+     * How the table is lined up across the page (`w:jc`). A table can only be lined up at the start, center, end, left or
+     * right (`ST_JcTable`), so the alignments of paragraphs, such as `JUSTIFIED`, aren't taken
+     */
+    readonly alignment?: (typeof AlignmentType)["START" | "CENTER" | "END" | "LEFT" | "RIGHT"];
     /** The space between the table's cells (`w:tblCellSpacing`) */
     readonly cellSpacing?: ITableCellSpacingProperties;
     /** How far the table is indented from the margin (`w:tblInd`) */

@@ -135,6 +135,16 @@ describe("StyleForTable", () => {
             });
         });
 
+        it("should only take the alignments a table can have, as a paragraph's such as JUSTIFIED aren't valid for a table", () => {
+            const alignments = [AlignmentType.START, AlignmentType.CENTER, AlignmentType.END, AlignmentType.LEFT, AlignmentType.RIGHT];
+            for (const alignment of alignments) {
+                const tree = new Formatter().format(new StyleForTable({ id: "Aligned", table: { alignment } }));
+                expect(tree["w:style"][1], alignment).to.deep.equal({ "w:tblPr": [{ "w:jc": { _attr: { "w:val": alignment } } }] });
+            }
+            // @ts-expect-error a table's w:jc is an ST_JcTable, which has no "both"
+            expect(() => new StyleForTable({ id: "Justified", table: { alignment: AlignmentType.JUSTIFIED } })).not.to.throw();
+        });
+
         it("should leave out basedOn when it is the style's own id, as a style can't be based on itself", () => {
             const tree = new Formatter().format(new StyleForTable({ id: "TableGrid", basedOn: "TableGrid" }));
             expect(tree).to.deep.equal({
