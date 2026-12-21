@@ -8092,6 +8092,7 @@ declare type IStyleOptions = {
  * @property initialStyles - Initial base XML component for styles root element
  * @property paragraphStyles - Array of custom paragraph style definitions
  * @property characterStyles - Array of custom character style definitions
+ * @property tableStyles - Array of custom table style definitions
  * @property importedStyles - Array of styles imported from external sources
  *
  * @see {@link Styles}
@@ -8108,6 +8109,11 @@ export declare type IStylesOptions = {
     readonly paragraphStyles?: readonly IParagraphStyleOptions[];
     /** Array of custom character style definitions. Each takes the place of a default or external style with its id */
     readonly characterStyles?: readonly ICharacterStyleOptions[];
+    /**
+     * Array of custom table style definitions, which a `Table` takes by giving its id as `style`. Each takes the place of
+     * a default or external style with its id
+     */
+    readonly tableStyles?: readonly ITableStyleOptions[];
     /** Array of styles imported from external sources */
     readonly importedStyles?: readonly (XmlComponent | StyleForParagraph | StyleForCharacter | ImportedXmlComponent)[];
 };
@@ -8597,7 +8603,10 @@ export declare type ITableOptions = {
     readonly indent?: ITableWidthProperties;
     readonly float?: ITableFloatOptions;
     readonly layout?: (typeof TableLayoutType)[keyof typeof TableLayoutType];
-    /** The id of a table style, such as one from `externalStyles`, whose borders, shading and margins the table takes. */
+    /**
+     * The id of a table style, such as one from `styles.tableStyles` or `externalStyles`, whose borders, shading and
+     * margins the table takes.
+     */
     readonly style?: string;
     /**
      * Borders of the table. Without a `style`, the sides not given are thin single lines. With a `style`, only the
@@ -8692,6 +8701,53 @@ export declare type ITableRowPropertiesOptionsBase = {
     };
     /** Spacing between cells in the row (tblCellSpacing) */
     readonly cellSpacing?: ITableCellSpacingProperties;
+};
+
+/**
+ * Options for creating a table style.
+ *
+ * @property id - Unique identifier for the table style, which a `Table` gives as its `style`
+ * @property paragraph - Paragraph properties of the paragraphs in the table
+ * @property run - Run properties of the text in the table
+ * @property table - Formatting of the table, such as its borders and cell margins
+ */
+export declare type ITableStyleOptions = {
+    /** Unique identifier for the table style, which a `Table` gives as its `style` */
+    readonly id: string;
+    /** Paragraph properties of the paragraphs in the table (alignment, spacing, indentation, etc.) */
+    readonly paragraph?: IParagraphStylePropertiesOptions;
+    /** Run properties of the text in the table */
+    readonly run?: IRunStylePropertiesOptions;
+    /** Formatting of the table, such as its borders and cell margins */
+    readonly table?: ITableStylePropertiesOptions;
+} & Omit<IStyleOptions, "next" | "link">;
+
+/**
+ * The formatting of a table that a table style can give, named as the options of `Table` are.
+ *
+ * Word doesn't allow the others in a style, such as `width`, `layout` and `float`, so they are set on each `Table`
+ * ([MS-OI29500 §17.7.6.4](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/9110e397-e8e2-4e23-af71-2fa84eab74f5)).
+ */
+export declare type ITableStylePropertiesOptions = {
+    /**
+     * How the table is lined up across the page (`w:jc`). A table can only be lined up at the start, center, end, left or
+     * right (`ST_JcTable`), so the alignments of paragraphs, such as `JUSTIFIED`, aren't taken
+     */
+    readonly alignment?: (typeof AlignmentType)["START" | "CENTER" | "END" | "LEFT" | "RIGHT"];
+    /** The space between the table's cells (`w:tblCellSpacing`) */
+    readonly cellSpacing?: ITableCellSpacingProperties;
+    /** How far the table is indented from the margin (`w:tblInd`) */
+    readonly indent?: ITableWidthProperties;
+    /**
+     * The table's borders (`w:tblBorders`). Only the sides given are written. Word takes a style's borders as a whole, so
+     * they replace all the borders of the style it is `basedOn`, and a side that isn't given has none. Without `borders`,
+     * or with `borders` that give no side, the table has the borders of the style it is `basedOn`
+     */
+    readonly borders?: ITableBordersOptions;
+    /** The shading behind the table's cells (`w:shd`) */
+    readonly shading?: IShadingAttributesProperties;
+    /** The margins of the table's cells, between their borders and their text (`w:tblCellMar`) */
+    readonly margins?: ITableCellMarginOptions;
 };
 
 /**
@@ -13577,6 +13633,47 @@ export declare class StyleForParagraph extends Style {
 }
 
 /**
+ * Represents a table style in a WordprocessingML document.
+ *
+ * Table styles format whole tables: their borders, shading, cell margins and the text in them. A `Table` takes one by
+ * giving its id as `style`, so the look of every table can be changed in one place, as Word's Table Design gallery does.
+ * Base one on `TableNormal` to keep the cell margins Word gives the tables it makes: without it, Word gives cells none.
+ *
+ * Reference: ISO/IEC 29500-1, §17.7.6 (Table Styles)
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:complexType name="CT_Style">
+ *   <xsd:sequence>
+ *     <!-- Style elements including pPr, rPr and tblPr -->
+ *     <xsd:element name="pPr" type="CT_PPrGeneral" minOccurs="0" maxOccurs="1"/>
+ *     <xsd:element name="rPr" type="CT_RPr" minOccurs="0" maxOccurs="1"/>
+ *     <xsd:element name="tblPr" type="CT_TblPrBase" minOccurs="0" maxOccurs="1"/>
+ *   </xsd:sequence>
+ *   <xsd:attribute name="type" type="ST_StyleType" use="optional"/>
+ *   <xsd:attribute name="styleId" type="s:ST_String" use="optional"/>
+ * </xsd:complexType>
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Word's Table Grid: thin single borders all round and between the cells
+ * const border = { style: BorderStyle.SINGLE, size: 4, color: "auto" };
+ * new StyleForTable({
+ *   id: "TableGrid",
+ *   name: "Table Grid",
+ *   basedOn: "TableNormal",
+ *   table: {
+ *     borders: { top: border, left: border, bottom: border, right: border, insideHorizontal: border, insideVertical: border },
+ *   },
+ * });
+ * ```
+ */
+export declare class StyleForTable extends Style {
+    constructor({ paragraph, run, table, ...options }: ITableStyleOptions);
+}
+
+/**
  * Table of Contents Properties module.
  *
  * This module defines configuration options for table of contents generation,
@@ -13606,7 +13703,7 @@ export declare class StyleLevel {
  * Represents the styles definitions in a WordprocessingML document.
  *
  * The styles element contains document defaults, latent styles, and
- * individual style definitions for paragraphs and characters. Styles provide
+ * individual style definitions for paragraphs, characters and tables. Styles provide
  * a way to define consistent formatting across a document.
  *
  * Reference: http://officeopenxml.com/WPstyles.php
@@ -13645,10 +13742,11 @@ export declare class Styles extends XmlComponent {
     /**
      * Writes the styles in the schema's order: the document defaults, the latent styles, then the styles. A style id
      * can only be used once, so a style replaces an earlier one with its id. That way external styles replace docx's
-     * default styles, and paragraph and character styles replace the default and imported ones. docx's TOC 1 to TOC 9
-     * styles are also replaced by a paragraph style with their name, such as a template's in another language, with an id
-     * of its own. Of several document defaults, or several latent styles, the last is kept. Normal is marked as the
-     * default paragraph style when no style is.
+     * default styles, and paragraph, character and table styles replace the default and imported ones. docx's TOC 1 to
+     * TOC 9 styles are also replaced by a paragraph style with their name, such as a template's in another language, with
+     * an id of its own. Of several document defaults, or several latent styles, the last is kept. Normal is marked as the
+     * default paragraph style when no paragraph style is, and Normal Table as the default table style when no table style
+     * is.
      */
     prepForXml(context: IContext): IXmlableObject;
 }

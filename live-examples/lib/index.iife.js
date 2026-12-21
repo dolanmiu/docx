@@ -483,7 +483,7 @@ var docx = (function(exports) {
 		return e;
 	}
 	// src/util/xml/parse.ts
-	var _excluded$5 = ["elements"];
+	var _excluded$6 = ["elements"];
 	var PREDEFINED_ENTITIES = /* @__PURE__ */ new Map([
 		["amp", "&"],
 		["lt", "<"],
@@ -619,7 +619,7 @@ var docx = (function(exports) {
 			});
 		}
 		if (open.length > 0) throw new Error(`Invalid XML: <${open[open.length - 1].name}> isn't closed`);
-		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$5);
+		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$6);
 		return elements === void 0 ? rest : _objectSpread2(_objectSpread2({}, rest), {}, { elements });
 	};
 	/**
@@ -12387,7 +12387,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$4 = [
+	var _excluded$5 = [
 		"text",
 		"normalText",
 		"script",
@@ -12451,7 +12451,7 @@ MAX: 9026 };
 			var _rest$style;
 			super("m:r");
 			const _ref = typeof options === "string" ? { text: options } : options, { text, normalText, script, literal } = _ref;
-			const style = (_rest$style = _objectWithoutProperties(_ref, _excluded$4).style) !== null && _rest$style !== void 0 ? _rest$style : script === void 0 || script === "roman" ? void 0 : "plain";
+			const style = (_rest$style = _objectWithoutProperties(_ref, _excluded$5).style) !== null && _rest$style !== void 0 ? _rest$style : script === void 0 || script === "roman" ? void 0 : "plain";
 			if (normalText && (style !== void 0 || script !== void 0)) throw new Error("MathRun: normalText can't be given with style or script, which are for math. Give one or the other");
 			if (style !== void 0 && !Object.keys(STYLES).includes(style)) throw new Error(`MathRun: style is "${style}", which isn't one of ${Object.keys(STYLES).join(", ")}`);
 			if (script !== void 0 && !Object.keys(SCRIPTS).includes(script)) throw new Error(`MathRun: script is "${script}", which isn't one of ${Object.keys(SCRIPTS).join(", ")}`);
@@ -21930,6 +21930,91 @@ MAX: 9026 };
 			this.root.push(this.runProperties);
 		}
 	};
+	// src/file/styles/style/table-style.ts
+	/**
+	* Table style module for WordprocessingML documents.
+	*
+	* Table styles define the formatting of whole tables, such as their borders and cell margins, and of the text in them.
+	*
+	* Reference: ISO/IEC 29500-1, §17.7.6 (Table Styles)
+	*
+	* @module
+	*/
+	var _excluded$4 = [
+		"paragraph",
+		"run",
+		"table"
+	];
+	/**
+	* The table properties of a table style (`w:tblPr`), in the order of `CT_TblPrBase`, with only the elements Word allows
+	* in a style.
+	*/
+	var TableStyleProperties = class extends IgnoreIfEmptyXmlComponent {
+		constructor({ alignment, cellSpacing, indent, borders, shading, margins }) {
+			super("w:tblPr");
+			if (alignment) this.root.push(createAlignment(alignment));
+			if (cellSpacing) this.root.push(createTableCellSpacing(cellSpacing));
+			if (indent) this.root.push(createTableWidthElement("w:tblInd", indent));
+			if (borders) this.root.push(new TableBorders(borders, { fillMissingSides: false }));
+			if (shading) this.root.push(createShading(shading));
+			if (margins) {
+				const cellMargin = createTableCellMargin(margins);
+				if (cellMargin) this.root.push(cellMargin);
+			}
+		}
+	};
+	/**
+	* Represents a table style in a WordprocessingML document.
+	*
+	* Table styles format whole tables: their borders, shading, cell margins and the text in them. A `Table` takes one by
+	* giving its id as `style`, so the look of every table can be changed in one place, as Word's Table Design gallery does.
+	* Base one on `TableNormal` to keep the cell margins Word gives the tables it makes: without it, Word gives cells none.
+	*
+	* Reference: ISO/IEC 29500-1, §17.7.6 (Table Styles)
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:complexType name="CT_Style">
+	*   <xsd:sequence>
+	*     <!-- Style elements including pPr, rPr and tblPr -->
+	*     <xsd:element name="pPr" type="CT_PPrGeneral" minOccurs="0" maxOccurs="1"/>
+	*     <xsd:element name="rPr" type="CT_RPr" minOccurs="0" maxOccurs="1"/>
+	*     <xsd:element name="tblPr" type="CT_TblPrBase" minOccurs="0" maxOccurs="1"/>
+	*   </xsd:sequence>
+	*   <xsd:attribute name="type" type="ST_StyleType" use="optional"/>
+	*   <xsd:attribute name="styleId" type="s:ST_String" use="optional"/>
+	* </xsd:complexType>
+	* ```
+	*
+	* @example
+	* ```typescript
+	* // Word's Table Grid: thin single borders all round and between the cells
+	* const border = { style: BorderStyle.SINGLE, size: 4, color: "auto" };
+	* new StyleForTable({
+	*   id: "TableGrid",
+	*   name: "Table Grid",
+	*   basedOn: "TableNormal",
+	*   table: {
+	*     borders: { top: border, left: border, bottom: border, right: border, insideHorizontal: border, insideVertical: border },
+	*   },
+	* });
+	* ```
+	*/
+	var StyleForTable = class extends Style {
+		constructor(_ref) {
+			let { paragraph, run, table } = _ref, options = _objectWithoutProperties(_ref, _excluded$4);
+			super({
+				type: "table",
+				styleId: options.id
+			}, options);
+			this.root.push(new ParagraphProperties(paragraph, {
+				implicitListParagraphStyle: false,
+				inListOrder: false
+			}));
+			this.root.push(new RunProperties(run));
+			this.root.push(new TableStyleProperties(table !== null && table !== void 0 ? table : {}));
+		}
+	};
 	// src/file/styles/style/default-styles.ts
 	/**
 	* Default styles module for WordprocessingML documents.
@@ -22381,19 +22466,29 @@ MAX: 9026 };
 		const name = (_flat$find2 = [style["w:style"]].flat().find((part) => nameOf$1(part) === "w:name")) === null || _flat$find2 === void 0 || (_flat$find2 = _flat$find2["w:name"]) === null || _flat$find2 === void 0 || (_flat$find2 = _flat$find2._attr) === null || _flat$find2 === void 0 ? void 0 : _flat$find2["w:val"];
 		return name === void 0 ? void 0 : String(name).toLowerCase();
 	};
-	/** Whether a formatted element is a paragraph style, as a `w:style` is when its type isn't given */
-	var isParagraphStyle = (child) => {
+	/** Whether a formatted element is a style of a type, as a `w:style` is a paragraph style when its type isn't given */
+	var isStyleOfType = (child, type) => {
 		var _attributesOf$wType, _attributesOf2;
-		return nameOf$1(child) === "w:style" && ((_attributesOf$wType = (_attributesOf2 = attributesOf(child)) === null || _attributesOf2 === void 0 ? void 0 : _attributesOf2["w:type"]) !== null && _attributesOf$wType !== void 0 ? _attributesOf$wType : "paragraph") === "paragraph";
+		return nameOf$1(child) === "w:style" && ((_attributesOf$wType = (_attributesOf2 = attributesOf(child)) === null || _attributesOf2 === void 0 ? void 0 : _attributesOf2["w:type"]) !== null && _attributesOf$wType !== void 0 ? _attributesOf$wType : "paragraph") === type;
 	};
-	/** Whether a formatted element is a paragraph style marked as the default for paragraphs */
-	var isDefaultParagraphStyle = (child) => {
-		const attributes = isParagraphStyle(child) ? attributesOf(child) : void 0;
+	/** Whether a formatted element is a paragraph style, as a `w:style` is when its type isn't given */
+	var isParagraphStyle = (child) => isStyleOfType(child, "paragraph");
+	/** Whether a formatted element is a style marked as the default for its type */
+	var isDefaultStyleOfType = (child, type) => {
+		const attributes = isStyleOfType(child, type) ? attributesOf(child) : void 0;
 		return (attributes === null || attributes === void 0 ? void 0 : attributes["w:default"]) !== void 0 && ![
 			"0",
 			"false",
 			"off"
 		].includes(String(attributes["w:default"]));
+	};
+	/**
+	* The id of the style marked as the default for each type when no style of the type is: Normal for paragraphs, and
+	* Normal Table for tables
+	*/
+	var DEFAULT_STYLE_IDS = {
+		paragraph: "Normal",
+		table: "TableNormal"
 	};
 	/** A formatted `w:style`, marked as the default for its type */
 	var markedAsDefault = (style) => ({ "w:style": [style["w:style"]].flat().map((part) => part._attr ? { _attr: _objectSpread2(_objectSpread2({}, part._attr), {}, { "w:default": "1" }) } : part) });
@@ -22401,7 +22496,7 @@ MAX: 9026 };
 	* Represents the styles definitions in a WordprocessingML document.
 	*
 	* The styles element contains document defaults, latent styles, and
-	* individual style definitions for paragraphs and characters. Styles provide
+	* individual style definitions for paragraphs, characters and tables. Styles provide
 	* a way to define consistent formatting across a document.
 	*
 	* Reference: http://officeopenxml.com/WPstyles.php
@@ -22442,14 +22537,16 @@ MAX: 9026 };
 			if (options.importedStyles) for (const style of options.importedStyles) this.root.push(style);
 			if (options.paragraphStyles) for (const style of options.paragraphStyles) this.root.push(new StyleForParagraph(style));
 			if (options.characterStyles) for (const style of options.characterStyles) this.root.push(new StyleForCharacter(style));
+			if (options.tableStyles) for (const style of options.tableStyles) this.root.push(new StyleForTable(style));
 		}
 		/**
 		* Writes the styles in the schema's order: the document defaults, the latent styles, then the styles. A style id
 		* can only be used once, so a style replaces an earlier one with its id. That way external styles replace docx's
-		* default styles, and paragraph and character styles replace the default and imported ones. docx's TOC 1 to TOC 9
-		* styles are also replaced by a paragraph style with their name, such as a template's in another language, with an id
-		* of its own. Of several document defaults, or several latent styles, the last is kept. Normal is marked as the
-		* default paragraph style when no style is.
+		* default styles, and paragraph, character and table styles replace the default and imported ones. docx's TOC 1 to
+		* TOC 9 styles are also replaced by a paragraph style with their name, such as a template's in another language, with
+		* an id of its own. Of several document defaults, or several latent styles, the last is kept. Normal is marked as the
+		* default paragraph style when no paragraph style is, and Normal Table as the default table style when no table style
+		* is.
 		*/
 		prepForXml(context) {
 			const xml = super.prepForXml(context);
@@ -22464,7 +22561,8 @@ MAX: 9026 };
 			].includes(nameOf$1(child)) && (ids[index] === void 0 || ids.lastIndexOf(ids[index]) === index));
 			const otherNames = new Set(unique.filter((child) => isParagraphStyle(child) && !isDefaultTableOfContentsStyle(child)).map(styleNameOf));
 			const kept = unique.filter((child) => !isDefaultTableOfContentsStyle(child) || !otherNames.has(styleNameOf(child)));
-			const styles = kept.some(isDefaultParagraphStyle) ? kept : kept.map((child) => isParagraphStyle(child) && styleIdOf(child) === "Normal" ? markedAsDefault(child) : child);
+			const unmarked = Object.entries(DEFAULT_STYLE_IDS).filter(([type]) => !kept.some((child) => isDefaultStyleOfType(child, type)));
+			const styles = kept.map((child) => unmarked.some(([type, id]) => isStyleOfType(child, type) && styleIdOf(child) === id) ? markedAsDefault(child) : child);
 			return { "w:styles": [
 				...named("_attr"),
 				...named("w:docDefaults").slice(-1),
@@ -24731,7 +24829,7 @@ MAX: 9026 };
 			});
 			this.media = new Media((extension) => this.packageParts.takePath("media", "image", extension));
 			if (options.externalStyles !== void 0) {
-				var _options$styles$defau, _options$styles, _options$styles2, _options$styles3;
+				var _options$styles$defau, _options$styles, _options$styles2, _options$styles3, _options$styles4;
 				const given = (_options$styles$defau = (_options$styles = options.styles) === null || _options$styles === void 0 ? void 0 : _options$styles.default) !== null && _options$styles$defau !== void 0 ? _options$styles$defau : {};
 				const defaultStyles = Object.entries(createDefaultStyles(given));
 				const isGiven = ([key]) => given[key] !== void 0;
@@ -24739,6 +24837,7 @@ MAX: 9026 };
 				this.styles = new Styles(_objectSpread2(_objectSpread2({}, externalStyles), {}, {
 					paragraphStyles: (_options$styles2 = options.styles) === null || _options$styles2 === void 0 ? void 0 : _options$styles2.paragraphStyles,
 					characterStyles: (_options$styles3 = options.styles) === null || _options$styles3 === void 0 ? void 0 : _options$styles3.characterStyles,
+					tableStyles: (_options$styles4 = options.styles) === null || _options$styles4 === void 0 ? void 0 : _options$styles4.tableStyles,
 					importedStyles: [
 						...defaultStyles.filter((entry) => !isGiven(entry)).map(([, style]) => style),
 						...externalStyles.importedStyles,
@@ -31339,6 +31438,7 @@ MAX: 9026 };
 	exports.StringValueElement = StringValueElement;
 	exports.StyleForCharacter = StyleForCharacter;
 	exports.StyleForParagraph = StyleForParagraph;
+	exports.StyleForTable = StyleForTable;
 	exports.StyleLevel = StyleLevel;
 	exports.Styles = Styles;
 	exports.SymbolRun = SymbolRun;

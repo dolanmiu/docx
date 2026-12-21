@@ -217,6 +217,72 @@ const doc = new Document({
 });
 ```
 
+### Table styles
+
+A table style formats whole tables: their borders, shading and cell margins, and the paragraphs and text in them. Give it in `tableStyles`, and give its id as a table's `style`. Every table in the style can then be changed at once, in `docx` or in Word's Table Design tab, which borders set on each table can't.
+
+?> `tableStyles` needs docx 9.19.0, which isn't released yet.
+
+```ts live
+import { BorderStyle, Document, Paragraph, Table, TableCell, TableRow } from "docx";
+
+const border = { style: BorderStyle.SINGLE, size: 4, color: "auto" };
+
+const row = (...texts: string[]) => new TableRow({ children: texts.map((text) => new TableCell({ children: [new Paragraph(text)] })) });
+
+const doc = new Document({
+    styles: {
+        tableStyles: [
+            {
+                // Word's own Table Grid: thin single lines all round and between the cells
+                id: "TableGrid",
+                name: "Table Grid",
+                basedOn: "TableNormal",
+                paragraph: { spacing: { after: 0 } },
+                table: {
+                    borders: { top: border, left: border, bottom: border, right: border, insideHorizontal: border, insideVertical: border },
+                },
+            },
+            {
+                // Table Grid's borders, with shading, wider cell margins and blue text
+                id: "ShadedGrid",
+                name: "Shaded Grid",
+                basedOn: "TableGrid",
+                run: { color: "1F4E79" },
+                table: {
+                    shading: { fill: "D9E2F3" },
+                    margins: { top: 60, bottom: 60, left: 180, right: 180 },
+                },
+            },
+        ],
+    },
+    sections: [
+        {
+            children: [
+                new Table({ style: "TableGrid", rows: [row("Fruit", "Price"), row("Apple", "£1.00"), row("Pear", "£1.20")] }),
+                new Paragraph(""),
+                new Table({ style: "ShadedGrid", rows: [row("Vegetable", "Price"), row("Carrot", "£0.40"), row("Leek", "£0.90")] }),
+            ],
+        },
+    ],
+});
+```
+
+A table style takes the options of other styles, such as `name`, `basedOn` and `uiPriority`, and:
+
+| Property  | Type                                                                                        | Notes                                                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| id        | `string`                                                                                    | Required. The id tables give as their `style`                                                                                                                                                                |
+| paragraph | The options of [paragraph styles](#declarative-styles-similar-to-external-css)' `paragraph` | Optional. The formatting of the paragraphs in the table                                                                                                                                                      |
+| run       | The options of paragraph styles' `run`                                                      | Optional. The formatting of the text in the table                                                                                                                                                            |
+| table     | `{ alignment, borders, cellSpacing, indent, margins, shading }`                             | Optional. The formatting of the table: the options of a [table](usage/tables.md) with these names, and the shading behind its cells. Word doesn't allow a table's other options, such as `width`, in a style |
+
+Base a table style on `TableNormal`, Normal Table, to keep the cell margins Word gives the tables it makes: 0.075 inches on the left and right. A style that isn't based on it gives cells no margins in Word, unless it gives `margins` itself.
+
+A style without `borders`, or with `borders` that give no side, has the borders of the style it is based on, as Shaded Grid has Table Grid's. Once `borders` gives a side, only the sides given are written, and Word takes them in place of all the borders of the style it is based on, so a side that isn't given has none. To change one side, give every side the tables should have, and to take them all away, give `TableBorders.NONE`.
+
+Word keeps the cell margins of its own Normal Table, the style of tables without a `style`, whatever margins a document gives it. To give every table other margins in Word, give them a style of your own.
+
 ## Advanced formatting
 
 ### Style inheritance

@@ -180,6 +180,8 @@ A table without a `style` has thin single borders, unless `borders` gives it oth
 
 A table with a `style` takes its borders from the style. Only the sides that `borders` gives are written, so they replace the style's borders on those sides, and the style keeps the rest. To take away a style's border on one side, give that side `BorderStyle.NONE`.
 
+A table style can be given in JavaScript, in [`tableStyles`](usage/styling-with-js.md#table-styles), or come from a Word document's styles, in [`externalStyles`](usage/styling-with-xml.md), as the one below does.
+
 ```ts live
 import { BorderStyle, Document, Paragraph, Table, TableCell, TableRow } from "docx";
 import * as fs from "fs";
