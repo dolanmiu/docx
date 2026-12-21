@@ -37,7 +37,7 @@ export type ITableStylePropertiesOptions = {
     /**
      * The table's borders (`w:tblBorders`). Only the sides given are written. Word takes a style's borders as a whole, so
      * they replace all the borders of the style it is `basedOn`, and a side that isn't given has none. Without `borders`,
-     * the table has the borders of the style it is `basedOn`
+     * or with `borders` that give no side, the table has the borders of the style it is `basedOn`
      */
     readonly borders?: ITableBordersOptions;
     /** The shading behind the table's cells (`w:shd`) */

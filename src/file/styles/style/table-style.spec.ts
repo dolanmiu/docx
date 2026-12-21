@@ -4,6 +4,7 @@ import { Formatter } from "@export/formatter";
 import { BorderStyle } from "@file/border";
 import { AlignmentType } from "@file/paragraph";
 import { ShadingType } from "@file/shading";
+import { TableBorders } from "@file/table/table-properties/table-borders";
 import { WidthType } from "@file/table/table-width";
 import { EMPTY_OBJECT } from "@file/xml-components";
 
@@ -125,6 +126,27 @@ describe("StyleForTable", () => {
                 new Formatter().format(new StyleForTable({ id: "Bottom", table: { borders: { bottom: BORDER } } }))["w:style"][1],
             ).to.deep.equal({
                 "w:tblPr": [{ "w:tblBorders": [{ "w:bottom": BORDER_XML }] }],
+            });
+        });
+
+        it("should write every side as none with TableBorders.NONE, which takes away the borders of the style it is based on", () => {
+            const none = { _attr: { "w:val": "none", "w:sz": 0, "w:color": "auto" } };
+            const tree = new Formatter().format(
+                new StyleForTable({ id: "Borderless", basedOn: "TableGrid", table: { borders: TableBorders.NONE } }),
+            );
+            expect(tree["w:style"][2]).to.deep.equal({
+                "w:tblPr": [
+                    {
+                        "w:tblBorders": [
+                            { "w:top": none },
+                            { "w:left": none },
+                            { "w:bottom": none },
+                            { "w:right": none },
+                            { "w:insideH": none },
+                            { "w:insideV": none },
+                        ],
+                    },
+                ],
             });
         });
 

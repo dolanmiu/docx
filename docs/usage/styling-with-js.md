@@ -279,7 +279,7 @@ A table style takes the options of other styles, such as `name`, `basedOn` and `
 
 Base a table style on `TableNormal`, Normal Table, to keep the cell margins Word gives the tables it makes: 0.075 inches on the left and right. A style that isn't based on it gives cells no margins in Word, unless it gives `margins` itself.
 
-A style without `borders` has the borders of the style it is based on, as Shaded Grid has Table Grid's. With `borders`, only the sides given are written, and Word takes them in place of all the borders of the style it is based on, so a side that isn't given has none. To change one side, give every side the tables should have.
+A style without `borders`, or with `borders` that give no side, has the borders of the style it is based on, as Shaded Grid has Table Grid's. Once `borders` gives a side, only the sides given are written, and Word takes them in place of all the borders of the style it is based on, so a side that isn't given has none. To change one side, give every side the tables should have, and to take them all away, give `TableBorders.NONE`.
 
 Word keeps the cell margins of its own Normal Table, the style of tables without a `style`, whatever margins a document gives it. To give every table other margins in Word, give them a style of your own.
 
