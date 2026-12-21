@@ -9,6 +9,7 @@
  * @module
  */
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { type UniversalMeasure, signedTwipsMeasureValue } from "@util/values";
 
 /**
  * Line spacing rule types.
@@ -90,12 +91,18 @@ export type ISpacingProperties = {
  * ```
  */
 export const createSpacing = ({ after, before, line, lineRule, beforeAutoSpacing, afterAutoSpacing }: ISpacingProperties): XmlComponent =>
-    new BuilderElement<ISpacingProperties>({
+    new BuilderElement<
+        Omit<ISpacingProperties, "after" | "before" | "line"> & {
+            readonly after?: number | UniversalMeasure;
+            readonly before?: number | UniversalMeasure;
+            readonly line?: number | UniversalMeasure;
+        }
+    >({
         name: "w:spacing",
         attributes: {
-            after: { key: "w:after", value: after },
-            before: { key: "w:before", value: before },
-            line: { key: "w:line", value: line },
+            after: { key: "w:after", value: after === undefined ? undefined : signedTwipsMeasureValue(after) },
+            before: { key: "w:before", value: before === undefined ? undefined : signedTwipsMeasureValue(before) },
+            line: { key: "w:line", value: line === undefined ? undefined : signedTwipsMeasureValue(line) },
             lineRule: { key: "w:lineRule", value: lineRule },
             beforeAutoSpacing: { key: "w:beforeAutospacing", value: beforeAutoSpacing },
             afterAutoSpacing: { key: "w:afterAutospacing", value: afterAutoSpacing },

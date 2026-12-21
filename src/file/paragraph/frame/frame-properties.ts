@@ -11,6 +11,7 @@
 import type { HorizontalPositionAlign, VerticalPositionAlign } from "@file/shared/alignment";
 import type { HeightRule } from "@file/table";
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { type UniversalMeasure, decimalNumber, signedTwipsMeasureValue } from "@util/values";
 
 /**
  * Drop cap types for paragraph frames.
@@ -186,13 +187,13 @@ type FramePropertiesAttributes = {
     /** Drop cap effect type */
     readonly dropCap?: (typeof DropCapType)[keyof typeof DropCapType];
     /** Frame width in twips */
-    readonly width?: number;
+    readonly width?: number | UniversalMeasure;
     /** Frame height in twips */
-    readonly height?: number;
+    readonly height?: number | UniversalMeasure;
     /** Absolute horizontal position in twips (for coordinate-based positioning) */
-    readonly x?: number;
+    readonly x?: number | UniversalMeasure;
     /** Absolute vertical position in twips (for coordinate-based positioning) */
-    readonly y?: number;
+    readonly y?: number | UniversalMeasure;
     /** Text wrapping behavior */
     readonly wrap?: (typeof FrameWrap)[keyof typeof FrameWrap];
     /** Number of lines for drop cap */
@@ -202,9 +203,9 @@ type FramePropertiesAttributes = {
     /** Vertical anchor reference point */
     readonly anchorVertical?: (typeof FrameAnchorType)[keyof typeof FrameAnchorType];
     /** Horizontal spacing in twips */
-    readonly spaceHorizontal?: number;
+    readonly spaceHorizontal?: number | UniversalMeasure;
     /** Vertical spacing in twips */
-    readonly spaceVertical?: number;
+    readonly spaceVertical?: number | UniversalMeasure;
     /** Height rule */
     readonly rule?: (typeof HeightRule)[keyof typeof HeightRule];
     /** Horizontal alignment (for alignment-based positioning) */
@@ -293,19 +294,19 @@ export const createFrameProperties = (options: IFrameOptions): XmlComponent =>
             },
             width: {
                 key: "w:w",
-                value: options.width,
+                value: options.width === undefined ? undefined : signedTwipsMeasureValue(options.width),
             },
             height: {
                 key: "w:h",
-                value: options.height,
+                value: options.height === undefined ? undefined : signedTwipsMeasureValue(options.height),
             },
             x: {
                 key: "w:x",
-                value: (options as IXYFrameOptions).position ? (options as IXYFrameOptions).position.x : undefined,
+                value: (options as IXYFrameOptions).position ? signedTwipsMeasureValue((options as IXYFrameOptions).position.x) : undefined,
             },
             y: {
                 key: "w:y",
-                value: (options as IXYFrameOptions).position ? (options as IXYFrameOptions).position.y : undefined,
+                value: (options as IXYFrameOptions).position ? signedTwipsMeasureValue((options as IXYFrameOptions).position.y) : undefined,
             },
             anchorHorizontal: {
                 key: "w:hAnchor",
@@ -317,11 +318,11 @@ export const createFrameProperties = (options: IFrameOptions): XmlComponent =>
             },
             spaceHorizontal: {
                 key: "w:hSpace",
-                value: options.space?.horizontal,
+                value: options.space?.horizontal === undefined ? undefined : signedTwipsMeasureValue(options.space.horizontal),
             },
             spaceVertical: {
                 key: "w:vSpace",
-                value: options.space?.vertical,
+                value: options.space?.vertical === undefined ? undefined : signedTwipsMeasureValue(options.space.vertical),
             },
             rule: {
                 key: "w:hRule",
@@ -337,7 +338,7 @@ export const createFrameProperties = (options: IFrameOptions): XmlComponent =>
             },
             lines: {
                 key: "w:lines",
-                value: options.lines,
+                value: options.lines === undefined ? undefined : decimalNumber(options.lines),
             },
             wrap: {
                 key: "w:wrap",

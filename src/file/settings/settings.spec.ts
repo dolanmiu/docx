@@ -198,6 +198,18 @@ describe("Settings", () => {
             });
         });
 
+        it("should write whole numbers for the default tab stop and hyphenation", () => {
+            const settings = new Settings({
+                defaultTabStop: 708.66,
+                hyphenation: { hyphenationZone: 425.2, consecutiveHyphenLimit: 2.5 },
+            });
+
+            const tree = new Formatter().format(settings);
+            expect(tree["w:settings"]).to.deep.include({ "w:defaultTabStop": { _attr: { "w:val": 708 } } });
+            expect(tree["w:settings"]).to.deep.include({ "w:hyphenationZone": { _attr: { "w:val": 425 } } });
+            expect(tree["w:settings"]).to.deep.include({ "w:consecutiveHyphenLimit": { _attr: { "w:val": 2 } } });
+        });
+
         it("should add autoHyphenation setting", () => {
             const options = {
                 hyphenation: {

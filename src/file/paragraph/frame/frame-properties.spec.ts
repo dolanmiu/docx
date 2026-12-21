@@ -98,6 +98,44 @@ describe("createFrameProperties", () => {
         });
     });
 
+    it("should write whole numbers, as the schema's twips are integers", () => {
+        const currentFrameProperties = createFrameProperties({
+            type: "absolute",
+            position: {
+                x: 1000.5,
+                y: -300.5,
+            },
+            width: 4000.7,
+            height: 1000.2,
+            anchor: {
+                horizontal: FrameAnchorType.MARGIN,
+                vertical: FrameAnchorType.MARGIN,
+            },
+            space: {
+                horizontal: 100.9,
+                vertical: 200.1,
+            },
+            lines: 3.5,
+        });
+
+        const tree = new Formatter().format(currentFrameProperties);
+        expect(tree).to.deep.equal({
+            "w:framePr": {
+                _attr: {
+                    "w:h": 1000,
+                    "w:hAnchor": "margin",
+                    "w:vAnchor": "margin",
+                    "w:w": 4000,
+                    "w:x": 1000,
+                    "w:y": -301,
+                    "w:hSpace": 100,
+                    "w:vSpace": 200,
+                    "w:lines": 3,
+                },
+            },
+        });
+    });
+
     it("should create without x and y", () => {
         const currentFrameProperties = createFrameProperties({
             type: "alignment",
