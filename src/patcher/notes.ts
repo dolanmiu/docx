@@ -98,6 +98,8 @@ export type NotesHelpers = {
     /** A context to format content for a part with, which records the relationships the content adds to the part */
     readonly createContext: (path: string) => IContext;
     readonly addContentTypeOverride: (contentType: string, partName: string) => void;
+    /** Records that a part has changed, which saves comparing it with what was read to see that it has */
+    readonly markChanged: (path: string) => void;
     readonly renumberBookmarks: RenumberBookmarks;
     readonly renumberDrawings: RenumberDrawings;
     readonly renumberFitText: RenumberFitText;
