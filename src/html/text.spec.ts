@@ -441,6 +441,14 @@ describe("htmlToContent: text", () => {
             }
         });
 
+        it("capitalizes the word after a line break, a tab or an equation", () => {
+            for (const between of ["<br>", "\t", "<math><mi>x</mi></math>"]) {
+                expect(html(`<p style="white-space: pre; text-transform: capitalize">ab${between}cd</p>`)).toContain(
+                    '<w:t xml:space="preserve">Cd</w:t>',
+                );
+            }
+        });
+
         it("writes small caps from font-variant", () => {
             expect(
                 html('<p><span style="font-variant: small-caps">a</span><span style="font-variant-caps: all-small-caps">b</span></p>'),
