@@ -300,7 +300,7 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
             if (cut) {
                 throw fail(
                     index,
-                    `${cut.at} is merged down past here, so each row needs a cell with verticalMerge: VerticalMergeType.CONTINUE in its column`,
+                    `${cut.at} is merged down past here, so each row needs a cell with verticalMerge: VerticalMergeType.CONTINUE and columnSpan: ${cut.columnSpan} in its column`,
                 );
             }
         }

@@ -118,6 +118,10 @@ export const findFieldLeftInPart = (
     return undefined;
 };
 
+/** How many columns of the table's grid a cell is across */
+const columnSpanOf = (cell: { readonly element: XmlElement }): number =>
+    Number(valueOf(childOf(cell.element, "w:tcPr"), "w:gridSpan") ?? 1);
+
 type RowOf<T> = { readonly element: XmlElement; readonly cells: readonly T[] };
 
 /** The cells of a row, by the column of the table's grid each starts in */
@@ -126,7 +130,7 @@ const cellsByColumn = <T extends { readonly element: XmlElement }>({ element: ro
     return new Map(
         cells.map((cell) => {
             const start = column;
-            column += Number(valueOf(childOf(cell.element, "w:tcPr"), "w:gridSpan") ?? 1);
+            column += columnSpanOf(cell);
             return [start, cell];
         }),
     );
@@ -160,7 +164,7 @@ const restartMerges = ({ rows }: LocatedTable, removed: ReadonlySet<XmlElement>)
 
 /**
  * The first cell that is merged down past a place between two rows, and that rows inserted there would cut in two, as they
- * have no cell that goes on from it. Rows that are removed have nothing to cut.
+ * have no cell that goes on from it across the same columns. Rows that are removed have nothing to cut.
  *
  * @param index - How many of the rows are above the place
  * @param inserted - The rows (`w:tr`) to insert, as docx writes them
@@ -170,7 +174,7 @@ export const findCellCutBy = (
     index: number,
     inserted: readonly XmlElement[],
     isRemoved: (row: LocatedRow) => boolean,
-): LocatedCell | undefined => {
+): { readonly at: string; readonly columnSpan: number } | undefined => {
     const insertedCells = inserted.map((element) =>
         cellsByColumn({
             element,
@@ -199,10 +203,14 @@ export const findCellCutBy = (
         return at < rows.length && mergeOf(cellAt(rows[at], column)) === "continue";
     };
 
-    return (index > 0 ? [...cellsByColumn(rows[index - 1]).keys()] : [])
-        .filter((column) => isLeftBelow(column) && insertedCells.some((cells) => mergeOf(cells.get(column)) !== "continue"))
-        .map(firstLeft)
-        .find((cell) => cell);
+    const cuts = (index > 0 ? [...cellsByColumn(rows[index - 1])] : []).flatMap(([column, above]) => {
+        const columnSpan = columnSpanOf(above);
+        const goesOn = (cell: { readonly element: XmlElement } | undefined): boolean =>
+            cell !== undefined && mergeOf(cell) === "continue" && columnSpanOf(cell) === columnSpan;
+        const first = isLeftBelow(column) && !insertedCells.every((cells) => goesOn(cells.get(column))) ? firstLeft(column) : undefined;
+        return first ? [{ at: first.at, columnSpan }] : [];
+    });
+    return cuts[0];
 };
 
 /** Whether something in what holds blocks is one, or holds some, rather than its properties or an end of a range */

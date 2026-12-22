@@ -359,7 +359,7 @@ describe("editDocument", () => {
             });
             const mergesIn = (xml: string): readonly string[] | null => xml.match(/<w:tr>|(?<=<w:vMerge w:val=")\w+/g);
             const error =
-                "t1.r2.c1 is merged down past here, so each row needs a cell with verticalMerge: VerticalMergeType.CONTINUE in its column";
+                "t1.r2.c1 is merged down past here, so each row needs a cell with verticalMerge: VerticalMergeType.CONTINUE and columnSpan: 1 in its column";
 
             await expect(edit(body, insertRow("insertAfter", "t1.r2"))).rejects.toThrow(`edits[0] (insertAfter): ${error}`);
             await expect(edit(body, insertRow("insertBefore", "t1.r3"))).rejects.toThrow(`edits[0] (insertBefore): ${error}`);
@@ -383,6 +383,31 @@ describe("editDocument", () => {
                     `t1.r${rows.length - 1}.c1 is merged down past here`,
                 );
             }
+            // One across two columns, which a cell across fewer or more doesn't go on from
+            const wide = (merge: string): string => cell("<w:p/>", `<w:gridSpan w:val="2"/><w:vMerge w:val="${merge}"/>`);
+            const across = table(row(wide("restart"), cell(paragraph("A"))), row(wide("continue"), cell(paragraph("B"))));
+            const insertAcross = (columnSpan?: number): DocumentEdit => ({
+                type: "insertAfter",
+                at: "t1.r1",
+                children: [
+                    new TableRow({
+                        children: [new TableCell({ columnSpan, verticalMerge: "continue", children: [new Paragraph("")] })],
+                    }),
+                ],
+            });
+            for (const columnSpan of [undefined, 3]) {
+                await expect(edit(across, insertAcross(columnSpan))).rejects.toThrow(
+                    "t1.r1.c1 is merged down past here, so each row needs a cell with verticalMerge: VerticalMergeType.CONTINUE and columnSpan: 2",
+                );
+            }
+            expect(mergesIn(await edited(across, insertAcross(2)))).toEqual([
+                "<w:tr>",
+                "restart",
+                "<w:tr>",
+                "continue",
+                "<w:tr>",
+                "continue",
+            ]);
             // One of more rows than the call stack is deep
             const long = table(row(merged("restart", "Both")), ...Array.from({ length: 12000 }, () => row(merged("continue", ""))));
             await expect(edit(long, insertRow("insertBefore", "t1.r12001"))).rejects.toThrow("t1.r1.c1 is merged down past here");

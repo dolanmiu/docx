@@ -117,7 +117,7 @@ _Source: https://github.com/dolanmiu/docx/blob/master/demo/editor/fill-in-a-form
 
 `insertBefore` and `insertAfter` put `children` next to a paragraph or a table: paragraphs, tables and other content made with docx, as in a `Document`. Next to a row, `children` are `TableRow`s. The styles, pictures, links and notes they use are added to the document. A paragraph in a list with a `reference` needs the list in `numbering`.
 
-A row that goes between the rows of a cell merged down several of them needs a `TableCell` with `verticalMerge: VerticalMergeType.CONTINUE` in that cell's column, as the row below has. Without it the row would cut the cell in two, so `editDocument` throws.
+A row that goes between the rows of a cell merged down several of them needs a `TableCell` with `verticalMerge: VerticalMergeType.CONTINUE` in that cell's column, and the same `columnSpan`, as the row below has. Without it the row would cut the cell in two, so `editDocument` throws.
 
 ### Removing
 
