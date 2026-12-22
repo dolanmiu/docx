@@ -621,11 +621,27 @@ describe("editDocument", () => {
             expect(await edited(start + paragraph(run("One") + END) + paragraph("Two"), remove("p1"))).toBe(
                 `${start}<w:commentRangeEnd w:id="0"/>${paragraph("Two")}`,
             );
+            // Nor when one does, but it is before the start of the comment too
+            expect(await edited(paragraph("Zero") + start + paragraph(run("One") + END) + paragraph("Two"), remove("p2"))).toBe(
+                `${paragraph("Zero")}${start}<w:commentRangeEnd w:id="0"/>${paragraph("Two")}`,
+            );
+            const inCell = (content: string): string => paragraph("Zero") + table(row(cell(start + content + paragraph("Two"))));
+            expect(await edited(inCell(paragraph(run("One") + END)), remove("t1.r1.c1.p1"))).toBe(inCell(`<w:commentRangeEnd w:id="0"/>`));
             // A range whose comment has no reference in it, and a comment that is all in the paragraph
             expect(await edited(paragraph(START) + paragraph(`${run("Two")}<w:commentRangeEnd w:id="0"/>`), remove("p2"))).toBe(
                 `${paragraph(START)}<w:commentRangeEnd w:id="0"/>`,
             );
             expect(await edited(paragraph(START + run("One") + END) + paragraph("Two"), remove("p1"))).toBe(paragraph("Two"));
+        });
+
+        it("should keep a range on what is left between its ends when what they are in is removed", async () => {
+            const [start, end] = [`<w:bookmarkStart w:id="9" w:name="here"/>`, `<w:bookmarkEnd w:id="9"/>`];
+            const body = paragraph(START + start + run("One")) + paragraph("Two") + paragraph(run("Three") + end + END);
+
+            expect(await edited(body, remove("p1"), remove("p3"))).toBe(
+                `<w:commentRangeStart w:id="0"/>${start}${paragraph(run("Two") + END)}${end}`,
+            );
+            expect(await edited(body + paragraph("Four"), remove("p1"), remove("p2"), remove("p3"))).toBe(paragraph("Four"));
         });
 
         it("should put the end of a comment in an empty paragraph before it", async () => {

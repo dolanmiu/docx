@@ -44,6 +44,36 @@ const COMMENT_END = "comment end";
 
 const partsOfCommentEnd = (element: XmlElement): readonly XmlElement[] => (element.name === COMMENT_END ? childrenOf(element) : [element]);
 
+/**
+ * The ends of the ranges that are removed whole, by their keys: those that have both ends in what is removed, and no
+ * paragraph left between them.
+ */
+const removedRangesIn = (body: XmlElement, removed: ReadonlySet<XmlElement>): ReadonlySet<string> => {
+    const keys = new Set<string>();
+    // How many paragraphs are left before each end of a range that is in what is removed
+    const leftBefore = new Map<string, number>();
+    let left = 0;
+    const visit = (element: XmlElement, isRemoved: boolean): void => {
+        if (element.name === "w:p" && !isRemoved) {
+            left++;
+            return;
+        }
+        const key = isRemoved ? rangeKeyOf(element) : undefined;
+        if (key) {
+            const other = rangeKeyOf(element, true)!;
+            if (leftBefore.get(other) === left) {
+                // eslint-disable-next-line functional/immutable-data
+                keys.add(key).add(other);
+            }
+            // eslint-disable-next-line functional/immutable-data
+            leftBefore.set(key, left);
+        }
+        childrenOf(element).forEach((child) => visit(child, isRemoved || removed.has(child)));
+    };
+    visit(body, false);
+    return keys;
+};
+
 const flatten = (element: XmlElement): readonly XmlElement[] => [element, ...childrenOf(element).flatMap(flatten)];
 
 /** The section a paragraph ends, which has its properties in the paragraph's (`w:sectPr`) */
@@ -179,15 +209,17 @@ const endsWithParagraph = (holder: XmlElement): boolean => {
 };
 
 /**
- * The last paragraph in some content that a comment can end in, which can be in a table or a content control. A plain
- * text control's can't, as Word can't open one with the end of a comment in it.
+ * The last paragraph in some content that a comment can end in, or the start of the comment if that comes after it. The
+ * paragraph can be in a table or a content control, but not in a plain text control, as Word can't open one with the end
+ * of a comment in it.
  */
-const lastParagraphIn = (elements: readonly XmlElement[]): XmlElement | undefined => {
+const lastPlaceIn = (elements: readonly XmlElement[], commentStart: string): XmlElement | undefined => {
     for (const element of [...elements].reverse()) {
+        const isPlace = element.name === "w:p" || rangeKeyOf(element) === commentStart;
         const isOpen = HOLDERS.has(element.name) && !isPlainTextControl(element);
-        const paragraph = element.name === "w:p" ? element : isOpen ? lastParagraphIn(childrenOf(element)) : undefined;
-        if (paragraph) {
-            return paragraph;
+        const place = isPlace ? element : isOpen ? lastPlaceIn(childrenOf(element), commentStart) : undefined;
+        if (place) {
+            return place;
         }
     }
     return undefined;
@@ -196,14 +228,14 @@ const lastParagraphIn = (elements: readonly XmlElement[]): XmlElement | undefine
 /**
  * Makes changes to the structure of a document's body, in place.
  *
- * - An end of a range whose other end isn't removed, such as a bookmark's, stays where it was. The end of a comment goes at
+ * - An end of a range that isn't removed whole, such as a bookmark's, stays where it was. The end of a comment goes at
  *   the end of the paragraph before, which can be a table's last
  * - A paragraph that ends a section is emptied rather than removed, so the pages before it keep their size and margins
  * - A table without rows, and a content control without content, are removed
  * - A cell always ends with a paragraph, as Word can't open one that doesn't
  */
 export const changeStructure = (body: XmlElement, located: readonly Located[], { before, after, removed }: StructureChanges): void => {
-    const removedRangeKeys = new Set([...removed].flatMap(flatten).map((element) => rangeKeyOf(element)));
+    const removedRanges = removedRangesIn(body, removed);
     located.forEach((block) => {
         if (block.type === "table") {
             restartMerges(block, removed);
@@ -211,7 +243,7 @@ export const changeStructure = (body: XmlElement, located: readonly Located[], {
     });
 
     /**
-     * What stays of an element that is removed: the ends of ranges whose other ends aren't. A comment's reference comes
+     * What stays of an element that is removed: the ends of ranges that aren't removed whole. A comment's reference comes
      * after the end of its range, and the two are kept together until there is a paragraph to put them in.
      */
     const leftOf = (element: XmlElement): readonly XmlElement[] => {
@@ -224,8 +256,8 @@ export const changeStructure = (body: XmlElement, located: readonly Located[], {
         };
         const left = elements
             .filter((child) => {
-                const other = rangeKeyOf(child, true);
-                return other !== undefined && !removedRangeKeys.has(other);
+                const key = rangeKeyOf(child);
+                return key !== undefined && !removedRanges.has(key);
             })
             .map((end) => {
                 const reference = end.name === "w:commentRangeEnd" ? referenceTo(end.attributes?.["w:id"]) : undefined;
@@ -238,16 +270,22 @@ export const changeStructure = (body: XmlElement, located: readonly Located[], {
 
     /**
      * Puts the ends of comments in the paragraphs before them, as a comment's reference can only be in a paragraph. One
-     * with no paragraph before it in what holds it, such as a cell, stays as it is, to go in one before that.
+     * with no paragraph before it in what holds it, such as a cell, stays as it is, to go in one before that. If the
+     * comment starts after that paragraph, nothing it was on is left. Only the end of its range is kept, as without its
+     * reference Word leaves out the comment.
      */
     const withCommentEnds = (elements: readonly XmlElement[]): readonly XmlElement[] =>
         elements.flatMap((element, index) => {
-            const paragraph = element.name === COMMENT_END ? lastParagraphIn(elements.slice(0, index)) : undefined;
-            if (!paragraph) {
+            const [end] = partsOfCommentEnd(element);
+            const place = end === element ? undefined : lastPlaceIn(elements.slice(0, index), rangeKeyOf(end, true)!);
+            if (!place) {
                 return [element];
             }
+            if (place.name !== "w:p") {
+                return [end];
+            }
             // eslint-disable-next-line functional/immutable-data
-            paragraph.elements = [...childrenOf(paragraph), ...childrenOf(element)];
+            place.elements = [...childrenOf(place), ...childrenOf(element)];
             return [];
         });
 
@@ -289,8 +327,7 @@ export const changeStructure = (body: XmlElement, located: readonly Located[], {
         return [...commentEnds, ...left];
     };
 
-    // The end of a comment with no paragraph before it at all is only kept as the end of its range. Without its reference,
-    // which has nowhere to go, Word leaves out the comment, and nothing it was on is left
+    // Nor is anything left of what a comment with no paragraph before its end was on
     // eslint-disable-next-line functional/immutable-data
     body.elements = withCommentEnds(childrenOf(body).flatMap(change)).map((element) => partsOfCommentEnd(element)[0]);
 };
