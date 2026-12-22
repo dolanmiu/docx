@@ -192,9 +192,11 @@ export const findCellCutBy = (
     };
     /** Whether a merge goes on in a row that is left, from the row below the place down */
     const isLeftBelow = (column: number): boolean => {
-        const below = rows.slice(index);
-        const next = below.find((row) => !isRemoved(row) || mergeOf(cellAt(row, column)) !== "continue");
-        return next !== undefined && mergeOf(cellAt(next, column)) === "continue";
+        let at = index;
+        while (at < rows.length && isRemoved(rows[at]) && mergeOf(cellAt(rows[at], column)) === "continue") {
+            at++;
+        }
+        return at < rows.length && mergeOf(cellAt(rows[at], column)) === "continue";
     };
 
     return (index > 0 ? [...cellsByColumn(rows[index - 1]).keys()] : [])
