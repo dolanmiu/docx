@@ -321,11 +321,11 @@ export const universalMeasureToTwips = (val: UniversalMeasure | number): number 
  * ```
  */
 export const positiveUniversalMeasureValue = (val: PositiveUniversalMeasure): PositiveUniversalMeasure => {
-    const value = universalMeasureValue(val);
-    if (parseFloat(value) < 0) {
-        throw new Error(`Invalid value '${value}' specified. Expected a positive number.`);
+    // The amount given, not the one written, which rounds a very small negative one to zero
+    if (parseUniversalMeasure(val).amount < 0) {
+        throw new Error(`Invalid value '${val}' specified. Expected a positive number.`);
     }
-    return value as PositiveUniversalMeasure;
+    return universalMeasureValue(val) as PositiveUniversalMeasure;
 };
 
 /**

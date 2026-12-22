@@ -75,6 +75,8 @@ describe("values", () => {
         it("should throw on invalid values", () => {
             expect(() => positiveUniversalMeasureValue("-9mm")).to.throw();
             expect(() => positiveUniversalMeasureValue("-0.5in")).to.throw();
+            // Too small to write in 20 decimal places, but negative all the same
+            expect(() => positiveUniversalMeasureValue("-1e-21in")).to.throw();
             expect(() => positiveUniversalMeasureValue("10px" as never)).to.throw();
             /* cspell:disable-next-line */
             expect(() => positiveUniversalMeasureValue("abcmm" as never)).to.throw();
