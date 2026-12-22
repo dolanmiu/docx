@@ -6,7 +6,18 @@
  */
 import type { XmlElement } from "docx";
 
-import { HOLDERS, type Located, type LocatedParagraph, type LocatedRow, type LocatedTable, childOf, childrenOf, valueOf } from "./blocks";
+import {
+    HOLDERS,
+    type Located,
+    type LocatedParagraph,
+    type LocatedRow,
+    type LocatedTable,
+    WRAPPERS,
+    childOf,
+    childrenOf,
+    valueOf,
+} from "./blocks";
+import { isPlainTextControl } from "./paragraph-text";
 
 /**
  * What to change, by the elements of the blocks and rows to change it at.
@@ -126,6 +137,20 @@ const endsWithParagraph = (holder: XmlElement): boolean => {
 };
 
 /**
+ * The last paragraph or table in some content, which can be in a content control. A plain text control's isn't, as Word
+ * can't open one with the end of a comment in it.
+ */
+const lastBlockIn = (elements: readonly XmlElement[]): XmlElement | undefined => {
+    for (const element of [...elements].reverse()) {
+        const block = WRAPPERS.has(element.name) && !isPlainTextControl(element) ? lastBlockIn(childrenOf(element)) : undefined;
+        if (block || BLOCKS.has(element.name)) {
+            return block ?? element;
+        }
+    }
+    return undefined;
+};
+
+/**
  * Makes changes to the structure of a document's body, in place.
  *
  * - An end of a range whose other end isn't removed, such as a bookmark's, stays where it was. The end of a comment goes at
@@ -148,12 +173,12 @@ export const changeStructure = (body: XmlElement, located: readonly Located[], {
      */
     const leftOf = (element: XmlElement): readonly XmlElement[] => {
         const elements = flatten(element);
-        const referenceTo = (id: string | number | undefined): XmlElement | undefined =>
-            elements.find(
-                (child) =>
-                    child.name === "w:r" &&
-                    childrenOf(child).some(({ name, attributes }) => name === "w:commentReference" && attributes?.["w:id"] === id),
-            );
+        /** A run with the reference to a comment, without anything else its run has, such as text */
+        const referenceTo = (id: string | number | undefined): XmlElement | undefined => {
+            const isReference = ({ name, attributes }: XmlElement): boolean => name === "w:commentReference" && attributes?.["w:id"] === id;
+            const run = elements.find((child) => child.name === "w:r" && childrenOf(child).some(isReference));
+            return run && { ...run, elements: childrenOf(run).filter((child) => child.name === "w:rPr" || isReference(child)) };
+        };
         const left = elements
             .filter((child) => {
                 const other = rangeKeyOf(child, true);
@@ -170,14 +195,18 @@ export const changeStructure = (body: XmlElement, located: readonly Located[], {
 
     /**
      * Puts the ends of comments in the paragraphs before them, as a comment's reference can only be in a paragraph. A
-     * reference with no paragraph before it, such as after a table, is left out, and so Word leaves out its comment.
+     * reference with no paragraph before it, such as after a table, is left out, and so Word leaves out its comment. One
+     * at the start of a content control stays as it is, to go in the paragraph before the control.
      */
-    const withCommentEnds = (elements: readonly XmlElement[]): readonly XmlElement[] =>
+    const withCommentEnds = (elements: readonly XmlElement[], isInWrapper = false): readonly XmlElement[] =>
         elements.flatMap((element, index) => {
             if (element.name !== COMMENT_END) {
                 return [element];
             }
-            const block = elements.slice(0, index).reduce<XmlElement | undefined>((last, e) => (BLOCKS.has(e.name) ? e : last), undefined);
+            const block = lastBlockIn(elements.slice(0, index));
+            if (!block && isInWrapper) {
+                return [element];
+            }
             if (block?.name !== "w:p") {
                 return childrenOf(element).slice(0, 1);
             }
@@ -204,8 +233,11 @@ export const changeStructure = (body: XmlElement, located: readonly Located[], {
         }
         // eslint-disable-next-line functional/immutable-data
         changedHolders.add(holder);
+
+        const elements = withCommentEnds(changed, WRAPPERS.has(holder.name));
+        const commentEnds = elements.filter(({ name }) => name === COMMENT_END);
         // eslint-disable-next-line functional/immutable-data
-        holder.elements = [...withCommentEnds(changed)];
+        holder.elements = elements.filter(({ name }) => name !== COMMENT_END);
 
         if (holder.name === "w:tc") {
             if (!endsWithParagraph(holder)) {
@@ -217,7 +249,8 @@ export const changeStructure = (body: XmlElement, located: readonly Located[], {
             }
             return [holder];
         }
-        return holder.elements.some(isContent) ? [holder] : holder.elements.filter(({ name }) => RANGE_END.test(String(name)));
+        const left = holder.elements.some(isContent) ? [holder] : holder.elements.filter(({ name }) => RANGE_END.test(String(name)));
+        return [...commentEnds, ...left];
     };
 
     // eslint-disable-next-line functional/immutable-data

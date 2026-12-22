@@ -482,6 +482,35 @@ describe("editDocument", () => {
             );
         });
 
+        it("should keep a comment's reference without the text of the run it is in", async () => {
+            const properties = `<w:rPr>${BOLD}</w:rPr>`;
+            const [end, reference] = [`<w:commentRangeEnd w:id="0"/>`, `<w:commentReference w:id="0"/>`];
+            const body = paragraph(START + run("One")) + paragraph(`${end}<w:r>${properties}<w:t>Two</w:t>${reference}</w:r>`);
+
+            expect(await edited(body, remove("p2"))).toBe(paragraph(`${START}${run("One")}${end}<w:r>${properties}${reference}</w:r>`));
+        });
+
+        it("should keep a comment that ends in a content control, on the paragraph before the control", async () => {
+            const [start, end] = [paragraph(START + run("One")), paragraph(run("Two") + END)];
+            const kept = paragraph(START + run("One") + END);
+
+            expect(await edited(start + control(end + paragraph("Three")), remove("p2"))).toBe(kept + control(paragraph("Three")));
+            expect(await edited(start + control(control(end)), remove("p2"))).toBe(kept);
+            expect(await edited(`${start}<w:customXml>${end}${paragraph("Three")}</w:customXml>`, remove("p2"))).toBe(
+                `${kept}<w:customXml>${paragraph("Three")}</w:customXml>`,
+            );
+        });
+
+        it("should keep a comment that starts in a content control in it, but not end one in a plain text control", async () => {
+            const [start, end] = [paragraph(START + run("One")), paragraph(run("Two") + END)];
+            const plainText = control(paragraph("Title"), "<w:text/>");
+
+            expect(await edited(paragraph("Zero") + control(start) + end, remove("p3"))).toBe(
+                paragraph("Zero") + control(paragraph(START + run("One") + END)),
+            );
+            expect(await edited(start + plainText + end, remove("p3"))).toBe(paragraph(START + run("One") + END) + plainText);
+        });
+
         it("should keep the end of a comment's range, without its reference, when no paragraph comes before it", async () => {
             const nested = table(row(cell(paragraph(START + run("A")))));
 
