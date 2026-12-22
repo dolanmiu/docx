@@ -220,14 +220,17 @@ const writeAmount = (amount: number): string => {
 };
 
 /**
- * Checks a value that is either a number or a string with a unit. A number given as a string, such as a font size of
- * `"24"`, is taken as the number: the types don't allow it, but JavaScript callers can pass it.
+ * Reads a number given as a string, such as a font size of `"24"`, as the number, and leaves anything else as it was
+ * given. The types don't allow such strings, but JavaScript callers can pass them.
+ */
+export const readNumberString = <T>(val: T): T | number => (typeof val === "string" && NUMBER_PATTERN.test(val) ? Number(val) : val);
+
+/**
+ * Checks a value that is either a number, which can be given as a string, or a string with a unit.
  */
 const numberOrMeasure = <T extends string>(val: T | number, integer: (val: number) => number, measure: (val: T) => T): T | number => {
-    if (typeof val !== "string") {
-        return integer(val);
-    }
-    return NUMBER_PATTERN.test(val) ? integer(Number(val)) : measure(val);
+    const given = readNumberString(val);
+    return typeof given === "string" ? measure(given) : integer(given);
 };
 
 const parseUniversalMeasure = (val: UniversalMeasure): { readonly amount: number; readonly unit: string } => {

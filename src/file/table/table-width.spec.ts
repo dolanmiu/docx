@@ -19,6 +19,16 @@ describe("createTableWidthElement", () => {
         expect(tree).to.deep.equal({ "w:tblW": { _attr: { "w:type": "pct", "w:w": 1666 } } });
     });
 
+    it("takes a number given as a string as the number, as JavaScript callers can pass it", () => {
+        const format = (size: string, type: "pct" | "dxa"): unknown =>
+            new Formatter().format(createTableWidthElement("w:tcW", { size: size as never, type }));
+
+        // Written as given, "50" would be 50 fiftieths, which is 1%
+        expect(format("50", "pct")).to.deep.equal({ "w:tcW": { _attr: { "w:type": "pct", "w:w": 2500 } } });
+        expect(format("33.31", "pct")).to.deep.equal({ "w:tcW": { _attr: { "w:type": "pct", "w:w": 1666 } } });
+        expect(format("3000", "dxa")).to.deep.equal({ "w:tcW": { _attr: { "w:type": "dxa", "w:w": 3000 } } });
+    });
+
     it("still emits the literal percent string when the caller passes a Percentage", () => {
         const tree = new Formatter().format(createTableWidthElement("w:tblW", { size: "50%", type: WidthType.PERCENTAGE }));
 
