@@ -27643,52 +27643,6 @@ MAX: 9026 };
 		}
 	};
 	_defineProperty(Packer, "compiler", new Compiler());
-	// src/patcher/bookmark-ids.ts
-	var bookmarkIdOf = (element) => {
-		var _element$attributes;
-		if (element.name !== "w:bookmarkStart" && element.name !== "w:bookmarkEnd") return;
-		const id = Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]);
-		return Number.isInteger(id) ? id : void 0;
-	};
-	/**
-	* Finds the id of every bookmark in an element, at any depth.
-	*
-	* @param element - The element to search, such as a part's root
-	* @returns The ids, once for each bookmarkStart and bookmarkEnd
-	*/
-	var findBookmarkIds = (element) => {
-		var _element$elements;
-		const id = bookmarkIdOf(element);
-		return [...id === void 0 ? [] : [id], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(findBookmarkIds)];
-	};
-	/**
-	* Creates a function that renumbers the bookmarks in content being inserted, so none takes an id the document
-	* already uses. Bookmark ids must be unique within a document, but a bookmark's id is chosen when it is created,
-	* without knowing which ids the template has.
-	*
-	* Each bookmark gets the id after the highest one the document has, in the order the bookmarks are inserted, so the
-	* ids don't depend on the bookmarks created before the patch. An id is renumbered the same way each time, so a
-	* bookmark's start and end still share one, even in separate patches.
-	*
-	* @param idsInDocument - The ids of the bookmarks already in the document
-	* @returns A function that returns the elements with their bookmarks renumbered
-	*/
-	var renumberBookmarksAvoiding = (idsInDocument) => {
-		const newIds = /* @__PURE__ */ new Map();
-		let highestId = idsInDocument.reduce((highest, id) => Math.max(highest, id), 0);
-		const newIdFor = (id) => {
-			const knownId = newIds.get(id);
-			if (knownId !== void 0) return knownId;
-			highestId++;
-			newIds.set(id, highestId);
-			return highestId;
-		};
-		const renumber = (element) => {
-			const id = bookmarkIdOf(element);
-			return _objectSpread2(_objectSpread2(_objectSpread2({}, element), id === void 0 ? {} : { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(newIdFor(id)) }) }), element.elements === void 0 ? {} : { elements: element.elements.map(renumber) });
-		};
-		return (elements) => elements.map(renumber);
-	};
 	// src/patcher/util.ts
 	/**
 	* Utility functions for XML manipulation in document patching.
@@ -27918,7 +27872,7 @@ MAX: 9026 };
 	* @module
 	*/
 	var formatter$3 = new Formatter();
-	var DOCUMENT_PATH$1 = "word/document.xml";
+	var DOCUMENT_PATH$2 = "word/document.xml";
 	var FOOTNOTES = {
 		path: "word/footnotes.xml",
 		rootName: "w:footnotes",
@@ -27993,11 +27947,11 @@ MAX: 9026 };
 	* @param helpers - The patcher's helpers for the part's relationship and content type
 	*/
 	var findOrAddPart = (parts, { path: defaultPath, relationshipType, contentType, create }, { createContext, addContentTypeOverride }) => {
-		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$1), parts))).find((element) => {
+		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$2), parts))).find((element) => {
 			var _element$attributes2;
 			return ((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2.Type) === relationshipType;
 		});
-		const path = pathIn(relationship ? resolveTarget(DOCUMENT_PATH$1, String(relationship.attributes.Target)) : defaultPath, parts);
+		const path = pathIn(relationship ? resolveTarget(DOCUMENT_PATH$2, String(relationship.attributes.Target)) : defaultPath, parts);
 		if (!parts.has(path)) {
 			parts.set(path, {
 				declaration: { attributes: {
@@ -28009,7 +27963,7 @@ MAX: 9026 };
 			});
 			addContentTypeOverride(contentType, `/${path}`);
 		}
-		if (!relationship) createContext(DOCUMENT_PATH$1).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(DOCUMENT_PATH$1, path));
+		if (!relationship) createContext(DOCUMENT_PATH$2).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(DOCUMENT_PATH$2, path));
 		return path;
 	};
 	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles }) => {
@@ -28529,6 +28483,7 @@ MAX: 9026 };
 			}
 		}
 		if (commentOfId.size === 0) return;
+		helpers.markChanged(BODY_PATH);
 		const path = findOrAddPart(parts, COMMENTS, helpers);
 		const context = createContext(path);
 		const writtenOf = new Map([...new Set(commentOfId.values())].map((comment) => {
@@ -28554,83 +28509,6 @@ MAX: 9026 };
 				elements: [...renumberDrawings(removeShapeTypes(content))]
 			});
 		}));
-	};
-	// src/patcher/content-types-manager.ts
-	/**
-	* Content types manager for OOXML [Content_Types].xml management.
-	*
-	* @module
-	*/
-	/**
-	* Appends a content type definition to the [Content_Types].xml structure.
-	*
-	* The [Content_Types].xml file declares the MIME types for all file extensions
-	* in the OOXML package. This function adds a new content type if it doesn't
-	* already exist, ensuring that newly added media files are properly declared.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param contentType - The MIME type (e.g., "image/png")
-	* @param extension - The file extension (e.g., "png")
-	*
-	* @example
-	* ```typescript
-	* appendContentType(contentTypesElement, "image/png", "png");
-	* appendContentType(contentTypesElement, "image/jpeg", "jpg");
-	* ```
-	*/
-	var appendContentType = (element, contentType, extension) => {
-		const { elements, nameOf } = packageElementsOf(element, "Types");
-		if (elements.some((el) => {
-			var _el$attributes, _el$attributes2;
-			return el.type === "element" && localName(el) === "Default" && (el === null || el === void 0 || (_el$attributes = el.attributes) === null || _el$attributes === void 0 ? void 0 : _el$attributes.ContentType) === contentType && (el === null || el === void 0 || (_el$attributes2 = el.attributes) === null || _el$attributes2 === void 0 ? void 0 : _el$attributes2.Extension) === extension;
-		})) return;
-		elements.push({
-			attributes: {
-				ContentType: contentType,
-				Extension: extension
-			},
-			name: nameOf("Default"),
-			type: "element"
-		});
-	};
-	/**
-	* Appends a content type for one part of the package to the [Content_Types].xml structure, such as a chart a patch
-	* adds, unless the part already has one.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param contentType - The part's MIME type (e.g., "application/vnd.openxmlformats-officedocument.drawingml.chart+xml")
-	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
-	*/
-	var appendContentTypeOverride = (element, contentType, partName) => {
-		const { elements, nameOf } = packageElementsOf(element, "Types");
-		if (elements.some((el) => {
-			var _el$attributes3;
-			return el.type === "element" && localName(el) === "Override" && isSamePart(String((_el$attributes3 = el.attributes) === null || _el$attributes3 === void 0 ? void 0 : _el$attributes3.PartName), partName);
-		})) return;
-		elements.push({
-			attributes: {
-				ContentType: contentType,
-				PartName: partName
-			},
-			name: nameOf("Override"),
-			type: "element"
-		});
-	};
-	/**
-	* Removes the content type of one part of the package from the [Content_Types].xml structure, such as a part a patch
-	* removes. Part names are compared without case.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param partName - The part's path in the package (e.g., "/word/embeddings/Microsoft_Excel_Worksheet1.xlsx")
-	*/
-	var removeContentTypeOverride = (element, partName) => {
-		var _element$elements;
-		const types = (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((el) => localName(el) === "Types");
-		if ((types === null || types === void 0 ? void 0 : types.elements) === void 0) return;
-		types.elements = types.elements.filter((el) => {
-			var _el$attributes$PartNa, _el$attributes4;
-			return !(localName(el) === "Override" && isSamePart(String((_el$attributes$PartNa = (_el$attributes4 = el.attributes) === null || _el$attributes4 === void 0 ? void 0 : _el$attributes4.PartName) !== null && _el$attributes$PartNa !== void 0 ? _el$attributes$PartNa : ""), partName));
-		});
 	};
 	// src/patcher/core-properties.ts
 	var PACKAGE_RELATIONSHIPS_PATH = "_rels/.rels";
@@ -28867,6 +28745,129 @@ MAX: 9026 };
 			else root.elements[index] = element;
 		}
 	};
+	// src/patcher/bookmark-ids.ts
+	var bookmarkIdOf = (element) => {
+		var _element$attributes;
+		if (element.name !== "w:bookmarkStart" && element.name !== "w:bookmarkEnd") return;
+		const id = Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]);
+		return Number.isInteger(id) ? id : void 0;
+	};
+	/**
+	* Finds the id of every bookmark in an element, at any depth.
+	*
+	* @param element - The element to search, such as a part's root
+	* @returns The ids, once for each bookmarkStart and bookmarkEnd
+	*/
+	var findBookmarkIds = (element) => {
+		var _element$elements;
+		const id = bookmarkIdOf(element);
+		return [...id === void 0 ? [] : [id], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(findBookmarkIds)];
+	};
+	/**
+	* Creates a function that renumbers the bookmarks in content being inserted, so none takes an id the document
+	* already uses. Bookmark ids must be unique within a document, but a bookmark's id is chosen when it is created,
+	* without knowing which ids the template has.
+	*
+	* Each bookmark gets the id after the highest one the document has, in the order the bookmarks are inserted, so the
+	* ids don't depend on the bookmarks created before the patch. An id is renumbered the same way each time, so a
+	* bookmark's start and end still share one, even in separate patches.
+	*
+	* @param idsInDocument - The ids of the bookmarks already in the document
+	* @returns A function that returns the elements with their bookmarks renumbered
+	*/
+	var renumberBookmarksAvoiding = (idsInDocument) => {
+		const newIds = /* @__PURE__ */ new Map();
+		let highestId = idsInDocument.reduce((highest, id) => Math.max(highest, id), 0);
+		const newIdFor = (id) => {
+			const knownId = newIds.get(id);
+			if (knownId !== void 0) return knownId;
+			highestId++;
+			newIds.set(id, highestId);
+			return highestId;
+		};
+		const renumber = (element) => {
+			const id = bookmarkIdOf(element);
+			return _objectSpread2(_objectSpread2(_objectSpread2({}, element), id === void 0 ? {} : { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(newIdFor(id)) }) }), element.elements === void 0 ? {} : { elements: element.elements.map(renumber) });
+		};
+		return (elements) => elements.map(renumber);
+	};
+	// src/patcher/content-types-manager.ts
+	/**
+	* Content types manager for OOXML [Content_Types].xml management.
+	*
+	* @module
+	*/
+	/**
+	* Appends a content type definition to the [Content_Types].xml structure.
+	*
+	* The [Content_Types].xml file declares the MIME types for all file extensions
+	* in the OOXML package. This function adds a new content type if it doesn't
+	* already exist, ensuring that newly added media files are properly declared.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param contentType - The MIME type (e.g., "image/png")
+	* @param extension - The file extension (e.g., "png")
+	*
+	* @example
+	* ```typescript
+	* appendContentType(contentTypesElement, "image/png", "png");
+	* appendContentType(contentTypesElement, "image/jpeg", "jpg");
+	* ```
+	*/
+	var appendContentType = (element, contentType, extension) => {
+		const { elements, nameOf } = packageElementsOf(element, "Types");
+		if (elements.some((el) => {
+			var _el$attributes, _el$attributes2;
+			return el.type === "element" && localName(el) === "Default" && (el === null || el === void 0 || (_el$attributes = el.attributes) === null || _el$attributes === void 0 ? void 0 : _el$attributes.ContentType) === contentType && (el === null || el === void 0 || (_el$attributes2 = el.attributes) === null || _el$attributes2 === void 0 ? void 0 : _el$attributes2.Extension) === extension;
+		})) return;
+		elements.push({
+			attributes: {
+				ContentType: contentType,
+				Extension: extension
+			},
+			name: nameOf("Default"),
+			type: "element"
+		});
+	};
+	/**
+	* Appends a content type for one part of the package to the [Content_Types].xml structure, such as a chart a patch
+	* adds, unless the part already has one.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param contentType - The part's MIME type (e.g., "application/vnd.openxmlformats-officedocument.drawingml.chart+xml")
+	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
+	*/
+	var appendContentTypeOverride = (element, contentType, partName) => {
+		const { elements, nameOf } = packageElementsOf(element, "Types");
+		if (elements.some((el) => {
+			var _el$attributes3;
+			return el.type === "element" && localName(el) === "Override" && isSamePart(String((_el$attributes3 = el.attributes) === null || _el$attributes3 === void 0 ? void 0 : _el$attributes3.PartName), partName);
+		})) return;
+		elements.push({
+			attributes: {
+				ContentType: contentType,
+				PartName: partName
+			},
+			name: nameOf("Override"),
+			type: "element"
+		});
+	};
+	/**
+	* Removes the content type of one part of the package from the [Content_Types].xml structure, such as a part a patch
+	* removes. Part names are compared without case.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param partName - The part's path in the package (e.g., "/word/embeddings/Microsoft_Excel_Worksheet1.xlsx")
+	*/
+	var removeContentTypeOverride = (element, partName) => {
+		var _element$elements;
+		const types = (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((el) => localName(el) === "Types");
+		if ((types === null || types === void 0 ? void 0 : types.elements) === void 0) return;
+		types.elements = types.elements.filter((el) => {
+			var _el$attributes$PartNa, _el$attributes4;
+			return !(localName(el) === "Override" && isSamePart(String((_el$attributes$PartNa = (_el$attributes4 = el.attributes) === null || _el$attributes4 === void 0 ? void 0 : _el$attributes4.PartName) !== null && _el$attributes$PartNa !== void 0 ? _el$attributes$PartNa : ""), partName));
+		});
+	};
 	// src/patcher/drawing-ids.ts
 	var DRAWINGS = /* @__PURE__ */ new Set(["wp:inline", "wp:anchor"]);
 	var ID_ELEMENTS = /* @__PURE__ */ new Set([
@@ -28935,6 +28936,510 @@ MAX: 9026 };
 			return DRAWINGS.has((_element$name3 = element.name) !== null && _element$name3 !== void 0 ? _element$name3 : "") ? renumberDrawing(element) : _objectSpread2(_objectSpread2({}, element), element.elements === void 0 ? {} : { elements: element.elements.map(renumber) });
 		};
 		return (elements) => elements.map(renumber);
+	};
+	// src/patcher/fit-text-ids.ts
+	var fitTextIdOf = (element) => {
+		var _element$attributes;
+		if (element.name !== "w:fitText") return;
+		const id = Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]);
+		return Number.isInteger(id) && id < 0 ? id : void 0;
+	};
+	/**
+	* Finds the negative id of every run fitted to a width (`w:fitText`) in an element, at any depth.
+	*
+	* @param element - The element to search, such as a part's root
+	* @returns The ids, once for each run that has one
+	*/
+	var findFitTextIds = (element) => {
+		var _element$elements;
+		const id = fitTextIdOf(element);
+		return [...id === void 0 ? [] : [id], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(findFitTextIds)];
+	};
+	/**
+	* Creates a function that renumbers the runs fitted to a width on their own in content being inserted. Word fits
+	* runs next to each other with the same id together, but a run's id is chosen when it is created, from one counter
+	* for the whole process, without knowing which ids the template has.
+	*
+	* Each id gets the one below the lowest the document has, in the order the runs are inserted, so the ids don't
+	* depend on the runs created before the patch. An id is renumbered the same way each time, so runs that shared an id
+	* still share one.
+	*
+	* @param idsInDocument - The negative ids of the runs fitted to a width in the document
+	* @returns A function that returns the elements with their runs renumbered
+	*/
+	var renumberFitTextAvoiding = (idsInDocument) => {
+		const newIds = /* @__PURE__ */ new Map();
+		let lowestId = idsInDocument.reduce((lowest, id) => Math.min(lowest, id), 0);
+		const newIdFor = (id) => {
+			const knownId = newIds.get(id);
+			if (knownId !== void 0) return knownId;
+			lowestId--;
+			newIds.set(id, lowestId);
+			return lowestId;
+		};
+		const renumber = (element) => {
+			const id = fitTextIdOf(element);
+			return _objectSpread2(_objectSpread2(_objectSpread2({}, element), id === void 0 ? {} : { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(newIdFor(id)) }) }), element.elements === void 0 ? {} : { elements: element.elements.map(renumber) });
+		};
+		return (elements) => elements.map(renumber);
+	};
+	// src/patcher/numbering.ts
+	/**
+	* Lists in content inserted into an existing document.
+	*
+	* @module
+	*/
+	var formatter$1 = new Formatter();
+	var DOCUMENT_PATH$1 = "word/document.xml";
+	var NUMBERING_PATH = "word/numbering.xml";
+	var NUMBERING_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml";
+	var NUMBERING_RELATIONSHIP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering";
+	var OLDER_BULLET_NUM_ID = "1";
+	var formatElement = (component, context) => toJson(stringifyXmlable(formatter$1.format(component, context))).elements[0];
+	var highestOf = (ids) => ids.reduce((highest, id) => Math.max(highest, id), 0);
+	/**
+	* Creates the writer of the lists that patches use.
+	*
+	* A paragraph in a patch is put in a list as in a Document, with `numbering: { reference, level }` for one of the
+	* numbering's references, or with `bullet`. It is written with a placeholder for its list's id, which a bullet's is too,
+	* so it is never taken for a list of the template's own. A bullet of an older copy of docx is written with the id 1.
+	*
+	* @param numbering - The numbering the patches' paragraphs add their lists to as they are written
+	* @param parts - The document's XML parts, parsed, by their paths, which the lists are written to
+	* @param helpers - The patcher's helpers for the numbering part
+	*/
+	var patchNumbering = (numbering, parts, { createContext, addContentTypeOverride }) => {
+		const newNumIds = /* @__PURE__ */ new Map();
+		let highestNumId;
+		const numberingRelationship = () => relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$1), parts))).find((element) => {
+			var _element$attributes;
+			return ((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes.Type) === NUMBERING_RELATIONSHIP;
+		});
+		const numberingPath = (relationship = numberingRelationship()) => pathIn(relationship ? resolveTarget(DOCUMENT_PATH$1, String(relationship.attributes.Target)) : NUMBERING_PATH, parts);
+		const idsInTemplate = (name, attribute) => {
+			var _parts$get;
+			return getFirstLevelElements((_parts$get = parts.get(numberingPath())) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:numbering").filter((element) => element.name === name).map((element) => Number(element.attributes[attribute]));
+		};
+		const listOf = (numId) => {
+			if (numId === OLDER_BULLET_NUM_ID) return numbering.ConcreteNumbering.find(({ reference }) => reference === BULLET_LIST_REFERENCE);
+			if (!numId.startsWith("{")) return;
+			const list = numbering.ConcreteNumbering.find(({ reference, instance }) => numId === `{${reference}-${instance}}`);
+			if (!list) {
+				const reference = numId.slice(1, -1).replace(/-\d+$/, "");
+				throw new Error(`A paragraph in a patch uses the numbering "${reference}", which isn't in the numbering option of patchDocument. Add it there with its levels, as in a Document`);
+			}
+			return list;
+		};
+		const newNumIdOf = (list) => {
+			var _highestNumId;
+			const knownId = newNumIds.get(list.numId);
+			if (knownId !== void 0) return knownId;
+			highestNumId = ((_highestNumId = highestNumId) !== null && _highestNumId !== void 0 ? _highestNumId : highestOf(idsInTemplate("w:num", "w:numId"))) + 1;
+			newNumIds.set(list.numId, highestNumId);
+			return highestNumId;
+		};
+		const renumber = (element) => {
+			const list = element.name === "w:numId" ? listOf(String(element.attributes["w:val"])) : void 0;
+			if (list === void 0) return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(renumber) });
+			return _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:val": String(newNumIdOf(list)) }) });
+		};
+		const findOrAddPart = (written) => {
+			const relationship = numberingRelationship();
+			const path = numberingPath(relationship);
+			if (!parts.has(path)) {
+				parts.set(path, {
+					declaration: { attributes: {
+						version: "1.0",
+						encoding: "UTF-8",
+						standalone: "yes"
+					} },
+					elements: [_objectSpread2(_objectSpread2({}, written), {}, { elements: [] })]
+				});
+				addContentTypeOverride(NUMBERING_CONTENT_TYPE, `/${path}`);
+			}
+			if (!relationship) createContext(DOCUMENT_PATH$1).viewWrapper.Relationships.addRelationship(uniqueId(), NUMBERING_RELATIONSHIP, relativeTarget(DOCUMENT_PATH$1, path));
+			return path;
+		};
+		const write = () => {
+			var _root$attributes$mcI, _root$attributes;
+			if (newNumIds.size === 0) return;
+			const written = formatElement(numbering, createContext(numberingPath()));
+			const abstractNumIdOf = (list) => Number(list.elements.find((element) => element.name === "w:abstractNumId").attributes["w:val"]);
+			const lists = written.elements.filter((element) => element.name === "w:num" && newNumIds.has(Number(element.attributes["w:numId"])));
+			const highestAbstractNumId = highestOf(idsInTemplate("w:abstractNum", "w:abstractNumId"));
+			const newAbstractNumIds = new Map([...new Set(lists.map(abstractNumIdOf))].map((id, index) => [id, highestAbstractNumId + index + 1]));
+			const abstractLists = written.elements.flatMap((element) => {
+				const newId = element.name === "w:abstractNum" ? newAbstractNumIds.get(Number(element.attributes["w:abstractNumId"])) : void 0;
+				return newId === void 0 ? [] : [_objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:abstractNumId": String(newId) }) })];
+			});
+			const path = findOrAddPart(written);
+			const root = parts.get(path).elements.find((element) => element.name === "w:numbering");
+			root.attributes = _objectSpread2(_objectSpread2(_objectSpread2({}, Object.fromEntries(Object.entries(written.attributes).filter(([name]) => name.startsWith("xmlns:")))), root.attributes), {}, { "mc:Ignorable": [.../* @__PURE__ */ new Set([...String((_root$attributes$mcI = (_root$attributes = root.attributes) === null || _root$attributes === void 0 ? void 0 : _root$attributes["mc:Ignorable"]) !== null && _root$attributes$mcI !== void 0 ? _root$attributes$mcI : "").split(" "), ...String(written.attributes["mc:Ignorable"]).split(" ")])].filter((prefix) => prefix !== "").join(" ") });
+			const elements = getFirstLevelElements(parts.get(path), "w:numbering");
+			const firstIndexOf = (names) => {
+				const index = elements.findIndex((element) => names.includes(element.name));
+				return index === -1 ? elements.length : index;
+			};
+			elements.splice(firstIndexOf(["w:num", "w:numIdMacAtCleanup"]), 0, ...abstractLists);
+			elements.splice(firstIndexOf(["w:numIdMacAtCleanup"]), 0, ...lists.map((list) => _objectSpread2(_objectSpread2({}, list), {}, {
+				attributes: _objectSpread2(_objectSpread2({}, list.attributes), {}, { "w:numId": String(newNumIds.get(Number(list.attributes["w:numId"]))) }),
+				elements: list.elements.map((element) => element.name === "w:abstractNumId" ? _objectSpread2(_objectSpread2({}, element), {}, { attributes: { "w:val": String(newAbstractNumIds.get(abstractNumIdOf(list))) } }) : element)
+			})));
+		};
+		return {
+			renumber: (elements) => elements.map(renumber),
+			write
+		};
+	};
+	// src/patcher/styles.ts
+	/**
+	* Styles of content inserted into an existing document.
+	*
+	* @module
+	*/
+	var formatter = new Formatter();
+	var STYLES_PATH = "word/styles.xml";
+	var REFERENCES = /* @__PURE__ */ new Set([
+		"w:pStyle",
+		"w:rStyle",
+		"w:tblStyle",
+		"w:basedOn",
+		"w:next",
+		"w:link"
+	]);
+	var idOf = (style) => {
+		var _style$attributes;
+		return String((_style$attributes = style.attributes) === null || _style$attributes === void 0 ? void 0 : _style$attributes["w:styleId"]);
+	};
+	var nameOf = (style) => {
+		var _style$elements;
+		const name = (_style$elements = style.elements) === null || _style$elements === void 0 || (_style$elements = _style$elements.find((element) => element.name === "w:name")) === null || _style$elements === void 0 || (_style$elements = _style$elements.attributes) === null || _style$elements === void 0 ? void 0 : _style$elements["w:val"];
+		return name === void 0 ? void 0 : String(name).toLowerCase();
+	};
+	var childOf$1 = (element, name) => {
+		var _element$elements;
+		return element === null || element === void 0 || (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((child) => child.name === name);
+	};
+	/** The size of the font that run properties give, in half points, as Word writes it */
+	var sizeIn = (runProperties) => {
+		var _childOf;
+		const size = Number((_childOf = childOf$1(runProperties, "w:sz")) === null || _childOf === void 0 || (_childOf = _childOf.attributes) === null || _childOf === void 0 ? void 0 : _childOf["w:val"]);
+		return Number.isNaN(size) ? void 0 : size;
+	};
+	/**
+	* The size of the font of a template's Normal style, in half points: its own, or else the document's default. Word
+	* indents each level of a table of contents by it, so docx's TOC styles are indented by it too. Normal is the style that
+	* the styles added are based on: the template's with its id, or else with its name.
+	*/
+	var normalSizeOf = (elements) => {
+		var _styles$find, _sizeIn;
+		const styles = elements.filter((element) => element.name === "w:style");
+		const normal = (_styles$find = styles.find((style) => idOf(style) === "Normal")) !== null && _styles$find !== void 0 ? _styles$find : styles.find((style) => {
+			var _style$attributes2;
+			return ((_style$attributes2 = style.attributes) === null || _style$attributes2 === void 0 ? void 0 : _style$attributes2["w:type"]) === "paragraph" && nameOf(style) === "normal";
+		});
+		const defaults = elements.find((element) => element.name === "w:docDefaults");
+		return (_sizeIn = sizeIn(childOf$1(normal, "w:rPr"))) !== null && _sizeIn !== void 0 ? _sizeIn : sizeIn(childOf$1(childOf$1(defaults, "w:rPrDefault"), "w:rPr"));
+	};
+	var formatDefaultStyles = (context, normalSize) => new Map(Object.values(createDefaultStyles({ document: { run: { size: normalSize } } })).map((style) => toJson(stringifyXmlable(formatter.format(style, context))).elements[0]).filter((style) => style.name === "w:style").map((style) => [idOf(style), style]));
+	/**
+	* Creates the writer of the styles that patches use.
+	*
+	* A paragraph in a patch refers to its style by its id, such as `Heading1` for `HeadingLevel.HEADING_1`, which a
+	* template may not have, as Word only saves the styles that a document uses. Word shows a paragraph whose style the
+	* document doesn't have in the Normal style, and LibreOffice leaves out its number if it is in a list, so the styles of
+	* docx's that the content uses are added to the document.
+	*
+	* @param parts - The document's XML parts, parsed, by their paths, whose styles part the styles are added to
+	* @param createContext - Creates a context to format content for a part with
+	*/
+	var patchStyles = (parts, createContext) => {
+		var _parts$get;
+		const templateElements = getFirstLevelElements((_parts$get = parts.get(STYLES_PATH)) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:styles");
+		const templateStyles = templateElements.filter((element) => element.name === "w:style");
+		const templateIds = new Set(templateStyles.map(idOf));
+		let defaultStyles;
+		const defaultStyleOf = (id) => {
+			var _defaultStyles;
+			(_defaultStyles = defaultStyles) !== null && _defaultStyles !== void 0 || (defaultStyles = formatDefaultStyles(createContext(STYLES_PATH), normalSizeOf(templateElements)));
+			return defaultStyles.get(id);
+		};
+		const missingIds = /* @__PURE__ */ new Set();
+		const idsInDocument = /* @__PURE__ */ new Map();
+		const findIdInDocument = (id) => {
+			const style = templateIds.has(id) ? void 0 : defaultStyleOf(id);
+			if (style === void 0) return id;
+			const sameStyle = templateStyles.find((templateStyle) => {
+				var _templateStyle$attrib, _style$attributes3;
+				return ((_templateStyle$attrib = templateStyle.attributes) === null || _templateStyle$attrib === void 0 ? void 0 : _templateStyle$attrib["w:type"]) === ((_style$attributes3 = style.attributes) === null || _style$attributes3 === void 0 ? void 0 : _style$attributes3["w:type"]) && nameOf(templateStyle) === nameOf(style);
+			});
+			if (sameStyle !== void 0) return idOf(sameStyle);
+			missingIds.add(id);
+			return id;
+		};
+		const idInDocument = (id) => {
+			if (!idsInDocument.has(id)) idsInDocument.set(id, findIdInDocument(id));
+			return idsInDocument.get(id);
+		};
+		const withIdsInDocument = (element) => {
+			var _element$name;
+			if (REFERENCES.has((_element$name = element.name) !== null && _element$name !== void 0 ? _element$name : "")) return _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:val": idInDocument(String(element.attributes["w:val"])) }) });
+			return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(withIdsInDocument) });
+		};
+		const write = () => {
+			const stylesPart = parts.get(STYLES_PATH);
+			if (!stylesPart) return;
+			const styles = getFirstLevelElements(stylesPart, "w:styles");
+			const ids = new Set(styles.map(idOf));
+			for (const id of missingIds) if (!ids.has(id)) {
+				ids.add(id);
+				styles.push(withIdsInDocument(defaultStyleOf(id)));
+			}
+		};
+		return {
+			use: (elements) => elements.map(withIdsInDocument),
+			write
+		};
+	};
+	// src/patcher/theme-colors.ts
+	/**
+	* Reads the colors of a document's theme, so that theme colors in patches are written with the hex color they come to
+	* in the document's own theme.
+	*
+	* @module
+	*/
+	var isUtf16 = (bytes) => bytes[0] === 255 && bytes[1] === 254 || bytes[0] === 254 && bytes[1] === 255;
+	/**
+	* Reads the colors of the document's theme. Colors it doesn't give, or gives in a way that isn't read, are Office's.
+	*
+	* @returns The theme's colors, or `undefined` if the document has no theme that can be read
+	*/
+	var readThemeColors = (files) => {
+		var _find;
+		const path = themePathOf(files, "word/document.xml");
+		const theme = path === void 0 ? void 0 : (_find = [...files].find(([name]) => isSamePart(name, path))) === null || _find === void 0 ? void 0 : _find[1];
+		return theme === void 0 || isUtf16(theme) ? void 0 : themeColorValues(readThemeColorValues(decodeUtf8(theme)));
+	};
+	// src/patcher/document-package.ts
+	/**
+	* An existing .docx, opened to put docx's own content in, such as paragraphs and tables, and written again with what
+	* the content needs: its relationships, pictures, lists, styles, notes, content types and ids no other content has.
+	*
+	* It doesn't decide where the content goes. `patchDocument` puts it where its placeholders are.
+	*
+	* @module
+	*/
+	var imageReplacer = new ImageReplacer();
+	var UTF16LE = new Uint8Array([255, 254]);
+	var UTF16BE = new Uint8Array([254, 255]);
+	var DOCUMENT_PATH = "word/document.xml";
+	var CONTENT_PART_ROOTS = /* @__PURE__ */ new Set([
+		"w:document",
+		"w:hdr",
+		"w:ftr",
+		"w:footnotes",
+		"w:endnotes",
+		"w:comments"
+	]);
+	var compareByteArrays = (a, b) => {
+		if (a.length !== b.length) return false;
+		for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+		return true;
+	};
+	/**
+	* Gives the root of a part that content can be put in, such as the document, a header or the notes, the namespaces that
+	* docx's content is written with. Other parts, such as the styles, are left as they are.
+	*/
+	var addNamespaces = (part) => {
+		var _part$elements;
+		const root = (_part$elements = part.elements) === null || _part$elements === void 0 ? void 0 : _part$elements.find((element) => {
+			var _element$name;
+			return CONTENT_PART_ROOTS.has((_element$name = element.name) !== null && _element$name !== void 0 ? _element$name : "");
+		});
+		if ((root === null || root === void 0 ? void 0 : root.attributes) === void 0) return;
+		for (const ns of [
+			"mc",
+			"wp",
+			"r",
+			"w15",
+			"m",
+			"v",
+			"o"
+		]) root.attributes[`xmlns:${ns}`] = DocumentAttributeNamespaces[ns];
+		root.attributes["mc:Ignorable"] = `${root.attributes["mc:Ignorable"] || ""} w15`.trim();
+	};
+	/**
+	* Opens a document's package.
+	*
+	* @param files - The files in the document's zip file, by their paths
+	* @param options - What the content that will be put in the document refers to
+	*/
+	var openDocumentPackage = (files, { footnotes, endnotes, numbering = { config: [] } } = {}) => {
+		const themeColors = readThemeColors(files);
+		const contentTypeOverrides = [];
+		const addContentTypeOverride = (contentType, partName) => {
+			contentTypeOverrides.push({
+				contentType,
+				partName
+			});
+		};
+		const packageParts = new PackageParts({ addOverride: addContentTypeOverride }, new Set([...files.keys()].filter((path) => path.startsWith("word/")).map((path) => path.slice(5))));
+		const file = {
+			Media: new Media((extension) => packageParts.takePath("media", "image", extension)),
+			Numbering: new Numbering(numbering),
+			Theme: themeColors && { Colors: themeColors },
+			FootNotes: { View: { idOf: (reference, note, context) => carryNote("footnotes", reference, note, context) } },
+			Endnotes: { View: { idOf: (reference, note, context) => carryNote("endnotes", reference, note, context) } },
+			PackageParts: packageParts
+		};
+		const parts = /* @__PURE__ */ new Map();
+		const binaryParts = /* @__PURE__ */ new Map();
+		for (const [path, bytes] of files) {
+			const startBytes = bytes.slice(0, 2);
+			if (compareByteArrays(startBytes, UTF16LE) || compareByteArrays(startBytes, UTF16BE) || !path.endsWith(".xml") && !isRelationshipsPath(path)) binaryParts.set(path, bytes);
+			else parts.set(path, toJson(decodeUtf8(bytes)));
+		}
+		const parsedPaths = new Set(parts.keys());
+		const changedPaths = /* @__PURE__ */ new Set();
+		const markChanged = (path) => {
+			changedPaths.add(path);
+		};
+		const renumberBookmarks = renumberBookmarksAvoiding([...parts.values()].flatMap(findBookmarkIds));
+		const renumberDrawings = renumberDrawingsAvoiding([...parts.values()].flatMap(findDrawingIds));
+		const renumberFitText = renumberFitTextAvoiding([...parts.values()].flatMap(findFitTextIds));
+		const relationshipAdditions = [];
+		const addRelationship = (relationship) => {
+			relationshipAdditions.push(relationship);
+		};
+		const viewWrappers = /* @__PURE__ */ new Map();
+		const viewWrapperOf = (path) => {
+			const existing = viewWrappers.get(path);
+			if (existing) return existing;
+			const viewWrapper = { Relationships: { addRelationship: (id, type, target, targetMode) => addRelationship({
+				path,
+				id,
+				type,
+				target,
+				targetMode
+			}) } };
+			viewWrappers.set(path, viewWrapper);
+			return viewWrapper;
+		};
+		const createContext = (path) => ({
+			file,
+			viewWrapper: viewWrapperOf(path),
+			stack: []
+		});
+		const styles = patchStyles(parts, createContext);
+		const lists = patchNumbering(file.Numbering, parts, {
+			createContext,
+			addContentTypeOverride
+		});
+		const helpers = {
+			createContext,
+			addContentTypeOverride,
+			markChanged,
+			renumberBookmarks,
+			renumberDrawings,
+			renumberFitText,
+			renumberLists: lists.renumber,
+			useStyles: styles.use
+		};
+		const notes = patchNotes({
+			footnotes,
+			endnotes
+		}, parts, helpers);
+		const carryNote = (kind, reference, note, context) => context.viewWrapper === viewWrapperOf(DOCUMENT_PATH) ? notes.carry(kind, reference, note) : void 0;
+		const prepareContentFor = (path) => {
+			const removeShapeTypes = removeShapeTypesIn(parts.get(path));
+			return (elements) => {
+				markChanged(path);
+				return styles.use(lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))));
+			};
+		};
+		const findOrAddRelationships = (path) => {
+			var _parts$get;
+			const relationshipsPath = pathIn(relationshipsPathOf(path), parts);
+			const relationships = (_parts$get = parts.get(relationshipsPath)) !== null && _parts$get !== void 0 ? _parts$get : createRelationshipFile();
+			parts.set(relationshipsPath, relationships);
+			return relationships;
+		};
+		let hasMedia = false;
+		const writePictures = () => {
+			const additions = [];
+			for (const [path, part] of parts) {
+				const images = viewWrappers.has(path) ? imageReplacer.getMediaData(JSON.stringify(part), file.Media) : [];
+				if (images.length > 0) additions.push({
+					path,
+					images
+				});
+			}
+			hasMedia = additions.length > 0;
+			for (const { path, images } of additions) {
+				const relationships = findOrAddRelationships(path);
+				const index = getNextRelationshipIndex(relationships);
+				const newJson = imageReplacer.replace(JSON.stringify(parts.get(path)), images, index);
+				parts.set(path, JSON.parse(newJson));
+				images.forEach(({ fileName }, i) => appendRelationship(relationships, index + i, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", relativeTarget(path, `word/media/${fileName}`)));
+			}
+		};
+		const writeReferences = () => {
+			notes.write();
+			lists.write();
+			styles.write();
+			writePictures();
+			for (const { path, id, type, target, targetMode } of relationshipAdditions) appendRelationship(findOrAddRelationships(path), id, type, target, targetMode);
+		};
+		const writeContentTypes = () => {
+			if (!hasMedia && contentTypeOverrides.length === 0) return;
+			const contentTypes = readPart(parts, binaryParts, "[Content_Types].xml");
+			if (!contentTypes) throw new Error("Could not find content types file");
+			if (hasMedia) {
+				appendContentType(contentTypes, "image/png", "png");
+				appendContentType(contentTypes, "image/jpeg", "jpeg");
+				appendContentType(contentTypes, "image/jpeg", "jpg");
+				appendContentType(contentTypes, "image/bmp", "bmp");
+				appendContentType(contentTypes, "image/gif", "gif");
+				appendContentType(contentTypes, "image/svg+xml", "svg");
+			}
+			for (const { contentType, partName } of contentTypeOverrides) appendContentTypeOverride(contentTypes, contentType, partName);
+		};
+		/**
+		* What a part is written as: the bytes it was read from, if it's still what they were parsed as, or else its XML. The
+		* two can differ for a part that hasn't changed, as XML can be written in more than one way, such as `<a></a>` and
+		* `<a/>`, so what is compared is what would be written of each.
+		*/
+		const contentOf = (path, part) => {
+			if (!parsedPaths.has(path)) return stringifyElement(part);
+			if (!changedPaths.has(path)) {
+				const bytes = files.get(path);
+				const text = decodeUtf8(bytes);
+				const xml = stringifyElement(part);
+				if (xml === text || xml === stringifyElement(toJson(text))) return bytes;
+			}
+			addNamespaces(part);
+			return stringifyElement(part);
+		};
+		const toZip = () => {
+			const addedParts = xmlifyPackageParts(file, void 0);
+			writeContentTypes();
+			return zipFiles([
+				...[...parts].map(([path, part]) => [path, contentOf(path, part)]),
+				...binaryParts,
+				...file.Media.Array.map(({ data, fileName }) => [`word/media/${fileName}`, data]),
+				...addedParts.map(({ path, data }) => [path, data])
+			]);
+		};
+		return {
+			parts,
+			binaryParts,
+			file,
+			helpers,
+			prepareContentFor,
+			addRelationship,
+			writeReferences,
+			toZip
+		};
 	};
 	// src/patcher/patch-type.ts
 	/**
@@ -29209,52 +29714,6 @@ MAX: 9026 };
 			contents.removeRelationships(drawing.part.path, new Set([...referenced].filter((id) => !used.has(id))));
 		}
 	};
-	// src/patcher/fit-text-ids.ts
-	var fitTextIdOf = (element) => {
-		var _element$attributes;
-		if (element.name !== "w:fitText") return;
-		const id = Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]);
-		return Number.isInteger(id) && id < 0 ? id : void 0;
-	};
-	/**
-	* Finds the negative id of every run fitted to a width (`w:fitText`) in an element, at any depth.
-	*
-	* @param element - The element to search, such as a part's root
-	* @returns The ids, once for each run that has one
-	*/
-	var findFitTextIds = (element) => {
-		var _element$elements;
-		const id = fitTextIdOf(element);
-		return [...id === void 0 ? [] : [id], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(findFitTextIds)];
-	};
-	/**
-	* Creates a function that renumbers the runs fitted to a width on their own in content being inserted. Word fits
-	* runs next to each other with the same id together, but a run's id is chosen when it is created, from one counter
-	* for the whole process, without knowing which ids the template has.
-	*
-	* Each id gets the one below the lowest the document has, in the order the runs are inserted, so the ids don't
-	* depend on the runs created before the patch. An id is renumbered the same way each time, so runs that shared an id
-	* still share one.
-	*
-	* @param idsInDocument - The negative ids of the runs fitted to a width in the document
-	* @returns A function that returns the elements with their runs renumbered
-	*/
-	var renumberFitTextAvoiding = (idsInDocument) => {
-		const newIds = /* @__PURE__ */ new Map();
-		let lowestId = idsInDocument.reduce((lowest, id) => Math.min(lowest, id), 0);
-		const newIdFor = (id) => {
-			const knownId = newIds.get(id);
-			if (knownId !== void 0) return knownId;
-			lowestId--;
-			newIds.set(id, lowestId);
-			return lowestId;
-		};
-		const renumber = (element) => {
-			const id = fitTextIdOf(element);
-			return _objectSpread2(_objectSpread2(_objectSpread2({}, element), id === void 0 ? {} : { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(newIdFor(id)) }) }), element.elements === void 0 ? {} : { elements: element.elements.map(renumber) });
-		};
-		return (elements) => elements.map(renumber);
-	};
 	// src/patcher/load-zip.ts
 	var isStream = (data) => typeof data === "object" && data !== null && "on" in data && typeof data.on === "function";
 	var isZipArchive = (data) => typeof data === "object" && data !== null && "generateAsync" in data && typeof data.generateAsync === "function";
@@ -29314,114 +29773,6 @@ MAX: 9026 };
 			return _ref2.apply(this, arguments);
 		};
 	}();
-	// src/patcher/numbering.ts
-	/**
-	* Lists in content inserted into an existing document.
-	*
-	* @module
-	*/
-	var formatter$1 = new Formatter();
-	var DOCUMENT_PATH = "word/document.xml";
-	var NUMBERING_PATH = "word/numbering.xml";
-	var NUMBERING_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml";
-	var NUMBERING_RELATIONSHIP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering";
-	var OLDER_BULLET_NUM_ID = "1";
-	var formatElement = (component, context) => toJson(stringifyXmlable(formatter$1.format(component, context))).elements[0];
-	var highestOf = (ids) => ids.reduce((highest, id) => Math.max(highest, id), 0);
-	/**
-	* Creates the writer of the lists that patches use.
-	*
-	* A paragraph in a patch is put in a list as in a Document, with `numbering: { reference, level }` for one of the
-	* numbering's references, or with `bullet`. It is written with a placeholder for its list's id, which a bullet's is too,
-	* so it is never taken for a list of the template's own. A bullet of an older copy of docx is written with the id 1.
-	*
-	* @param numbering - The numbering the patches' paragraphs add their lists to as they are written
-	* @param parts - The document's XML parts, parsed, by their paths, which the lists are written to
-	* @param helpers - The patcher's helpers for the numbering part
-	*/
-	var patchNumbering = (numbering, parts, { createContext, addContentTypeOverride }) => {
-		const newNumIds = /* @__PURE__ */ new Map();
-		let highestNumId;
-		const numberingRelationship = () => relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH), parts))).find((element) => {
-			var _element$attributes;
-			return ((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes.Type) === NUMBERING_RELATIONSHIP;
-		});
-		const numberingPath = (relationship = numberingRelationship()) => pathIn(relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes.Target)) : NUMBERING_PATH, parts);
-		const idsInTemplate = (name, attribute) => {
-			var _parts$get;
-			return getFirstLevelElements((_parts$get = parts.get(numberingPath())) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:numbering").filter((element) => element.name === name).map((element) => Number(element.attributes[attribute]));
-		};
-		const listOf = (numId) => {
-			if (numId === OLDER_BULLET_NUM_ID) return numbering.ConcreteNumbering.find(({ reference }) => reference === BULLET_LIST_REFERENCE);
-			if (!numId.startsWith("{")) return;
-			const list = numbering.ConcreteNumbering.find(({ reference, instance }) => numId === `{${reference}-${instance}}`);
-			if (!list) {
-				const reference = numId.slice(1, -1).replace(/-\d+$/, "");
-				throw new Error(`A paragraph in a patch uses the numbering "${reference}", which isn't in the numbering option of patchDocument. Add it there with its levels, as in a Document`);
-			}
-			return list;
-		};
-		const newNumIdOf = (list) => {
-			var _highestNumId;
-			const knownId = newNumIds.get(list.numId);
-			if (knownId !== void 0) return knownId;
-			highestNumId = ((_highestNumId = highestNumId) !== null && _highestNumId !== void 0 ? _highestNumId : highestOf(idsInTemplate("w:num", "w:numId"))) + 1;
-			newNumIds.set(list.numId, highestNumId);
-			return highestNumId;
-		};
-		const renumber = (element) => {
-			const list = element.name === "w:numId" ? listOf(String(element.attributes["w:val"])) : void 0;
-			if (list === void 0) return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(renumber) });
-			return _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:val": String(newNumIdOf(list)) }) });
-		};
-		const findOrAddPart = (written) => {
-			const relationship = numberingRelationship();
-			const path = numberingPath(relationship);
-			if (!parts.has(path)) {
-				parts.set(path, {
-					declaration: { attributes: {
-						version: "1.0",
-						encoding: "UTF-8",
-						standalone: "yes"
-					} },
-					elements: [_objectSpread2(_objectSpread2({}, written), {}, { elements: [] })]
-				});
-				addContentTypeOverride(NUMBERING_CONTENT_TYPE, `/${path}`);
-			}
-			if (!relationship) createContext(DOCUMENT_PATH).viewWrapper.Relationships.addRelationship(uniqueId(), NUMBERING_RELATIONSHIP, relativeTarget(DOCUMENT_PATH, path));
-			return path;
-		};
-		const write = () => {
-			var _root$attributes$mcI, _root$attributes;
-			if (newNumIds.size === 0) return;
-			const written = formatElement(numbering, createContext(numberingPath()));
-			const abstractNumIdOf = (list) => Number(list.elements.find((element) => element.name === "w:abstractNumId").attributes["w:val"]);
-			const lists = written.elements.filter((element) => element.name === "w:num" && newNumIds.has(Number(element.attributes["w:numId"])));
-			const highestAbstractNumId = highestOf(idsInTemplate("w:abstractNum", "w:abstractNumId"));
-			const newAbstractNumIds = new Map([...new Set(lists.map(abstractNumIdOf))].map((id, index) => [id, highestAbstractNumId + index + 1]));
-			const abstractLists = written.elements.flatMap((element) => {
-				const newId = element.name === "w:abstractNum" ? newAbstractNumIds.get(Number(element.attributes["w:abstractNumId"])) : void 0;
-				return newId === void 0 ? [] : [_objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:abstractNumId": String(newId) }) })];
-			});
-			const path = findOrAddPart(written);
-			const root = parts.get(path).elements.find((element) => element.name === "w:numbering");
-			root.attributes = _objectSpread2(_objectSpread2(_objectSpread2({}, Object.fromEntries(Object.entries(written.attributes).filter(([name]) => name.startsWith("xmlns:")))), root.attributes), {}, { "mc:Ignorable": [.../* @__PURE__ */ new Set([...String((_root$attributes$mcI = (_root$attributes = root.attributes) === null || _root$attributes === void 0 ? void 0 : _root$attributes["mc:Ignorable"]) !== null && _root$attributes$mcI !== void 0 ? _root$attributes$mcI : "").split(" "), ...String(written.attributes["mc:Ignorable"]).split(" ")])].filter((prefix) => prefix !== "").join(" ") });
-			const elements = getFirstLevelElements(parts.get(path), "w:numbering");
-			const firstIndexOf = (names) => {
-				const index = elements.findIndex((element) => names.includes(element.name));
-				return index === -1 ? elements.length : index;
-			};
-			elements.splice(firstIndexOf(["w:num", "w:numIdMacAtCleanup"]), 0, ...abstractLists);
-			elements.splice(firstIndexOf(["w:numIdMacAtCleanup"]), 0, ...lists.map((list) => _objectSpread2(_objectSpread2({}, list), {}, {
-				attributes: _objectSpread2(_objectSpread2({}, list.attributes), {}, { "w:numId": String(newNumIds.get(Number(list.attributes["w:numId"]))) }),
-				elements: list.elements.map((element) => element.name === "w:abstractNumId" ? _objectSpread2(_objectSpread2({}, element), {}, { attributes: { "w:val": String(newAbstractNumIds.get(abstractNumIdOf(list))) } }) : element)
-			})));
-		};
-		return {
-			renumber: (elements) => elements.map(renumber),
-			write
-		};
-	};
 	// src/patcher/page-numbers.ts
 	/**
 	* Page numbers written into a template's fields once `patchDocument` has patched it, from an estimate of its pages, as
@@ -30329,116 +30680,6 @@ MAX: 9026 };
 	};
 	var goToParentElementFromPath = (json, path) => goToElementFromPath(json, path.slice(0, path.length - 1));
 	var getLastElementIndexFromPath = (path) => path[path.length - 1];
-	// src/patcher/styles.ts
-	/**
-	* Styles of content inserted into an existing document.
-	*
-	* @module
-	*/
-	var formatter = new Formatter();
-	var STYLES_PATH = "word/styles.xml";
-	var REFERENCES = /* @__PURE__ */ new Set([
-		"w:pStyle",
-		"w:rStyle",
-		"w:tblStyle",
-		"w:basedOn",
-		"w:next",
-		"w:link"
-	]);
-	var idOf = (style) => {
-		var _style$attributes;
-		return String((_style$attributes = style.attributes) === null || _style$attributes === void 0 ? void 0 : _style$attributes["w:styleId"]);
-	};
-	var nameOf = (style) => {
-		var _style$elements;
-		const name = (_style$elements = style.elements) === null || _style$elements === void 0 || (_style$elements = _style$elements.find((element) => element.name === "w:name")) === null || _style$elements === void 0 || (_style$elements = _style$elements.attributes) === null || _style$elements === void 0 ? void 0 : _style$elements["w:val"];
-		return name === void 0 ? void 0 : String(name).toLowerCase();
-	};
-	var childOf$1 = (element, name) => {
-		var _element$elements;
-		return element === null || element === void 0 || (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((child) => child.name === name);
-	};
-	/** The size of the font that run properties give, in half points, as Word writes it */
-	var sizeIn = (runProperties) => {
-		var _childOf;
-		const size = Number((_childOf = childOf$1(runProperties, "w:sz")) === null || _childOf === void 0 || (_childOf = _childOf.attributes) === null || _childOf === void 0 ? void 0 : _childOf["w:val"]);
-		return Number.isNaN(size) ? void 0 : size;
-	};
-	/**
-	* The size of the font of a template's Normal style, in half points: its own, or else the document's default. Word
-	* indents each level of a table of contents by it, so docx's TOC styles are indented by it too. Normal is the style that
-	* the styles added are based on: the template's with its id, or else with its name.
-	*/
-	var normalSizeOf = (elements) => {
-		var _styles$find, _sizeIn;
-		const styles = elements.filter((element) => element.name === "w:style");
-		const normal = (_styles$find = styles.find((style) => idOf(style) === "Normal")) !== null && _styles$find !== void 0 ? _styles$find : styles.find((style) => {
-			var _style$attributes2;
-			return ((_style$attributes2 = style.attributes) === null || _style$attributes2 === void 0 ? void 0 : _style$attributes2["w:type"]) === "paragraph" && nameOf(style) === "normal";
-		});
-		const defaults = elements.find((element) => element.name === "w:docDefaults");
-		return (_sizeIn = sizeIn(childOf$1(normal, "w:rPr"))) !== null && _sizeIn !== void 0 ? _sizeIn : sizeIn(childOf$1(childOf$1(defaults, "w:rPrDefault"), "w:rPr"));
-	};
-	var formatDefaultStyles = (context, normalSize) => new Map(Object.values(createDefaultStyles({ document: { run: { size: normalSize } } })).map((style) => toJson(stringifyXmlable(formatter.format(style, context))).elements[0]).filter((style) => style.name === "w:style").map((style) => [idOf(style), style]));
-	/**
-	* Creates the writer of the styles that patches use.
-	*
-	* A paragraph in a patch refers to its style by its id, such as `Heading1` for `HeadingLevel.HEADING_1`, which a
-	* template may not have, as Word only saves the styles that a document uses. Word shows a paragraph whose style the
-	* document doesn't have in the Normal style, and LibreOffice leaves out its number if it is in a list, so the styles of
-	* docx's that the content uses are added to the document.
-	*
-	* @param parts - The document's XML parts, parsed, by their paths, whose styles part the styles are added to
-	* @param createContext - Creates a context to format content for a part with
-	*/
-	var patchStyles = (parts, createContext) => {
-		var _parts$get;
-		const templateElements = getFirstLevelElements((_parts$get = parts.get(STYLES_PATH)) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:styles");
-		const templateStyles = templateElements.filter((element) => element.name === "w:style");
-		const templateIds = new Set(templateStyles.map(idOf));
-		let defaultStyles;
-		const defaultStyleOf = (id) => {
-			var _defaultStyles;
-			(_defaultStyles = defaultStyles) !== null && _defaultStyles !== void 0 || (defaultStyles = formatDefaultStyles(createContext(STYLES_PATH), normalSizeOf(templateElements)));
-			return defaultStyles.get(id);
-		};
-		const missingIds = /* @__PURE__ */ new Set();
-		const idsInDocument = /* @__PURE__ */ new Map();
-		const findIdInDocument = (id) => {
-			const style = templateIds.has(id) ? void 0 : defaultStyleOf(id);
-			if (style === void 0) return id;
-			const sameStyle = templateStyles.find((templateStyle) => {
-				var _templateStyle$attrib, _style$attributes3;
-				return ((_templateStyle$attrib = templateStyle.attributes) === null || _templateStyle$attrib === void 0 ? void 0 : _templateStyle$attrib["w:type"]) === ((_style$attributes3 = style.attributes) === null || _style$attributes3 === void 0 ? void 0 : _style$attributes3["w:type"]) && nameOf(templateStyle) === nameOf(style);
-			});
-			if (sameStyle !== void 0) return idOf(sameStyle);
-			missingIds.add(id);
-			return id;
-		};
-		const idInDocument = (id) => {
-			if (!idsInDocument.has(id)) idsInDocument.set(id, findIdInDocument(id));
-			return idsInDocument.get(id);
-		};
-		const withIdsInDocument = (element) => {
-			var _element$name;
-			if (REFERENCES.has((_element$name = element.name) !== null && _element$name !== void 0 ? _element$name : "")) return _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:val": idInDocument(String(element.attributes["w:val"])) }) });
-			return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(withIdsInDocument) });
-		};
-		const write = () => {
-			const stylesPart = parts.get(STYLES_PATH);
-			if (!stylesPart) return;
-			const styles = getFirstLevelElements(stylesPart, "w:styles");
-			const ids = new Set(styles.map(idOf));
-			for (const id of missingIds) if (!ids.has(id)) {
-				ids.add(id);
-				styles.push(withIdsInDocument(defaultStyleOf(id)));
-			}
-		};
-		return {
-			use: (elements) => elements.map(withIdsInDocument),
-			write
-		};
-	};
 	// src/patcher/table-rows.ts
 	var EMPTY = {
 		type: PatchType.PARAGRAPH,
@@ -30551,25 +30792,6 @@ MAX: 9026 };
 		var _e$name;
 		return !ELEMENTS_TO_REMOVE.includes((_e$name = e.name) !== null && _e$name !== void 0 ? _e$name : "") && !((parent === null || parent === void 0 ? void 0 : parent.name) === "w:sdtPr" && e.name === "w:id");
 	}).map((e) => _objectSpread2(_objectSpread2(_objectSpread2({}, e), e.attributes === void 0 ? {} : { attributes: Object.fromEntries(Object.entries(e.attributes).filter(([name]) => !ATTRIBUTES_TO_REMOVE.includes(name))) }), e.elements === void 0 ? {} : { elements: [...withoutIds(e.elements, e)] }));
-	// src/patcher/theme-colors.ts
-	/**
-	* Reads the colors of a document's theme, so that theme colors in patches are written with the hex color they come to
-	* in the document's own theme.
-	*
-	* @module
-	*/
-	var isUtf16 = (bytes) => bytes[0] === 255 && bytes[1] === 254 || bytes[0] === 254 && bytes[1] === 255;
-	/**
-	* Reads the colors of the document's theme. Colors it doesn't give, or gives in a way that isn't read, are Office's.
-	*
-	* @returns The theme's colors, or `undefined` if the document has no theme that can be read
-	*/
-	var readThemeColors = (files) => {
-		var _find;
-		const path = themePathOf(files, "word/document.xml");
-		const theme = path === void 0 ? void 0 : (_find = [...files].find(([name]) => isSamePart(name, path))) === null || _find === void 0 ? void 0 : _find[1];
-		return theme === void 0 || isUtf16(theme) ? void 0 : themeColorValues(readThemeColorValues(decodeUtf8(theme)));
-	};
 	// src/patcher/trim-placeholders.ts
 	/**
 	* The first placeholder in a text, from an index on, with spaces inside its delimiters, whose key, without them, is
@@ -30866,22 +31088,6 @@ MAX: 9026 };
 		}
 		if (!((patch === null || patch === void 0 ? void 0 : patch.type) === PatchType.DRAWING ? !inTableRow && typeof patch.patch === "function" : (patch === null || patch === void 0 ? void 0 : patch.type) !== PatchType.TABLE_ROWS && (patch === null || patch === void 0 ? void 0 : patch.type) !== PatchType.SECTIONS && Array.isArray(patch === null || patch === void 0 ? void 0 : patch.children))) throw new Error(`Invalid patch "${key}". Expected { type: PatchType.PARAGRAPH or PatchType.DOCUMENT, children: [...] }, ${inTableRow ? "or { type: PatchType.TABLE_ROWS, rows: [...] }" : "{ type: PatchType.TABLE_ROWS, rows: [...] }, { type: PatchType.SECTIONS, sections: [...] }, or a drawing patch such as ImagePatch, or ChartDataPatch from docx/charts"}`);
 	};
-	var imageReplacer = new ImageReplacer();
-	var UTF16LE = new Uint8Array([255, 254]);
-	var UTF16BE = new Uint8Array([254, 255]);
-	var PATCHED_PART_ROOTS = /* @__PURE__ */ new Set([
-		"w:document",
-		"w:hdr",
-		"w:ftr",
-		"w:footnotes",
-		"w:endnotes",
-		"w:comments"
-	]);
-	var compareByteArrays = (a, b) => {
-		if (a.length !== b.length) return false;
-		for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-		return true;
-	};
 	/**
 	* Patches an existing .docx document by replacing placeholders with new content.
 	*
@@ -30921,109 +31127,17 @@ MAX: 9026 };
 		var _ref = _asyncToGenerator(function* ({ outputType, data, patches, keepOriginalStyles, placeholderDelimiters = {
 			start: "{{",
 			end: "}}"
-		}, recursive = true, trimPlaceholders: trimPlaceholders$1 = false, footnotes, endnotes, numbering = { config: [] }, pageNumbers, properties, customProperties, comments = [] }) {
-			const zipContent = yield loadZip(data);
-			const contexts = /* @__PURE__ */ new Map();
-			const themeColors = readThemeColors(zipContent);
-			const contentTypeOverrides = [];
-			const parts = new PackageParts({ addOverride: (contentType, partName) => contentTypeOverrides.push({
-				contentType,
-				partName
-			}) }, new Set([...zipContent.keys()].filter((path) => path.startsWith("word/")).map((path) => path.slice(5))));
-			const file = {
-				Media: new Media((extension) => parts.takePath("media", "image", extension)),
-				Numbering: new Numbering(numbering),
-				Theme: themeColors && { Colors: themeColors },
-				FootNotes: { View: { idOf: (reference, note, context) => carryNote("footnotes", reference, note, context) } },
-				Endnotes: { View: { idOf: (reference, note, context) => carryNote("endnotes", reference, note, context) } },
-				PackageParts: parts
-			};
-			const map = /* @__PURE__ */ new Map();
-			const imageRelationshipAdditions = [];
-			const relationshipAdditions = [];
-			let hasMedia = false;
-			const binaryContentMap = /* @__PURE__ */ new Map();
+		}, recursive = true, trimPlaceholders: trimPlaceholders$1 = false, footnotes, endnotes, numbering, pageNumbers, properties, customProperties, comments = [] }) {
+			const files = yield loadZip(data);
 			checkPlaceholderDelimiters(placeholderDelimiters);
 			const { start, end } = placeholderDelimiters;
 			for (const [key, patch] of Object.entries(patches)) assertValidPatch(key, patch, { inTableRow: false });
-			for (const [key, binaryValue] of zipContent) {
-				var _json$elements;
-				const startBytes = binaryValue.slice(0, 2);
-				if (compareByteArrays(startBytes, UTF16LE) || compareByteArrays(startBytes, UTF16BE)) {
-					binaryContentMap.set(key, binaryValue);
-					continue;
-				}
-				if (!key.endsWith(".xml") && !isRelationshipsPath(key)) {
-					binaryContentMap.set(key, binaryValue);
-					continue;
-				}
-				const json = toJson(decodeUtf8(binaryValue));
-				const root = (_json$elements = json.elements) === null || _json$elements === void 0 ? void 0 : _json$elements.find((i) => {
-					var _i$name;
-					return PATCHED_PART_ROOTS.has((_i$name = i.name) !== null && _i$name !== void 0 ? _i$name : "");
-				});
-				if (root && root.attributes) {
-					for (const ns of [
-						"mc",
-						"wp",
-						"r",
-						"w15",
-						"m",
-						"v",
-						"o"
-					]) root.attributes[`xmlns:${ns}`] = DocumentAttributeNamespaces[ns];
-					root.attributes["mc:Ignorable"] = `${root.attributes["mc:Ignorable"] || ""} w15`.trim();
-				}
-				map.set(key, json);
-			}
-			const renumberBookmarks = renumberBookmarksAvoiding([...map.values()].flatMap(findBookmarkIds));
-			const renumberDrawings = renumberDrawingsAvoiding([...map.values()].flatMap(findDrawingIds));
-			const renumberFitText = renumberFitTextAvoiding([...map.values()].flatMap(findFitTextIds));
-			const viewWrappers = /* @__PURE__ */ new Map();
-			const viewWrapperOf = (key) => {
-				const existing = viewWrappers.get(key);
-				if (existing) return existing;
-				const viewWrapper = { Relationships: { addRelationship: (id, type, target, targetMode) => {
-					relationshipAdditions.push({
-						key,
-						id,
-						type,
-						target,
-						targetMode
-					});
-				} } };
-				viewWrappers.set(key, viewWrapper);
-				return viewWrapper;
-			};
-			const createContext = (key) => ({
-				file,
-				viewWrapper: viewWrapperOf(key),
-				stack: []
-			});
-			const addContentTypeOverride = (contentType, partName) => {
-				contentTypeOverrides.push({
-					contentType,
-					partName
-				});
-			};
-			const styles = patchStyles(map, createContext);
-			const lists = patchNumbering(file.Numbering, map, {
-				createContext,
-				addContentTypeOverride
-			});
-			const notes = patchNotes({
+			const documentPackage = openDocumentPackage(files, {
 				footnotes,
-				endnotes
-			}, map, {
-				createContext,
-				addContentTypeOverride,
-				renumberBookmarks,
-				renumberDrawings,
-				renumberFitText,
-				renumberLists: lists.renumber,
-				useStyles: styles.use
+				endnotes,
+				numbering
 			});
-			const carryNote = (kind, reference, note, context) => context.viewWrapper === viewWrapperOf("word/document.xml") ? notes.carry(kind, reference, note) : void 0;
+			const { parts, binaryParts, file, helpers, prepareContentFor, addRelationship } = documentPackage;
 			if (trimPlaceholders$1) {
 				const keysWhere = (test) => Object.entries(patches).flatMap(([key, patch]) => test(patch.type) ? [key] : []);
 				const keys = {
@@ -31035,26 +31149,24 @@ MAX: 9026 };
 					tableRowsKeys: keysWhere((type) => type === PatchType.TABLE_ROWS),
 					drawingKeys: new Set(keysWhere((type) => type === PatchType.DRAWING))
 				};
-				for (const [key, json] of map) if (key.startsWith("word/") && !isRelationshipsPath(key)) trimPlaceholders(json, keys);
+				for (const [key, json] of parts) if (key.startsWith("word/") && !isRelationshipsPath(key)) trimPlaceholders(json, keys);
 			}
 			patchDrawings({
-				parts: map,
-				binaryParts: binaryContentMap,
+				parts,
+				binaryParts,
 				file,
 				patches: Object.entries(patches).flatMap(([key, patch]) => patch.type === PatchType.DRAWING ? [[key, patch]] : []),
 				delimiters: {
 					start,
 					end
 				}
-			}, createContext);
+			}, helpers.createContext);
 			const textPatches = Object.entries(patches).flatMap(([key, patch]) => patch.type === PatchType.DRAWING ? [] : [[key, patch]]);
 			const patchesInOrder = [...textPatches.filter(([, patch]) => patch.type === PatchType.TABLE_ROWS), ...textPatches.filter(([, patch]) => patch.type !== PatchType.TABLE_ROWS)];
-			for (const [key, json] of [...map]) {
+			for (const [key, json] of [...parts]) {
 				if (!key.startsWith("word/") || isRelationshipsPath(key)) continue;
-				const context = createContext(key);
-				contexts.set(key, context);
-				const removeShapeTypes = removeShapeTypesIn(json);
-				const renumberIds = (elements) => styles.use(lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))));
+				const context = helpers.createContext(key);
+				const renumberIds = prepareContentFor(key);
 				const patchPlaceholder = (element, patchKey, patchValue) => {
 					if (patchValue.type === PatchType.TABLE_ROWS) {
 						patchTableRows({
@@ -31066,7 +31178,7 @@ MAX: 9026 };
 								end
 							},
 							patchPlaceholder,
-							renumberDrawings
+							renumberDrawings: helpers.renumberDrawings
 						});
 						return;
 					}
@@ -31088,7 +31200,7 @@ MAX: 9026 };
 								const { target, anchor } = externalHyperlinkTarget(child.options.link);
 								const concreteHyperlink = new ConcreteHyperlink(child.options.children, uniqueId(), anchor, child.options.link, child.options.tooltip);
 								hyperlinkRelationships.push({
-									key,
+									path: key,
 									id: concreteHyperlink.linkId,
 									type: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
 									target,
@@ -31103,76 +31215,16 @@ MAX: 9026 };
 						recursive,
 						renumberIds
 					});
-					if (didFindOccurrence) relationshipAdditions.push(...hyperlinkRelationships);
+					if (didFindOccurrence) hyperlinkRelationships.forEach(addRelationship);
 				};
 				for (const [patchKey, patchValue] of patchesInOrder) patchPlaceholder(json, patchKey, patchValue);
 			}
-			patchComments(comments, map, {
-				createContext,
-				addContentTypeOverride,
-				renumberBookmarks,
-				renumberDrawings,
-				renumberFitText,
-				renumberLists: lists.renumber,
-				useStyles: styles.use
-			});
-			notes.write();
-			lists.write();
-			styles.write();
-			for (const [key, json] of map) {
-				if (!viewWrappers.has(key)) continue;
-				const mediaDatas = imageReplacer.getMediaData(JSON.stringify(json), file.Media);
-				if (mediaDatas.length > 0) {
-					hasMedia = true;
-					imageRelationshipAdditions.push({
-						key,
-						mediaDatas
-					});
-				}
-			}
-			for (const { key, mediaDatas } of imageRelationshipAdditions) {
-				var _map$get;
-				const relationshipKey = pathIn(relationshipsPathOf(key), map);
-				const relationshipsJson = (_map$get = map.get(relationshipKey)) !== null && _map$get !== void 0 ? _map$get : createRelationshipFile();
-				map.set(relationshipKey, relationshipsJson);
-				const index = getNextRelationshipIndex(relationshipsJson);
-				const newJson = imageReplacer.replace(JSON.stringify(map.get(key)), mediaDatas, index);
-				map.set(key, JSON.parse(newJson));
-				for (let i = 0; i < mediaDatas.length; i++) {
-					const { fileName } = mediaDatas[i];
-					appendRelationship(relationshipsJson, index + i, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image", relativeTarget(key, `word/media/${fileName}`));
-				}
-			}
-			for (const { key, id, type, target, targetMode } of relationshipAdditions) {
-				var _map$get2;
-				const relationshipKey = pathIn(relationshipsPathOf(key), map);
-				const relationshipsJson = (_map$get2 = map.get(relationshipKey)) !== null && _map$get2 !== void 0 ? _map$get2 : createRelationshipFile();
-				map.set(relationshipKey, relationshipsJson);
-				appendRelationship(relationshipsJson, id, type, target, targetMode);
-			}
-			if (pageNumbers) yield fillTemplatePageNumbers(map, pageNumbers, binaryContentMap);
-			if (properties) patchCoreProperties(map, binaryContentMap, properties, { addContentTypeOverride });
-			if (customProperties && customProperties.length > 0) patchCustomProperties(map, binaryContentMap, customProperties, { addContentTypeOverride });
-			const packageParts = xmlifyPackageParts(file, void 0);
-			if (hasMedia || contentTypeOverrides.length > 0) {
-				const contentTypesJson = readPart(map, binaryContentMap, "[Content_Types].xml");
-				if (!contentTypesJson) throw new Error("Could not find content types file");
-				if (hasMedia) {
-					appendContentType(contentTypesJson, "image/png", "png");
-					appendContentType(contentTypesJson, "image/jpeg", "jpeg");
-					appendContentType(contentTypesJson, "image/jpeg", "jpg");
-					appendContentType(contentTypesJson, "image/bmp", "bmp");
-					appendContentType(contentTypesJson, "image/gif", "gif");
-					appendContentType(contentTypesJson, "image/svg+xml", "svg");
-				}
-				for (const { contentType, partName } of contentTypeOverrides) appendContentTypeOverride(contentTypesJson, contentType, partName);
-			}
-			return zipOutput(zipFiles([
-				...[...map].map(([key, value]) => [key, stringifyElement(value)]),
-				...binaryContentMap,
-				...file.Media.Array.map(({ data: media, fileName }) => [`word/media/${fileName}`, media]),
-				...packageParts.map(({ path, data: partData }) => [path, partData])
-			]), outputType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+			patchComments(comments, parts, helpers);
+			documentPackage.writeReferences();
+			if (pageNumbers) yield fillTemplatePageNumbers(parts, pageNumbers, binaryParts);
+			if (properties) patchCoreProperties(parts, binaryParts, properties, helpers);
+			if (customProperties && customProperties.length > 0) patchCustomProperties(parts, binaryParts, customProperties, helpers);
+			return zipOutput(documentPackage.toZip(), outputType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 		});
 		return function patchDocument(_x) {
 			return _ref.apply(this, arguments);
