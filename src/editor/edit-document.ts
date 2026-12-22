@@ -140,22 +140,10 @@ const commentMarks = (id: number): { readonly start: readonly XmlElement[]; read
 /** Whether content is a row, which has cells. One from another copy of docx isn't an instance of this one's `TableRow` */
 const isTableRow = (child: FileChild | TableRow): child is TableRow => "cells" in child;
 
-// The table that rows were last put in, by the first of them
-const tablesOfRows = new WeakMap<TableRow, { readonly rows: readonly TableRow[]; readonly table: Table }>();
-
-/**
- * A table of some rows, as it is a table that adds the cells below one merged down several rows. It adds them to the rows
- * it is given, so the same rows are put in one table, however many places and documents they go in.
- */
-const tableOf = (rows: readonly TableRow[]): Table => {
-    const known = tablesOfRows.get(rows[0]);
-    if (known?.rows.length === rows.length && known.rows.every((row, index) => row === rows[index])) {
-        return known.table;
-    }
-    const table = new Table({ rows });
-    tablesOfRows.set(rows[0], { rows: [...rows], table });
-    return table;
-};
+/** A copy of a row with the same cells, as a table adds the cells below one merged down several rows to the rows it is given */
+const copyOf = (row: TableRow): TableRow =>
+    // eslint-disable-next-line @typescript-eslint/dot-notation -- it is protected, which only the brackets get past
+    Object.assign(Object.create(Object.getPrototypeOf(row)) as TableRow, row, { root: [...row["root"]] });
 
 /**
  * Makes the edits to a document's body, in place.
@@ -260,7 +248,7 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
         replaceText(whole.element, [{ start: 0, end: textOfParagraph(whole.element).length }], replacement, whole.controls);
     };
 
-    const formatFor = (index: number, children: InsertEdit["children"]): readonly XmlElement[] => {
+    const formatFor = (index: number, children: readonly FileChild[]): readonly XmlElement[] => {
         try {
             return format(children);
         } catch (error) {
@@ -281,17 +269,19 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
         }
         const isRow = place.type === "row";
         const rows = children.filter(isTableRow);
-        if (rows.length !== (isRow ? children.length : 0)) {
+        const others = children.filter((child): child is FileChild => !isTableRow(child));
+        if ((isRow ? others : rows).length > 0) {
             throw fail(index, isRow ? `only rows can go next to a row, ${at}` : `only paragraphs and tables can go next to ${at}`);
         }
-        if (children.length === 0) {
-            return;
-        }
-        const elements = formatFor(index, isRow ? [tableOf(rows)] : children).flatMap((element) =>
+        // Rows are formatted in a table, as it is the table that adds the cells below one merged down several rows
+        const elements = formatFor(index, isRow ? [new Table({ rows: rows.map(copyOf) })] : others).flatMap((element) =>
             isRow ? childrenOf(element).filter(({ name }) => name === "w:tr") : [element],
         );
         if (elements.length < rows.length) {
             throw fail(index, "a row without cells can't be in a table");
+        }
+        if (elements.length === 0) {
+            return;
         }
         if (isRow) {
             const { rows: tableRows } = find(index, at.slice(0, at.lastIndexOf("."))) as LocatedTable;

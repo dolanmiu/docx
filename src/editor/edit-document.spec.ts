@@ -314,8 +314,7 @@ describe("editDocument", () => {
 
         it("should insert the same rows in several places, with the same cells", async () => {
             const newCell = (text: string, rowSpan?: number): TableCell => new TableCell({ rowSpan, children: [new Paragraph(text)] });
-            const newRowOf = (text: string): TableRow => new TableRow({ children: [newCell(text)] });
-            const children = [new TableRow({ children: [newCell("Both", 2), newCell("1")] }), newRowOf("2")];
+            const children = [new TableRow({ children: [newCell("Both", 2), newCell("1")] }), new TableRow({ children: [newCell("2")] })];
             const body = table(row(cell(paragraph("A")), cell(paragraph("B"))));
             const editsWith = (rows: readonly TableRow[]): readonly DocumentEdit[] =>
                 ["t1.r1", "t2.r1"].map((at) => ({ type: "insertAfter", at, children: rows }));
@@ -330,11 +329,37 @@ describe("editDocument", () => {
                     ...["<w:tr>", "<w:tc>", second, "<w:tc>"],
                 ]),
             );
-            // In another document too, and in another list
-            expect(await edited(body + body, ...editsWith([...children]))).toBe(xml);
-            // But not when there are other rows after the first
-            const other = await edited(body, { type: "insertAfter", at: "t1.r1", children: [children[0], newRowOf("3")] });
-            expect(other.match(/<w:t [^>]*>\w+|<w:vMerge w:val="\w+"\/>/g)?.join()).toMatch(/restart.*Both.*1.*continue.*3/);
+            // In another document too
+            expect(await edited(body + body, ...editsWith(children))).toBe(xml);
+        });
+
+        it("should leave the rows it is given as they are, to be used again however they are", async () => {
+            const newCell = (text: string, rowSpan?: number): TableCell => new TableCell({ rowSpan, children: [new Paragraph(text)] });
+            const newRowOf = (...cells: readonly TableCell[]): TableRow => new TableRow({ children: [...cells] });
+            const [first, one, another] = [newRowOf(newCell("Both", 2), newCell("1")), newRowOf(newCell("2")), newRowOf(newCell("3"))];
+            const rowOfTwo = row(cell(paragraph("A")), cell(paragraph("B")));
+            const cellsOf = async (...rows: readonly TableRow[]): Promise<readonly number[]> => {
+                const xml = await edited(table(rowOfTwo), { type: "insertAfter", at: "t1.r1", children: rows });
+                return xml
+                    .split("<w:tr>")
+                    .slice(2)
+                    .map((newRow) => newRow.split("<w:tc>").length - 1);
+            };
+
+            // An edit that is refused
+            const merged = (merge: string): string => row(cell("<w:p/>", `<w:vMerge w:val="${merge}"/>`), cell(paragraph("C")));
+            await expect(
+                edit(table(merged("restart"), merged("continue")), { type: "insertAfter", at: "t1.r1", children: [first, one] }),
+            ).rejects.toThrow("is merged down past here");
+            // Different rows after the same one, and the same rows twice
+            expect(await cellsOf(first, one)).toEqual([2, 2]);
+            expect(await cellsOf(first, another)).toEqual([2, 2]);
+            expect(await cellsOf(first, one, first, one)).toEqual([2, 2, 2, 2]);
+            expect(await cellsOf(one)).toEqual([1]);
+            expect([first, one, another].map(({ cells }) => cells.length)).toEqual([2, 1, 1]);
+            // A cell that is added since
+            one.addCellToIndex(newCell("4", 2), 1);
+            expect(await cellsOf(first, one, another)).toEqual([2, 3, 2]);
         });
 
         it("should throw for a row that would cut a merged cell in two, but not for one with a cell that goes on from it", async () => {
