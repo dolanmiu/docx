@@ -26,8 +26,11 @@ const transformed = (text: string, transform: "lowercase" | "capitalize" | undef
         return text.toLowerCase();
     }
     return transform === "capitalize"
-        ? text.replace(/(^|[\s\-/])(\p{L})/gu, (match, space: string, letter: string, offset: number) =>
-              offset === 0 && /[\p{L}\p{N}]/u.test(before) ? match : space + letter.toUpperCase(),
+        ? text.replace(/[^\s\p{Pd}/]+/gu, (word, offset: number) =>
+              offset === 0 && /[\p{L}\p{N}]/u.test(before)
+                  ? word
+                  : // Its first letter, after any quote or bracket the word opens with
+                    word.replace(/^[^\p{L}\p{N}]*\p{L}/u, (start) => start.toUpperCase()),
           )
         : text;
 };

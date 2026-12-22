@@ -406,6 +406,12 @@ describe("htmlToContent: text", () => {
             ).toBe(paragraphs(paragraph(text("up", { allCaps: true }), text(" down Each Word-Here"))));
         });
 
+        it("capitalizes a word after the punctuation it opens with, and after a dash", () => {
+            expect(html(`<p style="text-transform: capitalize">the “best” (and 'worst') of 2024–present — it's a 3rd draft</p>`)).toBe(
+                paragraphs(paragraph(text("The “Best” (And 'Worst') Of 2024–Present — It's A 3rd Draft"))),
+            );
+        });
+
         it("doesn't capitalize the rest of a word that continues from the element before", () => {
             expect(html('<p>ab<span style="text-transform: capitalize">cd ef</span></p>')).toBe(paragraphs(paragraph(text("abcd Ef"))));
         });
