@@ -17,7 +17,7 @@ import {
     openDocumentPackage,
 } from "docx";
 
-import { type Located, type LocatedParagraph, blocksIn, childrenOf, withDescendants } from "./blocks";
+import { type Located, type LocatedParagraph, type LocatedTable, blocksIn, childrenOf, withDescendants } from "./blocks";
 import {
     type TextRange,
     isPlainTextControl,
@@ -27,7 +27,7 @@ import {
     surroundText,
     textOfParagraph,
 } from "./paragraph-text";
-import { changeStructure, findFieldLeftInPart, isOnlySectionBreak } from "./structure";
+import { changeStructure, findCellCutBy, findFieldLeftInPart, isOnlySectionBreak } from "./structure";
 
 /**
  * Replaces text, which can be in several runs. The new text is formatted as the text it takes the place of starts, and
@@ -273,6 +273,20 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
         );
         if (elements.length < rows.length) {
             throw fail(index, "a row without cells can't be in a table");
+        }
+        if (elements.length === 0) {
+            return;
+        }
+        if (isRow) {
+            const { rows: tableRows } = find(index, at.slice(0, at.lastIndexOf("."))) as LocatedTable;
+            const above = tableRows.findIndex((row) => row.at === at) + (type === "insertAfter" ? 1 : 0);
+            const cut = findCellCutBy(tableRows, above, elements, (row) => removalOf(row.at) !== undefined);
+            if (cut) {
+                throw fail(
+                    index,
+                    `${cut.at} is merged down past here, so each row needs a cell with verticalMerge: VerticalMergeType.CONTINUE in its column`,
+                );
+            }
         }
         releaseControls(place.controls);
         addAt(type === "insertBefore" ? before : after, place.element, elements);

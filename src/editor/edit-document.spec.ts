@@ -332,6 +332,64 @@ describe("editDocument", () => {
             expect(await edited(body + body, ...edits)).toBe(xml);
         });
 
+        it("should throw for a row that would cut a merged cell in two, but not for one with a cell that goes on from it", async () => {
+            const merged = (merge: string, text: string): string => cell(text ? paragraph(text) : "<w:p/>", `<w:vMerge w:val="${merge}"/>`);
+            const body = table(
+                row(cell(paragraph("A")), cell(paragraph("B"))),
+                row(merged("restart", "Both"), cell(paragraph("C"))),
+                row(merged("continue", ""), cell(paragraph("D"))),
+                row(cell(paragraph("E")), cell(paragraph("F"))),
+            );
+            const newRow = (verticalMerge?: "continue"): TableRow =>
+                new TableRow({
+                    children: [
+                        new TableCell({ verticalMerge, children: [new Paragraph("")] }),
+                        new TableCell({ children: [new Paragraph("New")] }),
+                    ],
+                });
+            const insertRow = (type: "insertBefore" | "insertAfter", at: string, verticalMerge?: "continue"): DocumentEdit => ({
+                type,
+                at,
+                children: [newRow(verticalMerge)],
+            });
+            const mergesIn = (xml: string): readonly string[] | null => xml.match(/<w:tr>|(?<=<w:vMerge w:val=")\w+/g);
+            const error =
+                "t1.r2.c1 is merged down past here, so each row needs a cell with verticalMerge: VerticalMergeType.CONTINUE in its column";
+
+            await expect(edit(body, insertRow("insertAfter", "t1.r2"))).rejects.toThrow(`edits[0] (insertAfter): ${error}`);
+            await expect(edit(body, insertRow("insertBefore", "t1.r3"))).rejects.toThrow(`edits[0] (insertBefore): ${error}`);
+            expect(mergesIn(await edited(body, insertRow("insertAfter", "t1.r2", "continue")))).toEqual([
+                "<w:tr>",
+                "<w:tr>",
+                "restart",
+                "<w:tr>",
+                "continue",
+                "<w:tr>",
+                "continue",
+                "<w:tr>",
+            ]);
+            // One that goes on from a cell that isn't merged, or from none, as Word shows it
+            const continued = row(merged("continue", ""), cell(paragraph("D")));
+            for (const rows of [
+                [continued, continued],
+                [row(cell(paragraph("A")), cell(paragraph("B"))), continued, continued],
+            ]) {
+                await expect(edit(table(...rows), insertRow("insertBefore", `t1.r${rows.length}`))).rejects.toThrow(
+                    `t1.r${rows.length - 1}.c1 is merged down past here`,
+                );
+            }
+            // Above and below the merged cell, and where one of its rows is removed, there is nothing to cut
+            for (const [edits, rows] of [
+                [[insertRow("insertBefore", "t1.r1")], 5],
+                [[insertRow("insertAfter", "t1.r1")], 5],
+                [[insertRow("insertAfter", "t1.r3")], 5],
+                [[insertRow("insertAfter", "t1.r2"), remove("t1.r2")], 4],
+                [[insertRow("insertAfter", "t1.r2"), remove("t1.r3")], 4],
+            ] as const) {
+                expect((await edited(body, ...edits)).split("<w:tr>")).toHaveLength(rows + 1);
+            }
+        });
+
         it("should throw for a row without cells, which can't be in a table, but insert nothing when given nothing", async () => {
             const body = paragraph("One") + table(row(cell(paragraph("A"))));
             const children = [new TableRow({ children: [] })];
@@ -363,6 +421,12 @@ describe("editDocument", () => {
             expect(await edited(control(paragraph("One"), "<w:showingPlcHdr/>"), insert("insertAfter", "p1", "Two"))).toBe(
                 control(paragraph("One") + inserted("Two")),
             );
+        });
+
+        it("should leave the content control that the block is in as it is when nothing is inserted", async () => {
+            const body = control("<w:p/>", `<w:showingPlcHdr/><w:dataBinding w:xpath="x"/>`);
+
+            expect(await edited(body, { type: "insertAfter", at: "p1", children: [] }, replace(undefined, ""))).toBe(body);
         });
 
         it("should add the lists, links, pictures, notes and styles that the content uses to the document", async () => {

@@ -345,9 +345,10 @@ export const replaceText = (
 
     if (start === end) {
         // A paragraph without text, whose new text is formatted as text typed in it is, as the paragraph's mark
+        const added = newRun(childOf(childOf(paragraph, "w:pPr"), "w:rPr"), controls);
         // eslint-disable-next-line functional/immutable-data
-        paragraph.elements = [...childrenOf(paragraph), ...newRun(childOf(childOf(paragraph, "w:pPr"), "w:rPr"), controls)];
-        releaseControls(controls);
+        paragraph.elements = [...childrenOf(paragraph), ...added];
+        releaseControls(added.length > 0 ? controls : []);
         return;
     }
 

@@ -6,7 +6,17 @@
  */
 import type { XmlElement } from "docx";
 
-import { HOLDERS, type Located, type LocatedParagraph, type LocatedRow, type LocatedTable, childOf, childrenOf, valueOf } from "./blocks";
+import {
+    HOLDERS,
+    type Located,
+    type LocatedCell,
+    type LocatedParagraph,
+    type LocatedRow,
+    type LocatedTable,
+    childOf,
+    childrenOf,
+    valueOf,
+} from "./blocks";
 import { isPlainTextControl } from "./paragraph-text";
 
 /**
@@ -78,21 +88,23 @@ export const findFieldLeftInPart = (
     return undefined;
 };
 
+type RowOf<T> = { readonly element: XmlElement; readonly cells: readonly T[] };
+
 /** The cells of a row, by the column of the table's grid each starts in */
-const cellsByColumn = (row: LocatedRow): ReadonlyMap<number, XmlElement> => {
-    let column = Number(valueOf(childOf(row.element, "w:trPr"), "w:gridBefore") ?? 0);
+const cellsByColumn = <T extends { readonly element: XmlElement }>({ element: row, cells }: RowOf<T>): ReadonlyMap<number, T> => {
+    let column = Number(valueOf(childOf(row, "w:trPr"), "w:gridBefore") ?? 0);
     return new Map(
-        row.cells.map(({ element }) => {
+        cells.map((cell) => {
             const start = column;
-            column += Number(valueOf(childOf(element, "w:tcPr"), "w:gridSpan") ?? 1);
-            return [start, element];
+            column += Number(valueOf(childOf(cell.element, "w:tcPr"), "w:gridSpan") ?? 1);
+            return [start, cell];
         }),
     );
 };
 
 /** How a cell is merged down: the first of the cells merged ("restart"), one below it ("continue"), or not at all */
-const mergeOf = (cell: XmlElement | undefined): string | undefined => {
-    const merge = childOf(childOf(cell, "w:tcPr"), "w:vMerge");
+const mergeOf = (cell: { readonly element: XmlElement } | undefined): string | undefined => {
+    const merge = childOf(childOf(cell?.element, "w:tcPr"), "w:vMerge");
     return merge && (merge.attributes?.["w:val"] === "restart" ? "restart" : "continue");
 };
 
@@ -110,10 +122,50 @@ const restartMerges = ({ rows }: LocatedTable, removed: ReadonlySet<XmlElement>)
         }
         continued.forEach(([, cell]) => {
             // eslint-disable-next-line functional/immutable-data
-            childOf(childOf(cell, "w:tcPr"), "w:vMerge")!.attributes = { "w:val": "restart" };
+            childOf(childOf(cell.element, "w:tcPr"), "w:vMerge")!.attributes = { "w:val": "restart" };
         });
         return new Set();
     }, new Set());
+};
+
+/**
+ * The first cell that is merged down past a place between two rows, and that rows inserted there would cut in two, as they
+ * have no cell that goes on from it. Rows that are removed have nothing to cut.
+ *
+ * @param index - How many of the rows are above the place
+ * @param inserted - The rows (`w:tr`) to insert, as docx writes them
+ */
+export const findCellCutBy = (
+    rows: readonly LocatedRow[],
+    index: number,
+    inserted: readonly XmlElement[],
+    isRemoved: (row: LocatedRow) => boolean,
+): LocatedCell | undefined => {
+    const insertedCells = inserted.map((element) =>
+        cellsByColumn({
+            element,
+            cells: childrenOf(element)
+                .filter(({ name }) => name === "w:tc")
+                .map((cell) => ({ element: cell })),
+        }),
+    );
+    /** The first cell of a merge that is left, from a row it is in up */
+    const firstLeft = (column: number, at: number): LocatedCell | undefined => {
+        const cell = cellsByColumn(rows[at]).get(column);
+        const merge = mergeOf(cell);
+        const above = merge === "continue" && at > 0 ? firstLeft(column, at - 1) : undefined;
+        return above ?? (merge && !isRemoved(rows[at]) ? cell : undefined);
+    };
+    /** Whether a merge goes on in a row that is left, from a row down */
+    const isLeftBelow = (column: number, at: number): boolean =>
+        at < rows.length &&
+        mergeOf(cellsByColumn(rows[at]).get(column)) === "continue" &&
+        (!isRemoved(rows[at]) || isLeftBelow(column, at + 1));
+
+    return (index > 0 ? [...cellsByColumn(rows[index - 1]).keys()] : [])
+        .filter((column) => isLeftBelow(column, index) && insertedCells.some((cells) => mergeOf(cells.get(column)) !== "continue"))
+        .map((column) => firstLeft(column, index - 1))
+        .find((cell) => cell);
 };
 
 /** Whether something in what holds blocks is one, or holds some, rather than its properties or an end of a range */
