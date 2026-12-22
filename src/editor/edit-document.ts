@@ -181,10 +181,11 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
     };
     const field = findFieldLeftInPart(paragraphs, ({ at }) => removalOf(at) !== undefined);
     if (field) {
-        const [begin, end] = field;
+        const { begin, separator, end } = field;
+        const result = separator === begin || separator === end ? "" : `, has its result from ${separator.at}`;
         throw fail(
-            (removalOf(begin.at) ?? removalOf(end.at))!,
-            `a field, such as a table of contents, starts in ${begin.at} and ends in ${end.at}, so they can only be removed together`,
+            [begin, separator, end].map(({ at }) => removalOf(at)).find((removal) => removal !== undefined)!,
+            `a field, such as a table of contents, starts in ${begin.at}${result} and ends in ${end.at}, so they can only be removed together`,
         );
     }
 

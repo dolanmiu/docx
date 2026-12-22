@@ -539,8 +539,19 @@ describe("editDocument", () => {
             await expect(edit(body, remove("p1"))).rejects.toThrow(`edits[0] (remove): ${error}`);
             await expect(edit(body, remove("p2"), remove("p3"))).rejects.toThrow(`edits[1] (remove): ${error}`);
             expect(await edited(body, remove("p1"), remove("p2"), remove("p3"))).toBe(paragraph("Four"));
+            // What is between them is only some of its result, such as an entry of a table of contents
+            expect(await edited(body, remove("p2"))).toBe(body.replace(paragraph("Two"), ""));
             // The end of a field that never starts is no field's
             expect(await edited(paragraph(fieldMark("end")) + paragraph("Two"), remove("p1"))).toBe(paragraph("Two"));
+        });
+
+        it("should throw for the paragraph that a field's result starts in, without which the result is instructions", async () => {
+            const body = paragraph(fieldMark("begin")) + paragraph(fieldMark("separate") + run("One")) + paragraph(fieldMark("end"));
+
+            await expect(edit(body, remove("p2"))).rejects.toThrow(
+                "a field, such as a table of contents, starts in p1, has its result from p2 and ends in p3, so they can only be removed together",
+            );
+            expect(await edited(body + paragraph("Two"), remove("p1"), remove("p2"), remove("p3"))).toBe(paragraph("Two"));
         });
 
         it("should throw for a cell", async () => {

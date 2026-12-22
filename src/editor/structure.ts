@@ -43,25 +43,33 @@ export const isOnlySectionBreak = (paragraph: XmlElement): boolean =>
     sectionPropertiesOf(paragraph) !== undefined &&
     childrenOf(paragraph).every(({ name }) => name === "w:pPr" || RANGE_END.test(String(name)));
 
+/** The paragraphs a field starts in, has its result from, and ends in. One without a result has the first for both */
+type FieldParagraphs = { readonly begin: LocatedParagraph; readonly separator: LocatedParagraph; readonly end: LocatedParagraph };
+
 /**
- * The first field that would be left in part by removing blocks, as the paragraphs it starts and ends in. A field, such
- * as a table of contents, can go on over many paragraphs, and Word can't read one without its end.
+ * The first field that would be left in part by removing blocks. A field, such as a table of contents, can go on over many
+ * paragraphs. Word can't read one without its end, and takes its result for instructions without what separates the two.
+ * The paragraphs between those only have some of its result, such as an entry of the table, so they can be removed.
  */
 export const findFieldLeftInPart = (
     paragraphs: readonly LocatedParagraph[],
     isRemoved: (paragraph: LocatedParagraph) => boolean,
-): readonly [LocatedParagraph, LocatedParagraph] | undefined => {
-    const begins: LocatedParagraph[] = [];
+): FieldParagraphs | undefined => {
+    const open: Omit<FieldParagraphs, "end">[] = [];
     for (const paragraph of paragraphs) {
         for (const { name, attributes } of flatten(paragraph.element)) {
-            if (name === "w:fldChar" && attributes?.["w:fldCharType"] === "begin") {
+            const type = name === "w:fldChar" ? attributes?.["w:fldCharType"] : undefined;
+            if (type === "begin") {
                 // eslint-disable-next-line functional/immutable-data
-                begins.push(paragraph);
-            } else if (name === "w:fldChar" && attributes?.["w:fldCharType"] === "end") {
+                open.push({ begin: paragraph, separator: paragraph });
+            } else if (type !== undefined) {
                 // eslint-disable-next-line functional/immutable-data
-                const begin = begins.pop();
-                if (begin && isRemoved(begin) !== isRemoved(paragraph)) {
-                    return [begin, paragraph];
+                const field = open.pop();
+                if (field && type === "separate") {
+                    // eslint-disable-next-line functional/immutable-data
+                    open.push({ ...field, separator: paragraph });
+                } else if (field && [field.separator, paragraph].some((other) => isRemoved(other) !== isRemoved(field.begin))) {
+                    return { ...field, end: paragraph };
                 }
             }
         }

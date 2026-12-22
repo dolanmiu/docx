@@ -126,7 +126,7 @@ _Source: https://github.com/dolanmiu/docx/blob/master/demo/editor/fill-in-a-form
 It removes a paragraph, a table or a row. To replace one, remove it and insert something at the same address.
 
 - A paragraph that ends a section is emptied rather than removed, as the pages before it would otherwise lose their size and margins
-- A field that goes on over several paragraphs, such as a table of contents, can only be removed whole
+- The paragraphs that a field starts and ends in, such as the first and last of a table of contents, can only be removed together. Those between them, such as one of its entries, can be removed on their own
 - A cell can't be removed without its row. Remove what is in it instead, which leaves an empty paragraph
 
 ### Commenting
