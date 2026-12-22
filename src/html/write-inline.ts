@@ -20,14 +20,15 @@ type RunPiece = Extract<Piece, { readonly type: "text" | "tab" | "break" }>;
 const COLLAPSIBLE = /[ \t\n\r\f]+/g;
 const NEW_LINE = /\r\n|\r|\n/;
 
-/** Text with `text-transform`'s lowercase, or capitals at the start of words, after the character before it */
+/** Text with `text-transform`'s lowercase, or capitals at the start of words, after the text before it on the line */
 const transformed = (text: string, transform: "lowercase" | "capitalize" | undefined, before: string): string => {
     if (transform === "lowercase") {
         return text.toLowerCase();
     }
     return transform === "capitalize"
         ? text.replace(/[^\s\p{Pd}/]+/gu, (word, offset: number) =>
-              offset === 0 && /[\p{L}\p{M}\p{N}]/u.test(before)
+              // CSS ignores where elements start and end, so a word that has a letter or number before this text continues in it
+              offset === 0 && /[\p{L}\p{N}]/u.test(before.split(/[\s\p{Pd}/]/u).at(-1)!)
                   ? word
                   : // Its first letter, after any quote or bracket the word opens with
                     word.replace(/^([^\p{L}\p{N}]*)(\p{L})/u, (_, opening: string, letter: string) => opening + letter.toUpperCase()),
@@ -44,6 +45,7 @@ const transformed = (text: string, transform: "lowercase" | "capitalize" | undef
 const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
     const pieces: Piece[] = [];
     let lineStart = true;
+    // The line's text since its last collapsed space, tab or object, starting with that
     let previous = "";
     // A space waiting for content after it on the line, which is left out if none comes
     let space: Extract<Piece, { readonly type: "text" }> | undefined;
@@ -67,7 +69,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
                 link: item.link,
                 revision: item.revision,
             });
-            previous = text.slice(text.search(/.$/su));
+            previous += text;
             lineStart = false;
         }
     };
@@ -115,7 +117,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
                 }
                 for (const part of line.replace(COLLAPSIBLE, " ").split(/( )/)) {
                     if (part === " ") {
-                        if (!lineStart && !space && previous !== " ") {
+                        if (!lineStart && !space && !previous.endsWith(" ")) {
                             space = { type: "text", text: " ", format: item.format, link: item.link, revision: item.revision };
                         }
                     } else {
