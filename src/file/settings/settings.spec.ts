@@ -108,6 +108,13 @@ describe("Settings", () => {
             });
         });
 
+        it("should write a whole number of pages in each booklet", () => {
+            const settings = new Settings({ multiplePages: { type: "bookFold", sheetsPerBooklet: 8.5 } });
+            expect(new Formatter().format(settings)["w:settings"]).to.deep.include({
+                "w:bookFoldPrintingSheets": { _attr: { "w:val": 8 } },
+            });
+        });
+
         it("should leave out the number of pages in each booklet, and all the pages are in one, unless it is given", () => {
             const elements = (
                 new Formatter().format(new Settings({ multiplePages: { type: "bookFold" } }))["w:settings"] as readonly Record<
@@ -196,6 +203,30 @@ describe("Settings", () => {
                     },
                 },
             });
+        });
+
+        it("should write whole numbers for the default tab stop and hyphenation", () => {
+            const settings = new Settings({
+                defaultTabStop: 708.66,
+                hyphenation: { hyphenationZone: 425.2, consecutiveHyphenLimit: 2.5 },
+            });
+
+            const tree = new Formatter().format(settings);
+            expect(tree["w:settings"]).to.deep.include({ "w:defaultTabStop": { _attr: { "w:val": 708 } } });
+            expect(tree["w:settings"]).to.deep.include({ "w:hyphenationZone": { _attr: { "w:val": 425 } } });
+            expect(tree["w:settings"]).to.deep.include({ "w:consecutiveHyphenLimit": { _attr: { "w:val": 2 } } });
+        });
+
+        it("should write strings as given for the default tab stop and hyphenation, as JavaScript callers can pass them", () => {
+            const settings = new Settings({
+                defaultTabStop: "0.0000001in",
+                hyphenation: { hyphenationZone: "425", consecutiveHyphenLimit: "2" },
+            } as never);
+
+            const tree = new Formatter().format(settings);
+            expect(tree["w:settings"]).to.deep.include({ "w:defaultTabStop": { _attr: { "w:val": "0.0000001in" } } });
+            expect(tree["w:settings"]).to.deep.include({ "w:hyphenationZone": { _attr: { "w:val": "425" } } });
+            expect(tree["w:settings"]).to.deep.include({ "w:consecutiveHyphenLimit": { _attr: { "w:val": "2" } } });
         });
 
         it("should add autoHyphenation setting", () => {

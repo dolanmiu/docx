@@ -9,6 +9,7 @@
  * @module
  */
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 /**
  * Line spacing rule types.
@@ -93,9 +94,9 @@ export const createSpacing = ({ after, before, line, lineRule, beforeAutoSpacing
     new BuilderElement<ISpacingProperties>({
         name: "w:spacing",
         attributes: {
-            after: { key: "w:after", value: after },
-            before: { key: "w:before", value: before },
-            line: { key: "w:line", value: line },
+            after: { key: "w:after", value: wholeNumber(after) },
+            before: { key: "w:before", value: wholeNumber(before) },
+            line: { key: "w:line", value: wholeNumber(line) },
             lineRule: { key: "w:lineRule", value: lineRule },
             beforeAutoSpacing: { key: "w:beforeAutospacing", value: beforeAutoSpacing },
             afterAutoSpacing: { key: "w:afterAutospacing", value: afterAutoSpacing },

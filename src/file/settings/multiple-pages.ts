@@ -10,6 +10,7 @@
  * @module
  */
 import { NumberValueElement, OnOffElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 /**
  * How a document's pages are printed, as Word's Page Setup offers it under Margins > Pages > Multiple pages.
@@ -108,7 +109,9 @@ export const createMultiplePages = ({
         bookFold: bookFold
             ? [
                   new OnOffElement(type === MultiplePagesType.BOOK_FOLD ? "w:bookFoldPrinting" : "w:bookFoldRevPrinting", true),
-                  ...(sheetsPerBooklet === undefined ? [] : [new NumberValueElement("w:bookFoldPrintingSheets", sheetsPerBooklet)]),
+                  ...(sheetsPerBooklet === undefined
+                      ? []
+                      : [new NumberValueElement("w:bookFoldPrintingSheets", wholeNumber(sheetsPerBooklet))]),
               ]
             : [],
         twoPagesPerSheet: type === MultiplePagesType.TWO_PAGES_PER_SHEET ? [new OnOffElement("w:printTwoOnOne", true)] : [],

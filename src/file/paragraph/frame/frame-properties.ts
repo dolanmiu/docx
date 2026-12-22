@@ -11,6 +11,7 @@
 import type { HorizontalPositionAlign, VerticalPositionAlign } from "@file/shared/alignment";
 import type { HeightRule } from "@file/table";
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 /**
  * Drop cap types for paragraph frames.
@@ -293,19 +294,19 @@ export const createFrameProperties = (options: IFrameOptions): XmlComponent =>
             },
             width: {
                 key: "w:w",
-                value: options.width,
+                value: wholeNumber(options.width),
             },
             height: {
                 key: "w:h",
-                value: options.height,
+                value: wholeNumber(options.height),
             },
             x: {
                 key: "w:x",
-                value: (options as IXYFrameOptions).position ? (options as IXYFrameOptions).position.x : undefined,
+                value: (options as IXYFrameOptions).position ? wholeNumber((options as IXYFrameOptions).position.x) : undefined,
             },
             y: {
                 key: "w:y",
-                value: (options as IXYFrameOptions).position ? (options as IXYFrameOptions).position.y : undefined,
+                value: (options as IXYFrameOptions).position ? wholeNumber((options as IXYFrameOptions).position.y) : undefined,
             },
             anchorHorizontal: {
                 key: "w:hAnchor",
@@ -317,11 +318,11 @@ export const createFrameProperties = (options: IFrameOptions): XmlComponent =>
             },
             spaceHorizontal: {
                 key: "w:hSpace",
-                value: options.space?.horizontal,
+                value: wholeNumber(options.space?.horizontal),
             },
             spaceVertical: {
                 key: "w:vSpace",
-                value: options.space?.vertical,
+                value: wholeNumber(options.space?.vertical),
             },
             rule: {
                 key: "w:hRule",
@@ -337,7 +338,7 @@ export const createFrameProperties = (options: IFrameOptions): XmlComponent =>
             },
             lines: {
                 key: "w:lines",
-                value: options.lines,
+                value: wholeNumber(options.lines),
             },
             wrap: {
                 key: "w:wrap",

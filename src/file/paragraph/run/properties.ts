@@ -23,7 +23,7 @@ import {
     StringValueElement,
     XmlComponent,
 } from "@file/xml-components";
-import type { PositiveUniversalMeasure, UniversalMeasure } from "@util/values";
+import { type PositiveUniversalMeasure, type UniversalMeasure, wholeNumber } from "@util/values";
 
 import { type IEastAsianLayoutOptions, createEastAsianLayout } from "./east-asian-layout";
 import { type EmphasisMarkType, createEmphasisMark } from "./emphasis-mark";
@@ -371,7 +371,7 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
         }
 
         if (options.scale !== undefined) {
-            this.push(new NumberValueElement("w:w", options.scale));
+            this.push(new NumberValueElement("w:w", wholeNumber(options.scale)));
         }
 
         if (options.kern) {

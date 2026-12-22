@@ -815,6 +815,16 @@ describe("Run", () => {
         });
 
         describe("#scale", () => {
+            it("should write a whole number", () => {
+                const tree = new Formatter().format(new Run({ scale: 66.6 }));
+                expect(tree).to.deep.equal({ "w:r": [{ "w:rPr": [{ "w:w": { _attr: { "w:val": 66 } } }] }] });
+            });
+
+            it("should write a string as given, as JavaScript callers can pass a percentage", () => {
+                const tree = new Formatter().format(new Run({ scale: "50%" as never }));
+                expect(tree).to.deep.equal({ "w:r": [{ "w:rPr": [{ "w:w": { _attr: { "w:val": "50%" } } }] }] });
+            });
+
             it("should correctly set the border", () => {
                 const run = new Run({
                     scale: 200,

@@ -17,6 +17,7 @@ import {
     universalMeasureToTwips,
     universalMeasureValue,
     unsignedDecimalNumber,
+    wholeNumber,
 } from "./values";
 
 describe("values", () => {
@@ -143,6 +144,25 @@ describe("values", () => {
             expect(() => decimalNumber(NaN)).to.throw();
             expect(() => decimalNumber(Infinity)).to.throw();
             expect(() => decimalNumber(-Infinity)).to.throw();
+        });
+    });
+
+    describe("wholeNumber", () => {
+        it("should floor a number to an integer", () => {
+            expect(wholeNumber(1440 * 1.1)).to.eq(1584);
+            expect(wholeNumber(-300.5)).to.eq(-301);
+            expect(wholeNumber(0)).to.eq(0);
+        });
+        it("should throw on NaN and infinities", () => {
+            expect(() => wholeNumber(NaN)).to.throw();
+            expect(() => wholeNumber(Infinity)).to.throw();
+            expect(() => wholeNumber(-Infinity)).to.throw();
+        });
+        it("should leave anything else as given, as JavaScript callers can pass strings the schema allows", () => {
+            expect(wholeNumber("200")).to.eq("200");
+            expect(wholeNumber("50%")).to.eq("50%");
+            expect(wholeNumber("0.0000001in")).to.eq("0.0000001in");
+            expect(wholeNumber(undefined)).to.eq(undefined);
         });
     });
 
