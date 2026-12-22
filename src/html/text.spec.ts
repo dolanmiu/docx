@@ -414,6 +414,12 @@ describe("htmlToContent: text", () => {
 
         it("doesn't capitalize the rest of a word that continues from the element before", () => {
             expect(html('<p>ab<span style="text-transform: capitalize">cd ef</span></p>')).toBe(paragraphs(paragraph(text("abcd Ef"))));
+            // After an accent written as its own character, and a letter outside the Basic Multilingual Plane
+            for (const word of ["cafe\u0301", "\u{1D400}"]) {
+                expect(html(`<p>${word}<span style="text-transform: capitalize">'s ef</span></p>`)).toBe(
+                    paragraphs(paragraph(text(`${word}'s Ef`))),
+                );
+            }
         });
 
         it("writes small caps from font-variant", () => {

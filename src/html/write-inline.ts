@@ -27,10 +27,10 @@ const transformed = (text: string, transform: "lowercase" | "capitalize" | undef
     }
     return transform === "capitalize"
         ? text.replace(/[^\s\p{Pd}/]+/gu, (word, offset: number) =>
-              offset === 0 && /[\p{L}\p{N}]/u.test(before)
+              offset === 0 && /[\p{L}\p{M}\p{N}]/u.test(before)
                   ? word
                   : // Its first letter, after any quote or bracket the word opens with
-                    word.replace(/^[^\p{L}\p{N}]*\p{L}/u, (start) => start.toUpperCase()),
+                    word.replace(/^([^\p{L}\p{N}]*)(\p{L})/u, (_, opening: string, letter: string) => opening + letter.toUpperCase()),
           )
         : text;
 };
@@ -67,7 +67,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
                 link: item.link,
                 revision: item.revision,
             });
-            previous = text[text.length - 1];
+            previous = text.slice(text.search(/.$/su));
             lineStart = false;
         }
     };
