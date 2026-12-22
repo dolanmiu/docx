@@ -936,6 +936,20 @@ describe("Table", () => {
             expect(inner.ColumnWidths).to.deep.equal([2250, 2250]);
         });
 
+        it("adds up columnWidths given as strings as the numbers they are, as JavaScript callers can pass them", () => {
+            const inner = twoColumnTable({ width: { size: 50, type: WidthType.PERCENTAGE } });
+            const outer = new Table({
+                columnWidths: ["3000", "6000"] as never,
+                rows: [new TableRow({ children: [new TableCell({ columnSpan: 2, children: [inner] })] })],
+            });
+
+            const tree = new Formatter().format(outer);
+
+            expect(gridOf(tree)).to.deep.equal([col(3000), col(6000)]);
+            expect(cellWidthsOf(tree)).to.deep.equal([[dxa(9000)]]);
+            expect(inner.ColumnWidths).to.deep.equal([2250, 2250]);
+        });
+
         it("resolves a nested table against a derived outer grid", () => {
             const inner = twoColumnTable({ width: { size: 100, type: WidthType.PERCENTAGE } });
             const outer = new Table({

@@ -8,6 +8,7 @@
 import { Body } from "@file/document/body/body";
 import { FileChild } from "@file/file-child";
 import type { IContext, IXmlableObject, XmlComponent } from "@file/xml-components";
+import { readNumberString } from "@util/values";
 
 import { type AlignmentType, Paragraph } from "../paragraph";
 import { DEFAULT_AVAILABLE_WIDTH, resolveColumnWidths, resolvePreferredWidth } from "./column-widths";
@@ -139,7 +140,8 @@ export class Table extends FileChild {
 
         this.rows = rows;
         this.width = width ?? { size: 100 };
-        this.columnWidths = columnWidths;
+        // They are added up for the cells that span them, which strings would be joined by
+        this.columnWidths = columnWidths?.map((columnWidth) => readNumberString(columnWidth));
         this.columnWidthsRevision = columnWidthsRevision;
 
         rows.forEach((row, rowIndex) => {
@@ -181,7 +183,7 @@ export class Table extends FileChild {
         // on its own is already sensible; it is re-resolved against the real page or
         // parent cell in prepForXml.
         this.resolvedColumnWidths =
-            columnWidths ?? resolveColumnWidths({ rows, width: this.width, availableWidth: DEFAULT_AVAILABLE_WIDTH });
+            this.columnWidths ?? resolveColumnWidths({ rows, width: this.width, availableWidth: DEFAULT_AVAILABLE_WIDTH });
 
         this.root.push(
             new TableProperties({

@@ -504,6 +504,13 @@ describe("Run", () => {
     });
 
     describe("#size", () => {
+        it("should take a number given as a string as the number, as JavaScript callers can pass it", () => {
+            const tree = new Formatter().format(new Run({ size: "24" as never }));
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:sz": { _attr: { "w:val": 24 } } }, { "w:szCs": { _attr: { "w:val": 24 } } }] }],
+            });
+        });
+
         it("should set the run to the given size", () => {
             const run = new Run({
                 size: 24,

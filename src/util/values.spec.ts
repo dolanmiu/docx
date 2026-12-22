@@ -34,8 +34,13 @@ describe("values", () => {
             expect(universalMeasureValue("+5mm")).to.eq("5mm");
             expect(universalMeasureValue("1e2in")).to.eq("100in");
             expect(universalMeasureValue("1.5E-1cm")).to.eq("0.15cm");
-            expect(universalMeasureValue("0.0000001in")).to.eq("1e-7in");
-            expect(universalMeasureValue(universalMeasureValue("0.0000001in"))).to.eq("1e-7in");
+        });
+        it("should write very small and very large amounts without an exponent, which the schema doesn't allow", () => {
+            expect(universalMeasureValue("0.0000001in")).to.eq("0.0000001in");
+            expect(universalMeasureValue("1e-7in")).to.eq("0.0000001in");
+            expect(universalMeasureValue(universalMeasureValue("0.0000001in"))).to.eq("0.0000001in");
+            expect(universalMeasureValue(`${0.3 - 0.1 - 0.2}cm`)).to.eq("-0.00000000000000002776cm");
+            expect(universalMeasureValue("1e21mm")).to.eq("1000000000000000000000mm");
         });
         it("should allow whitespace before the amount, as the type does", () => {
             expect(universalMeasureValue(" 1in" as never)).to.eq("1in");
@@ -71,6 +76,8 @@ describe("values", () => {
         it("should throw on invalid values", () => {
             expect(() => positiveUniversalMeasureValue("-9mm")).to.throw();
             expect(() => positiveUniversalMeasureValue("-0.5in")).to.throw();
+            // Too small to write in 20 decimal places, but negative all the same
+            expect(() => positiveUniversalMeasureValue("-1e-21in")).to.throw();
             expect(() => positiveUniversalMeasureValue("10px" as never)).to.throw();
             /* cspell:disable-next-line */
             expect(() => positiveUniversalMeasureValue("abcmm" as never)).to.throw();
@@ -226,6 +233,31 @@ describe("values", () => {
         });
     });
 
+    describe("numbers given as strings, as JavaScript callers can pass them", () => {
+        it("should read them as the numbers they are", () => {
+            expect(signedTwipsMeasureValue("720" as never)).to.eq(720);
+            expect(signedTwipsMeasureValue("-720" as never)).to.eq(-720);
+            expect(twipsMeasureValue("0" as never)).to.eq(0);
+            expect(hpsMeasureValue("24" as never)).to.eq(24);
+            expect(signedHpsMeasureValue("-12" as never)).to.eq(-12);
+            expect(measurementOrPercentValue("5000" as never)).to.eq(5000);
+        });
+        it("should floor them to integers, as numbers are", () => {
+            expect(hpsMeasureValue("24.5" as never)).to.eq(24);
+            expect(signedTwipsMeasureValue(" -5.5 " as never)).to.eq(-6);
+        });
+        it("should throw on negative ones where the schema has only positive measures", () => {
+            expect(() => twipsMeasureValue("-720" as never)).to.throw();
+            expect(() => hpsMeasureValue("-24" as never)).to.throw();
+        });
+        it("should throw on other strings, and on what isn't a string or a number", () => {
+            for (const value of ["", " ", "abc", "0x10", "1.2.3", "1e400", "Infinity", null, true, ["24"]]) {
+                expect(() => signedTwipsMeasureValue(value as never)).to.throw();
+                expect(() => measurementOrPercentValue(value as never)).to.throw();
+            }
+        });
+    });
+
     describe("percentageValue", () => {
         it("should allow valid values", () => {
             expect(percentageValue("0%")).to.eq("0%");
@@ -236,6 +268,9 @@ describe("values", () => {
         it("should allow a sign and an exponent, as numbers written as strings can have", () => {
             expect(percentageValue("+5%")).to.eq("5%");
             expect(percentageValue("1.2e3%")).to.eq("1200%");
+        });
+        it("should write very small amounts without an exponent, which the schema doesn't allow", () => {
+            expect(percentageValue("0.0000001%")).to.eq("0.0000001%");
         });
         it("should allow whitespace before the amount, as the type does", () => {
             expect(percentageValue("\t5%" as never)).to.eq("5%");
