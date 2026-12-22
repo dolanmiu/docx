@@ -579,59 +579,6 @@ describe("Table", () => {
                 expect(cells[1]).to.deep.equal([{ "w:tcPr": [{ "w:vMerge": { _attr: { "w:val": "continue" } } }] }, { "w:p": {} }]);
             }
         });
-
-        it("adds the cells below a merged cell to its own rows, not to those it is given", () => {
-            const cell = (rowSpan?: number): TableCell => new TableCell({ rowSpan, children: [new Paragraph("hello")] });
-            const rows = [
-                new TableRow({ children: [cell(3), cell()] }),
-                new TableRow({ children: [cell()] }),
-                new TableRow({ children: [cell()] }),
-            ];
-
-            const first = JSON.stringify(new Formatter().format(new Table({ rows })));
-            const second = JSON.stringify(new Formatter().format(new Table({ rows })));
-
-            expect(first.split(`"w:tc":`)).to.have.length(1 + 3 * 2);
-            expect(second).to.equal(first);
-            expect(rows.map(({ cells }) => cells.length)).to.deep.equal([2, 1, 1]);
-        });
-
-        it("adds them when only some of the rows are in several tables, or a cell is in a row twice", () => {
-            const cell = (rowSpan?: number): TableCell => new TableCell({ rowSpan, children: [new Paragraph("hello")] });
-            const cellsInRows = (table: Table): readonly number[] =>
-                JSON.stringify(new Formatter().format(table))
-                    .split(`"w:tr":`)
-                    .slice(1)
-                    .map((row) => row.split(`"w:tc":`).length - 1);
-            const first = new TableRow({ children: [cell(2), cell()] });
-            const [one, another] = [new TableRow({ children: [cell()] }), new TableRow({ children: [cell()] })];
-
-            for (const shared of [
-                [first, one],
-                [first, another],
-                [first, one],
-                [new TableRow({ children: [cell(2), cell()] }), one],
-            ]) {
-                expect(cellsInRows(new Table({ rows: shared }))).to.deep.equal([2, 2]);
-            }
-            const merged = cell(2);
-            const rows = [new TableRow({ children: [merged, merged, cell()] }), new TableRow({ children: [cell()] })];
-            expect(cellsInRows(new Table({ rows }))).to.deep.equal([3, 3]);
-            // The same rows twice in a table, and one below cells that go on for a different number of rows
-            expect(cellsInRows(new Table({ rows: [first, one, first, one] }))).to.deep.equal([2, 2, 2, 2]);
-            const longer = new TableRow({ children: [cell(3), cell()] });
-            expect(cellsInRows(new Table({ rows: [longer, one, another] }))).to.deep.equal([2, 2, 2]);
-            expect(cellsInRows(new Table({ rows: [one] }))).to.deep.equal([1]);
-        });
-
-        it("gives the width of a cell in a row it was given that is below a merged cell", () => {
-            const cell = new TableCell({ children: [new Paragraph("hello")] });
-            const below = new TableRow({ children: [cell] });
-            const merged = new TableCell({ rowSpan: 2, children: [new Paragraph("hello")] });
-            const table = new Table({ columnWidths: [1000, 3000], rows: [new TableRow({ children: [merged, cell] }), below] });
-
-            expect(table.getCellWidth(below, cell)).to.equal(3000);
-        });
     });
 
     describe("rows with no cells", () => {

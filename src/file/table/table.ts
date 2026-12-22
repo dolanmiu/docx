@@ -26,11 +26,6 @@ import type { ITableLookOptions } from "./table-properties/table-look";
 import { TableRow } from "./table-row";
 import type { ITableWidthProperties } from "./table-width";
 
-/** A copy of a row with the same cells, for a table to add cells to, as the row can be in other tables too */
-const copyOf = (row: TableRow): TableRow =>
-    // eslint-disable-next-line @typescript-eslint/dot-notation -- it is protected, which only the brackets get past
-    Object.assign(Object.create(Object.getPrototypeOf(row)) as TableRow, row, { root: [...row["root"]] });
-
 /**
  * Options for creating a Table element.
  *
@@ -113,8 +108,6 @@ export type ITableOptions = {
  */
 export class Table extends FileChild {
     private readonly rows: readonly TableRow[];
-    /** The copies in `rows` of rows it was given, by those rows */
-    private readonly copies = new Map<TableRow, TableRow>();
     private readonly width: ITableWidthProperties;
     private readonly columnWidths: readonly number[] | undefined;
     private readonly columnWidthsRevision: ITableGridChangeOptions | undefined;
@@ -126,7 +119,7 @@ export class Table extends FileChild {
     private resolvedColumnWidths: readonly number[];
 
     public constructor({
-        rows: givenRows,
+        rows,
         width,
         columnWidths,
         columnWidthsRevision,
@@ -144,7 +137,6 @@ export class Table extends FileChild {
     }: ITableOptions) {
         super("w:tbl");
 
-        const rows = [...givenRows];
         this.rows = rows;
         this.width = width ?? { size: 100 };
         this.columnWidths = columnWidths;
@@ -177,11 +169,6 @@ export class Table extends FileChild {
                         children: lastChild instanceof Paragraph ? [new Paragraph(lastChild.Alignment)] : [],
                         verticalMerge: VerticalMergeType.CONTINUE,
                     });
-                    if (rows[rowIndex + 1] === givenRows[rowIndex + 1]) {
-                        rows[rowIndex + 1] = copyOf(givenRows[rowIndex + 1]);
-                        // eslint-disable-next-line functional/immutable-data
-                        this.copies.set(givenRows[rowIndex + 1], rows[rowIndex + 1]);
-                    }
                     rows[rowIndex + 1].addCellToColumnIndex(continueCell, columnIndex);
                 }
                 columnIndex += cell.options.columnSpan || 1;
@@ -243,7 +230,7 @@ export class Table extends FileChild {
      * @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
      */
     public getCellWidth(row: TableRow, cell: TableCell): number | undefined {
-        const { cells } = this.copies.get(row) ?? row;
+        const { cells } = row;
         const cellIndex = cells.indexOf(cell);
         if (cellIndex === -1) {
             return undefined;
