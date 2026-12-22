@@ -108,6 +108,13 @@ describe("Settings", () => {
             });
         });
 
+        it("should write a whole number of pages in each booklet", () => {
+            const settings = new Settings({ multiplePages: { type: "bookFold", sheetsPerBooklet: 8.5 } });
+            expect(new Formatter().format(settings)["w:settings"]).to.deep.include({
+                "w:bookFoldPrintingSheets": { _attr: { "w:val": 8 } },
+            });
+        });
+
         it("should leave out the number of pages in each booklet, and all the pages are in one, unless it is given", () => {
             const elements = (
                 new Formatter().format(new Settings({ multiplePages: { type: "bookFold" } }))["w:settings"] as readonly Record<
