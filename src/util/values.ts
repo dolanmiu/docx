@@ -204,10 +204,31 @@ export const shortHexNumber = (val: string): string => hexBinary(val, 2);
 export const uCharHexNumber = (val: string): string => hexBinary(val, 1);
 
 // The amount is a decimal number, as `${number}` allows: whitespace before it, an optional sign, and an optional
-// exponent, which is how a number such as 0.0000001 is written as a string ("1e-7"), so the measures these functions
-// write can be read again
+// exponent, which is how JavaScript writes a number such as 0.0000001 as a string ("1e-7")
 const UNIVERSAL_MEASURE_PATTERN = /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*(mm|cm|in|pt|pc|pi)$/;
 const PERCENTAGE_PATTERN = /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*%$/;
+const NUMBER_PATTERN = /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?\s*$/;
+
+/**
+ * Writes an amount without an exponent, which JavaScript gives numbers such as 0.0000001 ("1e-7") and the schema's
+ * measures and percentages can't have. Lengths worked out with decimals easily have one: 0.3 - 0.1 - 0.2 isn't zero, but
+ * -2.7755575615628914e-17.
+ */
+const writeAmount = (amount: number): string => {
+    const written = `${amount}`;
+    return written.includes("e") ? amount.toLocaleString("en-US", { maximumFractionDigits: 20, useGrouping: false }) : written;
+};
+
+/**
+ * Checks a value that is either a number or a string with a unit. A number given as a string, such as a font size of
+ * `"24"`, is taken as the number: the types don't allow it, but JavaScript callers can pass it.
+ */
+const numberOrMeasure = <T extends string>(val: T | number, integer: (val: number) => number, measure: (val: T) => T): T | number => {
+    if (typeof val !== "string") {
+        return integer(val);
+    }
+    return NUMBER_PATTERN.test(val) ? integer(Number(val)) : measure(val);
+};
 
 const parseUniversalMeasure = (val: UniversalMeasure): { readonly amount: number; readonly unit: string } => {
     const match = typeof val === "string" ? UNIVERSAL_MEASURE_PATTERN.exec(val) : null;
@@ -238,7 +259,7 @@ const parseUniversalMeasure = (val: UniversalMeasure): { readonly amount: number
  */
 export const universalMeasureValue = (val: UniversalMeasure): UniversalMeasure => {
     const { amount, unit } = parseUniversalMeasure(val);
-    return `${amount}${unit}` as UniversalMeasure;
+    return `${writeAmount(amount)}${unit}` as UniversalMeasure;
 };
 
 /**
@@ -354,7 +375,7 @@ export const hexColorValue = (val: string): string => {
  * ```
  */
 export const signedTwipsMeasureValue = (val: UniversalMeasure | number): UniversalMeasure | number =>
-    typeof val === "string" ? universalMeasureValue(val) : decimalNumber(val);
+    numberOrMeasure(val, decimalNumber, universalMeasureValue);
 
 /**
  * Validates a half-point (HPS) measurement value.
@@ -374,7 +395,7 @@ export const signedTwipsMeasureValue = (val: UniversalMeasure | number): Univers
  * ```
  */
 export const hpsMeasureValue = (val: PositiveUniversalMeasure | number): string | number =>
-    typeof val === "string" ? positiveUniversalMeasureValue(val) : unsignedDecimalNumber(val);
+    numberOrMeasure(val, unsignedDecimalNumber, positiveUniversalMeasureValue);
 
 /**
  * Validates a signed half-point (HPS) measurement value.
@@ -393,7 +414,7 @@ export const hpsMeasureValue = (val: PositiveUniversalMeasure | number): string 
  * ```
  */
 export const signedHpsMeasureValue = (val: UniversalMeasure | number): string | number =>
-    typeof val === "string" ? universalMeasureValue(val) : decimalNumber(val);
+    numberOrMeasure(val, decimalNumber, universalMeasureValue);
 
 /**
  * Validates a positive TWIP measurement value.
@@ -412,7 +433,7 @@ export const signedHpsMeasureValue = (val: UniversalMeasure | number): string | 
  * ```
  */
 export const twipsMeasureValue = (val: PositiveUniversalMeasure | number): PositiveUniversalMeasure | number =>
-    typeof val === "string" ? positiveUniversalMeasureValue(val) : unsignedDecimalNumber(val);
+    numberOrMeasure(val, unsignedDecimalNumber, positiveUniversalMeasureValue);
 
 /**
  * Normalizes a percentage value by parsing and reformatting.
@@ -436,7 +457,7 @@ export const percentageValue = (val: Percentage): Percentage => {
     if (!Number.isFinite(amount)) {
         throw new Error(`Invalid percentage value '${val}'. Expected a finite number followed by %.`);
     }
-    return `${amount}%`;
+    return `${writeAmount(amount)}%` as Percentage;
 };
 
 /**
@@ -454,12 +475,10 @@ export const percentageValue = (val: Percentage): Percentage => {
  * const measure3 = measurementOrPercentValue("10mm"); // Universal measure
  * ```
  */
-export const measurementOrPercentValue = (val: number | Percentage | UniversalMeasure): number | UniversalMeasure | Percentage => {
-    if (typeof val === "number") {
-        return decimalNumber(val);
-    }
-    return val.slice(-1) === "%" ? percentageValue(val as Percentage) : universalMeasureValue(val as UniversalMeasure);
-};
+export const measurementOrPercentValue = (val: number | Percentage | UniversalMeasure): number | UniversalMeasure | Percentage =>
+    numberOrMeasure(val, decimalNumber, (measure: Percentage | UniversalMeasure) =>
+        measure.slice(-1) === "%" ? percentageValue(measure as Percentage) : universalMeasureValue(measure as UniversalMeasure),
+    );
 
 /**
  * Validates an eighth-point measurement value.
