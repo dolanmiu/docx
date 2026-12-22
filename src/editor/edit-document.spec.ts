@@ -312,6 +312,19 @@ describe("editDocument", () => {
             ]);
         });
 
+        it("should insert the same rows in several places, with the same cells", async () => {
+            const newCell = (text: string, rowSpan?: number): TableCell => new TableCell({ rowSpan, children: [new Paragraph(text)] });
+            const children = [new TableRow({ children: [newCell("Both", 2), newCell("1")] }), new TableRow({ children: [newCell("2")] })];
+            const body = table(row(cell(paragraph("A")), cell(paragraph("B"))));
+            const edits = ["t1.r1", "t2.r1"].map((at): DocumentEdit => ({ type: "insertAfter", at, children }));
+
+            const xml = await edited(body + body, ...edits);
+
+            expect(xml.split("<w:tr>").map((newRow) => newRow.split("<w:tc>").length - 1)).toEqual([0, 2, 2, 2, 2, 2, 2]);
+            // In another document too
+            expect(await edited(body + body, ...edits)).toBe(xml);
+        });
+
         it("should throw for a row without cells, which can't be in a table, but insert nothing when given nothing", async () => {
             const body = paragraph("One") + table(row(cell(paragraph("A"))));
             const children = [new TableRow({ children: [] })];

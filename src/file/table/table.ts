@@ -26,6 +26,15 @@ import type { ITableLookOptions } from "./table-properties/table-look";
 import { TableRow } from "./table-row";
 import type { ITableWidthProperties } from "./table-width";
 
+// The cell that was added below each cell merged down several rows
+const continuedBy = new WeakMap<TableCell, TableCell>();
+
+/** Whether a row already has the cell that goes on from one above it, as when the same rows are given to several tables */
+const isContinuedIn = (row: TableRow, cell: TableCell): boolean => {
+    const continueCell = continuedBy.get(cell);
+    return continueCell !== undefined && row.cells.includes(continueCell);
+};
+
 /**
  * Options for creating a Table element.
  *
@@ -151,7 +160,7 @@ export class Table extends FileChild {
             row.cells.forEach((cell) => {
                 // Row Span has to be added in this method and not the constructor because it needs to know information about the column which happens after Table Cell construction
                 // Row Span of 1 will crash word as it will add RESTART and not a corresponding CONTINUE
-                if (cell.options.rowSpan && cell.options.rowSpan > 1) {
+                if (cell.options.rowSpan && cell.options.rowSpan > 1 && !isContinuedIn(rows[rowIndex + 1], cell)) {
                     // The inserted cell is part of the merged cell, so it is formatted as the merged cell is, as Word
                     // writes the cells of a merge. Word sizes the rows below by its margins, and selecting the merged
                     // cell selects its paragraph too, which is aligned as the merged cell's last paragraph
@@ -170,6 +179,7 @@ export class Table extends FileChild {
                         verticalMerge: VerticalMergeType.CONTINUE,
                     });
                     rows[rowIndex + 1].addCellToColumnIndex(continueCell, columnIndex);
+                    continuedBy.set(cell, continueCell);
                 }
                 columnIndex += cell.options.columnSpan || 1;
             });

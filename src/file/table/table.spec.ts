@@ -579,6 +579,21 @@ describe("Table", () => {
                 expect(cells[1]).to.deep.equal([{ "w:tcPr": [{ "w:vMerge": { _attr: { "w:val": "continue" } } }] }, { "w:p": {} }]);
             }
         });
+
+        it("adds the cells below a merged cell once when the same rows are in several tables", () => {
+            const cell = (rowSpan?: number): TableCell => new TableCell({ rowSpan, children: [new Paragraph("hello")] });
+            const rows = [
+                new TableRow({ children: [cell(3), cell()] }),
+                new TableRow({ children: [cell()] }),
+                new TableRow({ children: [cell()] }),
+            ];
+
+            const first = JSON.stringify(new Formatter().format(new Table({ rows })));
+            const second = JSON.stringify(new Formatter().format(new Table({ rows })));
+
+            expect(first.split(`"w:tc":`)).to.have.length(1 + 3 * 2);
+            expect(second).to.equal(first);
+        });
     });
 
     describe("rows with no cells", () => {
