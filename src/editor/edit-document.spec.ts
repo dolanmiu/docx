@@ -524,11 +524,31 @@ describe("editDocument", () => {
             expect(await edited(start + plainText + end, remove("p3"))).toBe(paragraph(START + run("One") + END) + plainText);
         });
 
-        it("should keep the end of a comment's range, without its reference, when no paragraph comes before it", async () => {
-            const nested = table(row(cell(paragraph(START + run("A")))));
+        it("should keep a comment that ends after a table, or in its first row, on the paragraph before", async () => {
+            const start = paragraph(START + run("One"));
+            const end = paragraph(run("Two") + END);
 
-            expect(await edited(nested + paragraph(run("Two") + END) + paragraph("Three"), remove("p1"))).toBe(
-                `${nested}<w:commentRangeEnd w:id="0"/>${paragraph("Three")}`,
+            // The table's last paragraph, in its last cell
+            expect(await edited(start + table(row(cell(paragraph("A")))) + end, remove("p2"))).toBe(
+                start + table(row(cell(paragraph(run("A") + END)))),
+            );
+            expect(await edited(start + table(row(cell(end)), row(cell(paragraph("B")))), remove("t1.r1"))).toBe(
+                paragraph(START + run("One") + END) + table(row(cell(paragraph("B")))),
+            );
+            // In the first cell of a row, and in the next
+            expect(await edited(start + table(row(cell(end + paragraph("B")))), remove("t1.r1.c1.p1"))).toBe(
+                paragraph(START + run("One") + END) + table(row(cell(paragraph("B")))),
+            );
+            expect(await edited(table(row(cell(start), cell(end + paragraph("B")))), remove("t1.r1.c2.p1"))).toBe(
+                table(row(cell(paragraph(START + run("One") + END)), cell(paragraph("B")))),
+            );
+        });
+
+        it("should keep the end of a comment's range, without its reference, when no paragraph comes before it", async () => {
+            const start = `<w:commentRangeStart w:id="0"/>`;
+
+            expect(await edited(start + paragraph(run("One") + END) + paragraph("Two"), remove("p1"))).toBe(
+                `${start}<w:commentRangeEnd w:id="0"/>${paragraph("Two")}`,
             );
             // A range whose comment has no reference in it, and a comment that is all in the paragraph
             expect(await edited(paragraph(START) + paragraph(`${run("Two")}<w:commentRangeEnd w:id="0"/>`), remove("p2"))).toBe(

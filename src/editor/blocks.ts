@@ -33,7 +33,7 @@ export type Located = LocatedBlock | LocatedRow | LocatedCell;
  * What holds paragraphs, tables, rows and cells without being one: a content control, whose content is in its
  * `w:sdtContent`, and custom XML. What is in them is numbered as if they weren't there, as Word shows it.
  */
-export const WRAPPERS: ReadonlySet<string | undefined> = new Set(["w:sdt", "w:sdtContent", "w:customXml"]);
+const WRAPPERS: ReadonlySet<string | undefined> = new Set(["w:sdt", "w:sdtContent", "w:customXml"]);
 
 /** The elements that hold paragraphs, tables, rows and cells */
 export const HOLDERS: ReadonlySet<string | undefined> = new Set([...WRAPPERS, "w:tbl", "w:tr", "w:tc"]);
