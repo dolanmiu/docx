@@ -273,15 +273,16 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
         if ((isRow ? others : rows).length > 0) {
             throw fail(index, isRow ? `only rows can go next to a row, ${at}` : `only paragraphs and tables can go next to ${at}`);
         }
+        // Before anything is formatted, as that is a change to the document even if there is nothing to format
+        if (children.length === 0) {
+            return;
+        }
         // Rows are formatted in a table, as it is the table that adds the cells below one merged down several rows
         const elements = formatFor(index, isRow ? [new Table({ rows: rows.map(copyOf) })] : others).flatMap((element) =>
             isRow ? childrenOf(element).filter(({ name }) => name === "w:tr") : [element],
         );
         if (elements.length < rows.length) {
             throw fail(index, "a row without cells can't be in a table");
-        }
-        if (elements.length === 0) {
-            return;
         }
         if (isRow) {
             const { rows: tableRows } = find(index, at.slice(0, at.lastIndexOf("."))) as LocatedTable;

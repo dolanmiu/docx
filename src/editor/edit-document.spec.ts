@@ -892,4 +892,16 @@ describe("editDocument", () => {
         expect(Buffer.isBuffer(result)).toBe(true);
         expect((await readDocument(result)).blocks).toEqual([{ type: "paragraph", at: "p1", text: "Cost" }]);
     });
+
+    it("should keep the bytes of every part when nothing is inserted", async () => {
+        const data = wordDocument(paragraph("A") + table(row(cell(paragraph("B")))));
+
+        const result = await editDocument({
+            outputType: "uint8array",
+            data,
+            edits: [insert("insertAfter", "p1"), insert("insertAfter", "t1.r1")],
+        });
+
+        expect([...unzip(result)]).toEqual([...unzip(data)]);
+    });
 });
