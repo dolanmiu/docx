@@ -136,6 +136,38 @@ describe("createFrameProperties", () => {
         });
     });
 
+    it("should write strings as given, as JavaScript callers can pass them", () => {
+        const currentFrameProperties = createFrameProperties({
+            type: "absolute",
+            position: { x: "1000", y: "-1cm" },
+            width: "4000",
+            height: "2in",
+            anchor: {
+                horizontal: FrameAnchorType.MARGIN,
+                vertical: FrameAnchorType.MARGIN,
+            },
+            space: { horizontal: "100", vertical: "5pt" },
+            lines: "3",
+        } as never);
+
+        const tree = new Formatter().format(currentFrameProperties);
+        expect(tree).to.deep.equal({
+            "w:framePr": {
+                _attr: {
+                    "w:h": "2in",
+                    "w:hAnchor": "margin",
+                    "w:vAnchor": "margin",
+                    "w:w": "4000",
+                    "w:x": "1000",
+                    "w:y": "-1cm",
+                    "w:hSpace": "100",
+                    "w:vSpace": "5pt",
+                    "w:lines": "3",
+                },
+            },
+        });
+    });
+
     it("should create without x and y", () => {
         const currentFrameProperties = createFrameProperties({
             type: "alignment",

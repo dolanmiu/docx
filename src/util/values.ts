@@ -104,6 +104,25 @@ export const decimalNumber = (val: number): number => {
 };
 
 /**
+ * Floors a number to an integer, and leaves anything else as it was given.
+ *
+ * For options that are typed as numbers and have always been written as given. JavaScript callers can pass them strings
+ * the schema allows, such as `"200"`, `"10pt"` or a text scale of `"50%"`, which {@link decimalNumber} and
+ * {@link signedTwipsMeasureValue} would throw on or rewrite.
+ *
+ * @param val - The option's value
+ * @returns The floored integer value, or the value as given when it isn't a number
+ * @throws Error if the value is NaN or infinite, which no integer can be written as
+ *
+ * @example
+ * ```typescript
+ * wholeNumber(1440 * 1.1); // Returns 1584, not 1584.0000000000002
+ * wholeNumber(undefined); // Returns undefined
+ * ```
+ */
+export const wholeNumber = <T>(val: T): T | number => (typeof val === "number" ? decimalNumber(val) : val);
+
+/**
  * Validates and converts a number to a positive integer (unsigned decimal number).
  *
  * Reference: ST_UnsignedDecimalNumber in OOXML specification

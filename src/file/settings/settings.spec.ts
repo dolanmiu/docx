@@ -210,6 +210,18 @@ describe("Settings", () => {
             expect(tree["w:settings"]).to.deep.include({ "w:consecutiveHyphenLimit": { _attr: { "w:val": 2 } } });
         });
 
+        it("should write strings as given for the default tab stop and hyphenation, as JavaScript callers can pass them", () => {
+            const settings = new Settings({
+                defaultTabStop: "0.0000001in",
+                hyphenation: { hyphenationZone: "425", consecutiveHyphenLimit: "2" },
+            } as never);
+
+            const tree = new Formatter().format(settings);
+            expect(tree["w:settings"]).to.deep.include({ "w:defaultTabStop": { _attr: { "w:val": "0.0000001in" } } });
+            expect(tree["w:settings"]).to.deep.include({ "w:hyphenationZone": { _attr: { "w:val": "425" } } });
+            expect(tree["w:settings"]).to.deep.include({ "w:consecutiveHyphenLimit": { _attr: { "w:val": "2" } } });
+        });
+
         it("should add autoHyphenation setting", () => {
             const options = {
                 hyphenation: {

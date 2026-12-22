@@ -9,7 +9,7 @@
  * @module
  */
 import { NumberValueElement, OnOffElement, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
-import { decimalNumber, signedTwipsMeasureValue } from "@util/values";
+import { wholeNumber } from "@util/values";
 
 import { Compatibility, type ICompatibilityOptions } from "./compatibility";
 import { DocumentProtection, type IDocumentProtectionOptions } from "./document-protection";
@@ -316,7 +316,7 @@ export class Settings extends XmlComponent {
         // https://c-rex.net/samples/ooxml/e1/Part4/OOXML_P4_DOCX_defaultTabStop_topic_ID0EIXSX.html
         // Without it, the spec puts a tab stop every half inch, as Word and LibreOffice do, but Pages puts none: a tab
         // takes no room, and a list number's tab sends the text to the right margin. Word always writes it
-        this.root.push(new NumberValueElement("w:defaultTabStop", signedTwipsMeasureValue(options.defaultTabStop ?? 720) as number));
+        this.root.push(new NumberValueElement("w:defaultTabStop", wholeNumber(options.defaultTabStop ?? 720)));
 
         // https://c-rex.net/samples/ooxml/e1/Part4/OOXML_P4_DOCX_autoHyphenation_topic_ID0EFUMX.html
         if (options.hyphenation?.autoHyphenation !== undefined) {
@@ -325,14 +325,12 @@ export class Settings extends XmlComponent {
 
         // https://c-rex.net/samples/ooxml/e1/Part4/OOXML_P4_DOCX_consecutiveHyphenLim_topic_ID0EQ6RX.html
         if (options.hyphenation?.consecutiveHyphenLimit !== undefined) {
-            this.root.push(new NumberValueElement("w:consecutiveHyphenLimit", decimalNumber(options.hyphenation.consecutiveHyphenLimit)));
+            this.root.push(new NumberValueElement("w:consecutiveHyphenLimit", wholeNumber(options.hyphenation.consecutiveHyphenLimit)));
         }
 
         // https://c-rex.net/samples/ooxml/e1/Part4/OOXML_P4_DOCX_hyphenationZone_topic_ID0ERI3X.html
         if (options.hyphenation?.hyphenationZone !== undefined) {
-            this.root.push(
-                new NumberValueElement("w:hyphenationZone", signedTwipsMeasureValue(options.hyphenation.hyphenationZone) as number),
-            );
+            this.root.push(new NumberValueElement("w:hyphenationZone", wholeNumber(options.hyphenation.hyphenationZone)));
         }
 
         // https://c-rex.net/samples/ooxml/e1/Part4/OOXML_P4_DOCX_doNotHyphenateCaps_topic_ID0EW4XX.html

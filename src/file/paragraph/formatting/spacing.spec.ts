@@ -30,6 +30,14 @@ describe("Spacing", () => {
             });
         });
 
+        it("should write strings as given, as JavaScript callers can pass them", () => {
+            const spacing = createSpacing({ before: "200", after: "10pt", line: "0.0000001in" } as never);
+            const tree = new Formatter().format(spacing);
+            expect(tree).to.deep.equal({
+                "w:spacing": { _attr: { "w:after": "10pt", "w:before": "200", "w:line": "0.0000001in" } },
+            });
+        });
+
         it("should throw on numbers that aren't finite", () => {
             expect(() => createSpacing({ before: NaN })).to.throw("Invalid value 'NaN' specified. Must be an integer.");
         });
