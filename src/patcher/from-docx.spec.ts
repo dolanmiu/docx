@@ -2334,9 +2334,7 @@ describe("from-docx", () => {
                             },
                         },
                     ),
-                ).rejects.toThrowError(
-                    `A paragraph in a patch uses the numbering "my-list-2", which isn't in the numbering option of patchDocument`,
-                );
+                ).rejects.toThrowError(`A paragraph uses the numbering "my-list-2", which isn't in the numbering option`);
             });
         });
 

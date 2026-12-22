@@ -1,0 +1,217 @@
+/**
+ * Putting content between the blocks of a document's body, and taking blocks out of it, in a way that Word opens and
+ * that loses nothing else, such as a bookmark that ends in a paragraph that is removed.
+ *
+ * @module
+ */
+import type { XmlElement } from "docx";
+
+import { HOLDERS, type Located, type LocatedParagraph, type LocatedRow, type LocatedTable, childOf, childrenOf, valueOf } from "./blocks";
+
+/**
+ * What to change, by the elements of the blocks and rows to change it at.
+ */
+export type StructureChanges = {
+    readonly before: ReadonlyMap<XmlElement, readonly XmlElement[]>;
+    readonly after: ReadonlyMap<XmlElement, readonly XmlElement[]>;
+    readonly removed: ReadonlySet<XmlElement>;
+};
+
+const BLOCKS: ReadonlySet<string | undefined> = new Set(["w:p", "w:tbl"]);
+
+// The start or end of a range, such as a bookmark's or a comment's, whose two ends have the same id
+const RANGE_END = /^(w:\w+)(Start|End)$/;
+
+/** What identifies an end of a range: the kind of range, its id and which end it is */
+const rangeKeyOf = ({ name, attributes }: XmlElement, isOther = false): string | undefined => {
+    const [, kind, end] = RANGE_END.exec(String(name)) ?? [];
+    return kind && `${kind} ${attributes?.["w:id"]} ${(end === "Start") === isOther ? "End" : "Start"}`;
+};
+
+// What the end of a comment's range and the comment's reference are held in until they are put in a paragraph
+const COMMENT_END = "comment end";
+
+const partsOfCommentEnd = (element: XmlElement): readonly XmlElement[] => (element.name === COMMENT_END ? childrenOf(element) : [element]);
+
+const flatten = (element: XmlElement): readonly XmlElement[] => [element, ...childrenOf(element).flatMap(flatten)];
+
+/** The section a paragraph ends, which has its properties in the paragraph's (`w:sectPr`) */
+const sectionPropertiesOf = (element: XmlElement): XmlElement | undefined => childOf(childOf(element, "w:pPr"), "w:sectPr");
+
+/** Whether a paragraph has nothing but the end of a section, so there is nothing to remove from it */
+export const isOnlySectionBreak = (paragraph: XmlElement): boolean =>
+    sectionPropertiesOf(paragraph) !== undefined &&
+    childrenOf(paragraph).every(({ name }) => name === "w:pPr" || RANGE_END.test(String(name)));
+
+/**
+ * The first field that would be left in part by removing blocks, as the paragraphs it starts and ends in. A field, such
+ * as a table of contents, can go on over many paragraphs, and Word can't read one without its end.
+ */
+export const findFieldLeftInPart = (
+    paragraphs: readonly LocatedParagraph[],
+    isRemoved: (paragraph: LocatedParagraph) => boolean,
+): readonly [LocatedParagraph, LocatedParagraph] | undefined => {
+    const begins: LocatedParagraph[] = [];
+    for (const paragraph of paragraphs) {
+        for (const { name, attributes } of flatten(paragraph.element)) {
+            if (name === "w:fldChar" && attributes?.["w:fldCharType"] === "begin") {
+                // eslint-disable-next-line functional/immutable-data
+                begins.push(paragraph);
+            } else if (name === "w:fldChar" && attributes?.["w:fldCharType"] === "end") {
+                // eslint-disable-next-line functional/immutable-data
+                const begin = begins.pop();
+                if (begin && isRemoved(begin) !== isRemoved(paragraph)) {
+                    return [begin, paragraph];
+                }
+            }
+        }
+    }
+    return undefined;
+};
+
+/** The cells of a row, by the column of the table's grid each starts in */
+const cellsByColumn = (row: LocatedRow): ReadonlyMap<number, XmlElement> => {
+    let column = Number(valueOf(childOf(row.element, "w:trPr"), "w:gridBefore") ?? 0);
+    return new Map(
+        row.cells.map(({ element }) => {
+            const start = column;
+            column += Number(valueOf(childOf(element, "w:tcPr"), "w:gridSpan") ?? 1);
+            return [start, element];
+        }),
+    );
+};
+
+/** How a cell is merged down: the first of the cells merged ("restart"), one below it ("continue"), or not at all */
+const mergeOf = (cell: XmlElement | undefined): string | undefined => {
+    const merge = childOf(childOf(cell, "w:tcPr"), "w:vMerge");
+    return merge && (merge.attributes?.["w:val"] === "restart" ? "restart" : "continue");
+};
+
+/**
+ * Starts each merged cell whose first row is removed in the first of its rows that isn't, as a cell that goes on from no
+ * other is merged with whatever is above it.
+ */
+const restartMerges = ({ rows }: LocatedTable, removed: ReadonlySet<XmlElement>): void => {
+    // Goes down the rows with the columns that have a merged cell whose first row, and every row since, has been removed
+    rows.reduce<ReadonlySet<number>>((columns, row) => {
+        const continued = [...cellsByColumn(row)].filter(([column, cell]) => columns.has(column) && mergeOf(cell) === "continue");
+        if (removed.has(row.element)) {
+            const started = [...cellsByColumn(row)].filter(([, cell]) => mergeOf(cell) === "restart");
+            return new Set([...continued, ...started].map(([column]) => column));
+        }
+        continued.forEach(([, cell]) => {
+            // eslint-disable-next-line functional/immutable-data
+            childOf(childOf(cell, "w:tcPr"), "w:vMerge")!.attributes = { "w:val": "restart" };
+        });
+        return new Set();
+    }, new Set());
+};
+
+/** Whether something in what holds blocks is one, or holds some, rather than its properties or an end of a range */
+const isContent = ({ name }: XmlElement): boolean => BLOCKS.has(name) || HOLDERS.has(name);
+
+/** Whether the last block in a cell is a paragraph, which can be in a content control */
+const endsWithParagraph = (holder: XmlElement): boolean => {
+    const content = childrenOf(holder).filter(isContent);
+    const last = content[content.length - 1] as XmlElement | undefined;
+    return last !== undefined && (last.name === "w:p" || (last.name !== "w:tbl" && endsWithParagraph(last)));
+};
+
+/**
+ * Makes changes to the structure of a document's body, in place.
+ *
+ * - An end of a range whose other end isn't removed, such as a bookmark's, stays where it was. The end of a comment goes at
+ *   the end of the paragraph before
+ * - A paragraph that ends a section is emptied rather than removed, so the pages before it keep their size and margins
+ * - A table without rows, and a content control without content, are removed
+ * - A cell always ends with a paragraph, as Word can't open one that doesn't
+ */
+export const changeStructure = (body: XmlElement, located: readonly Located[], { before, after, removed }: StructureChanges): void => {
+    const removedRangeKeys = new Set([...removed].flatMap(flatten).map((element) => rangeKeyOf(element)));
+    located.forEach((block) => {
+        if (block.type === "table") {
+            restartMerges(block, removed);
+        }
+    });
+
+    /**
+     * What stays of an element that is removed: the ends of ranges whose other ends aren't. A comment's reference comes
+     * after the end of its range, and the two are kept together until there is a paragraph to put them in.
+     */
+    const leftOf = (element: XmlElement): readonly XmlElement[] => {
+        const elements = flatten(element);
+        const referenceTo = (id: string | number | undefined): XmlElement | undefined =>
+            elements.find(
+                (child) =>
+                    child.name === "w:r" &&
+                    childrenOf(child).some(({ name, attributes }) => name === "w:commentReference" && attributes?.["w:id"] === id),
+            );
+        const left = elements
+            .filter((child) => {
+                const other = rangeKeyOf(child, true);
+                return other !== undefined && !removedRangeKeys.has(other);
+            })
+            .map((end) => {
+                const reference = end.name === "w:commentRangeEnd" ? referenceTo(end.attributes?.["w:id"]) : undefined;
+                return reference ? { name: COMMENT_END, elements: [end, reference] } : end;
+            });
+        const sectionProperties = sectionPropertiesOf(element);
+        const properties = { type: "element", name: "w:pPr", elements: [sectionProperties!] };
+        return sectionProperties ? [{ type: "element", name: "w:p", elements: [properties, ...left.flatMap(partsOfCommentEnd)] }] : left;
+    };
+
+    /**
+     * Puts the ends of comments in the paragraphs before them, as a comment's reference can only be in a paragraph. A
+     * reference with no paragraph before it, such as after a table, is left out, and so Word leaves out its comment.
+     */
+    const withCommentEnds = (elements: readonly XmlElement[]): readonly XmlElement[] =>
+        elements.flatMap((element, index) => {
+            if (element.name !== COMMENT_END) {
+                return [element];
+            }
+            const block = elements.slice(0, index).reduce<XmlElement | undefined>((last, e) => (BLOCKS.has(e.name) ? e : last), undefined);
+            if (block?.name !== "w:p") {
+                return childrenOf(element).slice(0, 1);
+            }
+            // eslint-disable-next-line functional/immutable-data
+            block.elements = [...childrenOf(block), ...childrenOf(element)];
+            return [];
+        });
+
+    const change = (element: XmlElement): readonly XmlElement[] => [
+        ...(before.get(element) ?? []),
+        ...(removed.has(element) ? leftOf(element) : HOLDERS.has(element.name) ? changeHolder(element) : [element]),
+        ...(after.get(element) ?? []),
+    ];
+
+    // What holds something that has changed, however far down
+    const changedHolders = new Set<XmlElement>();
+
+    const changeHolder = (holder: XmlElement): readonly XmlElement[] => {
+        const original = childrenOf(holder);
+        const changed = original.flatMap(change);
+        const isSame = (element: XmlElement, index: number): boolean => element === original[index] && !changedHolders.has(element);
+        if (changed.length === original.length && changed.every(isSame)) {
+            return [holder];
+        }
+        // eslint-disable-next-line functional/immutable-data
+        changedHolders.add(holder);
+        // eslint-disable-next-line functional/immutable-data
+        holder.elements = [...withCommentEnds(changed)];
+
+        if (holder.name === "w:tc") {
+            if (!endsWithParagraph(holder)) {
+                // Formatted as the cell's last paragraph was, as when a cell is cleared in Word
+                const last = [...original].reverse().find(({ name }) => name === "w:p");
+                const properties = childOf(last, "w:pPr");
+                // eslint-disable-next-line functional/immutable-data
+                holder.elements.push({ type: "element", name: "w:p", elements: properties ? [properties] : [] });
+            }
+            return [holder];
+        }
+        return holder.elements.some(isContent) ? [holder] : holder.elements.filter(({ name }) => RANGE_END.test(String(name)));
+    };
+
+    // eslint-disable-next-line functional/immutable-data
+    body.elements = [...withCommentEnds(childrenOf(body).flatMap(change))];
+};

@@ -6,7 +6,7 @@ import { ConcreteHyperlink, Paragraph, TextRun } from "@file/paragraph";
 import { stringifyElement } from "@util/xml";
 import { relationshipTargetsOf, textOf, unzip, zip } from "tests/zip";
 
-import { openDocumentPackage } from "./document-package";
+import { openPackage } from "./document-package";
 import { DrawingPatch, type TemplateDrawing, type TemplatePackage } from "./drawing-patch";
 import { type PatchDocumentOptions, PatchType, patchDocument } from "./from-docx";
 import { formatElement } from "./notes";
@@ -107,10 +107,10 @@ describe("patchDocument with a part that changes without content being put in it
     });
 });
 
-describe("openDocumentPackage", () => {
+describe("openPackage", () => {
     it("should put content in a document without placeholders, and write what the content refers to", () => {
         const template = files(textRun("Title"));
-        const { parts, helpers, prepareContentFor, addRelationship, writeReferences, toZip } = openDocumentPackage(unzip(zip(template)));
+        const { parts, helpers, prepareContentFor, addRelationship, writeReferences, toZip } = openPackage(unzip(zip(template)));
         const path = "word/document.xml";
         const context = helpers.createContext(path);
         const content: readonly FileChild[] = [

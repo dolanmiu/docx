@@ -245,6 +245,29 @@ const doc = new Document({
 
 In a page without a bundler, load `dist/signature-lines.umd.cjs` after `dist/index.umd.cjs`. It adds the `docxSignatureLines` global. See the [signature lines](https://docx.js.org/#/usage/signature-lines) documentation.
 
+# Editing Documents
+
+Read and edit existing documents, such as a contract saved from Word, with `docx/editor`:
+
+```ts
+import { Paragraph } from "docx";
+import { editDocument, readDocument } from "docx/editor";
+
+const { blocks } = await readDocument(contract);
+// [{ type: "paragraph", at: "p1", text: "Invoices are due within 30 days." }, ...]
+
+const edited = await editDocument({
+    outputType: "nodebuffer",
+    data: contract,
+    edits: [
+        { type: "replaceText", at: "p1", find: "30 days", replacement: "60 days" },
+        { type: "insertAfter", at: "p1", children: [new Paragraph("Late payments bear interest.")] },
+    ],
+});
+```
+
+In a page without a bundler, load `dist/editor.umd.cjs` after `dist/index.umd.cjs`. It adds the `docxEditor` global. See the [editor](https://docx.js.org/#/usage/editor) documentation.
+
 # Playground
 
 Experience `docx` in action through [Docx.js Editor][docxjs-editor-url], an interactive playground where you can code and preview the results in real-time.
