@@ -88,6 +88,7 @@
     - [Packers](usage/packers.md)
 
 - Templates & Patching
+    - [Editor](usage/editor.md)
     - [Patcher](usage/patcher.md)
     - [Templates](usage/templates.md)
 

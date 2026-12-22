@@ -1107,6 +1107,11 @@ declare class Comment_2 extends XmlComponent {
 export { Comment_2 as Comment }
 
 /**
+ * What a comment says, and who says it.
+ */
+declare type CommentContent = Pick<ICommentOptions, "children" | "author" | "initials" | "date">;
+
+/**
  * Converts a comment ID to a deterministic 8-character uppercase hex paraId.
  */
 export declare const commentIdToParaId: (id: number) => string;
@@ -3493,6 +3498,33 @@ export declare type DocumentMacros = {
      * are the `wne:docEvents` in its word/vbaData.xml
      */
     readonly events?: readonly DocumentMacroEvent[];
+};
+
+/**
+ * An existing document, opened with {@link openDocumentPackage}.
+ *
+ * @publicApi
+ */
+export declare type DocumentPackage = {
+    /** The document's body, `w:body`, which is changed in place */
+    readonly body: XmlElement;
+    /** The document's styles, `w:styles`, or undefined if it has none */
+    readonly styles: XmlElement | undefined;
+    /**
+     * Formats paragraphs and tables as the body's elements, to put in it once. Their ids are ones that
+     * nothing in the document has, and the lists, styles, pictures, links and notes they use are added to the document
+     * when it is saved.
+     */
+    readonly format: (content: readonly FileChild[]) => readonly XmlElement[];
+    /**
+     * Adds a comment to the document's comments. It is on what the body has between a `w:commentRangeStart` and a
+     * `w:commentRangeEnd` with its id, and after that end the body needs a run with a `w:commentReference` with the id.
+     *
+     * @returns The comment's id
+     */
+    readonly addComment: (comment: CommentContent) => number;
+    /** Writes the document. Parts that nothing changed keep their bytes. It can only be saved once */
+    readonly save: <T extends OutputType>(outputType: T) => Promise<OutputByType[T]>;
 };
 
 /**
@@ -10940,6 +10972,18 @@ export declare class OnOffElement extends XmlComponent {
 }
 
 /**
+ * Opens an existing document, to read its body or change it in place and save it. `docx/editor` is built on it, and
+ * is what to read and edit documents with. This is for what it doesn't do.
+ *
+ * @param data - The document, in any of the forms `patchDocument` takes it in
+ * @param options - The lists that the content put in the document uses, as a `Document`'s `numbering` gives them
+ * @throws If the file isn't a Word document
+ *
+ * @publicApi
+ */
+export declare const openDocumentPackage: (data: InputDataType, { numbering }?: Pick<PackageContentOptions, "numbering">) => Promise<DocumentPackage>;
+
+/**
  * Attributes for configuring outline properties.
  */
 declare type OutlineAttributes = {
@@ -11079,6 +11123,18 @@ export declare type OutputType = keyof OutputByType;
 export declare const OverlapType: {
     readonly NEVER: "never";
     readonly OVERLAP: "overlap";
+};
+
+/**
+ * What the content put in a document refers to, by the ids and references it is written with.
+ */
+declare type PackageContentOptions = {
+    /** The footnotes that `FootnoteReferenceRun`s refer to, by their ids */
+    readonly footnotes?: PatchNotes;
+    /** The endnotes that `EndnoteReferenceRun`s refer to, by their ids */
+    readonly endnotes?: PatchNotes;
+    /** The lists that paragraphs are in, by their references */
+    readonly numbering?: INumberingOptions;
 };
 
 /**
@@ -12139,7 +12195,7 @@ export declare const patchDocument: <T extends PatchDocumentOutputType = PatchDo
  * });
  * ```
  */
-export declare type PatchDocumentComment = Pick<ICommentOptions, "children" | "author" | "initials" | "date"> & {
+export declare type PatchDocumentComment = CommentContent & {
     /** The text to put the comment on */
     readonly text: string;
 };
@@ -12259,6 +12315,12 @@ export declare type PatchedTemplate = {
      */
     readonly importedDocuments?: ReadonlyMap<string, PatchedTemplate>;
 };
+
+/**
+ * The notes of one kind that patches refer to, by the id their reference runs are given, such as 1 for
+ * `new FootnoteReferenceRun(1)`.
+ */
+declare type PatchNotes = Readonly<Record<string, NoteContent>>;
 
 /**
  * Patch type enumeration.

@@ -14,13 +14,14 @@
 
 ## Quick Navigation
 
-| I want to...              | Go to...                                                        |
-| ------------------------- | --------------------------------------------------------------- |
-| Get started quickly       | [Quickstart Guide](quickstart.md)                               |
-| Learn a specific feature  | [Usage Guides](#usage-guides)                                   |
-| See working examples      | [Demo Files](https://github.com/dolanmiu/docx/tree/master/demo) |
-| Browse the API            | [API Documentation](https://docx.js.org/api/)                   |
-| Modify existing documents | [Patcher](usage/patcher.md)                                     |
+| I want to...             | Go to...                                                        |
+| ------------------------ | --------------------------------------------------------------- |
+| Get started quickly      | [Quickstart Guide](quickstart.md)                               |
+| Learn a specific feature | [Usage Guides](#usage-guides)                                   |
+| See working examples     | [Demo Files](https://github.com/dolanmiu/docx/tree/master/demo) |
+| Browse the API           | [API Documentation](https://docx.js.org/api/)                   |
+| Fill in a template       | [Patcher](usage/patcher.md)                                     |
+| Edit existing documents  | [Editor](usage/editor.md)                                       |
 
 ## Installation
 

@@ -27872,7 +27872,7 @@ MAX: 9026 };
 	* @module
 	*/
 	var formatter$3 = new Formatter();
-	var DOCUMENT_PATH$2 = "word/document.xml";
+	var DOCUMENT_PATH$3 = "word/document.xml";
 	var FOOTNOTES = {
 		path: "word/footnotes.xml",
 		rootName: "w:footnotes",
@@ -27947,11 +27947,11 @@ MAX: 9026 };
 	* @param helpers - The patcher's helpers for the part's relationship and content type
 	*/
 	var findOrAddPart = (parts, { path: defaultPath, relationshipType, contentType, create }, { createContext, addContentTypeOverride }) => {
-		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$2), parts))).find((element) => {
+		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$3), parts))).find((element) => {
 			var _element$attributes2;
 			return ((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2.Type) === relationshipType;
 		});
-		const path = pathIn(relationship ? resolveTarget(DOCUMENT_PATH$2, String(relationship.attributes.Target)) : defaultPath, parts);
+		const path = pathIn(relationship ? resolveTarget(DOCUMENT_PATH$3, String(relationship.attributes.Target)) : defaultPath, parts);
 		if (!parts.has(path)) {
 			parts.set(path, {
 				declaration: { attributes: {
@@ -27963,7 +27963,7 @@ MAX: 9026 };
 			});
 			addContentTypeOverride(contentType, `/${path}`);
 		}
-		if (!relationship) createContext(DOCUMENT_PATH$2).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(DOCUMENT_PATH$2, path));
+		if (!relationship) createContext(DOCUMENT_PATH$3).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(DOCUMENT_PATH$3, path));
 		return path;
 	};
 	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles }) => {
@@ -28443,6 +28443,13 @@ MAX: 9026 };
 		elementAtPath(paragraph, run.path.slice(0, -1)).elements.splice(run.path[run.path.length - 1], 1, ...pieces.filter((piece) => elements.includes(piece) || hasContent(piece)));
 	};
 	/**
+	* Creates a function that gives ids to comments, which none of the document's comments have.
+	*/
+	var commentIdsAfter = (parts) => {
+		let highestId = [...parts.values()].flatMap((part) => findIds(part, COMMENT_ELEMENTS)).reduce((highest, id) => Math.max(highest, id), -1);
+		return () => ++highestId;
+	};
+	/**
 	* Puts the comments on their text in the document's body, and writes them to its comments, with ids that none of the
 	* document's comments have. A document without comments is given a part for them.
 	*
@@ -28468,15 +28475,14 @@ MAX: 9026 };
 	var patchComments = (comments, parts, helpers) => {
 		if (comments.some(({ text }) => !text)) throw new Error("A comment's text, which it is put on, must not be empty");
 		if (comments.length === 0) return;
-		const { createContext, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles } = helpers;
 		const body = parts.get(BODY_PATH);
-		const bodyContext = createContext(BODY_PATH);
-		let highestId = [...parts.values()].flatMap((part) => findIds(part, COMMENT_ELEMENTS)).reduce((highest, id) => Math.max(highest, id), -1);
+		const bodyContext = helpers.createContext(BODY_PATH);
+		const nextId = commentIdsAfter(parts);
 		const commentOfId = /* @__PURE__ */ new Map();
 		for (const comment of comments) for (const paragraph of paragraphsWith(body, comment.text)) {
 			const rendered = renderParagraph(paragraph);
 			for (const start of startsOf(comment.text, rendered.text, breaksIn(paragraph, rendered))) {
-				const id = ++highestId;
+				const id = nextId();
 				commentOfId.set(id, comment);
 				insertAtCharacter(paragraph, start + comment.text.length - 1, "after", [formatElement$1(new CommentRangeEnd(id), bodyContext), formatElement$1(new TextRun({ children: [new CommentReference(id)] }), bodyContext)]);
 				insertAtCharacter(paragraph, start, "before", [formatElement$1(new CommentRangeStart(id), bodyContext)]);
@@ -28484,6 +28490,18 @@ MAX: 9026 };
 		}
 		if (commentOfId.size === 0) return;
 		helpers.markChanged(BODY_PATH);
+		writeComments(commentOfId, parts, helpers);
+	};
+	/**
+	* Writes comments to the document's comments, whose ranges and references in its body are put there separately.
+	*
+	* @param commentOfId - The comment each id is for, in the order they are written. A comment can have more than one id,
+	* for each place it is on
+	* @param parts - The document's XML parts, parsed, by their paths, which the comments are written to
+	* @param helpers - The patcher's helpers for what the comments' content refers to
+	*/
+	var writeComments = (commentOfId, parts, helpers) => {
+		const { createContext, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles } = helpers;
 		const path = findOrAddPart(parts, COMMENTS, helpers);
 		const context = createContext(path);
 		const writtenOf = new Map([...new Set(commentOfId.values())].map((comment) => {
@@ -28990,7 +29008,7 @@ MAX: 9026 };
 	* @module
 	*/
 	var formatter$1 = new Formatter();
-	var DOCUMENT_PATH$1 = "word/document.xml";
+	var DOCUMENT_PATH$2 = "word/document.xml";
 	var NUMBERING_PATH = "word/numbering.xml";
 	var NUMBERING_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml";
 	var NUMBERING_RELATIONSHIP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering";
@@ -29011,11 +29029,11 @@ MAX: 9026 };
 	var patchNumbering = (numbering, parts, { createContext, addContentTypeOverride }) => {
 		const newNumIds = /* @__PURE__ */ new Map();
 		let highestNumId;
-		const numberingRelationship = () => relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$1), parts))).find((element) => {
+		const numberingRelationship = () => relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$2), parts))).find((element) => {
 			var _element$attributes;
 			return ((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes.Type) === NUMBERING_RELATIONSHIP;
 		});
-		const numberingPath = (relationship = numberingRelationship()) => pathIn(relationship ? resolveTarget(DOCUMENT_PATH$1, String(relationship.attributes.Target)) : NUMBERING_PATH, parts);
+		const numberingPath = (relationship = numberingRelationship()) => pathIn(relationship ? resolveTarget(DOCUMENT_PATH$2, String(relationship.attributes.Target)) : NUMBERING_PATH, parts);
 		const idsInTemplate = (name, attribute) => {
 			var _parts$get;
 			return getFirstLevelElements((_parts$get = parts.get(numberingPath())) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:numbering").filter((element) => element.name === name).map((element) => Number(element.attributes[attribute]));
@@ -29026,7 +29044,7 @@ MAX: 9026 };
 			const list = numbering.ConcreteNumbering.find(({ reference, instance }) => numId === `{${reference}-${instance}}`);
 			if (!list) {
 				const reference = numId.slice(1, -1).replace(/-\d+$/, "");
-				throw new Error(`A paragraph in a patch uses the numbering "${reference}", which isn't in the numbering option of patchDocument. Add it there with its levels, as in a Document`);
+				throw new Error(`A paragraph uses the numbering "${reference}", which isn't in the numbering option. Add it there with its levels, as in a Document`);
 			}
 			return list;
 		};
@@ -29057,7 +29075,7 @@ MAX: 9026 };
 				});
 				addContentTypeOverride(NUMBERING_CONTENT_TYPE, `/${path}`);
 			}
-			if (!relationship) createContext(DOCUMENT_PATH$1).viewWrapper.Relationships.addRelationship(uniqueId(), NUMBERING_RELATIONSHIP, relativeTarget(DOCUMENT_PATH$1, path));
+			if (!relationship) createContext(DOCUMENT_PATH$2).viewWrapper.Relationships.addRelationship(uniqueId(), NUMBERING_RELATIONSHIP, relativeTarget(DOCUMENT_PATH$2, path));
 			return path;
 		};
 		const write = () => {
@@ -29098,7 +29116,7 @@ MAX: 9026 };
 	* @module
 	*/
 	var formatter = new Formatter();
-	var STYLES_PATH = "word/styles.xml";
+	var STYLES_PATH$1 = "word/styles.xml";
 	var REFERENCES = /* @__PURE__ */ new Set([
 		"w:pStyle",
 		"w:rStyle",
@@ -29155,13 +29173,13 @@ MAX: 9026 };
 	*/
 	var patchStyles = (parts, createContext) => {
 		var _parts$get;
-		const templateElements = getFirstLevelElements((_parts$get = parts.get(STYLES_PATH)) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:styles");
+		const templateElements = getFirstLevelElements((_parts$get = parts.get(STYLES_PATH$1)) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:styles");
 		const templateStyles = templateElements.filter((element) => element.name === "w:style");
 		const templateIds = new Set(templateStyles.map(idOf));
 		let defaultStyles;
 		const defaultStyleOf = (id) => {
 			var _defaultStyles;
-			(_defaultStyles = defaultStyles) !== null && _defaultStyles !== void 0 || (defaultStyles = formatDefaultStyles(createContext(STYLES_PATH), normalSizeOf(templateElements)));
+			(_defaultStyles = defaultStyles) !== null && _defaultStyles !== void 0 || (defaultStyles = formatDefaultStyles(createContext(STYLES_PATH$1), normalSizeOf(templateElements)));
 			return defaultStyles.get(id);
 		};
 		const missingIds = /* @__PURE__ */ new Set();
@@ -29187,7 +29205,7 @@ MAX: 9026 };
 			return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(withIdsInDocument) });
 		};
 		const write = () => {
-			const stylesPart = parts.get(STYLES_PATH);
+			const stylesPart = parts.get(STYLES_PATH$1);
 			if (!stylesPart) return;
 			const styles = getFirstLevelElements(stylesPart, "w:styles");
 			const ids = new Set(styles.map(idOf));
@@ -29232,7 +29250,7 @@ MAX: 9026 };
 	var imageReplacer = new ImageReplacer();
 	var UTF16LE = new Uint8Array([255, 254]);
 	var UTF16BE = new Uint8Array([254, 255]);
-	var DOCUMENT_PATH = "word/document.xml";
+	var DOCUMENT_PATH$1 = "word/document.xml";
 	var CONTENT_PART_ROOTS = /* @__PURE__ */ new Set([
 		"w:document",
 		"w:hdr",
@@ -29274,7 +29292,7 @@ MAX: 9026 };
 	* @param files - The files in the document's zip file, by their paths
 	* @param options - What the content that will be put in the document refers to
 	*/
-	var openDocumentPackage = (files, { footnotes, endnotes, numbering = { config: [] } } = {}) => {
+	var openPackage = (files, { footnotes, endnotes, numbering = { config: [] } } = {}) => {
 		const themeColors = readThemeColors(files);
 		const contentTypeOverrides = [];
 		const addContentTypeOverride = (contentType, partName) => {
@@ -29349,7 +29367,7 @@ MAX: 9026 };
 			footnotes,
 			endnotes
 		}, parts, helpers);
-		const carryNote = (kind, reference, note, context) => context.viewWrapper === viewWrapperOf(DOCUMENT_PATH) ? notes.carry(kind, reference, note) : void 0;
+		const carryNote = (kind, reference, note, context) => context.viewWrapper === viewWrapperOf(DOCUMENT_PATH$1) ? notes.carry(kind, reference, note) : void 0;
 		const prepareContentFor = (path) => {
 			const removeShapeTypes = removeShapeTypesIn(parts.get(path));
 			return (elements) => {
@@ -30447,6 +30465,9 @@ MAX: 9026 };
 			didFindOccurrence: true
 		};
 	};
+	/**
+	* What content is written as in a part, with ids of its own, ready to put in it.
+	*/
 	var formatChildren = (children, context, renumberIds) => renumberIds(children.flatMap((c) => {
 		var _c$writtenAs;
 		return (_c$writtenAs = c.writtenAs) !== null && _c$writtenAs !== void 0 ? _c$writtenAs : c;
@@ -31132,7 +31153,7 @@ MAX: 9026 };
 			checkPlaceholderDelimiters(placeholderDelimiters);
 			const { start, end } = placeholderDelimiters;
 			for (const [key, patch] of Object.entries(patches)) assertValidPatch(key, patch, { inTableRow: false });
-			const documentPackage = openDocumentPackage(files, {
+			const documentPackage = openPackage(files, {
 				footnotes,
 				endnotes,
 				numbering
@@ -31299,6 +31320,67 @@ MAX: 9026 };
 	* @returns A pattern that matches every key in a text
 	*/
 	var placeholderPattern = ({ start, end }) => new RegExp(`(?<=${escapeRegExp(start)})(?:(?!${escapeRegExp(start)}).)+?(?=${escapeRegExp(end)})`, "gs");
+	// src/patcher/open-document-package.ts
+	var DOCUMENT_PATH = "word/document.xml";
+	var STYLES_PATH = "word/styles.xml";
+	var DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+	/**
+	* Opens an existing document, to read its body or change it in place and save it. `docx/editor` is built on it, and
+	* is what to read and edit documents with. This is for what it doesn't do.
+	*
+	* @param data - The document, in any of the forms `patchDocument` takes it in
+	* @param options - The lists that the content put in the document uses, as a `Document`'s `numbering` gives them
+	* @throws If the file isn't a Word document
+	*
+	* @publicApi
+	*/
+	var openDocumentPackage = function() {
+		var _ref2 = _asyncToGenerator(function* (data, { numbering } = {}) {
+			const openedPackage = openPackage(yield loadZip(data), { numbering });
+			const { parts, helpers } = openedPackage;
+			const childOf = (element, name) => {
+				var _element$elements;
+				return element === null || element === void 0 || (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((child) => child.name === name);
+			};
+			const body = childOf(childOf(parts.get(DOCUMENT_PATH), "w:document"), "w:body");
+			if (!body) throw new Error(`The file isn't a Word document docx can open: it has no body in ${DOCUMENT_PATH}`);
+			const context = helpers.createContext(DOCUMENT_PATH);
+			let prepareContent;
+			let nextCommentId;
+			const comments = /* @__PURE__ */ new Map();
+			let isSaved = false;
+			return {
+				body,
+				styles: childOf(parts.get(STYLES_PATH), "w:styles"),
+				format: (content) => {
+					var _prepareContent;
+					return formatChildren(content, context, (_prepareContent = prepareContent) !== null && _prepareContent !== void 0 ? _prepareContent : prepareContent = openedPackage.prepareContentFor(DOCUMENT_PATH));
+				},
+				addComment: (comment) => {
+					var _nextCommentId;
+					(_nextCommentId = nextCommentId) !== null && _nextCommentId !== void 0 || (nextCommentId = commentIdsAfter(parts));
+					const id = nextCommentId();
+					comments.set(id, comment);
+					return id;
+				},
+				save: function() {
+					var _ref = _asyncToGenerator(function* (outputType) {
+						if (isSaved) throw new Error("The document has already been saved. Open it again to save it with more changes");
+						isSaved = true;
+						if (comments.size > 0) writeComments(comments, parts, helpers);
+						openedPackage.writeReferences();
+						return zipOutput(openedPackage.toZip(), outputType, DOCX);
+					});
+					return function save(_x) {
+						return _ref.apply(this, arguments);
+					};
+				}()
+			};
+		});
+		return function openDocumentPackage(_x2) {
+			return _ref2.apply(this, arguments);
+		};
+	}();
 	exports.AbstractNumbering = AbstractNumbering;
 	exports.AlignmentType = AlignmentType;
 	exports.AnnotationReference = AnnotationReference;
@@ -31614,6 +31696,7 @@ MAX: 9026 };
 	exports.isXmlComponent = isXmlComponent;
 	exports.longHexNumber = longHexNumber;
 	exports.measurementOrPercentValue = measurementOrPercentValue;
+	exports.openDocumentPackage = openDocumentPackage;
 	exports.patchDetector = patchDetector;
 	exports.patchDocument = patchDocument;
 	exports.percentageValue = percentageValue;
