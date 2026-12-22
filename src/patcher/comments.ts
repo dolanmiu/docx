@@ -51,10 +51,15 @@ import { removeShapeTypesIn } from "./vml-shape-types";
  * });
  * ```
  */
-export type PatchDocumentComment = Pick<ICommentOptions, "children" | "author" | "initials" | "date"> & {
+export type PatchDocumentComment = CommentContent & {
     /** The text to put the comment on */
     readonly text: string;
 };
+
+/**
+ * What a comment says, and who says it.
+ */
+export type CommentContent = Pick<ICommentOptions, "children" | "author" | "initials" | "date">;
 
 const BODY_PATH = "word/document.xml";
 
@@ -201,6 +206,17 @@ const insertAtCharacter = (paragraph: Element, index: number, side: "before" | "
 };
 
 /**
+ * Creates a function that gives ids to comments, which none of the document's comments have.
+ */
+export const commentIdsAfter = (parts: ReadonlyMap<string, Element>): (() => number) => {
+    // Always the highest id of a comment in the document, so the one after it is free. Word numbers comments from 0
+    let highestId = [...parts.values()]
+        .flatMap((part) => findIds(part, COMMENT_ELEMENTS))
+        .reduce((highest, id) => Math.max(highest, id), -1);
+    return () => ++highestId;
+};
+
+/**
  * Puts the comments on their text in the document's body, and writes them to its comments, with ids that none of the
  * document's comments have. A document without comments is given a part for them.
  *
@@ -231,13 +247,9 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
         return;
     }
 
-    const { createContext, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles } = helpers;
     const body = parts.get(BODY_PATH)!;
-    const bodyContext = createContext(BODY_PATH);
-    // Always the highest id of a comment in the document, so the one after it is free. Word numbers comments from 0
-    let highestId = [...parts.values()]
-        .flatMap((part) => findIds(part, COMMENT_ELEMENTS))
-        .reduce((highest, id) => Math.max(highest, id), -1);
+    const bodyContext = helpers.createContext(BODY_PATH);
+    const nextId = commentIdsAfter(parts);
     // The comment each new id is for, in the order the ids were given
     const commentOfId = new Map<number, PatchDocumentComment>();
 
@@ -247,7 +259,7 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
             // so where the text is can be found first
             const rendered = renderParagraph(paragraph);
             for (const start of startsOf(comment.text, rendered.text, breaksIn(paragraph, rendered))) {
-                const id = ++highestId;
+                const id = nextId();
                 // eslint-disable-next-line functional/immutable-data
                 commentOfId.set(id, comment);
                 // The end first, so the run the text starts in is where it was
@@ -264,7 +276,23 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
         return;
     }
     helpers.markChanged(BODY_PATH);
+    writeComments(commentOfId, parts, helpers);
+};
 
+/**
+ * Writes comments to the document's comments, whose ranges and references in its body are put there separately.
+ *
+ * @param commentOfId - The comment each id is for, in the order they are written. A comment can have more than one id,
+ * for each place it is on
+ * @param parts - The document's XML parts, parsed, by their paths, which the comments are written to
+ * @param helpers - The patcher's helpers for what the comments' content refers to
+ */
+export const writeComments = (
+    commentOfId: ReadonlyMap<number, CommentContent>,
+    parts: Map<string, Element>,
+    helpers: NotesHelpers,
+): void => {
+    const { createContext, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles } = helpers;
     const path = findOrAddPart(parts, COMMENTS, helpers);
     const context = createContext(path);
     // A comment is written once for each place it is on, but formatted once, so its relationships are only added once

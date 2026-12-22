@@ -4,6 +4,15 @@ The patcher allows you to modify existing documents, and add new content to them
 
 !> The Patcher requires an understanding of [Paragraphs](usage/paragraph.md).
 
+## Editor or Patcher
+
+Both change an existing document, and leave the rest of it as it was:
+
+- `patchDocument` fills in a **template**: a document someone has put `{{placeholders}}` in, to make many documents from. It also repeats rows of a table, and patches headers, footers, pictures and charts
+- `editDocument`, from [`docx/editor`](usage/editor.md), edits **any document**, such as a contract to revise. It needs no placeholders: `readDocument` reads the document first, and gives each paragraph and table an address to edit it at
+
+?> `docx/editor` needs docx 9.20.0, which isn't released yet.
+
 ---
 
 ## Usage

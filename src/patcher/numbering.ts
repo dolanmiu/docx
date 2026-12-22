@@ -106,7 +106,7 @@ export const patchNumbering = (
         if (!list) {
             const reference = numId.slice(1, -1).replace(/-\d+$/, "");
             throw new Error(
-                `A paragraph in a patch uses the numbering "${reference}", which isn't in the numbering option of patchDocument. Add it there with its levels, as in a Document`,
+                `A paragraph uses the numbering "${reference}", which isn't in the numbering option. Add it there with its levels, as in a Document`,
             );
         }
         return list;

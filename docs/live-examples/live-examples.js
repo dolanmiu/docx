@@ -38,6 +38,7 @@
         "docx/embedded-files": { file: "embedded-files", global: "docxEmbeddedFiles" },
         "docx/bibliography": { file: "bibliography", global: "docxBibliography" },
         "docx/signature-lines": { file: "signature-lines", global: "docxSignatureLines" },
+        "docx/editor": { file: "editor", global: "docxEditor" },
     };
 
     // Packages from npm an example can import too, from jsDelivr at the version the docs are written for: where each is, and
@@ -241,8 +242,9 @@ declare module "stream" {
                 return { pipe: (destination) => destination };
             }
         }
-        const patchDocument = (options) =>
-            track(docx.patchDocument({ ...options, outputType: options.outputType === "nodebuffer" ? "uint8array" : options.outputType }));
+        // patchDocument and editDocument give a Buffer when asked for one
+        const withoutBuffer = (write) => (options) =>
+            track(write({ ...options, outputType: options.outputType === "nodebuffer" ? "uint8array" : options.outputType }));
         const fs = {
             readFileSync: (path, options) => {
                 const bytes = files.get(repositoryPath(path));
@@ -261,7 +263,10 @@ declare module "stream" {
         };
         const require = (name) => {
             if (name === "docx") {
-                return { ...docx, Document, File: Document, Packer, patchDocument };
+                return { ...docx, Document, File: Document, Packer, patchDocument: withoutBuffer(docx.patchDocument) };
+            }
+            if (name === "docx/editor") {
+                return { ...window.docxEditor, editDocument: withoutBuffer(window.docxEditor.editDocument) };
             }
             if (name === "fs") {
                 return fs;

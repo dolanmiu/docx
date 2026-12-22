@@ -50,7 +50,7 @@ export type RelationshipAddition = {
 /**
  * What the content put in a document refers to, by the ids and references it is written with.
  */
-export type DocumentPackageOptions = {
+export type PackageContentOptions = {
     /** The footnotes that `FootnoteReferenceRun`s refer to, by their ids */
     readonly footnotes?: PatchNotes;
     /** The endnotes that `EndnoteReferenceRun`s refer to, by their ids */
@@ -63,7 +63,7 @@ export type DocumentPackageOptions = {
  * An existing document's package, whose parts are changed in place.
  */
 // eslint-disable-next-line functional/no-mixed-types -- the parts are changed in place, and then written with its functions
-export type DocumentPackage = {
+export type OpenedPackage = {
     /** The document's XML parts, parsed, by their paths */
     readonly parts: Map<string, Element>;
     /** Its other parts, by their paths, such as its pictures and any XML in UTF-16, which is left as it is */
@@ -132,10 +132,10 @@ const addNamespaces = (part: Element): void => {
  * @param files - The files in the document's zip file, by their paths
  * @param options - What the content that will be put in the document refers to
  */
-export const openDocumentPackage = (
+export const openPackage = (
     files: ReadonlyMap<string, Uint8Array>,
-    { footnotes, endnotes, numbering = { config: [] } }: DocumentPackageOptions = {},
-): DocumentPackage => {
+    { footnotes, endnotes, numbering = { config: [] } }: PackageContentOptions = {},
+): OpenedPackage => {
     // Theme colors in the content are written with the hex color they come to in the document's theme
     const themeColors = readThemeColors(files);
     // The content types of parts that the content adds to the package, such as charts

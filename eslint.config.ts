@@ -399,8 +399,9 @@ const config: Linter.Config<Linter.RulesRecord>[] = [
     // docx/html (src/html) imports docx/math by name too, for the math in HTML. docx/macros (src/macros) writes VBA
     // projects for docx's macros, and docx/embedded-files (src/embedded-files) embeds files as OLE objects.
     // src/compound-file writes the compound files both keep them in, and each bundles a copy. docx/bibliography
-    // (src/bibliography) writes citations and bibliographies, and docx/signature-lines (src/signature-lines) lines to
-    // sign the document on. Spec helpers (src/tests) may import the entries, as specs do
+    // (src/bibliography) writes citations and bibliographies, docx/signature-lines (src/signature-lines) lines to sign the
+    // document on, and docx/editor (src/editor) reads and edits existing documents. Spec helpers (src/tests) may import the
+    // entries, as specs do
     {
         files: ["src/**/*.ts"],
         ignores: [
@@ -416,6 +417,7 @@ const config: Linter.Config<Linter.RulesRecord>[] = [
             "src/text-layout/**",
             "src/bibliography/**",
             "src/signature-lines/**",
+            "src/editor/**",
             "src/tests/**",
             "**/*.spec.ts",
         ],
@@ -427,7 +429,7 @@ const config: Linter.Config<Linter.RulesRecord>[] = [
                     patterns: [
                         { group: ["docx/*"], message: "docx doesn't import its optional entries, such as docx/shapes" },
                         {
-                            regex: "(^|/)(shapes|watermarks|charts|layout|html|macros|embedded-files|compound-file|text-layout|bibliography|signature-lines)(/|$)",
+                            regex: "(^|/)(shapes|watermarks|charts|layout|html|macros|embedded-files|compound-file|text-layout|bibliography|signature-lines|editor)(/|$)",
                             message: "docx doesn't import its optional entries, such as docx/shapes",
                         },
                     ],
@@ -449,6 +451,7 @@ const config: Linter.Config<Linter.RulesRecord>[] = [
             "src/text-layout/*.ts",
             "src/bibliography/*.ts",
             "src/signature-lines/*.ts",
+            "src/editor/*.ts",
         ],
         ignores: ["**/*.spec.ts"],
         rules: {

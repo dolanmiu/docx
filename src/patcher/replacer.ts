@@ -6,6 +6,7 @@
 
 import type { FileChild } from "@file/file-child";
 import type { ParagraphChild } from "@file/paragraph";
+import type { TableRow } from "@file/table";
 import type { IContext, XmlComponent } from "@file/xml-components";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
@@ -154,8 +155,11 @@ export const replacer = ({
     return { element: json, didFindOccurrence: true };
 };
 
-const formatChildren = (
-    children: readonly (FileChild | ParagraphChild)[],
+/**
+ * What content is written as in a part, with ids of its own, ready to put in it.
+ */
+export const formatChildren = (
+    children: readonly (FileChild | ParagraphChild | TableRow)[],
     context: IContext,
     renumberIds: RenumberIds,
 ): readonly Element[] =>

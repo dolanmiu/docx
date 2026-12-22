@@ -25,7 +25,7 @@ import { zipOutput } from "@util/zip";
 import { type PatchDocumentComment, patchComments } from "./comments";
 import { type PatchDocumentProperties, patchCoreProperties } from "./core-properties";
 import { patchCustomProperties } from "./custom-properties";
-import { type RelationshipAddition, openDocumentPackage } from "./document-package";
+import { type RelationshipAddition, openPackage } from "./document-package";
 import { type DrawingPatch, patchDrawings } from "./drawing-patch";
 import { type ZipArchive, loadZip } from "./load-zip";
 import { type TemplatePageNumberEstimator, fillTemplatePageNumbers } from "./page-numbers";
@@ -379,7 +379,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
         assertValidPatch(key, patch, { inTableRow: false });
     }
 
-    const documentPackage = openDocumentPackage(files, { footnotes, endnotes, numbering });
+    const documentPackage = openPackage(files, { footnotes, endnotes, numbering });
     const { parts, binaryParts, file, helpers, prepareContentFor, addRelationship } = documentPackage;
 
     if (trimPlaceholders) {
