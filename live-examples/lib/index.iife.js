@@ -1027,6 +1027,24 @@ var docx = (function(exports) {
 		return Math.floor(val);
 	};
 	/**
+	* Floors a number to an integer, and leaves anything else as it was given.
+	*
+	* For options that are typed as numbers and have always been written as given. JavaScript callers can pass them strings
+	* the schema allows, such as `"200"`, `"10pt"` or a text scale of `"50%"`, which {@link decimalNumber} and
+	* {@link signedTwipsMeasureValue} would throw on or rewrite.
+	*
+	* @param val - The option's value
+	* @returns The floored integer value, or the value as given when it isn't a number
+	* @throws Error if the value is NaN or infinite, which no integer can be written as
+	*
+	* @example
+	* ```typescript
+	* wholeNumber(1440 * 1.1); // Returns 1584, not 1584.0000000000002
+	* wholeNumber(undefined); // Returns undefined
+	* ```
+	*/
+	var wholeNumber = (val) => typeof val === "number" ? decimalNumber(val) : val;
+	/**
 	* Validates and converts a number to a positive integer (unsigned decimal number).
 	*
 	* Reference: ST_UnsignedDecimalNumber in OOXML specification
@@ -4288,7 +4306,7 @@ DOT: "dot" };
 			if (options.vanish !== void 0) this.push(new OnOffElement("w:vanish", options.vanish));
 			if (options.color) this.push(new Color(options.color));
 			if (options.characterSpacing) this.push(new CharacterSpacing(options.characterSpacing));
-			if (options.scale !== void 0) this.push(new NumberValueElement("w:w", options.scale));
+			if (options.scale !== void 0) this.push(new NumberValueElement("w:w", wholeNumber(options.scale)));
 			if (options.kern) this.push(new HpsMeasureElement("w:kern", options.kern));
 			if (options.position) this.push(new StringValueElement("w:position", options.position));
 			if (options.size !== void 0) this.push(new HpsMeasureElement("w:sz", options.size));
@@ -10281,15 +10299,15 @@ EXTERNAL: "External" };
 		attributes: {
 			after: {
 				key: "w:after",
-				value: after
+				value: wholeNumber(after)
 			},
 			before: {
 				key: "w:before",
-				value: before
+				value: wholeNumber(before)
 			},
 			line: {
 				key: "w:line",
-				value: line
+				value: wholeNumber(line)
 			},
 			lineRule: {
 				key: "w:lineRule",
@@ -11789,19 +11807,19 @@ MAX: 9026 };
 				},
 				width: {
 					key: "w:w",
-					value: options.width
+					value: wholeNumber(options.width)
 				},
 				height: {
 					key: "w:h",
-					value: options.height
+					value: wholeNumber(options.height)
 				},
 				x: {
 					key: "w:x",
-					value: options.position ? options.position.x : void 0
+					value: options.position ? wholeNumber(options.position.x) : void 0
 				},
 				y: {
 					key: "w:y",
-					value: options.position ? options.position.y : void 0
+					value: options.position ? wholeNumber(options.position.y) : void 0
 				},
 				anchorHorizontal: {
 					key: "w:hAnchor",
@@ -11813,11 +11831,11 @@ MAX: 9026 };
 				},
 				spaceHorizontal: {
 					key: "w:hSpace",
-					value: (_options$space = options.space) === null || _options$space === void 0 ? void 0 : _options$space.horizontal
+					value: wholeNumber((_options$space = options.space) === null || _options$space === void 0 ? void 0 : _options$space.horizontal)
 				},
 				spaceVertical: {
 					key: "w:vSpace",
-					value: (_options$space2 = options.space) === null || _options$space2 === void 0 ? void 0 : _options$space2.vertical
+					value: wholeNumber((_options$space2 = options.space) === null || _options$space2 === void 0 ? void 0 : _options$space2.vertical)
 				},
 				rule: {
 					key: "w:hRule",
@@ -11833,7 +11851,7 @@ MAX: 9026 };
 				},
 				lines: {
 					key: "w:lines",
-					value: options.lines
+					value: wholeNumber(options.lines)
 				},
 				wrap: {
 					key: "w:wrap",
@@ -21515,7 +21533,7 @@ MAX: 9026 };
 		const bookFold = type === MultiplePagesType.BOOK_FOLD || type === MultiplePagesType.REVERSE_BOOK_FOLD;
 		return {
 			mirrorMargins: type === MultiplePagesType.MIRROR_MARGINS ? [new OnOffElement("w:mirrorMargins", true)] : [],
-			bookFold: bookFold ? [new OnOffElement(type === MultiplePagesType.BOOK_FOLD ? "w:bookFoldPrinting" : "w:bookFoldRevPrinting", true), ...sheetsPerBooklet === void 0 ? [] : [new NumberValueElement("w:bookFoldPrintingSheets", sheetsPerBooklet)]] : [],
+			bookFold: bookFold ? [new OnOffElement(type === MultiplePagesType.BOOK_FOLD ? "w:bookFoldPrinting" : "w:bookFoldRevPrinting", true), ...sheetsPerBooklet === void 0 ? [] : [new NumberValueElement("w:bookFoldPrintingSheets", wholeNumber(sheetsPerBooklet))]] : [],
 			twoPagesPerSheet: type === MultiplePagesType.TWO_PAGES_PER_SHEET ? [new OnOffElement("w:printTwoOnOne", true)] : []
 		};
 	};
@@ -21645,10 +21663,10 @@ MAX: 9026 };
 			this.root.push(...multiplePages.mirrorMargins);
 			if (options.trackRevisions !== void 0) this.root.push(new OnOffElement("w:trackRevisions", options.trackRevisions));
 			if (options.protection !== void 0) this.root.push(new DocumentProtection(options.protection));
-			this.root.push(new NumberValueElement("w:defaultTabStop", (_options$defaultTabSt = options.defaultTabStop) !== null && _options$defaultTabSt !== void 0 ? _options$defaultTabSt : 720));
+			this.root.push(new NumberValueElement("w:defaultTabStop", wholeNumber((_options$defaultTabSt = options.defaultTabStop) !== null && _options$defaultTabSt !== void 0 ? _options$defaultTabSt : 720)));
 			if (((_options$hyphenation = options.hyphenation) === null || _options$hyphenation === void 0 ? void 0 : _options$hyphenation.autoHyphenation) !== void 0) this.root.push(new OnOffElement("w:autoHyphenation", options.hyphenation.autoHyphenation));
-			if (((_options$hyphenation2 = options.hyphenation) === null || _options$hyphenation2 === void 0 ? void 0 : _options$hyphenation2.consecutiveHyphenLimit) !== void 0) this.root.push(new NumberValueElement("w:consecutiveHyphenLimit", options.hyphenation.consecutiveHyphenLimit));
-			if (((_options$hyphenation3 = options.hyphenation) === null || _options$hyphenation3 === void 0 ? void 0 : _options$hyphenation3.hyphenationZone) !== void 0) this.root.push(new NumberValueElement("w:hyphenationZone", options.hyphenation.hyphenationZone));
+			if (((_options$hyphenation2 = options.hyphenation) === null || _options$hyphenation2 === void 0 ? void 0 : _options$hyphenation2.consecutiveHyphenLimit) !== void 0) this.root.push(new NumberValueElement("w:consecutiveHyphenLimit", wholeNumber(options.hyphenation.consecutiveHyphenLimit)));
+			if (((_options$hyphenation3 = options.hyphenation) === null || _options$hyphenation3 === void 0 ? void 0 : _options$hyphenation3.hyphenationZone) !== void 0) this.root.push(new NumberValueElement("w:hyphenationZone", wholeNumber(options.hyphenation.hyphenationZone)));
 			if (((_options$hyphenation4 = options.hyphenation) === null || _options$hyphenation4 === void 0 ? void 0 : _options$hyphenation4.doNotHyphenateCaps) !== void 0) this.root.push(new OnOffElement("w:doNotHyphenateCaps", options.hyphenation.doNotHyphenateCaps));
 			if (options.evenAndOddHeaders !== void 0) this.root.push(new OnOffElement("w:evenAndOddHeaders", options.evenAndOddHeaders));
 			this.root.push(...multiplePages.bookFold, ...multiplePages.twoPagesPerSheet);
@@ -31717,5 +31735,6 @@ MAX: 9026 };
 	exports.universalMeasureToTwips = universalMeasureToTwips;
 	exports.universalMeasureValue = universalMeasureValue;
 	exports.unsignedDecimalNumber = unsignedDecimalNumber;
+	exports.wholeNumber = wholeNumber;
 	return exports;
 })({});
