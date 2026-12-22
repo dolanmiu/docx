@@ -378,6 +378,9 @@ describe("editDocument", () => {
                     `t1.r${rows.length - 1}.c1 is merged down past here`,
                 );
             }
+            // One of more rows than the call stack is deep
+            const long = table(row(merged("restart", "Both")), ...Array.from({ length: 12000 }, () => row(merged("continue", ""))));
+            await expect(edit(long, insertRow("insertBefore", "t1.r12001"))).rejects.toThrow("t1.r1.c1 is merged down past here");
             // Above and below the merged cell, and where one of its rows is removed, there is nothing to cut
             for (const [edits, rows] of [
                 [[insertRow("insertBefore", "t1.r1")], 5],

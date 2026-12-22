@@ -179,22 +179,27 @@ export const findCellCutBy = (
                 .map((cell) => ({ element: cell })),
         }),
     );
-    /** The first cell of a merge that is left, from a row it is in up */
-    const firstLeft = (column: number, at: number): LocatedCell | undefined => {
-        const cell = cellsByColumn(rows[at]).get(column);
-        const merge = mergeOf(cell);
-        const above = merge === "continue" && at > 0 ? firstLeft(column, at - 1) : undefined;
-        return above ?? (merge && !isRemoved(rows[at]) ? cell : undefined);
+    const cellAt = (row: LocatedRow, column: number): LocatedCell | undefined => cellsByColumn(row).get(column);
+    /** The first cell of a merge that is left, from the row above the place up. A merge can go on over thousands of rows */
+    const firstLeft = (column: number): LocatedCell | undefined => {
+        let first: LocatedCell | undefined;
+        for (let at = index - 1, merge: string | undefined = "continue"; at >= 0 && merge === "continue"; at--) {
+            const cell = cellAt(rows[at], column);
+            merge = mergeOf(cell);
+            first = merge && !isRemoved(rows[at]) ? cell : first;
+        }
+        return first;
     };
-    /** Whether a merge goes on in a row that is left, from a row down */
-    const isLeftBelow = (column: number, at: number): boolean =>
-        at < rows.length &&
-        mergeOf(cellsByColumn(rows[at]).get(column)) === "continue" &&
-        (!isRemoved(rows[at]) || isLeftBelow(column, at + 1));
+    /** Whether a merge goes on in a row that is left, from the row below the place down */
+    const isLeftBelow = (column: number): boolean => {
+        const below = rows.slice(index);
+        const next = below.find((row) => !isRemoved(row) || mergeOf(cellAt(row, column)) !== "continue");
+        return next !== undefined && mergeOf(cellAt(next, column)) === "continue";
+    };
 
     return (index > 0 ? [...cellsByColumn(rows[index - 1]).keys()] : [])
-        .filter((column) => isLeftBelow(column, index) && insertedCells.some((cells) => mergeOf(cells.get(column)) !== "continue"))
-        .map((column) => firstLeft(column, index - 1))
+        .filter((column) => isLeftBelow(column) && insertedCells.some((cells) => mergeOf(cells.get(column)) !== "continue"))
+        .map(firstLeft)
         .find((cell) => cell);
 };
 
