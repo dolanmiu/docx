@@ -281,9 +281,13 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
     const canHaveComment = ({ controls }: LocatedParagraph): boolean => !controls.some(isPlainTextControl);
 
     const commentOnText = (index: number, text: string, at: string | undefined, comment: CommentContent): void => {
-        const places = placesOf(index, text, at).filter(({ paragraph }) => canHaveComment(paragraph));
-        if (places.length === 0) {
-            throw fail(index, "the text is in a plain text content control, which Word can't open with a comment in it");
+        const places = placesOf(index, text, at);
+        const place = places.find(({ paragraph }) => !canHaveComment(paragraph));
+        if (place) {
+            throw fail(
+                index,
+                `the text is in a plain text content control at ${place.paragraph.at}, which Word can't open with a comment in it`,
+            );
         }
         for (const { paragraph, ranges } of places) {
             surroundText(

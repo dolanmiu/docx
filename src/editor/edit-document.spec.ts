@@ -599,6 +599,10 @@ describe("editDocument", () => {
 
             await expect(edit(body, comment("Title"))).rejects.toThrow("the text is in a plain text content control");
             await expect(edit(body, comment(undefined))).rejects.toThrow("p1 is in a plain text content control");
+            // Rather than leave it out, when there is a comment on the text somewhere else
+            await expect(edit(paragraph("Title") + body, { ...comment("Title"), at: undefined } as DocumentEdit)).rejects.toThrow(
+                "edits[0] (comment): the text is in a plain text content control at p2",
+            );
         });
 
         it("should throw without an address or text", async () => {
