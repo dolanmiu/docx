@@ -190,6 +190,15 @@ describe("readDocument", () => {
             expect(await formatOf(`<w:pStyle w:val="List"/><w:numPr><w:numId w:val="0"/></w:numPr>`, styles)).not.toHaveProperty("list");
         });
 
+        it("should read a paragraph without a style, or with one the document doesn't have, as in the default style", async () => {
+            const styles = `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:pPr><w:outlineLvl w:val="1"/></w:pPr></w:style>`;
+
+            expect(await formatOf("", styles)).toEqual({ type: "paragraph", at: "p1", headingLevel: 2, text: "Text" });
+            expect(await formatOf(`<w:pStyle w:val="None"/>`, styles)).toMatchObject({ style: "None", headingLevel: 2 });
+            expect(await formatOf("", styles.replace("paragraph", "character"))).not.toHaveProperty("headingLevel");
+            expect(await formatOf("", styles.replace(`w:default="1"`, `w:default="0"`))).not.toHaveProperty("headingLevel");
+        });
+
         it("should read styles that are based on each other, or that the document doesn't have", async () => {
             const styles = style("A", "", { basedOn: "B" }) + style("B", "", { basedOn: "A" });
 

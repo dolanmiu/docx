@@ -34,6 +34,10 @@ export const paragraphFormatReader = (styles: XmlElement | undefined): ((paragra
             .filter(({ name }) => name === "w:style")
             .map((style) => [String(style.attributes?.["w:styleId"]), style]),
     );
+    // The style of paragraphs that don't give one, or that give one the document doesn't have, which is usually Normal
+    const defaultStyle = [...stylesById].find(
+        ([, { attributes }]) => attributes?.["w:type"] === "paragraph" && /^(1|true|on)$/.test(String(attributes["w:default"])),
+    )?.[0];
     /** A style and those it is based on, the nearest first. A style can't be based on itself, however far up */
     const chainOf = (id: string | undefined, seen: readonly XmlElement[] = []): readonly XmlElement[] => {
         const style = id === undefined ? undefined : stylesById.get(id);
@@ -43,7 +47,7 @@ export const paragraphFormatReader = (styles: XmlElement | undefined): ((paragra
     return (paragraph) => {
         const properties = childOf(paragraph, "w:pPr");
         const style = valueOf(properties, "w:pStyle");
-        const chain = chainOf(style);
+        const chain = chainOf(style !== undefined && stylesById.has(style) ? style : defaultStyle);
         // The paragraph's own properties, then its style's, then those of the styles that one is based on
         const formats = [properties, ...chain.map((element) => childOf(element, "w:pPr"))];
         const first = (read: (format: XmlElement | undefined) => string | undefined): string | undefined =>
