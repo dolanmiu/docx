@@ -203,6 +203,13 @@ describe("editDocument", () => {
                 );
             });
 
+            it("should format each of several places in a control's placeholder as the control says", async () => {
+                const body = paragraph(control(run("Name, Name", `<w:rStyle w:val="PlaceholderText"/>`), placeholder));
+
+                expect((await edited(body, replace("Name", "Jane"))).split(run("Jane", BOLD))).toHaveLength(3);
+                expect((await edited(body, replace("Name", "Name Jane"))).split(run(" Jane", BOLD))).toHaveLength(3);
+            });
+
             it("should do so in a control around paragraphs, or that the text added is next to", async () => {
                 expect(await edited(control(paragraph("Title"), placeholder), replace("Title", "Contract"))).toBe(
                     control(paragraph(run("Contract", BOLD)), `<w:rPr>${BOLD}</w:rPr><w:text/>`),

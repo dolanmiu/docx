@@ -351,19 +351,23 @@ export const replaceText = (
         return;
     }
 
+    // Released once all the text is in, as text is formatted by whether its control shows a placeholder
+    const changedControls = new Set<XmlElement>();
     const put = ({ path }: Piece, side: "before" | "after"): void => {
         const run = path[path.length - 1];
         const controlsAround = [...controls, ...path.filter(({ name }) => name === "w:sdt")];
         const added = newRun(childOf(run, "w:rPr"), controlsAround);
         replaceIn(path[path.length - 2], run, side === "before" ? [...added, run] : [run, ...added]);
-        releaseControls(controlsAround);
+        // eslint-disable-next-line functional/immutable-data
+        controlsAround.forEach((control) => changedControls.add(control));
     };
 
     if (difference.start < difference.end) {
         const changed = ranges.map((range) => ({ start: range.start + difference.start, end: range.start + difference.end }));
         for (const pieces of isolate(paragraph, changed)) {
             put(pieces[0], "before");
-            pieces.forEach(({ path }) => releaseControls(path));
+            // eslint-disable-next-line functional/immutable-data
+            pieces.forEach(({ path }) => path.forEach((element) => changedControls.add(element)));
             removeText(pieces);
         }
     } else if (difference.text !== "") {
@@ -376,6 +380,7 @@ export const replaceText = (
             .filter((piece) => piece.text !== "" && cuts.has(side === "after" ? piece.start + piece.text.length - 1 : piece.start))
             .forEach((piece) => put(piece, side));
     }
+    releaseControls([...changedControls]);
 };
 
 /**
