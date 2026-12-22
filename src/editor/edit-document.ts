@@ -11,6 +11,7 @@ import {
     type InputDataType,
     type OutputByType,
     type OutputType,
+    Table,
     type TableRow,
     type XmlElement,
     openDocumentPackage,
@@ -136,6 +137,9 @@ const commentMarks = (id: number): { readonly start: readonly XmlElement[]; read
     };
 };
 
+/** Whether content is a row, which has cells. One from another copy of docx isn't an instance of this one's `TableRow` */
+const isTableRow = (child: FileChild | TableRow): child is TableRow => "cells" in child;
+
 /**
  * Makes the edits to a document's body, in place.
  */
@@ -238,6 +242,15 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
         replaceText(whole.element, [{ start: 0, end: textOfParagraph(whole.element).length }], replacement, whole.controls);
     };
 
+    const formatFor = (index: number, children: InsertEdit["children"]): readonly XmlElement[] => {
+        try {
+            return format(children);
+        } catch (error) {
+            // Such as for a list that isn't in the numbering given
+            throw fail(index, (error as Error).message);
+        }
+    };
+
     const makeInsertion = (index: number, { type, at, children }: InsertEdit): void => {
         const place = find(index, at);
         // Content can go where something is removed, which replaces it, but not in what is
@@ -248,10 +261,17 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
         if (place.type === "cell") {
             throw fail(index, `${at} is a cell. Give the address of one of the paragraphs or tables in it, such as ${at}.p1`);
         }
-        const elements = format(children);
         const isRow = place.type === "row";
-        if (elements.some(({ name }) => (name === "w:tr") !== isRow || name === "w:r" || name === "w:tc")) {
+        const rows = children.filter(isTableRow);
+        if (rows.length !== (isRow ? children.length : 0)) {
             throw fail(index, isRow ? `only rows can go next to a row, ${at}` : `only paragraphs and tables can go next to ${at}`);
+        }
+        // Rows are formatted in a table, as it is the table that adds the cells below one merged down several rows
+        const elements = formatFor(index, isRow ? [new Table({ rows })] : children).flatMap((element) =>
+            isRow ? childrenOf(element).filter(({ name }) => name === "w:tr") : [element],
+        );
+        if (elements.length < rows.length) {
+            throw fail(index, "a row without cells can't be in a table");
         }
         releaseControls(place.controls);
         addAt(type === "insertBefore" ? before : after, place.element, elements);

@@ -285,6 +285,41 @@ describe("editDocument", () => {
             expect(bodyOf(data).match(/<w:tr>|A|New|B/g)).toEqual(["<w:tr>", "A", "<w:tr>", "New", "<w:tr>", "B"]);
         });
 
+        it("should merge the cells of the rows it inserts that go down several rows, as a table does", async () => {
+            const newCell = (text: string, rowSpan?: number): TableCell => new TableCell({ rowSpan, children: [new Paragraph(text)] });
+            const children = [
+                new TableRow({ children: [newCell("Both", 2), newCell("First")] }),
+                new TableRow({ children: [newCell("Second")] }),
+            ];
+
+            const xml = await edited(table(row(cell(paragraph("A")), cell(paragraph("B")))), {
+                type: "insertAfter",
+                at: "t1.r1",
+                children,
+            });
+
+            expect(xml.match(/<w:tr>|<w:tc>|<w:vMerge w:val="\w+"\/>|Both|First|Second/g)).toEqual([
+                ...["<w:tr>", "<w:tc>", "<w:tc>"],
+                ...["<w:tr>", "<w:tc>", `<w:vMerge w:val="restart"/>`, "Both", "<w:tc>", "First"],
+                ...["<w:tr>", "<w:tc>", `<w:vMerge w:val="continue"/>`, "<w:tc>", "Second"],
+            ]);
+        });
+
+        it("should throw for a row without cells, which can't be in a table, but insert nothing when given nothing", async () => {
+            const body = paragraph("One") + table(row(cell(paragraph("A"))));
+            const children = [new TableRow({ children: [] })];
+
+            await expect(edit(body, { type: "insertAfter", at: "t1.r1", children })).rejects.toThrow(
+                "edits[0] (insertAfter): a row without cells can't be in a table",
+            );
+            await expect(edit(body, { type: "insertAfter", at: "p1", children })).rejects.toThrow(
+                "edits[0] (insertAfter): only paragraphs and tables can go next to p1",
+            );
+            expect(
+                await edited(body, { type: "insertAfter", at: "t1.r1", children: [] }, { type: "insertAfter", at: "p1", children: [] }),
+            ).toBe(body);
+        });
+
         it("should end a cell with a paragraph when a table is inserted at its end", async () => {
             const newTable = new Table({ rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph("New")] })] })] });
 
@@ -341,7 +376,7 @@ describe("editDocument", () => {
             const children = [new Paragraph({ text: "Step", numbering: { reference: "steps", level: 0 } })];
 
             await expect(edit(paragraph("One"), { type: "insertAfter", at: "p1", children })).rejects.toThrow(
-                `A paragraph uses the numbering "steps", which isn't in the numbering option`,
+                `edits[0] (insertAfter): A paragraph uses the numbering "steps", which isn't in the numbering option`,
             );
         });
 
