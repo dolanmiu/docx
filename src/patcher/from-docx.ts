@@ -8,49 +8,32 @@
  */
 import type { Stream } from "stream";
 
-import { type ImageReference, ImageReplacer } from "@export/packer/image-replacer";
-import { xmlifyPackageParts } from "@export/packer/package-part-writer";
 import type { ICustomPropertyOptions } from "@file/custom-properties";
-import { DocumentAttributeNamespaces } from "@file/document";
 import type { ISectionPropertiesOptions } from "@file/document/body/section-properties/section-properties";
-import type { IViewWrapper } from "@file/document-wrapper";
-import type { File } from "@file/file";
 import type { FileChild } from "@file/file-child";
 import type { NoteContent } from "@file/footnotes";
-import { Media } from "@file/media";
-import { type INumberingOptions, Numbering } from "@file/numbering";
-import { PackageParts } from "@file/package-part/package-part";
+import type { INumberingOptions } from "@file/numbering";
 import { Bookmark, ConcreteHyperlink, ExternalHyperlink, type ParagraphChild } from "@file/paragraph";
 import { externalHyperlinkTarget } from "@file/paragraph/links/external-hyperlink-target";
-import { type RelationshipType, TargetModeType } from "@file/relationships/relationship/relationship";
-import type { IContext } from "@file/xml-components";
+import { TargetModeType } from "@file/relationships/relationship/relationship";
 import { uniqueId } from "@util/convenience-functions";
 import type { OutputByType, OutputType } from "@util/output-type";
-import { isRelationshipsPath, pathIn, relationshipsPathOf, relativeTarget } from "@util/package-paths";
-import { type XmlElement as Element, stringifyElement } from "@util/xml";
-import { zipFiles, zipOutput } from "@util/zip";
+import { isRelationshipsPath } from "@util/package-paths";
+import type { XmlElement as Element } from "@util/xml";
+import { zipOutput } from "@util/zip";
 
-import { findBookmarkIds, renumberBookmarksAvoiding } from "./bookmark-ids";
 import { type PatchDocumentComment, patchComments } from "./comments";
-import { appendContentType, appendContentTypeOverride } from "./content-types-manager";
-import { type PatchDocumentProperties, patchCoreProperties, readPart } from "./core-properties";
+import { type PatchDocumentProperties, patchCoreProperties } from "./core-properties";
 import { patchCustomProperties } from "./custom-properties";
-import { findDrawingIds, renumberDrawingsAvoiding } from "./drawing-ids";
+import { type RelationshipAddition, openDocumentPackage } from "./document-package";
 import { type DrawingPatch, patchDrawings } from "./drawing-patch";
-import { findFitTextIds, renumberFitTextAvoiding } from "./fit-text-ids";
 import { type ZipArchive, loadZip } from "./load-zip";
-import { patchNotes } from "./notes";
-import { patchNumbering } from "./numbering";
 import { type TemplatePageNumberEstimator, fillTemplatePageNumbers } from "./page-numbers";
 import { PatchType } from "./patch-type";
-import { appendRelationship, createRelationshipFile, getNextRelationshipIndex } from "./relationship-manager";
 import { replacer } from "./replacer";
-import { patchStyles } from "./styles";
 import { patchTableRows } from "./table-rows";
-import { readThemeColors } from "./theme-colors";
 import { trimPlaceholders as trimPlaceholdersIn } from "./trim-placeholders";
-import { checkPlaceholderDelimiters, decodeUtf8, toJson } from "./util";
-import { removeShapeTypesIn } from "./vml-shape-types";
+import { checkPlaceholderDelimiters } from "./util";
 
 /**
  * Supported input data types for document patching.
@@ -92,29 +75,6 @@ type FilePatch = {
     readonly type: typeof PatchType.DOCUMENT;
     /** Content to insert (paragraphs, tables, etc.) */
     readonly children: readonly FileChild[];
-};
-
-/**
- * Internal type for tracking image relationships that need to be added.
- */
-type IImageRelationshipAddition = {
-    /** XML file path where the image is used */
-    readonly key: string;
-    /** The images the file refers to */
-    readonly mediaDatas: readonly ImageReference[];
-};
-
-/**
- * Internal type for tracking the relationships that need to be added, such as to a hyperlink's address or a chart.
- */
-type IRelationshipAddition = {
-    /** XML file path the relationship is from */
-    readonly key: string;
-    /** The relationship's id, without its "rId" */
-    readonly id: string | number;
-    readonly type: RelationshipType;
-    readonly target: string;
-    readonly targetMode?: (typeof TargetModeType)[keyof typeof TargetModeType];
 };
 
 /**
@@ -359,25 +319,6 @@ const assertValidPatch = (
     }
 };
 
-const imageReplacer = new ImageReplacer();
-const UTF16LE = new Uint8Array([0xff, 0xfe]);
-const UTF16BE = new Uint8Array([0xfe, 0xff]);
-
-// The root elements of the parts patches are written into, which are given the namespaces of what patches insert
-const PATCHED_PART_ROOTS: ReadonlySet<string> = new Set(["w:document", "w:hdr", "w:ftr", "w:footnotes", "w:endnotes", "w:comments"]);
-
-const compareByteArrays = (a: Uint8Array, b: Uint8Array): boolean => {
-    if (a.length !== b.length) {
-        return false;
-    }
-    for (let i = 0; i < a.length; i++) {
-        if (a[i] !== b[i]) {
-            return false;
-        }
-    }
-    return true;
-};
-
 /**
  * Patches an existing .docx document by replacing placeholders with new content.
  *
@@ -423,49 +364,13 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     trimPlaceholders = false,
     footnotes,
     endnotes,
-    numbering = { config: [] },
+    numbering,
     pageNumbers,
     properties,
     customProperties,
     comments = [],
 }: PatchDocumentOptions<T>): Promise<OutputByType[T]> => {
-    const zipContent = await loadZip(data);
-    const contexts = new Map<string, IContext>();
-    // Theme colors in patches are written with the hex color they come to in the document's theme
-    const themeColors = readThemeColors(zipContent);
-    // The content types of parts that patches add to the package, such as charts
-    const contentTypeOverrides: { readonly contentType: string; readonly partName: string }[] = [];
-    const parts = new PackageParts(
-        {
-            // eslint-disable-next-line functional/immutable-data
-            addOverride: (contentType: string, partName: string) => contentTypeOverrides.push({ contentType, partName }),
-        },
-        // New parts and images take numbers the template's own parts, such as its charts and images, don't have
-        new Set([...zipContent.keys()].filter((path) => path.startsWith("word/")).map((path) => path.slice("word/".length))),
-    );
-    const file = {
-        // Images are named as Word names them, image1.png and so on, after the template's own
-        Media: new Media((extension) => parts.takePath("media", "image", extension)),
-        // The paragraphs in patches add the lists they use to it as they're written, as in a Document
-        Numbering: new Numbering(numbering),
-        Theme: themeColors && { Colors: themeColors },
-        // The notes that reference runs in patches bring with them are given to the notes patcher as they're written
-        FootNotes: {
-            View: { idOf: (reference: object, note: NoteContent, context: IContext) => carryNote("footnotes", reference, note, context) },
-        },
-        Endnotes: {
-            View: { idOf: (reference: object, note: NoteContent, context: IContext) => carryNote("endnotes", reference, note, context) },
-        },
-        PackageParts: parts,
-    } as unknown as File;
-
-    const map = new Map<string, Element>();
-
-    const imageRelationshipAdditions: IImageRelationshipAddition[] = [];
-    const relationshipAdditions: IRelationshipAddition[] = [];
-    let hasMedia = false;
-
-    const binaryContentMap = new Map<string, Uint8Array>();
+    const files = await loadZip(data);
 
     checkPlaceholderDelimiters(placeholderDelimiters);
     const { start, end } = placeholderDelimiters;
@@ -474,94 +379,8 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
         assertValidPatch(key, patch, { inTableRow: false });
     }
 
-    for (const [key, binaryValue] of zipContent) {
-        const startBytes = binaryValue.slice(0, 2);
-        if (compareByteArrays(startBytes, UTF16LE) || compareByteArrays(startBytes, UTF16BE)) {
-            // eslint-disable-next-line functional/immutable-data
-            binaryContentMap.set(key, binaryValue);
-            continue;
-        }
-
-        // A relationships part is read whatever the case of its extension, so the relationships patches add go in it
-        if (!key.endsWith(".xml") && !isRelationshipsPath(key)) {
-            // eslint-disable-next-line functional/immutable-data
-            binaryContentMap.set(key, binaryValue);
-            continue;
-        }
-
-        const json = toJson(decodeUtf8(binaryValue));
-
-        // The root of a part patches are written into: the document, a header, a footer, the notes or the comments
-        const root = json.elements?.find((i) => PATCHED_PART_ROOTS.has(i.name ?? ""));
-        if (root && root.attributes) {
-            // We could check all namespaces from Document, but we'll instead
-            // check only those that may be used by our element types. VML (v) and Office's (o) are for legacy
-            // shapes, such as text boxes and the embedded files of docx/embedded-files
-
-            for (const ns of ["mc", "wp", "r", "w15", "m", "v", "o"] as const) {
-                root.attributes[`xmlns:${ns}`] = DocumentAttributeNamespaces[ns];
-            }
-            root.attributes["mc:Ignorable"] = `${root.attributes["mc:Ignorable"] || ""} w15`.trim();
-        }
-
-        // eslint-disable-next-line functional/immutable-data
-        map.set(key, json);
-    }
-
-    // Bookmark ids must be unique within the document, so the bookmarks patches insert are kept clear of the template's
-    const renumberBookmarks = renumberBookmarksAvoiding([...map.values()].flatMap(findBookmarkIds));
-    // So are the ids of drawings, even in different parts, so the drawings patches insert get ids no drawing has
-    const renumberDrawings = renumberDrawingsAvoiding([...map.values()].flatMap(findDrawingIds));
-    // Word fits runs next to each other with the same id together, so the runs patches insert are kept clear of the template's
-    const renumberFitText = renumberFitTextAvoiding([...map.values()].flatMap(findFitTextIds));
-
-    // Each part has one view wrapper, so content can tell which part it is written in, as notes are only in the body
-    const viewWrappers = new Map<string, IViewWrapper>();
-    const viewWrapperOf = (key: string): IViewWrapper => {
-        const existing = viewWrappers.get(key);
-        if (existing) {
-            return existing;
-        }
-        const viewWrapper = {
-            Relationships: {
-                addRelationship: (
-                    id: string | number,
-                    type: RelationshipType,
-                    target: string,
-                    targetMode?: (typeof TargetModeType)[keyof typeof TargetModeType],
-                ) => {
-                    // eslint-disable-next-line functional/immutable-data
-                    relationshipAdditions.push({ key, id, type, target, targetMode });
-                },
-            },
-        } as unknown as IViewWrapper;
-        // eslint-disable-next-line functional/immutable-data
-        viewWrappers.set(key, viewWrapper);
-        return viewWrapper;
-    };
-    const createContext = (key: string): IContext => ({ file, viewWrapper: viewWrapperOf(key), stack: [] });
-
-    const addContentTypeOverride = (contentType: string, partName: string): void => {
-        // eslint-disable-next-line functional/immutable-data
-        contentTypeOverrides.push({ contentType, partName });
-    };
-    // The styles that patches use, such as a heading's, are added once they and the notes are in, if the template lacks them
-    const styles = patchStyles(map, createContext);
-    // The lists that the patches use are written once the patches and notes are in, with ids the template's lists don't have
-    const lists = patchNumbering(file.Numbering, map, { createContext, addContentTypeOverride });
-    // The footnotes and endnotes that the patches refer to are written once the patches are in, one for each reference
-    const notes = patchNotes({ footnotes, endnotes }, map, {
-        createContext,
-        addContentTypeOverride,
-        renumberBookmarks,
-        renumberDrawings,
-        renumberFitText,
-        renumberLists: lists.renumber,
-        useStyles: styles.use,
-    });
-    // Word has notes only in a document's body, so a reference run with its own note is left out of other parts
-    const carryNote = (kind: "footnotes" | "endnotes", reference: object, note: NoteContent, context: IContext): number | undefined =>
-        context.viewWrapper === viewWrapperOf("word/document.xml") ? notes.carry(kind, reference, note) : undefined;
+    const documentPackage = openDocumentPackage(files, { footnotes, endnotes, numbering });
+    const { parts, binaryParts, file, helpers, prepareContentFor, addRelationship } = documentPackage;
 
     if (trimPlaceholders) {
         const keysWhere = (test: (type: string) => boolean): readonly string[] =>
@@ -573,7 +392,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
             tableRowsKeys: keysWhere((type) => type === PatchType.TABLE_ROWS),
             drawingKeys: new Set(keysWhere((type) => type === PatchType.DRAWING)),
         };
-        for (const [key, json] of map) {
+        for (const [key, json] of parts) {
             if (key.startsWith("word/") && !isRelationshipsPath(key)) {
                 trimPlaceholdersIn(json, keys);
             }
@@ -584,13 +403,13 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     // template's own drawings, and not those the other patches add
     patchDrawings(
         {
-            parts: map,
-            binaryParts: binaryContentMap,
+            parts,
+            binaryParts,
             file,
             patches: Object.entries(patches).flatMap(([key, patch]) => (patch.type === PatchType.DRAWING ? [[key, patch] as const] : [])),
             delimiters: { start, end },
         },
-        createContext,
+        helpers.createContext,
     );
 
     const textPatches = Object.entries(patches).flatMap(([key, patch]) =>
@@ -602,18 +421,12 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
         ...textPatches.filter(([, patch]) => patch.type !== PatchType.TABLE_ROWS),
     ];
 
-    for (const [key, json] of [...map]) {
+    for (const [key, json] of [...parts]) {
         if (!key.startsWith("word/") || isRelationshipsPath(key)) {
             continue;
         }
-        const context = createContext(key);
-        // eslint-disable-next-line functional/immutable-data
-        contexts.set(key, context);
-        // The VML shape types the part has, such as the picture frame embedded files are drawn in, aren't inserted again
-        const removeShapeTypes = removeShapeTypesIn(json);
-        // Renumbers the ids in the content a patch inserts, so none takes an id the document uses, and records its styles
-        const renumberIds = (elements: readonly Element[]): readonly Element[] =>
-            styles.use(lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))));
+        const context = helpers.createContext(key);
+        const renumberIds = prepareContentFor(key);
 
         // Patches a placeholder in an element of the part: its root, or a copy of the rows of a table that a patch repeats
         const patchPlaceholder = (element: Element, patchKey: string, patchValue: IPatch | TableRowsPatch | SectionsPatch): void => {
@@ -624,7 +437,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                     patch: patchValue,
                     delimiters: { start, end },
                     patchPlaceholder,
-                    renumberDrawings,
+                    renumberDrawings: helpers.renumberDrawings,
                 });
                 return;
             }
@@ -636,7 +449,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
             }
 
             // The relationships of the patch's hyperlinks, which the part only gets if the placeholder is in it
-            const hyperlinkRelationships: IRelationshipAddition[] = [];
+            const hyperlinkRelationships: RelationshipAddition[] = [];
 
             // TODO: mutates json. Make it immutable
             // The replacer patches every occurrence in one pass, and never searches the content it inserts,
@@ -664,7 +477,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                                 );
                                 // eslint-disable-next-line functional/immutable-data
                                 hyperlinkRelationships.push({
-                                    key,
+                                    path: key,
                                     id: concreteHyperlink.linkId,
                                     type: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
                                     target,
@@ -685,8 +498,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
             });
 
             if (didFindOccurrence) {
-                // eslint-disable-next-line functional/immutable-data
-                relationshipAdditions.push(...hyperlinkRelationships);
+                hyperlinkRelationships.forEach(addRelationship);
             }
         };
 
@@ -696,117 +508,21 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     }
 
     // The comments are put on their text once the patches are in, so they can be on text that a patch inserted
-    patchComments(comments, map, {
-        createContext,
-        addContentTypeOverride,
-        renumberBookmarks,
-        renumberDrawings,
-        renumberFitText,
-        renumberLists: lists.renumber,
-        useStyles: styles.use,
-    });
-    notes.write();
-    lists.write();
-    styles.write();
-
-    // The pictures in the parts patches were written into, which each have a view wrapper, are given their relationships,
-    // wherever the parts are: the notes and comments, which a template can keep outside word/, as well as the body,
-    // headers and footers
-    for (const [key, json] of map) {
-        if (!viewWrappers.has(key)) {
-            continue;
-        }
-        const mediaDatas = imageReplacer.getMediaData(JSON.stringify(json), file.Media);
-        if (mediaDatas.length > 0) {
-            hasMedia = true;
-            // eslint-disable-next-line functional/immutable-data
-            imageRelationshipAdditions.push({
-                key,
-                mediaDatas,
-            });
-        }
-    }
-
-    for (const { key, mediaDatas } of imageRelationshipAdditions) {
-        // The part's relationships part, which the package can name in other case than the part
-        const relationshipKey = pathIn(relationshipsPathOf(key), map);
-        const relationshipsJson = map.get(relationshipKey) ?? createRelationshipFile();
-        // eslint-disable-next-line functional/immutable-data
-        map.set(relationshipKey, relationshipsJson);
-
-        const index = getNextRelationshipIndex(relationshipsJson);
-        const newJson = imageReplacer.replace(JSON.stringify(map.get(key)), mediaDatas, index);
-        // eslint-disable-next-line functional/immutable-data
-        map.set(key, JSON.parse(newJson) as Element);
-
-        for (let i = 0; i < mediaDatas.length; i++) {
-            const { fileName } = mediaDatas[i];
-            appendRelationship(
-                relationshipsJson,
-                index + i,
-                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-                // The pictures are in word/media, so from a part in a folder of its own, such as comments a template
-                // keeps in word/annotations, they are in the folder above
-                relativeTarget(key, `word/media/${fileName}`),
-            );
-        }
-    }
-
-    for (const { key, id, type, target, targetMode } of relationshipAdditions) {
-        const relationshipKey = pathIn(relationshipsPathOf(key), map);
-
-        const relationshipsJson = map.get(relationshipKey) ?? createRelationshipFile();
-        // eslint-disable-next-line functional/immutable-data
-        map.set(relationshipKey, relationshipsJson);
-
-        appendRelationship(relationshipsJson, id, type, target, targetMode);
-    }
+    patchComments(comments, parts, helpers);
+    documentPackage.writeReferences();
 
     // The pages are worked out once everything is patched in
     if (pageNumbers) {
-        await fillTemplatePageNumbers(map, pageNumbers, binaryContentMap);
+        await fillTemplatePageNumbers(parts, pageNumbers, binaryParts);
     }
 
     if (properties) {
-        patchCoreProperties(map, binaryContentMap, properties, { addContentTypeOverride });
+        patchCoreProperties(parts, binaryParts, properties, helpers);
     }
 
     if (customProperties && customProperties.length > 0) {
-        patchCustomProperties(map, binaryContentMap, customProperties, { addContentTypeOverride });
+        patchCustomProperties(parts, binaryParts, customProperties, helpers);
     }
 
-    // The parts that patches added to the package, such as charts, which add their own parts as they are written, such
-    // as a chart's workbook
-    const packageParts = xmlifyPackageParts(file, undefined);
-
-    if (hasMedia || contentTypeOverrides.length > 0) {
-        // Read as any part is, in UTF-16 too
-        const contentTypesJson = readPart(map, binaryContentMap, "[Content_Types].xml");
-
-        if (!contentTypesJson) {
-            throw new Error("Could not find content types file");
-        }
-
-        if (hasMedia) {
-            appendContentType(contentTypesJson, "image/png", "png");
-            appendContentType(contentTypesJson, "image/jpeg", "jpeg");
-            appendContentType(contentTypesJson, "image/jpeg", "jpg");
-            appendContentType(contentTypesJson, "image/bmp", "bmp");
-            appendContentType(contentTypesJson, "image/gif", "gif");
-            appendContentType(contentTypesJson, "image/svg+xml", "svg");
-        }
-
-        for (const { contentType, partName } of contentTypeOverrides) {
-            appendContentTypeOverride(contentTypesJson, contentType, partName);
-        }
-    }
-
-    const zip = zipFiles([
-        ...[...map].map(([key, value]) => [key, stringifyElement(value)] as const),
-        ...binaryContentMap,
-        ...file.Media.Array.map(({ data: media, fileName }) => [`word/media/${fileName}`, media] as const),
-        ...packageParts.map(({ path, data: partData }) => [path, partData] as const),
-    ]);
-
-    return zipOutput(zip, outputType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    return zipOutput(documentPackage.toZip(), outputType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 };

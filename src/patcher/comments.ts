@@ -263,6 +263,7 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
     if (commentOfId.size === 0) {
         return;
     }
+    helpers.markChanged(BODY_PATH);
 
     const path = findOrAddPart(parts, COMMENTS, helpers);
     const context = createContext(path);
