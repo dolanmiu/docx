@@ -320,7 +320,14 @@ describe("editDocument", () => {
 
             const xml = await edited(body + body, ...edits);
 
-            expect(xml.split("<w:tr>").map((newRow) => newRow.split("<w:tc>").length - 1)).toEqual([0, 2, 2, 2, 2, 2, 2]);
+            const [first, second] = [`<w:vMerge w:val="restart"/>`, `<w:vMerge w:val="continue"/>`];
+            expect(xml.match(/<w:tr>|<w:tc>|<w:vMerge w:val="\w+"\/>/g)).toEqual(
+                ["t1", "t2"].flatMap(() => [
+                    ...["<w:tr>", "<w:tc>", "<w:tc>"],
+                    ...["<w:tr>", "<w:tc>", first, "<w:tc>"],
+                    ...["<w:tr>", "<w:tc>", second, "<w:tc>"],
+                ]),
+            );
             // In another document too
             expect(await edited(body + body, ...edits)).toBe(xml);
         });

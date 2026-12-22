@@ -594,6 +594,29 @@ describe("Table", () => {
             expect(first.split(`"w:tc":`)).to.have.length(1 + 3 * 2);
             expect(second).to.equal(first);
         });
+
+        it("adds them when only some of the rows are in several tables, or a cell is in a row twice", () => {
+            const cell = (rowSpan?: number): TableCell => new TableCell({ rowSpan, children: [new Paragraph("hello")] });
+            const cellsInRows = (table: Table): readonly number[] =>
+                JSON.stringify(new Formatter().format(table))
+                    .split(`"w:tr":`)
+                    .slice(1)
+                    .map((row) => row.split(`"w:tc":`).length - 1);
+            const first = new TableRow({ children: [cell(2), cell()] });
+            const [one, another] = [new TableRow({ children: [cell()] }), new TableRow({ children: [cell()] })];
+
+            for (const shared of [
+                [first, one],
+                [first, another],
+                [first, one],
+                [new TableRow({ children: [cell(2), cell()] }), one],
+            ]) {
+                expect(cellsInRows(new Table({ rows: shared }))).to.deep.equal([2, 2]);
+            }
+            const merged = cell(2);
+            const rows = [new TableRow({ children: [merged, merged, cell()] }), new TableRow({ children: [cell()] })];
+            expect(cellsInRows(new Table({ rows }))).to.deep.equal([3, 3]);
+        });
     });
 
     describe("rows with no cells", () => {
