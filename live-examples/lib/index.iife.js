@@ -1134,6 +1134,31 @@ var docx = (function(exports) {
 	var uCharHexNumber = (val) => hexBinary(val, 1);
 	var UNIVERSAL_MEASURE_PATTERN = /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*(mm|cm|in|pt|pc|pi)$/;
 	var PERCENTAGE_PATTERN = /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*%$/;
+	var NUMBER_PATTERN = /^\s*[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?\s*$/;
+	/**
+	* Writes an amount without an exponent, which JavaScript gives numbers such as 0.0000001 ("1e-7") and the schema's
+	* measures and percentages can't have. Lengths worked out with decimals easily have one: 0.3 - 0.1 - 0.2 isn't zero, but
+	* -2.7755575615628914e-17.
+	*/
+	var writeAmount = (amount) => {
+		const written = `${amount}`;
+		return written.includes("e") ? amount.toLocaleString("en-US", {
+			maximumFractionDigits: 20,
+			useGrouping: false
+		}) : written;
+	};
+	/**
+	* Reads a number given as a string, such as a font size of `"24"`, as the number, and leaves anything else as it was
+	* given. The types don't allow such strings, but JavaScript callers can pass them.
+	*/
+	var readNumberString = (val) => typeof val === "string" && NUMBER_PATTERN.test(val) ? Number(val) : val;
+	/**
+	* Checks a value that is either a number, which can be given as a string, or a string with a unit.
+	*/
+	var numberOrMeasure = (val, integer, measure) => {
+		const given = readNumberString(val);
+		return typeof given === "string" ? measure(given) : integer(given);
+	};
 	var parseUniversalMeasure = (val) => {
 		const match = typeof val === "string" ? UNIVERSAL_MEASURE_PATTERN.exec(val) : null;
 		if (!match) throw new Error(`Invalid universal measure '${val}'. Expected a number followed by mm, cm, in, pt, pc or pi.`);
@@ -1161,7 +1186,7 @@ var docx = (function(exports) {
 	*/
 	var universalMeasureValue = (val) => {
 		const { amount, unit } = parseUniversalMeasure(val);
-		return `${amount}${unit}`;
+		return `${writeAmount(amount)}${unit}`;
 	};
 	/**
 	* Twips per unit for each universal measure suffix.
@@ -1215,9 +1240,8 @@ var docx = (function(exports) {
 	* ```
 	*/
 	var positiveUniversalMeasureValue = (val) => {
-		const value = universalMeasureValue(val);
-		if (parseFloat(value) < 0) throw new Error(`Invalid value '${value}' specified. Expected a positive number.`);
-		return value;
+		if (parseUniversalMeasure(val).amount < 0) throw new Error(`Invalid value '${val}' specified. Expected a positive number.`);
+		return universalMeasureValue(val);
 	};
 	/**
 	* Validates and normalizes a hexadecimal color value.
@@ -1259,7 +1283,7 @@ var docx = (function(exports) {
 	* const measure2 = signedTwipsMeasureValue(1440); // 1 inch in TWIP
 	* ```
 	*/
-	var signedTwipsMeasureValue = (val) => typeof val === "string" ? universalMeasureValue(val) : decimalNumber(val);
+	var signedTwipsMeasureValue = (val) => numberOrMeasure(val, decimalNumber, universalMeasureValue);
 	/**
 	* Validates a half-point (HPS) measurement value.
 	*
@@ -1277,7 +1301,7 @@ var docx = (function(exports) {
 	* const fontSize2 = hpsMeasureValue(24); // 12pt in half-points
 	* ```
 	*/
-	var hpsMeasureValue = (val) => typeof val === "string" ? positiveUniversalMeasureValue(val) : unsignedDecimalNumber(val);
+	var hpsMeasureValue = (val) => numberOrMeasure(val, unsignedDecimalNumber, positiveUniversalMeasureValue);
 	/**
 	* Validates a signed half-point (HPS) measurement value.
 	*
@@ -1294,7 +1318,7 @@ var docx = (function(exports) {
 	* const spacing2 = signedHpsMeasureValue(-12); // Negative spacing
 	* ```
 	*/
-	var signedHpsMeasureValue = (val) => typeof val === "string" ? universalMeasureValue(val) : decimalNumber(val);
+	var signedHpsMeasureValue = (val) => numberOrMeasure(val, decimalNumber, universalMeasureValue);
 	/**
 	* Validates a positive TWIP measurement value.
 	*
@@ -1311,7 +1335,7 @@ var docx = (function(exports) {
 	* const width2 = twipsMeasureValue(1440); // 1 inch in TWIP
 	* ```
 	*/
-	var twipsMeasureValue = (val) => typeof val === "string" ? positiveUniversalMeasureValue(val) : unsignedDecimalNumber(val);
+	var twipsMeasureValue = (val) => numberOrMeasure(val, unsignedDecimalNumber, positiveUniversalMeasureValue);
 	/**
 	* Normalizes a percentage value by parsing and reformatting.
 	*
@@ -1330,7 +1354,7 @@ var docx = (function(exports) {
 		if (!match) throw new Error(`Invalid percentage value '${val}'. Expected a number followed by %.`);
 		const amount = Number(match[1]);
 		if (!Number.isFinite(amount)) throw new Error(`Invalid percentage value '${val}'. Expected a finite number followed by %.`);
-		return `${amount}%`;
+		return `${writeAmount(amount)}%`;
 	};
 	/**
 	* Validates a measurement value that can be expressed as a number, percentage, or universal measure.
@@ -1347,10 +1371,7 @@ var docx = (function(exports) {
 	* const measure3 = measurementOrPercentValue("10mm"); // Universal measure
 	* ```
 	*/
-	var measurementOrPercentValue = (val) => {
-		if (typeof val === "number") return decimalNumber(val);
-		return val.slice(-1) === "%" ? percentageValue(val) : universalMeasureValue(val);
-	};
+	var measurementOrPercentValue = (val) => numberOrMeasure(val, decimalNumber, (measure) => measure.slice(-1) === "%" ? percentageValue(measure) : universalMeasureValue(measure));
 	/**
 	* Validates an eighth-point measurement value.
 	*
@@ -15374,8 +15395,8 @@ MAX: 9026 };
 	* ```
 	*/
 	var createTableWidthElement = (name, { type = WidthType.AUTO, size }) => {
-		let tableWidthValue = size;
-		if (type === WidthType.PERCENTAGE && typeof size === "number") tableWidthValue = Math.round(size * 50);
+		let tableWidthValue = readNumberString(size);
+		if (type === WidthType.PERCENTAGE && typeof tableWidthValue === "number") tableWidthValue = Math.round(tableWidthValue * 50);
 		return new BuilderElement({
 			name,
 			attributes: {
@@ -17411,6 +17432,7 @@ MAX: 9026 };
 	*/
 	var Table = class Table extends FileChild {
 		constructor({ rows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, revision }) {
+			var _this$columnWidths;
 			super("w:tbl");
 			_defineProperty(this, "rows", void 0);
 			_defineProperty(this, "width", void 0);
@@ -17428,7 +17450,7 @@ MAX: 9026 };
 			);
 			this.rows = rows;
 			this.width = width !== null && width !== void 0 ? width : { size: 100 };
-			this.columnWidths = columnWidths;
+			this.columnWidths = columnWidths === null || columnWidths === void 0 ? void 0 : columnWidths.map((columnWidth) => readNumberString(columnWidth));
 			this.columnWidthsRevision = columnWidthsRevision;
 			rows.forEach((row, rowIndex) => {
 				if (rowIndex === rows.length - 1) return;
@@ -17454,7 +17476,7 @@ MAX: 9026 };
 				});
 			});
 			this.setCellWidths(DEFAULT_AVAILABLE_WIDTH);
-			this.resolvedColumnWidths = columnWidths !== null && columnWidths !== void 0 ? columnWidths : resolveColumnWidths({
+			this.resolvedColumnWidths = (_this$columnWidths = this.columnWidths) !== null && _this$columnWidths !== void 0 ? _this$columnWidths : resolveColumnWidths({
 				rows,
 				width: this.width,
 				availableWidth: DEFAULT_AVAILABLE_WIDTH
@@ -31720,6 +31742,7 @@ MAX: 9026 };
 	exports.percentageValue = percentageValue;
 	exports.pointMeasureValue = pointMeasureValue;
 	exports.positiveUniversalMeasureValue = positiveUniversalMeasureValue;
+	exports.readNumberString = readNumberString;
 	exports.readTheme = readTheme;
 	exports.sectionMarginDefaults = sectionMarginDefaults;
 	exports.sectionPageSizeDefaults = sectionPageSizeDefaults;

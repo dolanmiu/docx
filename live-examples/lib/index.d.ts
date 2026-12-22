@@ -12607,6 +12607,12 @@ export declare const PrettifyType: {
 };
 
 /**
+ * Reads a number given as a string, such as a font size of `"24"`, as the number, and leaves anything else as it was
+ * given. The types don't allow such strings, but JavaScript callers can pass them.
+ */
+export declare const readNumberString: <T>(val: T) => T | number;
+
+/**
  * Reads a theme, such as the theme of a Word document or template, as the options of a document's `theme`. The new
  * document then has the theme's colors and fonts, so the styles, tables and text that use them look as they do in the
  * file the theme came from:
