@@ -6,7 +6,6 @@
  * @module
  */
 import type { FileChild } from "@file/file-child";
-import type { TableRow } from "@file/table";
 import type { OutputByType, OutputType } from "@util/output-type";
 import type { XmlElement as Element } from "@util/xml";
 import { zipOutput } from "@util/zip";
@@ -33,11 +32,11 @@ export type DocumentPackage = {
     /** The document's styles, `w:styles`, or undefined if it has none */
     readonly styles: Element | undefined;
     /**
-     * Formats paragraphs, tables and rows of tables as the body's elements, to put in it once. Their ids are ones that
+     * Formats paragraphs and tables as the body's elements, to put in it once. Their ids are ones that
      * nothing in the document has, and the lists, styles, pictures, links and notes they use are added to the document
      * when it is saved.
      */
-    readonly format: (content: readonly (FileChild | TableRow)[]) => readonly Element[];
+    readonly format: (content: readonly FileChild[]) => readonly Element[];
     /**
      * Adds a comment to the document's comments. It is on what the body has between a `w:commentRangeStart` and a
      * `w:commentRangeEnd` with its id, and after that end the body needs a run with a `w:commentReference` with the id.
