@@ -1222,10 +1222,8 @@ export const readHtml = (html: string, options: HtmlOptions): readonly Block[] =
         wordLists: new Map(),
     };
 
-    // The root's font size is what `rem`s are relative to
-    const rootStyle = computeStyle(cascade(root, new Map()), ROOT_STYLE, root.attribs.lang);
     const rootState: State = {
-        style: { ...rootStyle, rootFontSize: rootStyle.baseFontSize },
+        style: computeStyle(cascade(root, new Map()), ROOT_STYLE, root.attribs.lang),
         format: {},
         inline: {},
         flow: { indentLeft: 0, indentRight: 0 },

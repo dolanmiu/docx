@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HighlightColor, Paragraph, ShadingType, Tab, TextRun, UnderlineType } from "docx";
+import { HighlightColor, LineRuleType, Paragraph, ShadingType, Tab, TextRun, UnderlineType } from "docx";
 import { formatted } from "tests/html";
 
 import { htmlToContent } from "./html-to-content";
@@ -314,6 +314,16 @@ describe("htmlToContent: text", () => {
             expect(html('<html style="font-size: 10pt"><body><p><span style="font-size: 2rem">x</span></p></body></html>')).toBe(
                 paragraphs(paragraph(text("x", { size: 40 }))),
             );
+        });
+
+        it("works out the root's own rems from its font size, except in its font size, where they are of the default size", () => {
+            const spaced = (root: string): string => html(`<html style="${root}"><body><p>x</p></body></html>`);
+            const line = (points: number, size: number): string =>
+                paragraphs(
+                    new Paragraph({ spacing: { line: points * 20, lineRule: LineRuleType.AT_LEAST }, children: [text("x", { size })] }),
+                );
+            expect(spaced("font-size: 62.5%; line-height: 2.4rem")).toBe(line(18, 15));
+            expect(spaced("font-size: 2rem; line-height: 2rem")).toBe(line(48, 48));
         });
 
         it("writes the font size an inner element gives rather than an outer one's", () => {

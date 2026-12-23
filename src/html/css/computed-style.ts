@@ -294,6 +294,8 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         parent.fontSize,
     );
     const baseFontSize = fontSize ?? parent.baseFontSize;
+    // The root's own `rem`s are of its font size too, except in its `font-size`, where they are of the default one
+    const rootFontSize = parent === ROOT_STYLE ? baseFontSize : parent.rootFontSize;
     const color = inheritedFrom("color", (value) => colorOf(value, parent.color), parent.color);
     const currentColor = color === "transparent" ? undefined : color;
     const fontWeight = inheritedFrom("font-weight", (value) => fontWeightOf(value, parent.fontWeight), parent.fontWeight, 400);
@@ -313,7 +315,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         const width =
             own(
                 `border-${side}-width`,
-                (value) => BORDER_WIDTHS[value.trim().toLowerCase()] ?? pointsOf(value, baseFontSize, parent.rootFontSize),
+                (value) => BORDER_WIDTHS[value.trim().toLowerCase()] ?? pointsOf(value, baseFontSize, rootFontSize),
                 parent.border[side]?.width,
             ) ?? BORDER_WIDTHS.medium;
         const sideColor = own(`border-${side}-color`, (value) => colorOf(value, currentColor, "000000"), parent.border[side]?.color);
@@ -321,13 +323,9 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     };
 
     const lengthWithAuto = (property: string, inherited: number | "auto" | undefined): number | "auto" | undefined =>
-        own(
-            property,
-            (value) => (value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, parent.rootFontSize)),
-            inherited,
-        );
+        own(property, (value) => (value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, rootFontSize)), inherited);
     const size = (property: keyof ComputedStyle & string, cssProperty: string, keywords: readonly string[]): Size | undefined => {
-        const value = own(cssProperty, sizeOf(baseFontSize, parent.rootFontSize, keywords), parent[property] as Size | undefined);
+        const value = own(cssProperty, sizeOf(baseFontSize, rootFontSize, keywords), parent[property] as Size | undefined);
         return value === "none" ? undefined : value;
     };
 
@@ -371,7 +369,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
                 return keyword === "text-top" ? "top" : keyword === "text-bottom" ? "bottom" : keyword;
             }
             const length = parseLength(value);
-            return length && { raise: toPoints(length, baseFontSize, parent.rootFontSize, baseFontSize)! };
+            return length && { raise: toPoints(length, baseFontSize, rootFontSize, baseFontSize)! };
         },
         parent.verticalAlign,
     );
@@ -389,7 +387,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             if (length === undefined || length.value < 0) {
                 return undefined;
             }
-            return length.unit === "%" ? { lines: length.value / 100 } : { points: toPoints(length, baseFontSize, parent.rootFontSize)! };
+            return length.unit === "%" ? { lines: length.value / 100 } : { points: toPoints(length, baseFontSize, rootFontSize)! };
         },
         parent.lineHeight,
     );
@@ -411,7 +409,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         fontFamily: inheritedFrom("font-family", fontFamilyOf, parent.fontFamily),
         fontSize: fontSize === undefined ? undefined : Math.min(Math.max(fontSize, 1), 1638),
         baseFontSize,
-        rootFontSize: parent.rootFontSize,
+        rootFontSize,
         fontWeight,
         bold: turnedOnOrOff(ownWeight, parent.bold),
         italic: turnedOnOrOff(italic === undefined ? undefined : italic !== "normal", parent.italic),
@@ -419,7 +417,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         textTransform: inheritedFrom("text-transform", keywordOf("uppercase", "lowercase", "capitalize", "none"), parent.textTransform),
         letterSpacing: inheritedFrom(
             "letter-spacing",
-            (value) => (value.trim().toLowerCase() === "normal" ? 0 : pointsOf(value, baseFontSize, parent.rootFontSize)),
+            (value) => (value.trim().toLowerCase() === "normal" ? 0 : pointsOf(value, baseFontSize, rootFontSize)),
             parent.letterSpacing,
         ),
         lineHeight: lineHeight === "normal" ? undefined : lineHeight,
@@ -427,7 +425,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         textIndent: inheritedFrom(
             "text-indent",
             // Its first word: `hanging` and `each-line`, after it, aren't Word's
-            (value) => pointsOf(wordsOf(value)[0], baseFontSize, parent.rootFontSize),
+            (value) => pointsOf(wordsOf(value)[0], baseFontSize, rootFontSize),
             parent.textIndent,
         ),
         whiteSpace: inheritedFrom(
@@ -463,13 +461,10 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             left: lengthWithAuto("margin-left", parent.margin.left),
         },
         padding: {
-            top: own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, parent.rootFontSize)), parent.padding.top) ?? 0,
-            right:
-                own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, parent.rootFontSize)), parent.padding.right) ?? 0,
-            bottom:
-                own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, parent.rootFontSize)), parent.padding.bottom) ??
-                0,
-            left: own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, parent.rootFontSize)), parent.padding.left) ?? 0,
+            top: own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.top) ?? 0,
+            right: own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.right) ?? 0,
+            bottom: own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom) ?? 0,
+            left: own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left) ?? 0,
         },
         border: { top: borderOf("top"), right: borderOf("right"), bottom: borderOf("bottom"), left: borderOf("left") },
         backgroundColor: backgroundColor === "transparent" ? undefined : backgroundColor,
