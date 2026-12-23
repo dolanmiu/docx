@@ -233,6 +233,20 @@ describe("htmlToContent: blocks", () => {
             ).toBe(paragraphs(paragraph("a", { border: { left: { style: BorderStyle.SINGLE, size: 24, color: "DDDDDD", space: 12 } } })));
         });
 
+        it("writes a border whose width is in ems or rems, such as a blockquote's in GitHub's style sheet", () => {
+            const css =
+                "blockquote { margin: 0; border-left: .25em solid #ddd } .large { font-size: 24pt } .rem { border-left: .375rem solid #ddd }";
+            const quotes = '<blockquote>a</blockquote><blockquote class="large">b</blockquote><blockquote class="large rem">c</blockquote>';
+            const left = { style: BorderStyle.SINGLE, color: "DDDDDD", space: 0 };
+            expect(html(`<style>${css}</style>${quotes}`)).toBe(
+                paragraphs(
+                    paragraph("a", { border: { left: { ...left, size: 24 } } }),
+                    new Paragraph({ border: { left: { ...left, size: 48 } }, children: [text("b", { size: 48 })] }),
+                    new Paragraph({ border: { left: { ...left, size: 36 } }, children: [text("c", { size: 48 })] }),
+                ),
+            );
+        });
+
         it.each([
             ["dotted", BorderStyle.DOTTED],
             ["dashed", BorderStyle.DASHED],
