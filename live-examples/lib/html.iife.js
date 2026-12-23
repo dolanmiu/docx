@@ -1042,6 +1042,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			return length && length.value >= 0 ? toPoints(length, parent.baseFontSize, parent.rootFontSize, parent.baseFontSize) : void 0;
 		}, parent.fontSize);
 		const baseFontSize = fontSize !== null && fontSize !== void 0 ? fontSize : parent.baseFontSize;
+		const rootFontSize = parent === ROOT_STYLE ? baseFontSize : parent.rootFontSize;
 		const color = inheritedFrom("color", (value) => colorOf(value, parent.color), parent.color);
 		const currentColor = color === "transparent" ? void 0 : color;
 		const fontWeight = inheritedFrom("font-weight", (value) => fontWeightOf(value, parent.fontWeight), parent.fontWeight, 400);
@@ -1054,7 +1055,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			if (style === void 0 || style === "none" || style === "hidden") return;
 			const width = (_own = own(`border-${side}-width`, (value) => {
 				var _BORDER_WIDTHS$value$;
-				return (_BORDER_WIDTHS$value$ = BORDER_WIDTHS$1[value.trim().toLowerCase()]) !== null && _BORDER_WIDTHS$value$ !== void 0 ? _BORDER_WIDTHS$value$ : pointsOf(value, baseFontSize, parent.rootFontSize);
+				return (_BORDER_WIDTHS$value$ = BORDER_WIDTHS$1[value.trim().toLowerCase()]) !== null && _BORDER_WIDTHS$value$ !== void 0 ? _BORDER_WIDTHS$value$ : pointsOf(value, baseFontSize, rootFontSize);
 			}, (_parent$border$side2 = parent.border[side]) === null || _parent$border$side2 === void 0 ? void 0 : _parent$border$side2.width)) !== null && _own !== void 0 ? _own : BORDER_WIDTHS$1.medium;
 			const sideColor = own(`border-${side}-color`, (value) => colorOf(value, currentColor, "000000"), (_parent$border$side3 = parent.border[side]) === null || _parent$border$side3 === void 0 ? void 0 : _parent$border$side3.color);
 			return width <= 0 || sideColor === "transparent" ? void 0 : {
@@ -1063,9 +1064,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 				color: (_ref = sideColor !== null && sideColor !== void 0 ? sideColor : currentColor) !== null && _ref !== void 0 ? _ref : "000000"
 			};
 		};
-		const lengthWithAuto = (property, inherited) => own(property, (value) => value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, parent.rootFontSize), inherited);
+		const lengthWithAuto = (property, inherited) => own(property, (value) => value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, rootFontSize), inherited);
 		const size = (property, cssProperty, keywords) => {
-			const value = own(cssProperty, sizeOf$1(baseFontSize, parent.rootFontSize, keywords), parent[property]);
+			const value = own(cssProperty, sizeOf$1(baseFontSize, rootFontSize, keywords), parent[property]);
 			return value === "none" ? void 0 : value;
 		};
 		const decorationLines = own("text-decoration-line", (value) => {
@@ -1108,7 +1109,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const keyword = keywordOf("super", "sub", "top", "middle", "bottom", "baseline", "text-top", "text-bottom")(value);
 			if (keyword) return keyword === "text-top" ? "top" : keyword === "text-bottom" ? "bottom" : keyword;
 			const length = parseLength(value);
-			return length && { raise: toPoints(length, baseFontSize, parent.rootFontSize, baseFontSize) };
+			return length && { raise: toPoints(length, baseFontSize, rootFontSize, baseFontSize) };
 		}, parent.verticalAlign);
 		const lineHeight = inheritedFrom("line-height", (value) => {
 			if (value.trim().toLowerCase() === "normal") return "normal";
@@ -1116,7 +1117,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			if (multiple !== void 0) return multiple >= 0 ? { multiple } : void 0;
 			const length = parseLength(value);
 			if (length === void 0 || length.value < 0) return;
-			return length.unit === "%" ? { lines: length.value / 100 } : { points: toPoints(length, baseFontSize, parent.rootFontSize) };
+			return length.unit === "%" ? { lines: length.value / 100 } : { points: toPoints(length, baseFontSize, rootFontSize) };
 		}, parent.lineHeight);
 		const textAlign = inheritedFrom("text-align", (value) => {
 			const keyword = value.trim().toLowerCase().replace(/^-(?:webkit|moz)-/, "");
@@ -1128,16 +1129,16 @@ var docxHtml = (function(exports, docx, docx_math) {
 			fontFamily: inheritedFrom("font-family", fontFamilyOf, parent.fontFamily),
 			fontSize: fontSize === void 0 ? void 0 : Math.min(Math.max(fontSize, 1), 1638),
 			baseFontSize,
-			rootFontSize: parent.rootFontSize,
+			rootFontSize,
 			fontWeight,
 			bold: turnedOnOrOff(ownWeight, parent.bold),
 			italic: turnedOnOrOff(italic === void 0 ? void 0 : italic !== "normal", parent.italic),
 			smallCaps: turnedOnOrOff(smallCaps === void 0 ? void 0 : smallCaps !== "normal", parent.smallCaps),
 			textTransform: inheritedFrom("text-transform", keywordOf("uppercase", "lowercase", "capitalize", "none"), parent.textTransform),
-			letterSpacing: inheritedFrom("letter-spacing", (value) => value.trim().toLowerCase() === "normal" ? 0 : pointsOf(value, baseFontSize, parent.rootFontSize), parent.letterSpacing),
+			letterSpacing: inheritedFrom("letter-spacing", (value) => value.trim().toLowerCase() === "normal" ? 0 : pointsOf(value, baseFontSize, rootFontSize), parent.letterSpacing),
 			lineHeight: lineHeight === "normal" ? void 0 : lineHeight,
 			textAlign,
-			textIndent: inheritedFrom("text-indent", (value) => pointsOf(wordsOf(value)[0], baseFontSize, parent.rootFontSize), parent.textIndent),
+			textIndent: inheritedFrom("text-indent", (value) => pointsOf(wordsOf(value)[0], baseFontSize, rootFontSize), parent.textIndent),
 			whiteSpace: inheritedFrom("white-space", keywordOf("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"), parent.whiteSpace, "normal"),
 			direction: inheritedFrom("direction", keywordOf("ltr", "rtl"), parent.direction),
 			listStyleType: inheritedFrom("list-style-type", (value) => /^["']/.test(value.trim()) ? value.trim() : /^[a-z-]+$/i.test(value.trim()) ? value.trim().toLowerCase() : void 0, parent.listStyleType),
@@ -1156,10 +1157,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 				left: lengthWithAuto("margin-left", parent.margin.left)
 			},
 			padding: {
-				top: (_own4 = own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, parent.rootFontSize)), parent.padding.top)) !== null && _own4 !== void 0 ? _own4 : 0,
-				right: (_own5 = own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, parent.rootFontSize)), parent.padding.right)) !== null && _own5 !== void 0 ? _own5 : 0,
-				bottom: (_own6 = own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, parent.rootFontSize)), parent.padding.bottom)) !== null && _own6 !== void 0 ? _own6 : 0,
-				left: (_own7 = own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, parent.rootFontSize)), parent.padding.left)) !== null && _own7 !== void 0 ? _own7 : 0
+				top: (_own4 = own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.top)) !== null && _own4 !== void 0 ? _own4 : 0,
+				right: (_own5 = own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.right)) !== null && _own5 !== void 0 ? _own5 : 0,
+				bottom: (_own6 = own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom)) !== null && _own6 !== void 0 ? _own6 : 0,
+				left: (_own7 = own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left)) !== null && _own7 !== void 0 ? _own7 : 0
 			},
 			border: {
 				top: borderOf("top"),
@@ -14666,9 +14667,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			notes,
 			wordLists: /* @__PURE__ */ new Map()
 		};
-		const rootStyle = computeStyle(cascade(root, /* @__PURE__ */ new Map()), ROOT_STYLE, root.attribs.lang);
 		const rootState = {
-			style: _objectSpread2(_objectSpread2({}, rootStyle), {}, { rootFontSize: rootStyle.baseFontSize }),
+			style: computeStyle(cascade(root, /* @__PURE__ */ new Map()), ROOT_STYLE, root.attribs.lang),
 			format: {},
 			inline: {},
 			flow: {
