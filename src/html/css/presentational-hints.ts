@@ -8,12 +8,46 @@
 // cspell:ignore bgcolor
 import type { Element } from "domhandler";
 
+import { parseColor } from "./css-color";
 import type { Declaration } from "./css-syntax";
 
 /** A dimension attribute's length, such as `width="200"` (pixels) or `width="50%"`, or undefined if it has none */
 const dimensionOf = (value: string | undefined): string | undefined => {
     const match = /^\s*(\d+(?:\.\d+)?)\s*(%?)/.exec(value ?? "");
     return match ? `${match[1]}${match[2] === "%" ? "%" : "px"}` : undefined;
+};
+
+/**
+ * An attribute's colour, which HTML reads in its own way rather than as CSS does: a colour's name, or hex digits with or
+ * without a `#`, such as `bgcolor="eeeeee"`. It reads anything else as hex digits too, with a 0 for each character that
+ * isn't one, except `transparent` and an empty value, which are no colour.
+ *
+ * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-a-legacy-colour-value
+ */
+const colorOf = (value: string | undefined): string | undefined => {
+    const text = value?.trim() ?? "";
+    if (!value || /^transparent$/i.test(text)) {
+        return undefined;
+    }
+    if (/^#[\da-f]{3}$/i.test(text) || (/^[a-z]+$/i.test(text) && typeof parseColor(text) === "object")) {
+        return text;
+    }
+    const digits = text
+        .replace(/[\u{10000}-\u{10ffff}]/gu, "00")
+        .slice(0, 128)
+        .replace(/^#/, "")
+        .replace(/[^\da-f]/gi, "0");
+    // Red, green and blue have a third of the digits each, of which the last 8 count, and the first 2 of those after
+    // the zeros that all three start with
+    const third = Math.max(Math.ceil(digits.length / 3), 1);
+    const channels = [0, 1, 2].map((index) =>
+        digits
+            .padEnd(third * 3, "0")
+            .slice(index * third, (index + 1) * third)
+            .slice(-8),
+    );
+    const zeros = Math.min(...channels.map((channel) => channel.search(/[^0]|$/)), Math.max(channels[0].length - 2, 0));
+    return `#${channels.map((channel) => channel.slice(zeros, zeros + 2).padStart(2, "0")).join("")}`;
 };
 
 // The font sizes of `<font size>`, from 1 to 7
@@ -106,14 +140,14 @@ export const presentationalHints = (element: Element): readonly Declaration[] =>
         ...hint("margin-right", name === "table" && align === "center" && "auto"),
         ...hint("float", name === "img" && (align === "left" || align === "right") && align),
         ...hint("vertical-align", TABLE_PARTS.has(name) && attribs.valign),
-        ...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && attribs.bgcolor),
+        ...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && colorOf(attribs.bgcolor)),
         ...hint("width", SIZED.has(name) && dimensionOf(attribs.width)),
         ...hint("height", HEIGHTS.has(name) && dimensionOf(attribs.height)),
         ...hint("white-space", (name === "td" || name === "th") && attribs.nowrap !== undefined && "nowrap"),
         ...(name === "table" ? borderHint(tableBorderOf(element), `${tableBorderOf(element)}px`) : []),
         ...(table ? borderHint(tableBorderOf(table), "1px") : []),
         ...hint("padding", table && dimensionOf(table.attribs.cellpadding)),
-        ...hint("color", name === "font" && attribs.color),
+        ...hint("color", name === "font" && colorOf(attribs.color)),
         ...hint("font-family", name === "font" && attribs.face),
         ...hint("font-size", name === "font" && attribs.size !== undefined && fontSizeOf(attribs.size)),
         ...hint("list-style-type", (name === "ol" || name === "ul" || name === "li") && listTypeOf(name, attribs.type)),
