@@ -14686,10 +14686,15 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	*/
 	var COLLAPSIBLE = /[ \t\n\r\f]+/g;
 	var NEW_LINE = /\r\n|\r|\n/;
-	/** Text with `text-transform`'s lowercase, or capitals at the start of words, after the character before it */
-	var transformed = (text, transform, before) => {
+	/** Whether text ends in a word that already has a letter or number, in it or, if `inWord`, before it */
+	var endsInWord = (text, inWord) => {
+		const words = text.split(new RegExp("[\\s\\p{Pd}/]", "u"));
+		return new RegExp("[\\p{L}\\p{N}]", "u").test(words[words.length - 1]) || inWord && words.length === 1;
+	};
+	/** Text with `text-transform`'s lowercase, or capitals at the start of words, the first of which may continue one before it */
+	var transformed = (text, transform, inWord) => {
 		if (transform === "lowercase") return text.toLowerCase();
-		return transform === "capitalize" ? text.replace(new RegExp("(^|[\\s\\-/])(\\p{L})", "gu"), (match, space, letter, offset) => offset === 0 && new RegExp("[\\p{L}\\p{N}]", "u").test(before) ? match : space + letter.toUpperCase()) : text;
+		return transform === "capitalize" ? text.replace(new RegExp("[^\\s\\p{Pd}/]+", "gu"), (word, offset) => offset === 0 && inWord ? word : word.replace(new RegExp("^([^\\p{L}\\p{N}]*)(\\p{L})", "u"), (_, opening, letter) => opening + letter.toUpperCase())) : text;
 	};
 	/**
 	* Collapses a paragraph's spaces as CSS does: in text whose `white-space` collapses them, spaces, tabs and new lines
@@ -14701,11 +14706,13 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const pieces = [];
 		let lineStart = true;
 		let previous = "";
+		let inWord = false;
 		let space;
 		const addSpace = () => {
 			if (space) {
 				pieces.push(space);
 				previous = " ";
+				inWord = false;
 				space = void 0;
 			}
 		};
@@ -14714,12 +14721,13 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				addSpace();
 				pieces.push({
 					type: "text",
-					text: transformed(text, item.transform, previous),
+					text: transformed(text, item.transform, inWord),
 					format: item.format,
 					link: item.link,
 					revision: item.revision
 				});
 				previous = text[text.length - 1];
+				inWord = endsInWord(text, inWord);
 				lineStart = false;
 			}
 		};
@@ -14732,6 +14740,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			space = void 0;
 			lineStart = true;
 			previous = "";
+			inWord = false;
 		};
 		for (const item of content) if (item.type === "bookmark") pieces.push(item);
 		else if (item.type === "atom") {
@@ -14739,6 +14748,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			pieces.push(item);
 			lineStart = false;
 			previous = "￼";
+			inWord = false;
 		} else if (item.type === "break") addBreak(item.format, item.link);
 		else if (item.whiteSpace === "pre" || item.whiteSpace === "pre-wrap" || item.whiteSpace === "break-spaces") for (const [index, line] of item.text.split(NEW_LINE).entries()) {
 			if (index > 0) addBreak(item.format, item.link);
@@ -14752,6 +14762,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 						revision: item.revision
 					});
 					previous = "	";
+					inWord = false;
 					lineStart = false;
 				}
 				addText(part, item);
