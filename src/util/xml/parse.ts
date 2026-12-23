@@ -30,7 +30,7 @@ const ENTITY_REFERENCE = /&([^;]*);?/g;
  * Decodes the five entities XML predefines and character references, such as `&#xA0;`. XML that declares entities of
  * its own in a DTD is not supported, so that no input can expand into more than it holds.
  */
-const decodeEntities = (raw: string): string =>
+export const decodeEntities = (raw: string): string =>
     raw.indexOf("&") === -1
         ? raw
         : raw.replace(ENTITY_REFERENCE, (reference: string, name: string) => {

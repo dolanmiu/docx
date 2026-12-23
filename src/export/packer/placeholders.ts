@@ -1,5 +1,5 @@
 /**
- * Placeholder module for the `{key}` tokens docx writes before it knows an image's or a list's id.
+ * Placeholder module for the `{key}` tokens docx writes before it knows an image's id.
  *
  * @module
  */
