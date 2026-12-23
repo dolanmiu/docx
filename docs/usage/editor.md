@@ -11,7 +11,7 @@ The document needs no placeholders, and everything the edits don't change stays 
 import { editDocument, readDocument } from "docx/editor";
 ```
 
-?> `docx/editor` needs docx 9.20.0, which isn't released yet.
+?> `docx/editor` needs docx 9.20.0.
 
 To fill in a template with `{{placeholders}}`, use the [Patcher](usage/patcher.md). See [Editor or Patcher](usage/patcher.md#editor-or-patcher).
 
