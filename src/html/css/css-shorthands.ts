@@ -46,11 +46,15 @@ const BORDER_WIDTHS: ReadonlySet<string> = new Set(["thin", "medium", "thick"]);
 
 /**
  * Whether a word is a border's width: a keyword, or a length in any unit, such as `1px` or `0.25em`, but not a percentage
- * or a negative length
+ * or a negative length. A `calc()` that comes to a negative length is one, as CSS takes it as zero rather than leaving
+ * the border out: https://www.w3.org/TR/css-values-4/#calc-range
  */
 const isBorderWidth = (word: string): boolean => {
     const length = parseLength(word);
-    return BORDER_WIDTHS.has(word.toLowerCase()) || (length !== undefined && length.unit !== "%" && length.value >= 0);
+    return (
+        BORDER_WIDTHS.has(word.toLowerCase()) ||
+        (length !== undefined && length.unit !== "%" && (length.value >= 0 || /^calc\(/i.test(word)))
+    );
 };
 
 /** A border's width, style and colour, from a `border` value, such as `1px solid red`, in any order */

@@ -93,7 +93,8 @@ const calculate = (expression: string): Length | undefined => {
         const value = sign === "-" ? -length.value : length.value;
         total = { unit: length.unit, value: (total?.value ?? 0) + value };
     }
-    return total;
+    // Numbers too big for JavaScript, such as `1e999em - 1e999em`, come to no length that Word can have
+    return Number.isFinite(total?.value) ? total : undefined;
 };
 
 /** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */

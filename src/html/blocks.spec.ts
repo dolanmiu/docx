@@ -247,6 +247,14 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("takes a border's negative calc() width as zero, and leaves out a border with a negative width", () => {
+            const red = { style: BorderStyle.SINGLE, size: 12, color: "FF0000", space: 0 };
+            const quote = (width: string): string => html(`<p style="border-left: 2px solid red; border-left: ${width} solid blue">a</p>`);
+            expect(quote("calc(1px - 2px)")).toBe(paragraphs(paragraph("a")));
+            expect(quote("calc(1em - 2em)")).toBe(paragraphs(paragraph("a")));
+            expect(quote("-1em")).toBe(paragraphs(paragraph("a", { border: { left: red } })));
+        });
+
         it.each([
             ["dotted", BorderStyle.DOTTED],
             ["dashed", BorderStyle.DASHED],
