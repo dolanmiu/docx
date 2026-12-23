@@ -224,7 +224,7 @@
         "@types/unzipper": "^0.10.4",
         "@typescript-eslint/eslint-plugin": "^8.8.1",
         "@typescript-eslint/parser": "^8.8.1",
-        "@typescript/native": "npm:typescript@7.0.2",
+        "@typescript/native": "npm:typescript@7.1.2",
         "@vitest/coverage-v8": "^5.0.2",
         "@vitest/ui": "^5.0.2",
         "cspell": "^10.0.0",
@@ -262,9 +262,6 @@
         "vite-plugin-dts": "^5.0.1",
         "vite-plugin-node-polyfills": "^0.28.0",
         "vitest": "^5.0.2"
-    },
-    "overrides": {
-        "@typescript/native": "$@typescript/native"
     },
     "engines": {
         "node": ">=16"
