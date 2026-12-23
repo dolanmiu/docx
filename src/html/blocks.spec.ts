@@ -233,6 +233,28 @@ describe("htmlToContent: blocks", () => {
             ).toBe(paragraphs(paragraph("a", { border: { left: { style: BorderStyle.SINGLE, size: 24, color: "DDDDDD", space: 12 } } })));
         });
 
+        it("writes a border whose width is in ems or rems, such as a blockquote's in GitHub's style sheet", () => {
+            const css =
+                "blockquote { margin: 0; border-left: .25em solid #ddd } .large { font-size: 24pt } .rem { border-left: .375rem solid #ddd }";
+            const quotes = '<blockquote>a</blockquote><blockquote class="large">b</blockquote><blockquote class="large rem">c</blockquote>';
+            const left = { style: BorderStyle.SINGLE, color: "DDDDDD", space: 0 };
+            expect(html(`<style>${css}</style>${quotes}`)).toBe(
+                paragraphs(
+                    paragraph("a", { border: { left: { ...left, size: 24 } } }),
+                    new Paragraph({ border: { left: { ...left, size: 48 } }, children: [text("b", { size: 48 })] }),
+                    new Paragraph({ border: { left: { ...left, size: 36 } }, children: [text("c", { size: 48 })] }),
+                ),
+            );
+        });
+
+        it("takes a border's negative calc() width as zero, and leaves out a border with a negative width", () => {
+            const red = { style: BorderStyle.SINGLE, size: 12, color: "FF0000", space: 0 };
+            const quote = (width: string): string => html(`<p style="border-left: 2px solid red; border-left: ${width} solid blue">a</p>`);
+            expect(quote("calc(1px - 2px)")).toBe(paragraphs(paragraph("a")));
+            expect(quote("calc(1em - 2em)")).toBe(paragraphs(paragraph("a")));
+            expect(quote("-1em")).toBe(paragraphs(paragraph("a", { border: { left: red } })));
+        });
+
         it.each([
             ["dotted", BorderStyle.DOTTED],
             ["dashed", BorderStyle.DASHED],

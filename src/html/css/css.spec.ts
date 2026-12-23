@@ -146,12 +146,17 @@ describe("CSS", () => {
             expect(parseLength(value)).toEqual(length);
         });
 
-        it.each(["calc(100% - 2em)", "calc(1pt / 0)", "calc(2 / 1pt)", "calc(1pt * 2pt)", "calc(x)", "calc(1pt + y)"])(
-            "doesn't work out %s",
-            (value) => {
-                expect(parseLength(value)).toBeUndefined();
-            },
-        );
+        it.each([
+            "calc(100% - 2em)",
+            "calc(1pt / 0)",
+            "calc(2 / 1pt)",
+            "calc(1pt * 2pt)",
+            "calc(x)",
+            "calc(1pt + y)",
+            "calc(1e999em - 1e999em)",
+        ])("doesn't work out %s", (value) => {
+            expect(parseLength(value)).toBeUndefined();
+        });
 
         it("turns lengths into points", () => {
             expect(toPoints({ unit: "pt", value: 3 }, 10, 12)).toBe(3);
@@ -241,11 +246,27 @@ describe("CSS", () => {
             expect(expandShorthand("border", "thick double")?.length).toBe(12);
         });
 
+        it.each(["0.25em", ".0625rem", "0.2ex", "-0px", "calc(2 * 0.0625rem)", "calc(1px - 2px)", "CALC(-1em)"])(
+            "reads a border's width of %s",
+            (width) => {
+                expect(expandShorthand("border-left", `${width} solid red`)).toEqual([
+                    ["border-left-width", width],
+                    ["border-left-style", "solid"],
+                    ["border-left-color", "red"],
+                ]);
+            },
+        );
+
         it("doesn't expand a border with two of a part, or a part it can't read", () => {
             expect(expandShorthand("border", "1px 2px solid")).toBeUndefined();
             expect(expandShorthand("border", "solid dotted")).toBeUndefined();
             expect(expandShorthand("border", "red blue")).toBeUndefined();
             expect(expandShorthand("border", "1px solid nonsense")).toBeUndefined();
+            expect(expandShorthand("border", "10% solid")).toBeUndefined();
+            expect(expandShorthand("border", "1px 1em solid")).toBeUndefined();
+            expect(expandShorthand("border", "-1px solid")).toBeUndefined();
+            expect(expandShorthand("border", "-1em dashed blue")).toBeUndefined();
+            expect(expandShorthand("border", "calc(1e999em - 1e999em) solid")).toBeUndefined();
             expect(expandShorthand("border", "")).toBeUndefined();
         });
 
