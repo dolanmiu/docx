@@ -256,6 +256,8 @@ describe("CSS", () => {
             expect(expandShorthand("border", "1px solid nonsense")).toBeUndefined();
             expect(expandShorthand("border", "10% solid")).toBeUndefined();
             expect(expandShorthand("border", "1px 1em solid")).toBeUndefined();
+            expect(expandShorthand("border", "-1px solid")).toBeUndefined();
+            expect(expandShorthand("border", "-1em dashed blue")).toBeUndefined();
             expect(expandShorthand("border", "")).toBeUndefined();
         });
 
