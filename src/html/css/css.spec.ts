@@ -241,7 +241,7 @@ describe("CSS", () => {
             expect(expandShorthand("border", "thick double")?.length).toBe(12);
         });
 
-        it.each(["0.25em", ".0625rem", "0.2ex", "calc(2 * 0.0625rem)"])("reads a border's width of %s", (width) => {
+        it.each(["0.25em", ".0625rem", "0.2ex", "-0px", "calc(2 * 0.0625rem)"])("reads a border's width of %s", (width) => {
             expect(expandShorthand("border-left", `${width} solid red`)).toEqual([
                 ["border-left-width", width],
                 ["border-left-style", "solid"],
@@ -258,6 +258,7 @@ describe("CSS", () => {
             expect(expandShorthand("border", "1px 1em solid")).toBeUndefined();
             expect(expandShorthand("border", "-1px solid")).toBeUndefined();
             expect(expandShorthand("border", "-1em dashed blue")).toBeUndefined();
+            expect(expandShorthand("border", "calc(1px - 2px) solid")).toBeUndefined();
             expect(expandShorthand("border", "")).toBeUndefined();
         });
 

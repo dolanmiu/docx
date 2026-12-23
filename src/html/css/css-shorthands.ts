@@ -48,8 +48,10 @@ const BORDER_WIDTHS: ReadonlySet<string> = new Set(["thin", "medium", "thick"]);
  * Whether a word is a border's width: a keyword, or a length in any unit, such as `1px` or `0.25em`, but not a percentage
  * or a negative length
  */
-const isBorderWidth = (word: string): boolean =>
-    BORDER_WIDTHS.has(word.toLowerCase()) || (!word.startsWith("-") && (parseLength(word)?.unit ?? "%") !== "%");
+const isBorderWidth = (word: string): boolean => {
+    const length = parseLength(word);
+    return BORDER_WIDTHS.has(word.toLowerCase()) || (length !== undefined && length.unit !== "%" && length.value >= 0);
+};
 
 /** A border's width, style and colour, from a `border` value, such as `1px solid red`, in any order */
 const borderParts = (value: string): readonly [width: string, style: string, color: string] | undefined => {
