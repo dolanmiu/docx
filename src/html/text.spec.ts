@@ -22,6 +22,10 @@ describe("htmlToContent: text", () => {
             expect(html("<p>  \n hello \n </p>")).toBe(paragraphs(paragraph(text("hello"))));
         });
 
+        it("leaves out a space that collapses after preserved text ending in a space", () => {
+            expect(html('<p><span style="white-space: pre">a  b </span> c</p>')).toBe(paragraphs(paragraph(text("a  b c"))));
+        });
+
         it("keeps the space between elements, as in <strong>Bosch</strong> <em>arrived</em>", () => {
             expect(html("<p><strong>Bosch</strong> <em>arrived</em></p>")).toBe(
                 paragraphs(paragraph(text("Bosch", { bold: true }), text(" "), text("arrived", { italics: true }))),
@@ -406,8 +410,43 @@ describe("htmlToContent: text", () => {
             ).toBe(paragraphs(paragraph(text("up", { allCaps: true }), text(" down Each Word-Here"))));
         });
 
+        it("capitalizes a word after the punctuation it opens with, and after a dash", () => {
+            expect(html(`<p style="text-transform: capitalize">the “best” (and 'worst') of 2024–present — it's a 3rd draft</p>`)).toBe(
+                paragraphs(paragraph(text("The “Best” (And 'Worst') Of 2024–Present — It's A 3rd Draft"))),
+            );
+        });
+
         it("doesn't capitalize the rest of a word that continues from the element before", () => {
             expect(html('<p>ab<span style="text-transform: capitalize">cd ef</span></p>')).toBe(paragraphs(paragraph(text("abcd Ef"))));
+            // After an accent written as its own character, and a letter outside the Basic Multilingual Plane
+            for (const word of ["cafe\u0301", "\u{1D400}"]) {
+                expect(html(`<p>${word}<span style="text-transform: capitalize">'s ef</span></p>`)).toBe(
+                    paragraphs(paragraph(text(`${word}'s Ef`))),
+                );
+            }
+        });
+
+        it("capitalizes a word the same whether or not elements split it", () => {
+            for (const [source, expected] of [
+                ["<span>jeopardy!</span>'s host", "Jeopardy!'s Host"],
+                ["ab<span>“</span>cd", "Ab“cd"],
+                ["the <span>“</span>best", "The “Best"],
+                ["either/<span>or</span> 2024–<span>present</span>", "Either/Or 2024–Present"],
+                // The emoji ends in a variation selector, which is a mark, but no letter comes before the word
+                ["\u26A0\uFE0F<span>warning</span> label", "\u26A0\uFE0FWarning Label"],
+            ]) {
+                for (const inner of [source, source.replace(/<[^>]+>/g, "")]) {
+                    expect(html(`<p style="text-transform: capitalize">${inner}</p>`)).toBe(paragraphs(paragraph(text(expected))));
+                }
+            }
+        });
+
+        it("capitalizes the word after a line break, a tab or an equation", () => {
+            for (const between of ["<br>", "\t", "<math><mi>x</mi></math>"]) {
+                expect(html(`<p style="white-space: pre; text-transform: capitalize">ab${between}cd</p>`)).toContain(
+                    '<w:t xml:space="preserve">Cd</w:t>',
+                );
+            }
         });
 
         it("writes small caps from font-variant", () => {

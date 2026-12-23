@@ -20,14 +20,23 @@ type RunPiece = Extract<Piece, { readonly type: "text" | "tab" | "break" }>;
 const COLLAPSIBLE = /[ \t\n\r\f]+/g;
 const NEW_LINE = /\r\n|\r|\n/;
 
-/** Text with `text-transform`'s lowercase, or capitals at the start of words, after the character before it */
-const transformed = (text: string, transform: "lowercase" | "capitalize" | undefined, before: string): string => {
+/** Whether text ends in a word that already has a letter or number, in it or, if `inWord`, before it */
+const endsInWord = (text: string, inWord: boolean): boolean => {
+    const words = text.split(/[\s\p{Pd}/]/u);
+    return /[\p{L}\p{N}]/u.test(words[words.length - 1]) || (inWord && words.length === 1);
+};
+
+/** Text with `text-transform`'s lowercase, or capitals at the start of words, the first of which may continue one before it */
+const transformed = (text: string, transform: "lowercase" | "capitalize" | undefined, inWord: boolean): string => {
     if (transform === "lowercase") {
         return text.toLowerCase();
     }
     return transform === "capitalize"
-        ? text.replace(/(^|[\s\-/])(\p{L})/gu, (match, space: string, letter: string, offset: number) =>
-              offset === 0 && /[\p{L}\p{N}]/u.test(before) ? match : space + letter.toUpperCase(),
+        ? text.replace(/[^\s\p{Pd}/]+/gu, (word, offset: number) =>
+              offset === 0 && inWord
+                  ? word
+                  : // Its first letter, after any quote or bracket the word opens with
+                    word.replace(/^([^\p{L}\p{N}]*)(\p{L})/u, (_, opening: string, letter: string) => opening + letter.toUpperCase()),
           )
         : text;
 };
@@ -42,6 +51,8 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
     const pieces: Piece[] = [];
     let lineStart = true;
     let previous = "";
+    // CSS ignores where elements start and end, so a word that has a letter or number can continue in the next element
+    let inWord = false;
     // A space waiting for content after it on the line, which is left out if none comes
     let space: Extract<Piece, { readonly type: "text" }> | undefined;
 
@@ -50,6 +61,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
             // eslint-disable-next-line functional/immutable-data
             pieces.push(space);
             previous = " ";
+            inWord = false;
             space = undefined;
         }
     };
@@ -59,12 +71,13 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
             // eslint-disable-next-line functional/immutable-data
             pieces.push({
                 type: "text",
-                text: transformed(text, item.transform, previous),
+                text: transformed(text, item.transform, inWord),
                 format: item.format,
                 link: item.link,
                 revision: item.revision,
             });
             previous = text[text.length - 1];
+            inWord = endsInWord(text, inWord);
             lineStart = false;
         }
     };
@@ -74,6 +87,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
         space = undefined;
         lineStart = true;
         previous = "";
+        inWord = false;
     };
 
     for (const item of content) {
@@ -86,6 +100,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
             pieces.push(item);
             lineStart = false;
             previous = "￼";
+            inWord = false;
         } else if (item.type === "break") {
             addBreak(item.format, item.link);
         } else if (item.whiteSpace === "pre" || item.whiteSpace === "pre-wrap" || item.whiteSpace === "break-spaces") {
@@ -99,6 +114,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
                         // eslint-disable-next-line functional/immutable-data
                         pieces.push({ type: "tab", format: item.format, link: item.link, revision: item.revision });
                         previous = "\t";
+                        inWord = false;
                         lineStart = false;
                     }
                     addText(part, item);
