@@ -792,7 +792,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				value: ((_total$value = total === null || total === void 0 ? void 0 : total.value) !== null && _total$value !== void 0 ? _total$value : 0) + value
 			};
 		}
-		return total;
+		return Number.isFinite(total === null || total === void 0 ? void 0 : total.value) ? total : void 0;
 	};
 	/** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */
 	var product = (term) => {
@@ -4117,9 +4117,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 		"medium",
 		"thick"
 	]);
+	/**
+	* Whether a word is a border's width: a keyword, or a length in any unit, such as `1px` or `0.25em`, but not a percentage
+	* or a negative length. A `calc()` that comes to a negative length is one, as CSS takes it as zero rather than leaving
+	* the border out: https://www.w3.org/TR/css-values-4/#calc-range
+	*/
 	var isBorderWidth = (word) => {
-		var _parseLength;
-		return BORDER_WIDTHS.has(word.toLowerCase()) || ((_parseLength = parseLength(word)) === null || _parseLength === void 0 ? void 0 : _parseLength.unit) === "pt";
+		const length = parseLength(word);
+		return BORDER_WIDTHS.has(word.toLowerCase()) || length !== void 0 && length.unit !== "%" && (length.value >= 0 || /^calc\(/i.test(word));
 	};
 	/** A border's width, style and colour, from a `border` value, such as `1px solid red`, in any order */
 	var borderParts = (value) => {
