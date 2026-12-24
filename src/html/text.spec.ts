@@ -398,7 +398,7 @@ describe("htmlToContent: text", () => {
 
         it("reads a generic family that is written with escapes, but not one in quotes", () => {
             const fontOf = (fontFamily: string): string => html(`<p style="font-family: ${fontFamily}">a</p>`);
-            expect(fontOf("\\73 erif")).toBe(fontOf("serif"));
+            expect(fontOf("\\73 erif")).toBe(paragraphs(paragraph(text("a", { font: "Times New Roman" }))));
             expect(fontOf("\\73 ystem-ui, Arial")).toBe(paragraphs(paragraph(text("a", { font: "Arial" }))));
             expect(fontOf("'\\73 erif'")).toBe(paragraphs(paragraph(text("a", { font: "serif" }))));
         });
