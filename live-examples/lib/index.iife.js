@@ -28291,6 +28291,7 @@ MAX: 9026 };
 	* paragraphs come first, and at the same depth, earlier ones come first.
 	*
 	* @param node - The root XML element to traverse
+	* @param isSearched - Whether to look in an element, and for paragraphs in it (default: every element)
 	* @returns Array of rendered paragraph nodes with text content and positions
 	*
 	* @example
@@ -28299,7 +28300,7 @@ MAX: 9026 };
 	* paragraphs.forEach(p => console.log(p.text));
 	* ```
 	*/
-	var traverse = (node) => {
+	var traverse = (node, isSearched = () => true) => {
 		const renderedParagraphs = [];
 		const queue = [...elementsToWrapper({
 			element: node,
@@ -28308,9 +28309,36 @@ MAX: 9026 };
 		})];
 		for (const currentNode of queue) {
 			if (currentNode.element.name === "w:p") renderedParagraphs.push(renderParagraphNode(currentNode));
-			for (const child of elementsToWrapper(currentNode)) queue.push(child);
+			for (const child of elementsToWrapper(currentNode)) if (isSearched(child.element)) queue.push(child);
 		}
 		return renderedParagraphs;
+	};
+	/**
+	* The text of every paragraph in an element, and of the element itself if it is a paragraph, as they are rendered.
+	*/
+	var textIn = (element, texts) => {
+		var _element$elements;
+		const known = texts.get(element);
+		if (known !== void 0) return known;
+		const text = (element.name === "w:p" ? traverse({ elements: [element] }).map((paragraph) => paragraph.text) : ((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).map((child) => textIn(child, texts))).join("\n");
+		texts.set(element, text);
+		return text;
+	};
+	/**
+	* Takes the texts of the elements on a path out of the known texts, as what is at the end of the path is about to
+	* change. Those are the only known texts that change with it, as only they are of elements that hold it.
+	*
+	* @param texts - The known texts
+	* @param node - The root XML element, which the path starts with
+	* @param path - Position indices from the root, such as a rendered paragraph's `pathToParagraph`
+	*/
+	var forgetTextsOnPath = (texts, node, path) => {
+		let element = node;
+		texts.delete(element);
+		for (const index of path.slice(1)) {
+			element = element.elements[index];
+			texts.delete(element);
+		}
 	};
 	/**
 	* Finds all paragraphs containing specific text.
@@ -28321,6 +28349,8 @@ MAX: 9026 };
 	*
 	* @param node - The root XML element to search
 	* @param text - The text to search for
+	* @param texts - The texts known from earlier searches, which are added to. With them, only the elements that hold the
+	* text are searched, and the same paragraphs are found
 	* @returns Array of paragraph nodes containing the text
 	*
 	* @example
@@ -28329,7 +28359,13 @@ MAX: 9026 };
 	* // Returns all paragraphs containing "{{name}}"
 	* ```
 	*/
-	var findLocationOfText = (node, text) => traverse(node).filter((p) => p.text.includes(text));
+	var findLocationOfText = (node, text, texts) => {
+		if (texts) textIn(node, texts);
+		return traverse(node, (element) => {
+			var _texts$get$includes, _texts$get;
+			return (_texts$get$includes = texts === null || texts === void 0 || (_texts$get = texts.get(element)) === null || _texts$get === void 0 ? void 0 : _texts$get.includes(text)) !== null && _texts$get$includes !== void 0 ? _texts$get$includes : true;
+		}).filter((p) => p.text.includes(text));
+	};
 	// src/patcher/vml-shape-types.ts
 	var shapeTypeIdOf = (element) => {
 		var _element$attributes;
@@ -30443,10 +30479,11 @@ MAX: 9026 };
 	* @param recursive - Whether to replace every occurrence in a paragraph, rather than only the first
 	* @param renumberIds - Renumbers the bookmarks and note references the patch inserts, so they don't take an id the
 	* document uses, and records the styles it uses
+	* @param texts - The texts known from patching other placeholders in the same element, so it isn't all searched for each
 	* @returns Result containing the modified element and whether a replacement occurred
 	*/
-	var replacer = ({ json, patch, patchText, context, keepOriginalStyles = true, recursive = true, renumberIds = (elements) => elements }) => {
-		const renderedParagraphs = findLocationOfText(json, patchText);
+	var replacer = ({ json, patch, patchText, context, keepOriginalStyles = true, recursive = true, renumberIds = (elements) => elements, texts = /* @__PURE__ */ new Map() }) => {
+		const renderedParagraphs = findLocationOfText(json, patchText, texts);
 		if (renderedParagraphs.length === 0) return {
 			element: json,
 			didFindOccurrence: false
@@ -30459,53 +30496,56 @@ MAX: 9026 };
 			highestId = ((_highestId = highestId) !== null && _highestId !== void 0 ? _highestId : highestIdIn(json)) + 1;
 			return String(highestId);
 		};
-		for (const renderedParagraph of paragraphsToPatch) switch (patch.type) {
-			case PatchType.DOCUMENT: {
-				var _children;
-				const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
-				const elementIndex = getLastElementIndexFromPath(renderedParagraph.pathToParagraph);
-				const children = keepingSectionBreakOf(parentElement.elements[elementIndex], formatChildren(patch.children, context, renumberIds));
-				const endParagraph = parentElement.name === "w:tc" && elementIndex === parentElement.elements.length - 1 && ((_children = children[children.length - 1]) === null || _children === void 0 ? void 0 : _children.name) !== "w:p" ? [{
-					type: "element",
-					name: "w:p"
-				}] : [];
-				parentElement.elements.splice(elementIndex, 1, ...children, ...endParagraph);
-				break;
-			}
-			case PatchType.SECTIONS: {
-				const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
-				assertSectionsCanStartIn(parentElement, patchText);
-				patchSections({
-					body: parentElement,
-					index: getLastElementIndexFromPath(renderedParagraph.pathToParagraph),
-					sections: patch.sections,
-					context,
-					write: (children, sectionContext) => formatChildren(children, sectionContext, renumberIds)
-				});
-				break;
-			}
-			case PatchType.PARAGRAPH:
-			default: {
-				const paragraphElement = goToElementFromPath(json, renderedParagraph.pathToParagraph);
-				let paragraph = renderedParagraph;
-				let fromIndex = 0;
-				do {
-					fromIndex = replaceOccurrenceInParagraph({
-						paragraphElement,
-						renderedParagraph: paragraph,
-						patchText,
-						fromIndex,
-						children: formatChildren(patch.children, context, renumberIds),
-						keepOriginalStyles,
-						newTrackedChangeId
+		for (const renderedParagraph of paragraphsToPatch) {
+			forgetTextsOnPath(texts, json, renderedParagraph.pathToParagraph);
+			switch (patch.type) {
+				case PatchType.DOCUMENT: {
+					var _children;
+					const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
+					const elementIndex = getLastElementIndexFromPath(renderedParagraph.pathToParagraph);
+					const children = keepingSectionBreakOf(parentElement.elements[elementIndex], formatChildren(patch.children, context, renumberIds));
+					const endParagraph = parentElement.name === "w:tc" && elementIndex === parentElement.elements.length - 1 && ((_children = children[children.length - 1]) === null || _children === void 0 ? void 0 : _children.name) !== "w:p" ? [{
+						type: "element",
+						name: "w:p"
+					}] : [];
+					parentElement.elements.splice(elementIndex, 1, ...children, ...endParagraph);
+					break;
+				}
+				case PatchType.SECTIONS: {
+					const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
+					assertSectionsCanStartIn(parentElement, patchText);
+					patchSections({
+						body: parentElement,
+						index: getLastElementIndexFromPath(renderedParagraph.pathToParagraph),
+						sections: patch.sections,
+						context,
+						write: (children, sectionContext) => formatChildren(children, sectionContext, renumberIds)
 					});
-					paragraph = renderParagraphNode({
-						element: paragraphElement,
-						index: renderedParagraph.index,
-						parent: void 0
-					});
-				} while (recursive && paragraph.text.includes(patchText, fromIndex));
-				break;
+					break;
+				}
+				case PatchType.PARAGRAPH:
+				default: {
+					const paragraphElement = goToElementFromPath(json, renderedParagraph.pathToParagraph);
+					let paragraph = renderedParagraph;
+					let fromIndex = 0;
+					do {
+						fromIndex = replaceOccurrenceInParagraph({
+							paragraphElement,
+							renderedParagraph: paragraph,
+							patchText,
+							fromIndex,
+							children: formatChildren(patch.children, context, renumberIds),
+							keepOriginalStyles,
+							newTrackedChangeId
+						});
+						paragraph = renderParagraphNode({
+							element: paragraphElement,
+							index: renderedParagraph.index,
+							parent: void 0
+						});
+					} while (recursive && paragraph.text.includes(patchText, fromIndex));
+					break;
+				}
 			}
 		}
 		return {
@@ -31236,6 +31276,7 @@ MAX: 9026 };
 				if (!key.startsWith("word/") || isRelationshipsPath(key)) continue;
 				const context = helpers.createContext(key);
 				const renumberIds = prepareContentFor(key);
+				const texts = /* @__PURE__ */ new Map();
 				const patchPlaceholder = (element, patchKey, patchValue) => {
 					if (patchValue.type === PatchType.TABLE_ROWS) {
 						patchTableRows({
@@ -31249,6 +31290,7 @@ MAX: 9026 };
 							patchPlaceholder,
 							renumberDrawings: helpers.renumberDrawings
 						});
+						texts.clear();
 						return;
 					}
 					if (patchValue.type === PatchType.SECTIONS) {
@@ -31257,7 +31299,8 @@ MAX: 9026 };
 							patch: patchValue,
 							patchText: `${start}${patchKey}${end}`,
 							context,
-							renumberIds
+							renumberIds,
+							texts
 						});
 						return;
 					}
@@ -31282,7 +31325,8 @@ MAX: 9026 };
 						context,
 						keepOriginalStyles,
 						recursive,
-						renumberIds
+						renumberIds,
+						texts
 					});
 					if (didFindOccurrence) hyperlinkRelationships.forEach(addRelationship);
 				};
