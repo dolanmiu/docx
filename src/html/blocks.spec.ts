@@ -233,6 +233,25 @@ describe("htmlToContent: blocks", () => {
             ).toBe(paragraphs(paragraph("a", { border: { left: { style: BorderStyle.SINGLE, size: 24, color: "DDDDDD", space: 12 } } })));
         });
 
+        it("writes the borders of border-inline and border-block, and their longhands", () => {
+            const side = { style: BorderStyle.SINGLE, size: 6, color: "FF0000", space: 0 };
+            expect(html('<p style="border-inline: 1px solid red">a</p><p style="border-block: 1px solid red">b</p>')).toBe(
+                paragraphs(
+                    paragraph("a", { border: { left: side, right: side } }),
+                    paragraph("b", { border: { top: side, bottom: side } }),
+                ),
+            );
+            expect(html('<p style="border-inline-start: 1px solid; border-inline-start-color: red">a</p>')).toBe(
+                paragraphs(paragraph("a", { border: { left: side } })),
+            );
+        });
+
+        it("leaves out a logical border's longhand that is empty once its var() is replaced", () => {
+            expect(html('<p style="border-inline: 1px solid red; border-inline-style: var(--missing,)">a</p>')).toBe(
+                html('<p style="border-inline: 1px solid red">a</p>'),
+            );
+        });
+
         it("writes a border whose width is in ems or rems, such as a blockquote's in GitHub's style sheet", () => {
             const css =
                 "blockquote { margin: 0; border-left: .25em solid #ddd } .large { font-size: 24pt } .rem { border-left: .375rem solid #ddd }";

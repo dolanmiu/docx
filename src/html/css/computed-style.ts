@@ -201,6 +201,9 @@ const keywordOf =
         return keywords.find((candidate) => candidate === keyword);
     };
 
+/** A border's style, or undefined for what isn't one */
+export const borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
+
 /**
  * A `font-style`. `oblique` can have an angle after it, from -90 to 90 degrees, which Word's italics can't: text at any
  * angle but 0 is italic
@@ -324,11 +327,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), undefined, "normal");
 
     const borderOf = (side: Side): BorderSide | undefined => {
-        const style = own(
-            `border-${side}-style`,
-            keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset"),
-            parent.border[side]?.style,
-        );
+        const style = own(`border-${side}-style`, borderStyleOf, parent.border[side]?.style);
         if (style === undefined || style === "none" || style === "hidden") {
             return undefined;
         }
