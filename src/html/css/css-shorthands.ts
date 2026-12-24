@@ -197,6 +197,10 @@ export const expandShorthand = (property: string, value: string): readonly Prope
         case "border-bottom":
         case "border-left":
             return border([property.slice("border-".length)], value);
+        case "border-inline":
+            return border(["left", "right"], value);
+        case "border-block":
+            return border(["top", "bottom"], value);
         case "border-inline-start":
             return border(["left"], value);
         case "border-inline-end":
@@ -224,11 +228,23 @@ export const expandShorthand = (property: string, value: string): readonly Prope
         case "page-break-inside":
             return [[property.replace("page-", ""), PAGE_BREAKS[value.trim().toLowerCase()] ?? value]];
         default: {
-            const logical = /^(margin|padding)-(inline|block)-(start|end)$/.exec(property);
+            const logical = /^(margin|padding|border)-(inline|block)-(start|end)(-width|-style|-color)?$/.exec(property);
             if (logical) {
-                const [, box, axis, edge] = logical;
+                const [, box, axis, edge, part = ""] = logical;
                 return [
-                    [`${box}-${axis === "inline" ? (edge === "start" ? "left" : "right") : edge === "start" ? "top" : "bottom"}`, value],
+                    [
+                        `${box}-${axis === "inline" ? (edge === "start" ? "left" : "right") : edge === "start" ? "top" : "bottom"}${part}`,
+                        value,
+                    ],
+                ];
+            }
+            const borders = /^border-(inline|block)-(width|style|color)$/.exec(property);
+            if (borders) {
+                const [, axis, part] = borders;
+                const [start, end = start] = wordsOf(value);
+                return [
+                    [`border-${axis === "inline" ? "left" : "top"}-${part}`, start],
+                    [`border-${axis === "inline" ? "right" : "bottom"}-${part}`, end],
                 ];
             }
             return [[property, value]];

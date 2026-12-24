@@ -275,6 +275,34 @@ describe("CSS", () => {
             expect(expandShorthand("border-inline-end", "1px solid")?.[0]).toEqual(["border-right-width", "1px"]);
             expect(expandShorthand("border-block-start", "1px solid")?.[0]).toEqual(["border-top-width", "1px"]);
             expect(expandShorthand("border-block-end", "1px solid")?.[0]).toEqual(["border-bottom-width", "1px"]);
+            expect(expandShorthand("border-inline", "1px solid red")).toEqual([
+                ["border-left-width", "1px"],
+                ["border-left-style", "solid"],
+                ["border-left-color", "red"],
+                ["border-right-width", "1px"],
+                ["border-right-style", "solid"],
+                ["border-right-color", "red"],
+            ]);
+            expect(expandShorthand("border-block", "1px solid")?.map(([property]) => property)).toEqual([
+                "border-top-width",
+                "border-top-style",
+                "border-top-color",
+                "border-bottom-width",
+                "border-bottom-style",
+                "border-bottom-color",
+            ]);
+            expect(expandShorthand("border-inline-start-color", "red")).toEqual([["border-left-color", "red"]]);
+            expect(expandShorthand("border-inline-end-width", "2px")).toEqual([["border-right-width", "2px"]]);
+            expect(expandShorthand("border-block-start-style", "solid")).toEqual([["border-top-style", "solid"]]);
+            expect(expandShorthand("border-inline-width", "1px 2px")).toEqual([
+                ["border-left-width", "1px"],
+                ["border-right-width", "2px"],
+            ]);
+            expect(expandShorthand("border-block-color", "red")).toEqual([
+                ["border-top-color", "red"],
+                ["border-bottom-color", "red"],
+            ]);
+            expect(expandShorthand("border-block", "inherit")?.[0]).toEqual(["border-top-width", "inherit"]);
             expect(expandShorthand("border-color", "red blue")).toEqual([
                 ["border-top-color", "red"],
                 ["border-right-color", "blue"],
