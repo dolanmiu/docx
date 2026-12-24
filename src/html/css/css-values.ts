@@ -56,7 +56,9 @@ export const parseLength = (value: string): Length | undefined => {
     const text = value.trim().toLowerCase();
     const calc = /^calc\(([^]*)\)$/.exec(text);
     if (calc) {
-        return calculate(calc[1]);
+        const length = calculate(calc[1]);
+        // Only the result has to be a length that Word can have, not the steps to it
+        return length && Math.abs(length.value) <= LARGEST ? length : undefined;
     }
     const match = NUMBER.exec(text);
     const amount = Number(match?.[1]);
@@ -96,7 +98,7 @@ const calculate = (expression: string): Length | undefined => {
         const value = sign === "-" ? -length.value : length.value;
         total = { unit: length.unit, value: (total?.value ?? 0) + value };
     }
-    return total && Math.abs(total.value) <= LARGEST ? total : undefined;
+    return total;
 };
 
 /** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */

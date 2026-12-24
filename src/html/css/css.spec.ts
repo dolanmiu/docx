@@ -140,6 +140,7 @@ describe("CSS", () => {
             ["calc(1in - 36pt)", { unit: "pt", value: 36 }],
             ["calc(2 * 3em / 4)", { unit: "em", value: 1.5 }],
             ["calc((1pt + 2pt) * 2)", { unit: "pt", value: 6 }],
+            ["calc((20000000pt + 20000000pt) / 1000000)", { unit: "pt", value: 40 }],
             ["calc(-2pt + 3pt)", { unit: "pt", value: 1 }],
             ["calc(50% - 10%)", { unit: "%", value: 40 }],
         ])("works out %s", (value, length) => {
@@ -149,6 +150,7 @@ describe("CSS", () => {
         it.each([
             "calc(100% - 2em)",
             "calc(1pt / 0)",
+            "calc(8192pt * 8192)",
             "calc(2 / 1pt)",
             "calc(1pt * 2pt)",
             "calc(x)",
