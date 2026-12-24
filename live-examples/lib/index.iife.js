@@ -22458,6 +22458,21 @@ MAX: 9026 };
 		}
 	};
 	/**
+	* Represents the Default Paragraph Font style, the default style of text, which the other character styles are based on.
+	*
+	* It has no formatting: Word ignores any in the style with its id.
+	*/
+	var DefaultParagraphFontStyle = class extends StyleForCharacter {
+		constructor() {
+			super({
+				id: "DefaultParagraphFont",
+				name: "Default Paragraph Font",
+				uiPriority: 1,
+				semiHidden: true
+			});
+		}
+	};
+	/**
 	* Represents the Normal Table style, the default style of tables.
 	*
 	* It gives cells the margins Word gives the tables it makes: 108 twips (0.075 inches) on the left and right. Without a
@@ -22526,11 +22541,12 @@ MAX: 9026 };
 		].includes(String(attributes["w:default"]));
 	};
 	/**
-	* The id of the style marked as the default for each type when no style of the type is: Normal for paragraphs, and
-	* Normal Table for tables
+	* The id of the style marked as the default for each type when no style of the type is: Normal for paragraphs, Default
+	* Paragraph Font for text, and Normal Table for tables
 	*/
 	var DEFAULT_STYLE_IDS = {
 		paragraph: "Normal",
+		character: "DefaultParagraphFont",
 		table: "TableNormal"
 	};
 	/** A formatted `w:style`, marked as the default for its type */
@@ -22588,8 +22604,8 @@ MAX: 9026 };
 		* default styles, and paragraph, character and table styles replace the default and imported ones. docx's TOC 1 to
 		* TOC 9 styles are also replaced by a paragraph style with their name, such as a template's in another language, with
 		* an id of its own. Of several document defaults, or several latent styles, the last is kept. Normal is marked as the
-		* default paragraph style when no paragraph style is, and Normal Table as the default table style when no table style
-		* is.
+		* default paragraph style when no paragraph style is, Default Paragraph Font as the default character style when no
+		* character style is, and Normal Table as the default table style when no table style is.
 		*/
 		prepForXml(context) {
 			const xml = super.prepForXml(context);
@@ -22812,8 +22828,8 @@ MAX: 9026 };
 		tableOfContents9: new TableOfContentsStyle(9, levelIndent)
 	});
 	/**
-	* docx's default styles, each under the option of `styles.default` that configures it, and Normal, the default table
-	* style and the TOC 1 to TOC 9 styles.
+	* docx's default styles, each under the option of `styles.default` that configures it, and Normal, the default
+	* character and table styles and the TOC 1 to TOC 9 styles.
 	*
 	* @internal
 	*/
@@ -22825,6 +22841,7 @@ MAX: 9026 };
 				name: "Normal",
 				quickFormat: true
 			}),
+			defaultParagraphFont: new DefaultParagraphFontStyle(),
 			normalTable: new NormalTableStyle(),
 			document: new DocumentDefaults((_options$document2 = options.document) !== null && _options$document2 !== void 0 ? _options$document2 : {}),
 			title: new TitleStyle(_objectSpread2({ run: { size: 56 } }, options.title)),
@@ -30498,6 +30515,9 @@ MAX: 9026 };
 		};
 		for (const renderedParagraph of paragraphsToPatch) {
 			forgetTextsOnPath(texts, json, renderedParagraph.pathToParagraph);
+			const elementsAround = elementsOnPath(json, renderedParagraph.pathToParagraph);
+			const outerContentControls = elementsAround.filter((e) => e.name === "w:sdt");
+			const outerControlOfPlaceholderText = controlOfPlaceholderText(elementsAround);
 			switch (patch.type) {
 				case PatchType.DOCUMENT: {
 					var _children;
@@ -30509,6 +30529,8 @@ MAX: 9026 };
 						name: "w:p"
 					}] : [];
 					parentElement.elements.splice(elementIndex, 1, ...children, ...endParagraph);
+					outerContentControls.forEach((contentControl) => fillContentControl(contentControl, children));
+					children.forEach((child) => insertedBlocks.add(child));
 					break;
 				}
 				case PatchType.SECTIONS: {
@@ -30536,7 +30558,9 @@ MAX: 9026 };
 							fromIndex,
 							children: formatChildren(patch.children, context, renumberIds),
 							keepOriginalStyles,
-							newTrackedChangeId
+							newTrackedChangeId,
+							outerContentControls,
+							outerControlOfPlaceholderText
 						});
 						paragraph = renderParagraphNode({
 							element: paragraphElement,
@@ -30570,7 +30594,7 @@ MAX: 9026 };
 	*
 	* @returns Where the text after the inserted content starts in the paragraph's text
 	*/
-	var replaceOccurrenceInParagraph = ({ paragraphElement, renderedParagraph, patchText, fromIndex, children, keepOriginalStyles, newTrackedChangeId }) => {
+	var replaceOccurrenceInParagraph = ({ paragraphElement, renderedParagraph, patchText, fromIndex, children, keepOriginalStyles, newTrackedChangeId, outerContentControls, outerControlOfPlaceholderText }) => {
 		const start = renderedParagraph.text.indexOf(patchText, fromIndex);
 		replaceTokenInParagraphElement({
 			paragraphElement,
@@ -30583,16 +30607,17 @@ MAX: 9026 };
 		const containerPath = runPath.slice(0, -1);
 		const container = elementAtPath(paragraphElement, containerPath);
 		const index = runPath[runPath.length - 1];
-		const contentControls = containerPath.map((_, depth) => elementAtPath(paragraphElement, containerPath.slice(0, depth + 1))).filter((e) => e.name === "w:sdt");
-		const controlShowingPlaceholder = [...contentControls].reverse().find(isShowingPlaceholder);
+		const innerContentControls = containerPath.map((_, depth) => elementAtPath(paragraphElement, containerPath.slice(0, depth + 1))).filter((e) => e.name === "w:sdt");
+		const controlShowingPlaceholder = [...innerContentControls].reverse().find(isShowingPlaceholder);
 		const runElementToBeReplaced = container.elements[index];
 		const { left, right } = splitRunElement(runElementToBeReplaced, SPLIT_TOKEN);
 		const runProperties = runElementToBeReplaced.elements.find((e) => e.type === "element" && e.name === "w:rPr");
-		const contentRunProperties = controlShowingPlaceholder ? runPropertiesOfContentControl(controlShowingPlaceholder) : runProperties;
+		const contentRunProperties = controlShowingPlaceholder ? runPropertiesOfContentControl(controlShowingPlaceholder) : outerControlOfPlaceholderText && !insertedRunProperties.has(runProperties) ? withoutPlaceholderStyle(runProperties, runPropertiesOfContentControl(outerControlOfPlaceholderText)) : runProperties;
 		const newRunElements = keepOriginalStyles && contentRunProperties ? children.map((e) => withRunPropertiesOnRuns(e, contentRunProperties)) : children;
+		if (outerControlOfPlaceholderText) newRunElements.flatMap(runPropertiesIn).forEach((properties) => insertedRunProperties.add(properties));
 		const patchedRightElement = runProperties ? _objectSpread2(_objectSpread2({}, right), {}, { elements: [runProperties, ...right.elements] }) : right;
 		container.elements.splice(index, 1, left, ...newRunElements, patchedRightElement);
-		contentControls.forEach((contentControl) => fillContentControl(contentControl, newRunElements));
+		[...outerContentControls, ...innerContentControls].forEach((contentControl) => fillContentControl(contentControl, newRunElements));
 		liftOutOfContainers(paragraphElement, containerPath, newTrackedChangeId);
 		return start + renderParagraphNode({
 			element: {
@@ -30609,11 +30634,41 @@ MAX: 9026 };
 	};
 	var isShowingPlaceholder = (contentControl) => {
 		var _propertiesOfContentC;
-		return !!((_propertiesOfContentC = propertiesOfContentControl(contentControl)) === null || _propertiesOfContentC === void 0 || (_propertiesOfContentC = _propertiesOfContentC.elements) === null || _propertiesOfContentC === void 0 ? void 0 : _propertiesOfContentC.some((e) => e.name === "w:showingPlcHdr"));
+		return !!((_propertiesOfContentC = propertiesOfContentControl(contentControl)) === null || _propertiesOfContentC === void 0 || (_propertiesOfContentC = _propertiesOfContentC.elements) === null || _propertiesOfContentC === void 0 ? void 0 : _propertiesOfContentC.some((e) => {
+			var _e$attributes;
+			return e.name === "w:showingPlcHdr" && !/^(?:0|false|off)$/.test(String((_e$attributes = e.attributes) === null || _e$attributes === void 0 ? void 0 : _e$attributes["w:val"]));
+		}));
 	};
 	var runPropertiesOfContentControl = (contentControl) => {
 		var _propertiesOfContentC2;
 		return (_propertiesOfContentC2 = propertiesOfContentControl(contentControl)) === null || _propertiesOfContentC2 === void 0 || (_propertiesOfContentC2 = _propertiesOfContentC2.elements) === null || _propertiesOfContentC2 === void 0 ? void 0 : _propertiesOfContentC2.find((e) => e.name === "w:rPr");
+	};
+	var filledContentControls = /* @__PURE__ */ new WeakSet();
+	var insertedBlocks = /* @__PURE__ */ new WeakSet();
+	var insertedRunProperties = /* @__PURE__ */ new WeakSet();
+	var runPropertiesIn = (element) => element.name === "w:rPr" ? [element] : childElementsOf(element).flatMap(runPropertiesIn);
+	/**
+	* The innermost content control whose placeholder text a paragraph is, if any.
+	*
+	* @param elementsAround - The elements the paragraph is in, the outermost first, and the paragraph
+	*/
+	var controlOfPlaceholderText = (elementsAround) => {
+		const innermostFirst = [...elementsAround].reverse();
+		const inserted = innermostFirst.findIndex((e) => insertedBlocks.has(e));
+		return innermostFirst.slice(0, inserted === -1 ? void 0 : inserted).find((e) => e.name === "w:sdt" && (isShowingPlaceholder(e) || filledContentControls.has(e)));
+	};
+	/**
+	* The run properties of what replaces a placeholder in the placeholder text of a content control around its paragraph:
+	* the placeholder's own, without its character style, which is Word's Placeholder Text under an id that depends on the
+	* language, and the control's for the rest. Such a control can hold a lot, so formatting given to the placeholder is kept.
+	*/
+	var withoutPlaceholderStyle = (runProperties, controlProperties) => {
+		const elements = mergeRunProperties(childElementsOf(runProperties !== null && runProperties !== void 0 ? runProperties : {}).filter((e) => e.name !== "w:rStyle"), childElementsOf(controlProperties !== null && controlProperties !== void 0 ? controlProperties : {}));
+		return elements.length === 0 ? void 0 : {
+			type: "element",
+			name: "w:rPr",
+			elements
+		};
 	};
 	var PLAIN_TEXT_RUN_CONTENT = /* @__PURE__ */ new Set([
 		"w:rPr",
@@ -30622,6 +30677,7 @@ MAX: 9026 };
 		"w:br"
 	]);
 	var isPlainText = (element) => element.name === "w:bookmarkStart" || element.name === "w:bookmarkEnd" || element.name === "w:r" && childElementsOf(element).every((e) => PLAIN_TEXT_RUN_CONTENT.has(e.name));
+	var isParagraphOfPlainText = (element) => element.name === "w:p" && childElementsOf(element).every((e) => e.name === "w:pPr" || isPlainText(e));
 	/**
 	* Makes a content control show the content a patch put in it as its own. It no longer shows its placeholder text, as
 	* when text is typed in it, and a plain text control given more than text, such as a link or a picture, becomes a rich
@@ -30632,8 +30688,11 @@ MAX: 9026 };
 	var fillContentControl = (contentControl, insertedElements) => {
 		const properties = propertiesOfContentControl(contentControl);
 		if (!(properties === null || properties === void 0 ? void 0 : properties.elements)) return;
-		const needsRichText = properties.elements.some((e) => e.name === "w:text") && !insertedElements.every(isPlainText);
-		properties.elements = properties.elements.filter((e) => e.name !== "w:showingPlcHdr" && e.name !== "w:dataBinding" && !(needsRichText && e.name === "w:text"));
+		if (isShowingPlaceholder(contentControl)) filledContentControls.add(contentControl);
+		const isPlainTextControl = properties.elements.some((e) => e.name === "w:text");
+		const isText = insertedElements.every(isPlainText) || insertedElements.length === 1 && isParagraphOfPlainText(insertedElements[0]);
+		const needsRichText = isPlainTextControl && !isText;
+		properties.elements = properties.elements.filter((e) => !/^(w:showingPlcHdr|w\d*:dataBinding)$/.test(String(e.name)) && !(needsRichText && e.name === "w:text"));
 	};
 	var NOT_IN_TRACKED_CHANGES = /* @__PURE__ */ new Set([
 		"w:hyperlink",
@@ -30690,6 +30749,11 @@ MAX: 9026 };
 		if (element.name === "w:r") return withRunProperties(element, originalRunProperties);
 		return element.elements ? _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map((e) => withRunPropertiesOnRuns(e, originalRunProperties)) }) : element;
 	};
+	/** Run properties, and others for what they don't set, in the schema's order */
+	var mergeRunProperties = (own, others) => {
+		const ownNames = new Set(own.map((e) => e.name));
+		return [...others.filter((e) => !ownNames.has(e.name)), ...own].sort((a, b) => runPropertyRank(a) - runPropertyRank(b));
+	};
 	/**
 	* Gives a run the placeholder's run properties. A run can only have one w:rPr, so properties the run
 	* sets itself are kept, and the placeholder's fill in the rest.
@@ -30697,9 +30761,7 @@ MAX: 9026 };
 	var withRunProperties = (runElement, originalRunProperties) => {
 		const ownRunProperties = childElementsOf(runElement).find((e) => e.type === "element" && e.name === "w:rPr");
 		if (!ownRunProperties) return _objectSpread2(_objectSpread2({}, runElement), {}, { elements: [originalRunProperties, ...childElementsOf(runElement)] });
-		const ownPropertyNames = new Set(childElementsOf(ownRunProperties).map((e) => e.name));
-		const properties = [...childElementsOf(originalRunProperties).filter((e) => !ownPropertyNames.has(e.name)), ...childElementsOf(ownRunProperties)];
-		const mergedRunProperties = _objectSpread2(_objectSpread2({}, ownRunProperties), {}, { elements: [...properties].sort((a, b) => runPropertyRank(a) - runPropertyRank(b)) });
+		const mergedRunProperties = _objectSpread2(_objectSpread2({}, ownRunProperties), {}, { elements: mergeRunProperties(childElementsOf(ownRunProperties), childElementsOf(originalRunProperties)) });
 		return _objectSpread2(_objectSpread2({}, runElement), {}, { elements: childElementsOf(runElement).map((e) => e === ownRunProperties ? mergedRunProperties : e) });
 	};
 	/**
@@ -30787,6 +30849,8 @@ MAX: 9026 };
 		}
 		return element;
 	};
+	/** The elements on a path, from the root's child to the element at its end, such as those a paragraph is in and itself */
+	var elementsOnPath = (json, path) => path.map((_, depth) => goToElementFromPath(json, path.slice(0, depth + 1)));
 	var goToParentElementFromPath = (json, path) => goToElementFromPath(json, path.slice(0, path.length - 1));
 	var getLastElementIndexFromPath = (path) => path[path.length - 1];
 	// src/patcher/table-rows.ts

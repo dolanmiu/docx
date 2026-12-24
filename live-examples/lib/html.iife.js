@@ -560,4193 +560,6 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const blend = (front, back) => Math.round(clamp(alpha * front + (1 - alpha) * back, 255)).toString(16).padStart(2, "0");
 		return `${blend(red, background.red)}${blend(green, background.green)}${blend(blue, background.blue)}`.toUpperCase();
 	};
-	// src/html/css/css-syntax.ts
-	/** The closing bracket of each opening one */
-	var OPENING = /* @__PURE__ */ new Map([
-		["(", ")"],
-		["[", "]"],
-		["{", "}"]
-	]);
-	/**
-	* The CSS without its comments, each of which is a space, as it separates what is on either side of it. A comment
-	* that isn't closed runs to the end. Comments in strings are part of the strings.
-	*/
-	var withoutComments = (css) => {
-		let result = "";
-		let index = 0;
-		while (index < css.length) {
-			const character = css[index];
-			if (character === "/" && css[index + 1] === "*") {
-				const end = css.indexOf("*/", index + 2);
-				result += " ";
-				index = end === -1 ? css.length : end + 2;
-			} else if (character === "\"" || character === "'") {
-				const end = endOfString(css, index);
-				result += css.slice(index, end);
-				index = end;
-			} else {
-				result += character;
-				index++;
-			}
-		}
-		return result;
-	};
-	/** The index after the string that starts at `start`, after its closing quote, or at the end of a line it doesn't close */
-	var endOfString = (css, start) => {
-		const quote = css[start];
-		let index = start + 1;
-		while (index < css.length && css[index] !== quote && css[index] !== "\n") index += css[index] === "\\" ? 2 : 1;
-		return Math.min(index + 1, css.length);
-	};
-	/**
-	* The index of the first of the characters given, from `start`, that isn't in a string or in brackets, in CSS without
-	* comments, or its length if there is none. A closing bracket without an opening one is skipped over, as is anything
-	* after a backslash.
-	*/
-	var indexOfTopLevel = (css, start, characters) => {
-		const closing = [];
-		let index = start;
-		while (index < css.length) {
-			const character = css[index];
-			if (character === "\\") {
-				index += 2;
-				continue;
-			}
-			if (character === "\"" || character === "'") {
-				index = endOfString(css, index);
-				continue;
-			}
-			const closer = OPENING.get(character);
-			if (closing.length === 0 && characters.includes(character)) return index;
-			if (closer !== void 0) closing.push(closer);
-			else if (character === closing[closing.length - 1]) closing.pop();
-			index++;
-		}
-		return css.length;
-	};
-	/**
-	* Splits CSS without comments at each of the characters given that isn't in a string or in brackets. A closing
-	* bracket without an opening one is skipped over, as is anything after a backslash.
-	*/
-	var splitTopLevel = (css, separators) => {
-		const parts = [];
-		let start = 0;
-		let end = indexOfTopLevel(css, start, separators);
-		while (end < css.length) {
-			parts.push(css.slice(start, end));
-			start = end + 1;
-			end = indexOfTopLevel(css, start, separators);
-		}
-		parts.push(css.slice(start));
-		return parts;
-	};
-	var PROPERTY = /^(?:--[^\s:]+|-?[a-z_][a-z0-9_-]*)$/i;
-	var IMPORTANT = /!\s*important\s*$/i;
-	/**
-	* Reads the declarations of a `style` attribute, or of a rule's block. A declaration without a property, a colon or
-	* a value is left out, as is one with a block in it, such as a nested rule.
-	*/
-	var parseDeclarations = (css) => splitTopLevel(withoutComments(css), ";").flatMap((text) => {
-		const colon = splitTopLevel(text, ":")[0].length;
-		const property = text.slice(0, colon).trim();
-		const written = text.slice(colon + 1).trim();
-		const important = IMPORTANT.test(written);
-		const value = important ? written.replace(IMPORTANT, "").trim() : written;
-		if (colon === text.length || !PROPERTY.test(property) || value === "" || value.includes("{")) return [];
-		return [{
-			property: property.startsWith("--") ? property : property.toLowerCase(),
-			value,
-			important
-		}];
-	});
-	/**
-	* Whether a media query list, such as that of `@media` or of a `<style media>`, is for print: a list is when one of
-	* its queries is for print, or for all media without conditions, as docx/html writes a document to be printed. A
-	* query that only holds on screens of some width can't be known, and isn't.
-	*/
-	var isForPrint = (media) => media.trim() === "" || splitTopLevel(media.toLowerCase(), ",").some((query) => {
-		const words = query.trim().replace(/^only\s+/, "").split(/\s+/);
-		return words[0] === "print" || words.length === 1 && words[0] === "all";
-	});
-	var GROUPING_RULES = /* @__PURE__ */ new Set([
-		"media",
-		"supports",
-		"layer"
-	]);
-	/**
-	* Reads the style rules of a style sheet, in order, with those in `@media` blocks for print, and in `@supports` and
-	* `@layer` blocks. Other at-rules, such as `@import`, `@font-face` and `@page`, are left out, as are rules whose
-	* selectors are empty and the HTML comment marks a style sheet in a `<style>` can have.
-	*/
-	var parseStyleSheet = (css) => rulesOf(withoutComments(css));
-	var rulesOf = (css) => {
-		const rules = [];
-		let index = 0;
-		while (index < css.length) {
-			const blockStart = indexOfTopLevel(css, index, "{;");
-			const prelude = css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" ").trim();
-			if (css[blockStart] !== "{") {
-				index = blockStart + 1;
-				continue;
-			}
-			const blockEnd = indexOfTopLevel(css, blockStart + 1, "}");
-			const block = css.slice(blockStart + 1, blockEnd);
-			index = blockEnd + 1;
-			const atRule = /^@([a-z-]+)\s*([^]*)$/i.exec(prelude);
-			if (atRule) {
-				const [, name, condition] = atRule;
-				if (GROUPING_RULES.has(name.toLowerCase()) && (name.toLowerCase() !== "media" || isForPrint(condition))) rules.push(...rulesOf(block));
-			} else if (prelude !== "") rules.push({
-				selectors: prelude,
-				declarations: parseDeclarations(block)
-			});
-		}
-		return rules;
-	};
-	// src/html/css/css-values.ts
-	/**
-	* Reads CSS values: lengths, with `calc()`, and the words of a value.
-	*
-	* @module
-	*/
-	/** The size of each absolute unit, in points */
-	var POINTS = {
-		px: .75,
-		pt: 1,
-		pc: 12,
-		in: 72,
-		cm: 72 / 2.54,
-		mm: 72 / 25.4,
-		q: 72 / 101.6
-	};
-	/** The size of these units, relative to the font size: an `ex` and a `ch` are about half a letter's height and width */
-	var FONT_RELATIVE = {
-		em: 1,
-		ex: .5,
-		ch: .5,
-		cap: .7,
-		ic: 1,
-		lh: 1.2
-	};
-	var NUMBER$1 = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
-	/** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
-	var wordsOf = (value) => splitTopLevel(value.trim(), " 	\n\r\f").filter((word) => word !== "");
-	/** The values of a list, such as the fonts of `font-family`, split at the commas that aren't in brackets or strings */
-	var listOf = (value) => splitTopLevel(value, ",").map((item) => item.trim());
-	/**
-	* Reads a number, such as `1.5` or `-2e3`, or undefined for anything else.
-	*/
-	var parseNumber = (value) => {
-		const match = NUMBER$1.exec(value.trim());
-		return match && match[2] === "" ? Number(match[1]) : void 0;
-	};
-	/**
-	* Reads a length, such as `12px`, `1.5em`, `50%` or `calc(100% - 2em)` with lengths of one kind, or `0` without a
-	* unit. Viewport units are undefined, as a document has no viewport.
-	*/
-	var parseLength = (value) => {
-		const text = value.trim().toLowerCase();
-		const calc = /^calc\(([^]*)\)$/.exec(text);
-		if (calc) return calculate(calc[1]);
-		const match = NUMBER$1.exec(text);
-		if (!match) return;
-		const [, written, unit] = match;
-		const amount = Number(written);
-		if (unit === "") return amount === 0 ? {
-			unit: "pt",
-			value: 0
-		} : void 0;
-		if (unit === "%") return {
-			unit: "%",
-			value: amount
-		};
-		if (unit === "rem") return {
-			unit: "rem",
-			value: amount
-		};
-		if (POINTS[unit] !== void 0) return {
-			unit: "pt",
-			value: amount * POINTS[unit]
-		};
-		return FONT_RELATIVE[unit] === void 0 ? void 0 : {
-			unit: "em",
-			value: amount * FONT_RELATIVE[unit]
-		};
-	};
-	/**
-	* Works out `calc()`: sums and differences of lengths of one kind, and lengths multiplied or divided by numbers, in
-	* brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing what they are
-	* relative to, and are undefined, as is anything else.
-	*/
-	var calculate = (expression) => {
-		const terms = splitTopLevel(expression.replace(/\s([+-])\s/g, "\0$1"), "\0");
-		let total;
-		for (const term of terms) {
-			var _total$value;
-			const [, sign, rest] = /^([+-]?)([^]*)$/.exec(term.trim());
-			const length = product(rest);
-			if (length === void 0 || total !== void 0 && total.unit !== length.unit) return;
-			const value = sign === "-" ? -length.value : length.value;
-			total = {
-				unit: length.unit,
-				value: ((_total$value = total === null || total === void 0 ? void 0 : total.value) !== null && _total$value !== void 0 ? _total$value : 0) + value
-			};
-		}
-		return Number.isFinite(total === null || total === void 0 ? void 0 : total.value) ? total : void 0;
-	};
-	/** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */
-	var product = (term) => {
-		const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "\0$1"), "\0");
-		let length;
-		let multiplier = 1;
-		for (const factor of factors) {
-			const divide = factor.startsWith("/");
-			const text = factor.replace(/^[*/]/, "").trim();
-			const scalar = parseNumber(text);
-			if (scalar !== void 0) {
-				multiplier = divide ? multiplier / scalar : multiplier * scalar;
-				continue;
-			}
-			const bracketed = /^\(([^]*)\)$/.exec(text);
-			const factorLength = bracketed ? calculate(bracketed[1]) : parseLength(text);
-			if (factorLength === void 0 || divide || length !== void 0) return;
-			length = factorLength;
-		}
-		return length === void 0 || !Number.isFinite(multiplier) ? void 0 : {
-			unit: length.unit,
-			value: length.value * multiplier
-		};
-	};
-	/**
-	* A length in points: an `em` of the font size, a `rem` of the root's font size and a percentage of what it is
-	* relative to, or undefined when a percentage has nothing to be relative to.
-	*/
-	var toPoints = (length, fontSize, rootFontSize, percentOf) => {
-		switch (length.unit) {
-			case "pt": return length.value;
-			case "em": return length.value * fontSize;
-			case "rem": return length.value * rootFontSize;
-			default: return percentOf === void 0 ? void 0 : length.value * percentOf / 100;
-		}
-	};
-	/** Whether a value is one of CSS's keywords that every property takes */
-	var isCssWideKeyword = (value) => /^(?:inherit|initial|unset|revert|revert-layer)$/i.test(value.trim());
-	/** A string's text without its quotes and with its escapes read, or the value as it is when it isn't a string */
-	var unquote = (value) => {
-		const text = value.trim();
-		const quoted = /^(["'])([^]*?)\1?$/.exec(text);
-		return quoted ? quoted[2].replace(/\\(.)/g, "$1") : text;
-	};
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
-	function _typeof(o) {
-		"@babel/helpers - typeof";
-		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-			return typeof o;
-		} : function(o) {
-			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-		}, _typeof(o);
-	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
-	function toPrimitive(t, e) {
-		if ("object" != _typeof(t) || !t) return t;
-		var r;
-		if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
-			var i = r.call(t, e || "default");
-			if ("object" != _typeof(i)) return i;
-			throw new TypeError("@@toPrimitive must return a primitive value.");
-		}
-		return ("string" === e ? String : Number)(t);
-	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
-	function toPropertyKey(t) {
-		var i = toPrimitive(t, "string");
-		return "symbol" == _typeof(i) ? i : i + "";
-	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
-	function _defineProperty(e, r, t) {
-		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
-			value: t,
-			enumerable: !0,
-			configurable: !0,
-			writable: !0
-		}) : e[r] = t, e;
-	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
-	function ownKeys(e, r) {
-		var t = Object.keys(e);
-		if (Object.getOwnPropertySymbols) {
-			var o = Object.getOwnPropertySymbols(e);
-			r && (o = o.filter(function(r) {
-				return Object.getOwnPropertyDescriptor(e, r).enumerable;
-			})), t.push.apply(t, o);
-		}
-		return t;
-	}
-	function _objectSpread2(e) {
-		for (var r = 1; r < arguments.length; r++) {
-			var t = null != arguments[r] ? arguments[r] : {};
-			r % 2 ? ownKeys(Object(t), !0).forEach(function(r) {
-				_defineProperty(e, r, t[r]);
-			}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function(r) {
-				Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r));
-			});
-		}
-		return e;
-	}
-	// src/html/css/computed-style.ts
-	/**
-	* The property that the `styleMap` option's selectors give the elements they match, with the id of a Word style. It
-	* can't be a property of CSS's, or a custom property, which is inherited
-	*/
-	var WORD_STYLE = "-docx-word-style";
-	/** The style of the root of a document, which every element's is worked out from */
-	var ROOT_STYLE = {
-		baseFontSize: 12,
-		rootFontSize: 12,
-		fontWeight: 400,
-		whiteSpace: "normal",
-		hidden: false,
-		decorations: {},
-		customProperties: /* @__PURE__ */ new Map(),
-		display: "block",
-		margin: {},
-		padding: {
-			top: 0,
-			right: 0,
-			bottom: 0,
-			left: 0
-		},
-		border: {}
-	};
-	var FONT_SIZE_KEYWORDS = /* @__PURE__ */ new Map([
-		["xx-small", 6.75],
-		["x-small", 7.5],
-		["small", 9.75],
-		["medium", 12],
-		["large", 13.5],
-		["x-large", 18],
-		["xx-large", 24],
-		["xxx-large", 36]
-	]);
-	var GENERIC_FAMILIES = /* @__PURE__ */ new Map([
-		["serif", "Times New Roman"],
-		["sans-serif", "Arial"],
-		["monospace", "Courier New"],
-		["ui-monospace", "Courier New"],
-		["cursive", "Comic Sans MS"],
-		["fantasy", "Impact"],
-		["system-ui", void 0],
-		["ui-serif", void 0],
-		["ui-sans-serif", void 0],
-		["ui-rounded", void 0],
-		["math", void 0],
-		["emoji", void 0],
-		["fangsong", void 0],
-		["-apple-system", void 0],
-		["blinkmacsystemfont", void 0]
-	]);
-	var BORDER_WIDTHS$1 = {
-		thin: .75,
-		medium: 2.25,
-		thick: 3.75
-	};
-	/** The value a property has in its first cascaded value that `read` reads, `inherit` for the parent's, or the default */
-	var valueOf = (cascaded, property, read, { inherited, initial, inherits }) => {
-		var _cascaded$values$get;
-		for (const value of (_cascaded$values$get = cascaded.values.get(property)) !== null && _cascaded$values$get !== void 0 ? _cascaded$values$get : []) {
-			if (isCssWideKeyword(value)) {
-				const keyword = value.trim().toLowerCase();
-				return keyword === "inherit" || keyword === "unset" && inherits ? inherited : initial;
-			}
-			const parsed = read(value);
-			if (parsed !== void 0) return parsed;
-		}
-		return inherits ? inherited : initial;
-	};
-	var keywordOf = (...keywords) => (value) => {
-		const keyword = value.trim().toLowerCase();
-		return keywords.find((candidate) => candidate === keyword);
-	};
-	/**
-	* A colour's hex digits, blended over white when it is partly transparent, "transparent" when it is all transparent,
-	* and the text's colour for `currentcolor`, or the fallback when the HTML gives the text no colour
-	*/
-	var colorOf$1 = (value, currentColor, fallback) => {
-		var _toHex;
-		const color = parseColor(value);
-		return color === "currentcolor" ? currentColor !== null && currentColor !== void 0 ? currentColor : fallback : color && ((_toHex = toHex(color)) !== null && _toHex !== void 0 ? _toHex : "transparent");
-	};
-	/** The first family of a `font-family` that Word can have, or a font for its generic family */
-	var fontFamilyOf = (value) => {
-		for (const family of listOf(value)) {
-			const name = unquote(family);
-			const generic = name === family.trim() ? name.toLowerCase() : "";
-			if (GENERIC_FAMILIES.has(generic)) {
-				const font = GENERIC_FAMILIES.get(generic);
-				if (font) return font;
-			} else if (name !== "") return name;
-		}
-	};
-	/** A font weight from 1 to 1000, of a number or keyword, with `bolder` and `lighter` relative to the parent's */
-	var fontWeightOf = (value, parent) => {
-		const keyword = value.trim().toLowerCase();
-		switch (keyword) {
-			case "normal": return 400;
-			case "bold": return 700;
-			case "bolder": return parent < 350 ? 400 : parent < 550 ? 700 : 900;
-			case "lighter": return parent < 550 ? 100 : parent < 750 ? 400 : 700;
-			default: {
-				const weight = parseNumber(keyword);
-				return weight !== void 0 && weight >= 1 && weight <= 1e3 ? weight : void 0;
-			}
-		}
-	};
-	/** A length, with `em`s of the font size, in points, or undefined for a percentage, which has nothing to be of */
-	var pointsOf = (value, fontSize, rootFontSize) => {
-		const length = parseLength(value);
-		return length && toPoints(length, fontSize, rootFontSize);
-	};
-	var sizeOf$1 = (fontSize, rootFontSize, keywords) => (value) => {
-		if (keywords.includes(value.trim().toLowerCase())) return "none";
-		const length = parseLength(value);
-		if (length === void 0 || length.value < 0) return;
-		return length.unit === "%" ? { percent: length.value } : { points: toPoints(length, fontSize, rootFontSize) };
-	};
-	/** Whether a property's own value turns something on, or off where it was on, and undefined if it says nothing */
-	var turnedOnOrOff = (on, parent) => on === true ? true : on === false && parent !== void 0 ? false : parent;
-	/**
-	* Works out an element's style.
-	*
-	* @param cascaded - The element's cascaded values
-	* @param parent - Its parent's style
-	* @param language - Its `lang` attribute, if it has one
-	*/
-	var computeStyle = (cascaded, parent, language) => {
-		var _own2, _own3, _own4, _own5, _own6, _own7, _own8, _cascaded$values$get2;
-		const inheritedFrom = (property, read, inherited, initial) => valueOf(cascaded, property, read, {
-			inherited,
-			initial,
-			inherits: true
-		});
-		const own = (property, read, inherited) => valueOf(cascaded, property, read, {
-			inherited,
-			initial: void 0,
-			inherits: false
-		});
-		const fontSize = inheritedFrom("font-size", (value) => {
-			const keyword = value.trim().toLowerCase();
-			if (keyword === "smaller" || keyword === "larger") return keyword === "smaller" ? parent.baseFontSize / 1.2 : parent.baseFontSize * 1.2;
-			const keywordSize = FONT_SIZE_KEYWORDS.get(keyword);
-			if (keywordSize !== void 0) return keywordSize;
-			const length = parseLength(value);
-			return length && length.value >= 0 ? toPoints(length, parent.baseFontSize, parent.rootFontSize, parent.baseFontSize) : void 0;
-		}, parent.fontSize);
-		const baseFontSize = fontSize !== null && fontSize !== void 0 ? fontSize : parent.baseFontSize;
-		const rootFontSize = parent === ROOT_STYLE ? baseFontSize : parent.rootFontSize;
-		const color = inheritedFrom("color", (value) => colorOf$1(value, parent.color), parent.color);
-		const currentColor = color === "transparent" ? void 0 : color;
-		const fontWeight = inheritedFrom("font-weight", (value) => fontWeightOf(value, parent.fontWeight), parent.fontWeight, 400);
-		const ownWeight = cascaded.values.has("font-weight") ? fontWeight >= 600 : void 0;
-		const italic = inheritedFrom("font-style", keywordOf("italic", "oblique", "normal"), void 0, "normal");
-		const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), void 0, "normal");
-		const borderOf = (side) => {
-			var _parent$border$side, _own, _parent$border$side2, _parent$border$side3, _ref;
-			const style = own(`border-${side}-style`, keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset"), (_parent$border$side = parent.border[side]) === null || _parent$border$side === void 0 ? void 0 : _parent$border$side.style);
-			if (style === void 0 || style === "none" || style === "hidden") return;
-			const width = (_own = own(`border-${side}-width`, (value) => {
-				var _BORDER_WIDTHS$value$;
-				return (_BORDER_WIDTHS$value$ = BORDER_WIDTHS$1[value.trim().toLowerCase()]) !== null && _BORDER_WIDTHS$value$ !== void 0 ? _BORDER_WIDTHS$value$ : pointsOf(value, baseFontSize, rootFontSize);
-			}, (_parent$border$side2 = parent.border[side]) === null || _parent$border$side2 === void 0 ? void 0 : _parent$border$side2.width)) !== null && _own !== void 0 ? _own : BORDER_WIDTHS$1.medium;
-			const sideColor = own(`border-${side}-color`, (value) => colorOf$1(value, currentColor, "000000"), (_parent$border$side3 = parent.border[side]) === null || _parent$border$side3 === void 0 ? void 0 : _parent$border$side3.color);
-			return width <= 0 || sideColor === "transparent" ? void 0 : {
-				style,
-				width,
-				color: (_ref = sideColor !== null && sideColor !== void 0 ? sideColor : currentColor) !== null && _ref !== void 0 ? _ref : "000000"
-			};
-		};
-		const lengthWithAuto = (property, inherited) => own(property, (value) => value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, rootFontSize), inherited);
-		const size = (property, cssProperty, keywords) => {
-			const value = own(cssProperty, sizeOf$1(baseFontSize, rootFontSize, keywords), parent[property]);
-			return value === "none" ? void 0 : value;
-		};
-		const decorationLines = own("text-decoration-line", (value) => {
-			const words = wordsOf(value.toLowerCase());
-			return words.every((word) => [
-				"underline",
-				"line-through",
-				"overline",
-				"none",
-				"blink"
-			].includes(word)) ? words : void 0;
-		}, void 0);
-		const decorationStyle = (_own2 = own("text-decoration-style", keywordOf("solid", "double", "dotted", "dashed", "wavy"), void 0)) !== null && _own2 !== void 0 ? _own2 : "solid";
-		const decorationColor = own("text-decoration-color", (value) => colorOf$1(value, currentColor), void 0);
-		const decoration = _objectSpread2({ style: decorationStyle }, decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {});
-		const decorations = _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, parent.decorations), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("underline")) ? { underline: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("line-through")) ? { lineThrough: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("overline")) ? { overline: decoration } : {});
-		const display = (_own3 = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display)) !== null && _own3 !== void 0 ? _own3 : "inline";
-		const breakOf = (value) => {
-			const keyword = value.trim().toLowerCase();
-			if ([
-				"page",
-				"left",
-				"right",
-				"recto",
-				"verso",
-				"always",
-				"all"
-			].includes(keyword)) return "page";
-			return keyword === "column" ? "column" : [
-				"auto",
-				"avoid",
-				"avoid-page",
-				"avoid-column"
-			].includes(keyword) ? "auto" : void 0;
-		};
-		const breakBefore = own("break-before", breakOf, parent.breakBefore);
-		const breakAfter = own("break-after", breakOf, parent.breakAfter);
-		const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
-		const verticalAlign = own("vertical-align", (value) => {
-			const keyword = keywordOf("super", "sub", "top", "middle", "bottom", "baseline", "text-top", "text-bottom")(value);
-			if (keyword) return keyword === "text-top" ? "top" : keyword === "text-bottom" ? "bottom" : keyword;
-			const length = parseLength(value);
-			return length && { raise: toPoints(length, baseFontSize, rootFontSize, baseFontSize) };
-		}, parent.verticalAlign);
-		const lineHeight = inheritedFrom("line-height", (value) => {
-			if (value.trim().toLowerCase() === "normal") return "normal";
-			const multiple = parseNumber(value);
-			if (multiple !== void 0) return multiple >= 0 ? { multiple } : void 0;
-			const length = parseLength(value);
-			if (length === void 0 || length.value < 0) return;
-			return length.unit === "%" ? { lines: length.value / 100 } : { points: toPoints(length, baseFontSize, rootFontSize) };
-		}, parent.lineHeight);
-		const textAlign = inheritedFrom("text-align", (value) => {
-			const keyword = value.trim().toLowerCase().replace(/^-(?:webkit|moz)-/, "");
-			return keyword === "match-parent" ? parent.textAlign : keywordOf("left", "right", "center", "justify", "start", "end")(keyword);
-		}, parent.textAlign);
-		const backgroundColor = own("background-color", (value) => colorOf$1(value, currentColor, "000000"), parent.backgroundColor);
-		return {
-			color: currentColor,
-			fontFamily: inheritedFrom("font-family", fontFamilyOf, parent.fontFamily),
-			fontSize: fontSize === void 0 ? void 0 : Math.min(Math.max(fontSize, 1), 1638),
-			baseFontSize,
-			rootFontSize,
-			fontWeight,
-			bold: turnedOnOrOff(ownWeight, parent.bold),
-			italic: turnedOnOrOff(italic === void 0 ? void 0 : italic !== "normal", parent.italic),
-			smallCaps: turnedOnOrOff(smallCaps === void 0 ? void 0 : smallCaps !== "normal", parent.smallCaps),
-			textTransform: inheritedFrom("text-transform", keywordOf("uppercase", "lowercase", "capitalize", "none"), parent.textTransform),
-			letterSpacing: inheritedFrom("letter-spacing", (value) => value.trim().toLowerCase() === "normal" ? 0 : pointsOf(value, baseFontSize, rootFontSize), parent.letterSpacing),
-			lineHeight: lineHeight === "normal" ? void 0 : lineHeight,
-			textAlign,
-			textIndent: inheritedFrom("text-indent", (value) => pointsOf(wordsOf(value)[0], baseFontSize, rootFontSize), parent.textIndent),
-			whiteSpace: inheritedFrom("white-space", keywordOf("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"), parent.whiteSpace, "normal"),
-			direction: inheritedFrom("direction", keywordOf("ltr", "rtl"), parent.direction),
-			listStyleType: inheritedFrom("list-style-type", (value) => /^["']/.test(value.trim()) ? value.trim() : /^[a-z-]+$/i.test(value.trim()) ? value.trim().toLowerCase() : void 0, parent.listStyleType),
-			hidden: inheritedFrom("visibility", (value) => {
-				const keyword = keywordOf("visible", "hidden", "collapse")(value);
-				return keyword && keyword !== "visible";
-			}, parent.hidden, false),
-			language: language !== null && language !== void 0 ? language : parent.language,
-			decorations,
-			customProperties: cascaded.customProperties,
-			display,
-			margin: {
-				top: lengthWithAuto("margin-top", parent.margin.top),
-				right: lengthWithAuto("margin-right", parent.margin.right),
-				bottom: lengthWithAuto("margin-bottom", parent.margin.bottom),
-				left: lengthWithAuto("margin-left", parent.margin.left)
-			},
-			padding: {
-				top: (_own4 = own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.top)) !== null && _own4 !== void 0 ? _own4 : 0,
-				right: (_own5 = own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.right)) !== null && _own5 !== void 0 ? _own5 : 0,
-				bottom: (_own6 = own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom)) !== null && _own6 !== void 0 ? _own6 : 0,
-				left: (_own7 = own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left)) !== null && _own7 !== void 0 ? _own7 : 0
-			},
-			border: {
-				top: borderOf("top"),
-				right: borderOf("right"),
-				bottom: borderOf("bottom"),
-				left: borderOf("left")
-			},
-			backgroundColor: backgroundColor === "transparent" ? void 0 : backgroundColor,
-			width: size("width", "width", ["auto"]),
-			height: size("height", "height", ["auto"]),
-			maxWidth: size("maxWidth", "max-width", ["none"]),
-			maxHeight: size("maxHeight", "max-height", ["none"]),
-			minWidth: size("minWidth", "min-width", ["auto"]),
-			minHeight: size("minHeight", "min-height", ["auto"]),
-			verticalAlign: verticalAlign === "baseline" ? void 0 : verticalAlign,
-			float: float === "left" || float === "inline-start" ? "left" : float === "right" || float === "inline-end" ? "right" : void 0,
-			breakBefore: breakBefore === "auto" ? void 0 : breakBefore,
-			breakAfter: breakAfter === "auto" ? void 0 : breakAfter,
-			breakInside: ((_own8 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own8 === void 0 ? void 0 : _own8.startsWith("avoid")) ? "avoid" : void 0,
-			tableLayout: own("table-layout", keywordOf("fixed", "auto"), parent.tableLayout) === "fixed" ? "fixed" : void 0,
-			wordStyle: (_cascaded$values$get2 = cascaded.values.get("-docx-word-style")) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.map(unquote)[0]
-		};
-	};
-	var nonNegative = (points) => points !== void 0 && points >= 0 ? points : void 0;
-	// node_modules/boolbase/dist/index.js
-	function trueFunc() {
-		return true;
-	}
-	function falseFunc() {
-		return false;
-	}
-	// node_modules/css-what/dist/types.js
-	/** Discriminants for selector token kinds. */
-	var SelectorType;
-	(function(SelectorType) {
-		SelectorType["Attribute"] = "attribute";
-		SelectorType["Pseudo"] = "pseudo";
-		SelectorType["PseudoElement"] = "pseudo-element";
-		SelectorType["Tag"] = "tag";
-		SelectorType["Universal"] = "universal";
-		SelectorType["Adjacent"] = "adjacent";
-		SelectorType["Child"] = "child";
-		SelectorType["Descendant"] = "descendant";
-		SelectorType["Parent"] = "parent";
-		SelectorType["Sibling"] = "sibling";
-		SelectorType["ColumnCombinator"] = "column-combinator";
-	})(SelectorType || (SelectorType = {}));
-	/** Operators available for attribute selectors. */
-	var AttributeAction;
-	(function(AttributeAction) {
-		AttributeAction["Any"] = "any";
-		AttributeAction["Element"] = "element";
-		AttributeAction["End"] = "end";
-		AttributeAction["Equals"] = "equals";
-		AttributeAction["Exists"] = "exists";
-		AttributeAction["Hyphen"] = "hyphen";
-		AttributeAction["Not"] = "not";
-		AttributeAction["Start"] = "start";
-	})(AttributeAction || (AttributeAction = {}));
-	// node_modules/css-what/dist/parse.js
-	var reName = /^[^#\\]?(?:\\(?:[\da-f]{1,6}\s?|.)|[\w\u00B0-\uFFFF-])+/;
-	var reEscape = /\\([\da-f]{1,6}\s?|(\s)|.)/gi;
-	var CharCode;
-	(function(CharCode) {
-		CharCode[CharCode["LeftParenthesis"] = 40] = "LeftParenthesis";
-		CharCode[CharCode["RightParenthesis"] = 41] = "RightParenthesis";
-		CharCode[CharCode["LeftSquareBracket"] = 91] = "LeftSquareBracket";
-		CharCode[CharCode["RightSquareBracket"] = 93] = "RightSquareBracket";
-		CharCode[CharCode["Comma"] = 44] = "Comma";
-		CharCode[CharCode["Period"] = 46] = "Period";
-		CharCode[CharCode["Colon"] = 58] = "Colon";
-		CharCode[CharCode["SingleQuote"] = 39] = "SingleQuote";
-		CharCode[CharCode["DoubleQuote"] = 34] = "DoubleQuote";
-		CharCode[CharCode["Plus"] = 43] = "Plus";
-		CharCode[CharCode["Tilde"] = 126] = "Tilde";
-		CharCode[CharCode["QuestionMark"] = 63] = "QuestionMark";
-		CharCode[CharCode["ExclamationMark"] = 33] = "ExclamationMark";
-		CharCode[CharCode["Slash"] = 47] = "Slash";
-		CharCode[CharCode["Equal"] = 61] = "Equal";
-		CharCode[CharCode["Dollar"] = 36] = "Dollar";
-		CharCode[CharCode["Pipe"] = 124] = "Pipe";
-		CharCode[CharCode["Circumflex"] = 94] = "Circumflex";
-		CharCode[CharCode["Asterisk"] = 42] = "Asterisk";
-		CharCode[CharCode["GreaterThan"] = 62] = "GreaterThan";
-		CharCode[CharCode["LessThan"] = 60] = "LessThan";
-		CharCode[CharCode["Hash"] = 35] = "Hash";
-		CharCode[CharCode["LowerI"] = 105] = "LowerI";
-		CharCode[CharCode["LowerS"] = 115] = "LowerS";
-		CharCode[CharCode["BackSlash"] = 92] = "BackSlash";
-		CharCode[CharCode["Space"] = 32] = "Space";
-		CharCode[CharCode["Tab"] = 9] = "Tab";
-		CharCode[CharCode["NewLine"] = 10] = "NewLine";
-		CharCode[CharCode["FormFeed"] = 12] = "FormFeed";
-		CharCode[CharCode["CarriageReturn"] = 13] = "CarriageReturn";
-	})(CharCode || (CharCode = {}));
-	var actionTypes = /* @__PURE__ */ new Map([
-		[CharCode.Tilde, AttributeAction.Element],
-		[CharCode.Circumflex, AttributeAction.Start],
-		[CharCode.Dollar, AttributeAction.End],
-		[CharCode.Asterisk, AttributeAction.Any],
-		[CharCode.ExclamationMark, AttributeAction.Not],
-		[CharCode.Pipe, AttributeAction.Hyphen]
-	]);
-	var unpackPseudos = /* @__PURE__ */ new Set([
-		"has",
-		"not",
-		"matches",
-		"is",
-		"where",
-		"host",
-		"host-context"
-	]);
-	/**
-	* Pseudo elements defined in CSS Level 1 and CSS Level 2 can be written with
-	* a single colon; eg. :before will turn into ::before.
-	* @see {@link https://www.w3.org/TR/2018/WD-selectors-4-20181121/#pseudo-element-syntax}
-	*/
-	var pseudosToPseudoElements = /* @__PURE__ */ new Set([
-		"before",
-		"after",
-		"first-line",
-		"first-letter"
-	]);
-	/**
-	* Checks whether a specific selector is a traversal.
-	* This is useful eg. in swapping the order of elements that
-	* are not traversals.
-	* @param selector Selector to check.
-	*/
-	function isTraversal$1(selector) {
-		switch (selector.type) {
-			case SelectorType.Adjacent:
-			case SelectorType.Child:
-			case SelectorType.Descendant:
-			case SelectorType.Parent:
-			case SelectorType.Sibling:
-			case SelectorType.ColumnCombinator: return true;
-			case SelectorType.Attribute:
-			case SelectorType.Pseudo:
-			case SelectorType.PseudoElement:
-			case SelectorType.Tag:
-			case SelectorType.Universal: return false;
-		}
-	}
-	var stripQuotesFromPseudos = /* @__PURE__ */ new Set(["contains", "icontains"]);
-	function funescape(_, escaped, escapedWhitespace) {
-		const high = Number.parseInt(escaped, 16) - 65536;
-		return Number.isNaN(high) || escapedWhitespace ? escaped : high < 0 ? String.fromCharCode(high + 65536) : String.fromCharCode(high >> 10 | 55296, high & 1023 | 56320);
-	}
-	function unescapeCSS(cssString) {
-		return cssString.replace(reEscape, funescape);
-	}
-	function isQuote(c) {
-		return c === CharCode.SingleQuote || c === CharCode.DoubleQuote;
-	}
-	function isWhitespace$1(c) {
-		return c === CharCode.Space || c === CharCode.Tab || c === CharCode.NewLine || c === CharCode.FormFeed || c === CharCode.CarriageReturn;
-	}
-	/**
-	* Parses `selector`.
-	* @param selector Selector to parse.
-	* @returns Returns a two-dimensional array.
-	* The first dimension represents selectors separated by commas (eg. `sub1, sub2`),
-	* the second contains the relevant tokens for that selector.
-	*/
-	function parse$2(selector) {
-		const subselects = [];
-		const endIndex = parseSelector(subselects, `${selector}`, 0);
-		if (endIndex < selector.length) throw new Error(`Unmatched selector: ${selector.slice(endIndex)}`);
-		return subselects;
-	}
-	function parseSelector(subselects, selector, selectorIndex) {
-		let tokens = [];
-		function getName(offset) {
-			const match = selector.slice(selectorIndex + offset).match(reName);
-			if (!match) throw new Error(`Expected name, found ${selector.slice(selectorIndex)}`);
-			const [name] = match;
-			selectorIndex += offset + name.length;
-			return unescapeCSS(name);
-		}
-		function stripWhitespace(offset) {
-			selectorIndex += offset;
-			while (selectorIndex < selector.length && isWhitespace$1(selector.charCodeAt(selectorIndex))) selectorIndex++;
-		}
-		function readValueWithParenthesis() {
-			selectorIndex += 1;
-			const start = selectorIndex;
-			for (let counter = 1; selectorIndex < selector.length; selectorIndex++) switch (selector.charCodeAt(selectorIndex)) {
-				case CharCode.BackSlash:
-					selectorIndex += 1;
-					break;
-				case CharCode.LeftParenthesis:
-					counter += 1;
-					break;
-				case CharCode.RightParenthesis:
-					counter -= 1;
-					if (counter === 0) return unescapeCSS(selector.slice(start, selectorIndex++));
-			}
-			throw new Error("Parenthesis not matched");
-		}
-		function ensureNotTraversal() {
-			if (tokens.length > 0 && isTraversal$1(tokens[tokens.length - 1])) throw new Error("Did not expect successive traversals.");
-		}
-		function addTraversal(type) {
-			if (tokens.length > 0 && tokens[tokens.length - 1].type === SelectorType.Descendant) {
-				tokens[tokens.length - 1].type = type;
-				return;
-			}
-			ensureNotTraversal();
-			tokens.push({ type });
-		}
-		function addSpecialAttribute(name, action) {
-			tokens.push({
-				type: SelectorType.Attribute,
-				name,
-				action,
-				value: getName(1),
-				namespace: null,
-				ignoreCase: "quirks"
-			});
-		}
-		/**
-		* We have finished parsing the current part of the selector.
-		*
-		* Remove descendant tokens at the end if they exist,
-		* and return the last index, so that parsing can be
-		* picked up from here.
-		*/
-		function finalizeSubselector() {
-			if (tokens.length > 0 && tokens[tokens.length - 1].type === SelectorType.Descendant) tokens.pop();
-			if (tokens.length === 0) throw new Error("Empty sub-selector");
-			subselects.push(tokens);
-		}
-		stripWhitespace(0);
-		if (selector.length === selectorIndex) return selectorIndex;
-		loop: while (selectorIndex < selector.length) {
-			const firstChar = selector.charCodeAt(selectorIndex);
-			switch (firstChar) {
-				case CharCode.Space:
-				case CharCode.Tab:
-				case CharCode.NewLine:
-				case CharCode.FormFeed:
-				case CharCode.CarriageReturn:
-					if (tokens.length === 0 || tokens[0].type !== SelectorType.Descendant) {
-						ensureNotTraversal();
-						tokens.push({ type: SelectorType.Descendant });
-					}
-					stripWhitespace(1);
-					break;
-				case CharCode.GreaterThan:
-					addTraversal(SelectorType.Child);
-					stripWhitespace(1);
-					break;
-				case CharCode.LessThan:
-					addTraversal(SelectorType.Parent);
-					stripWhitespace(1);
-					break;
-				case CharCode.Tilde:
-					addTraversal(SelectorType.Sibling);
-					stripWhitespace(1);
-					break;
-				case CharCode.Plus:
-					addTraversal(SelectorType.Adjacent);
-					stripWhitespace(1);
-					break;
-				case CharCode.Period:
-					addSpecialAttribute("class", AttributeAction.Element);
-					break;
-				case CharCode.Hash:
-					addSpecialAttribute("id", AttributeAction.Equals);
-					break;
-				case CharCode.LeftSquareBracket: {
-					stripWhitespace(1);
-					let name;
-					let namespace = null;
-					if (selector.charCodeAt(selectorIndex) === CharCode.Pipe) name = getName(1);
-					else if (selector.startsWith("*|", selectorIndex)) {
-						namespace = "*";
-						name = getName(2);
-					} else {
-						name = getName(0);
-						if (selector.charCodeAt(selectorIndex) === CharCode.Pipe && selector.charCodeAt(selectorIndex + 1) !== CharCode.Equal) {
-							namespace = name;
-							name = getName(1);
-						}
-					}
-					stripWhitespace(0);
-					let action = AttributeAction.Exists;
-					const possibleAction = actionTypes.get(selector.charCodeAt(selectorIndex));
-					if (possibleAction) {
-						action = possibleAction;
-						if (selector.charCodeAt(selectorIndex + 1) !== CharCode.Equal) throw new Error("Expected `=`");
-						stripWhitespace(2);
-					} else if (selector.charCodeAt(selectorIndex) === CharCode.Equal) {
-						action = AttributeAction.Equals;
-						stripWhitespace(1);
-					}
-					let value = "";
-					let ignoreCase = null;
-					if (action !== "exists") {
-						if (isQuote(selector.charCodeAt(selectorIndex))) {
-							const quote = selector.charCodeAt(selectorIndex);
-							selectorIndex += 1;
-							const sectionStart = selectorIndex;
-							while (selectorIndex < selector.length && selector.charCodeAt(selectorIndex) !== quote) selectorIndex += selector.charCodeAt(selectorIndex) === CharCode.BackSlash ? 2 : 1;
-							if (selector.charCodeAt(selectorIndex) !== quote) throw new Error("Attribute value didn't end");
-							value = unescapeCSS(selector.slice(sectionStart, selectorIndex));
-							selectorIndex += 1;
-						} else {
-							const valueStart = selectorIndex;
-							while (selectorIndex < selector.length && !isWhitespace$1(selector.charCodeAt(selectorIndex)) && selector.charCodeAt(selectorIndex) !== CharCode.RightSquareBracket) selectorIndex += selector.charCodeAt(selectorIndex) === CharCode.BackSlash ? 2 : 1;
-							value = unescapeCSS(selector.slice(valueStart, selectorIndex));
-						}
-						stripWhitespace(0);
-						switch (selector.charCodeAt(selectorIndex) | 32) {
-							case CharCode.LowerI:
-								ignoreCase = true;
-								stripWhitespace(1);
-								break;
-							case CharCode.LowerS:
-								ignoreCase = false;
-								stripWhitespace(1);
-						}
-					}
-					if (selector.charCodeAt(selectorIndex) !== CharCode.RightSquareBracket) throw new Error("Attribute selector didn't terminate");
-					selectorIndex += 1;
-					const attributeSelector = {
-						type: SelectorType.Attribute,
-						name,
-						action,
-						value,
-						namespace,
-						ignoreCase
-					};
-					tokens.push(attributeSelector);
-					break;
-				}
-				case CharCode.Colon: {
-					if (selector.charCodeAt(selectorIndex + 1) === CharCode.Colon) {
-						tokens.push({
-							type: SelectorType.PseudoElement,
-							name: getName(2).toLowerCase(),
-							data: selector.charCodeAt(selectorIndex) === CharCode.LeftParenthesis ? readValueWithParenthesis() : null
-						});
-						break;
-					}
-					const name = getName(1).toLowerCase();
-					if (pseudosToPseudoElements.has(name)) {
-						tokens.push({
-							type: SelectorType.PseudoElement,
-							name,
-							data: null
-						});
-						break;
-					}
-					let data = null;
-					if (selector.charCodeAt(selectorIndex) === CharCode.LeftParenthesis) {
-						if (unpackPseudos.has(name)) {
-							if (isQuote(selector.charCodeAt(selectorIndex + 1))) throw new Error(`Pseudo-selector ${name} cannot be quoted`);
-							data = [];
-							selectorIndex = parseSelector(data, selector, selectorIndex + 1);
-							if (selector.charCodeAt(selectorIndex) !== CharCode.RightParenthesis) throw new Error(`Missing closing parenthesis in :${name} (${selector})`);
-							selectorIndex += 1;
-						} else {
-							data = readValueWithParenthesis();
-							if (stripQuotesFromPseudos.has(name)) {
-								const quot = data.charCodeAt(0);
-								if (quot === data.charCodeAt(data.length - 1) && isQuote(quot)) data = data.slice(1, -1);
-							}
-							data = unescapeCSS(data);
-						}
-					}
-					tokens.push({
-						type: SelectorType.Pseudo,
-						name,
-						data
-					});
-					break;
-				}
-				case CharCode.Comma:
-					finalizeSubselector();
-					tokens = [];
-					stripWhitespace(1);
-					break;
-				default: {
-					if (selector.startsWith("/*", selectorIndex)) {
-						const endIndex = selector.indexOf("*/", selectorIndex + 2);
-						if (endIndex === -1) throw new Error("Comment was not terminated");
-						selectorIndex = endIndex + 2;
-						if (tokens.length === 0) stripWhitespace(0);
-						break;
-					}
-					let namespace = null;
-					let name;
-					if (firstChar === CharCode.Asterisk) {
-						selectorIndex += 1;
-						name = "*";
-					} else if (firstChar === CharCode.Pipe) {
-						name = "";
-						if (selector.charCodeAt(selectorIndex + 1) === CharCode.Pipe) {
-							addTraversal(SelectorType.ColumnCombinator);
-							stripWhitespace(2);
-							break;
-						}
-					} else if (reName.test(selector.slice(selectorIndex))) name = getName(0);
-					else break loop;
-					if (selector.charCodeAt(selectorIndex) === CharCode.Pipe && selector.charCodeAt(selectorIndex + 1) !== CharCode.Pipe) {
-						namespace = name;
-						if (selector.charCodeAt(selectorIndex + 1) === CharCode.Asterisk) {
-							name = "*";
-							selectorIndex += 2;
-						} else name = getName(1);
-					}
-					tokens.push(name === "*" ? {
-						type: SelectorType.Universal,
-						namespace
-					} : {
-						type: SelectorType.Tag,
-						name,
-						namespace
-					});
-				}
-			}
-		}
-		finalizeSubselector();
-		return selectorIndex;
-	}
-	// node_modules/domelementtype/dist/index.js
-	/** Types of elements found in htmlparser2's DOM */
-	var ElementType;
-	(function(ElementType) {
-		/** Type for the root element of a document */
-		ElementType["Root"] = "root";
-		/** Type for Text */
-		ElementType["Text"] = "text";
-		/** Type for <? ... ?> */
-		ElementType["Directive"] = "directive";
-		/** Type for <!-- ... --> */
-		ElementType["Comment"] = "comment";
-		/** Type for <script> tags */
-		ElementType["Script"] = "script";
-		/** Type for <style> tags */
-		ElementType["Style"] = "style";
-		/** Type for Any tag */
-		ElementType["Tag"] = "tag";
-		/** Type for <![CDATA[ ... ]]> */
-		ElementType["CDATA"] = "cdata";
-		/** Type for <!doctype ...> */
-		ElementType["Doctype"] = "doctype";
-	})(ElementType || (ElementType = {}));
-	/**
-	* Tests whether an element is a tag or not.
-	* @param element Element to test
-	* @param element.type Node type discriminator to check.
-	*/
-	function isTag$1(element) {
-		return element.type === ElementType.Tag || element.type === ElementType.Script || element.type === ElementType.Style;
-	}
-	/** Type for the root element of a document */
-	var Root = ElementType.Root;
-	/** Type for Text */
-	var Text$1 = ElementType.Text;
-	/** Type for <? ... ?> */
-	var Directive = ElementType.Directive;
-	/** Type for <!-- ... --> */
-	var Comment$1 = ElementType.Comment;
-	/** Type for <script> tags */
-	var Script = ElementType.Script;
-	/** Type for <style> tags */
-	var Style = ElementType.Style;
-	/** Type for Any tag */
-	var Tag = ElementType.Tag;
-	/** Type for <![CDATA[ ... ]]> */
-	var CDATA$1 = ElementType.CDATA;
-	ElementType.Doctype;
-	// node_modules/domhandler/dist/node.js
-	/**
-	* This object will be used as the prototype for Nodes when creating a
-	* DOM-Level-1-compliant structure.
-	*/
-	var Node = class {
-		constructor() {
-			_defineProperty(
-				this,
-				/** Parent of the node */
-				"parent",
-				null
-			);
-			_defineProperty(
-				this,
-				/** Previous sibling */
-				"prev",
-				null
-			);
-			_defineProperty(
-				this,
-				/** Next sibling */
-				"next",
-				null
-			);
-			_defineProperty(
-				this,
-				/** The start index of the node. Requires `withStartIndices` on the handler to be `true. */
-				"startIndex",
-				null
-			);
-			_defineProperty(
-				this,
-				/** The end index of the node. Requires `withEndIndices` on the handler to be `true. */
-				"endIndex",
-				null
-			);
-		}
-		/**
-		* Same as {@link parent}.
-		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
-		*/
-		get parentNode() {
-			return this.parent;
-		}
-		set parentNode(parent) {
-			this.parent = parent;
-		}
-		/**
-		* Same as {@link prev}.
-		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
-		*/
-		get previousSibling() {
-			return this.prev;
-		}
-		set previousSibling(previous) {
-			this.prev = previous;
-		}
-		/**
-		* Same as {@link next}.
-		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
-		*/
-		get nextSibling() {
-			return this.next;
-		}
-		set nextSibling(next) {
-			this.next = next;
-		}
-		/**
-		* Clone this node, and optionally its children.
-		* @param recursive Clone child nodes as well.
-		* @returns A clone of the node.
-		*/
-		cloneNode(recursive = false) {
-			return cloneNode(this, recursive);
-		}
-	};
-	/**
-	* A node that contains some data.
-	*/
-	var DataNode = class extends Node {
-		/**
-		* @param data The content of the data node
-		*/
-		constructor(data) {
-			super();
-			_defineProperty(this, "data", void 0);
-			this.data = data;
-		}
-		/**
-		* Same as {@link data}.
-		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
-		*/
-		get nodeValue() {
-			return this.data;
-		}
-		set nodeValue(data) {
-			this.data = data;
-		}
-	};
-	/**
-	* Text within the document.
-	*/
-	var Text = class extends DataNode {
-		constructor(..._args) {
-			super(..._args);
-			_defineProperty(this, "type", ElementType.Text);
-		}
-		get nodeType() {
-			return 3;
-		}
-	};
-	/**
-	* Comments within the document.
-	*/
-	var Comment = class extends DataNode {
-		constructor(..._args2) {
-			super(..._args2);
-			_defineProperty(this, "type", ElementType.Comment);
-		}
-		get nodeType() {
-			return 8;
-		}
-	};
-	/**
-	* Processing instructions, including doc types.
-	*/
-	var ProcessingInstruction = class extends DataNode {
-		constructor(name, data) {
-			super(data);
-			_defineProperty(this, "type", ElementType.Directive);
-			_defineProperty(this, "name", void 0);
-			_defineProperty(
-				this,
-				/** If this is a doctype, the document type name (parse5 only). */
-				"x-name",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** If this is a doctype, the document type public identifier (parse5 only). */
-				"x-publicId",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** If this is a doctype, the document type system identifier (parse5 only). */
-				"x-systemId",
-				void 0
-			);
-			this.name = name;
-		}
-		get nodeType() {
-			return 1;
-		}
-	};
-	/**
-	* A node that can have children.
-	*/
-	var NodeWithChildren = class extends Node {
-		/**
-		* @param children Children of the node. Only certain node types can have children.
-		*/
-		constructor(children) {
-			super();
-			_defineProperty(this, "children", void 0);
-			this.children = children;
-		}
-		/** First child of the node. */
-		get firstChild() {
-			var _this$children$;
-			return (_this$children$ = this.children[0]) !== null && _this$children$ !== void 0 ? _this$children$ : null;
-		}
-		/** Last child of the node. */
-		get lastChild() {
-			return this.children.length > 0 ? this.children[this.children.length - 1] : null;
-		}
-		/**
-		* Same as {@link children}.
-		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
-		*/
-		get childNodes() {
-			return this.children;
-		}
-		set childNodes(children) {
-			this.children = children;
-		}
-	};
-	/**
-	* CDATA nodes.
-	*/
-	var CDATA = class extends NodeWithChildren {
-		constructor(..._args3) {
-			super(..._args3);
-			_defineProperty(this, "type", ElementType.CDATA);
-		}
-		get nodeType() {
-			return 4;
-		}
-	};
-	/**
-	* The root node of the document.
-	*/
-	var Document = class extends NodeWithChildren {
-		constructor(..._args4) {
-			super(..._args4);
-			_defineProperty(this, "type", ElementType.Root);
-		}
-		get nodeType() {
-			return 9;
-		}
-	};
-	/**
-	* An element within the DOM.
-	*/
-	var Element = class extends NodeWithChildren {
-		/**
-		* @param name Name of the tag, eg. `div`, `span`.
-		* @param attribs Object mapping attribute names to attribute values.
-		* @param children Children of the node.
-		* @param type Node type used for the new node instance.
-		*/
-		constructor(name, attribs, children = [], type = name === "script" ? ElementType.Script : name === "style" ? ElementType.Style : ElementType.Tag) {
-			super(children);
-			_defineProperty(this, "name", void 0);
-			_defineProperty(this, "attribs", void 0);
-			_defineProperty(this, "type", void 0);
-			_defineProperty(
-				this,
-				/** Element namespace (parse5 only). */
-				"namespace",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** Element attribute namespaces (parse5 only). */
-				"x-attribsNamespace",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** Element attribute namespace-related prefixes (parse5 only). */
-				"x-attribsPrefix",
-				void 0
-			);
-			this.name = name;
-			this.attribs = attribs;
-			this.type = type;
-		}
-		get nodeType() {
-			return 1;
-		}
-		/**
-		* Same as {@link name}.
-		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
-		*/
-		get tagName() {
-			return this.name;
-		}
-		set tagName(name) {
-			this.name = name;
-		}
-		get attributes() {
-			return Object.keys(this.attribs).map((name) => {
-				var _this$xAttribsNamesp, _this$xAttribsPrefix;
-				return {
-					name,
-					value: this.attribs[name],
-					namespace: (_this$xAttribsNamesp = this["x-attribsNamespace"]) === null || _this$xAttribsNamesp === void 0 ? void 0 : _this$xAttribsNamesp[name],
-					prefix: (_this$xAttribsPrefix = this["x-attribsPrefix"]) === null || _this$xAttribsPrefix === void 0 ? void 0 : _this$xAttribsPrefix[name]
-				};
-			});
-		}
-	};
-	/**
-	* Checks if `node` is an element node.
-	* @param node Node to check.
-	* @returns `true` if the node is an element node.
-	*/
-	function isTag(node) {
-		return isTag$1(node);
-	}
-	/**
-	* Checks if `node` is a CDATA node.
-	* @param node Node to check.
-	* @returns `true` if the node is a CDATA node.
-	*/
-	function isCDATA(node) {
-		return node.type === ElementType.CDATA;
-	}
-	/**
-	* Checks if `node` is a text node.
-	* @param node Node to check.
-	* @returns `true` if the node is a text node.
-	*/
-	function isText(node) {
-		return node.type === ElementType.Text;
-	}
-	/**
-	* Checks if `node` is a comment node.
-	* @param node Node to check.
-	* @returns `true` if the node is a comment node.
-	*/
-	function isComment(node) {
-		return node.type === ElementType.Comment;
-	}
-	/**
-	* Checks if `node` is a directive node.
-	* @param node Node to check.
-	* @returns `true` if the node is a directive node.
-	*/
-	function isDirective(node) {
-		return node.type === ElementType.Directive;
-	}
-	/**
-	* Checks if `node` is a document node.
-	* @param node Node to check.
-	* @returns `true` if the node is a document node.
-	*/
-	function isDocument(node) {
-		return node.type === ElementType.Root;
-	}
-	/**
-	* Checks if `node` has children.
-	* @param node Node to check.
-	* @returns `true` if the node has children.
-	*/
-	function hasChildren(node) {
-		return Object.hasOwn(node, "children");
-	}
-	/**
-	* Clone a node, and optionally its children.
-	* @param node Node to clone.
-	* @param recursive Clone child nodes as well.
-	* @returns A clone of the node.
-	*/
-	function cloneNode(node, recursive = false) {
-		let result;
-		if (isText(node)) result = new Text(node.data);
-		else if (isComment(node)) result = new Comment(node.data);
-		else if (isTag(node)) {
-			const children = recursive ? cloneChildren(node.children) : [];
-			const clone = new Element(node.name, _objectSpread2({}, node.attribs), children);
-			for (const child of children) child.parent = clone;
-			if (node.namespace != null) clone.namespace = node.namespace;
-			if (node["x-attribsNamespace"]) clone["x-attribsNamespace"] = _objectSpread2({}, node["x-attribsNamespace"]);
-			if (node["x-attribsPrefix"]) clone["x-attribsPrefix"] = _objectSpread2({}, node["x-attribsPrefix"]);
-			result = clone;
-		} else if (isCDATA(node)) {
-			const children = recursive ? cloneChildren(node.children) : [];
-			const clone = new CDATA(children);
-			for (const child of children) child.parent = clone;
-			result = clone;
-		} else if (isDocument(node)) {
-			const children = recursive ? cloneChildren(node.children) : [];
-			const clone = new Document(children);
-			for (const child of children) child.parent = clone;
-			if (node["x-mode"]) clone["x-mode"] = node["x-mode"];
-			result = clone;
-		} else if (isDirective(node)) {
-			const instruction = new ProcessingInstruction(node.name, node.data);
-			if (node["x-name"] != null) {
-				instruction["x-name"] = node["x-name"];
-				instruction["x-publicId"] = node["x-publicId"];
-				instruction["x-systemId"] = node["x-systemId"];
-			}
-			result = instruction;
-		} else throw new Error(`Not implemented yet: ${node.type}`);
-		result.startIndex = node.startIndex;
-		result.endIndex = node.endIndex;
-		if (node.sourceCodeLocation != null) result.sourceCodeLocation = node.sourceCodeLocation;
-		return result;
-	}
-	/**
-	* Clone a list of child nodes.
-	* @param childs The child nodes to clone.
-	* @returns A list of cloned child nodes.
-	*/
-	function cloneChildren(childs) {
-		const children = childs.map((child) => cloneNode(child, true));
-		for (let index = 1; index < children.length; index++) {
-			children[index].prev = children[index - 1];
-			children[index - 1].next = children[index];
-		}
-		return children;
-	}
-	// node_modules/domutils/dist/querying.js
-	/**
-	* Search a node and its children for nodes passing a test function. If `node` is not an array, it will be wrapped in one.
-	*
-	* @category Querying
-	* @param test Function to test nodes on.
-	* @param node Node to search. Will be included in the result set if it matches.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes passing `test`.
-	*/
-	function filter(test, node, recurse = true, limit = Number.POSITIVE_INFINITY) {
-		return find(test, Array.isArray(node) ? node : [node], recurse, limit);
-	}
-	/**
-	* Search an array of nodes and their children for nodes passing a test function.
-	*
-	* @category Querying
-	* @param test Function to test nodes on.
-	* @param nodes Array of nodes to search.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes passing `test`.
-	*/
-	function find(test, nodes, recurse, limit) {
-		const result = [];
-		/** Stack of the arrays we are looking at. */
-		const nodeStack = [Array.isArray(nodes) ? nodes : [nodes]];
-		/** Stack of the indices within the arrays. */
-		const indexStack = [0];
-		for (;;) {
-			if (indexStack[0] >= nodeStack[0].length) {
-				if (indexStack.length === 1) return result;
-				nodeStack.shift();
-				indexStack.shift();
-				continue;
-			}
-			const element = nodeStack[0][indexStack[0]++];
-			if (test(element)) {
-				result.push(element);
-				if (--limit <= 0) return result;
-			}
-			if (recurse && hasChildren(element) && element.children.length > 0) {
-				indexStack.unshift(0);
-				nodeStack.unshift(element.children);
-			}
-		}
-	}
-	/**
-	* Finds one element in a tree that passes a test.
-	*
-	* @category Querying
-	* @param test Function to test nodes on.
-	* @param nodes Node or array of nodes to search.
-	* @param recurse Also consider child nodes.
-	* @returns The first node that passes `test`.
-	*/
-	function findOne$1(test, nodes, recurse = true) {
-		const searchedNodes = Array.isArray(nodes) ? nodes : [nodes];
-		for (const node of searchedNodes) {
-			if (isTag(node) && test(node)) return node;
-			if (recurse && hasChildren(node) && node.children.length > 0) {
-				const found = findOne$1(test, node.children, true);
-				if (found) return found;
-			}
-		}
-		return null;
-	}
-	/**
-	* Checks if a tree of nodes contains at least one node passing a test.
-	*
-	* @category Querying
-	* @param test Function to test nodes on.
-	* @param nodes Array of nodes to search.
-	* @returns Whether a tree of nodes contains at least one node passing the test.
-	*/
-	function existsOne(test, nodes) {
-		return (Array.isArray(nodes) ? nodes : [nodes]).some((node) => isTag(node) && test(node) || hasChildren(node) && existsOne(test, node.children));
-	}
-	/**
-	* Search an array of nodes and their children for elements passing a test function.
-	*
-	* Same as `find`, but limited to elements and with less options, leading to reduced complexity.
-	*
-	* @category Querying
-	* @param test Function to test nodes on.
-	* @param nodes Array of nodes to search.
-	* @returns All nodes passing `test`.
-	*/
-	function findAll$1(test, nodes) {
-		const result = [];
-		const nodeStack = [Array.isArray(nodes) ? nodes : [nodes]];
-		const indexStack = [0];
-		for (;;) {
-			if (indexStack[0] >= nodeStack[0].length) {
-				if (nodeStack.length === 1) return result;
-				nodeStack.shift();
-				indexStack.shift();
-				continue;
-			}
-			const element = nodeStack[0][indexStack[0]++];
-			if (isTag(element) && test(element)) result.push(element);
-			if (hasChildren(element) && element.children.length > 0) {
-				indexStack.unshift(0);
-				nodeStack.unshift(element.children);
-			}
-		}
-	}
-	// node_modules/domutils/dist/legacy.js
-	/**
-	* A map of functions to check nodes against.
-	*/
-	var Checks = {
-		tag_name(name) {
-			if (typeof name === "function") return (element) => isTag(element) && name(element.name);
-			if (name === "*") return isTag;
-			return (element) => isTag(element) && element.name === name;
-		},
-		tag_type(type) {
-			if (typeof type === "function") return (element) => type(element.type);
-			return (element) => element.type === type;
-		},
-		tag_contains(data) {
-			if (typeof data === "function") return (element) => isText(element) && data(element.data);
-			return (element) => isText(element) && element.data === data;
-		}
-	};
-	/**
-	* Returns a function to check whether a node has an attribute with a particular
-	* value.
-	*
-	* @param attrib Attribute to check.
-	* @param value Attribute value to look for.
-	* @returns A function to check whether the a node has an attribute with a
-	*   particular value.
-	*/
-	function getAttribCheck(attrib, value) {
-		if (typeof value === "function") return (element) => isTag(element) && value(element.attribs[attrib]);
-		return (element) => isTag(element) && element.attribs[attrib] === value;
-	}
-	/**
-	* Returns a function that returns `true` if either of the input functions
-	* returns `true` for a node.
-	*
-	* @param a First function to combine.
-	* @param b Second function to combine.
-	* @returns A function taking a node and returning `true` if either of the input
-	*   functions returns `true` for the node.
-	*/
-	function combineFuncs(a, b) {
-		return (element) => a(element) || b(element);
-	}
-	/**
-	* Returns a function that executes all checks in `options` and returns `true`
-	* if any of them match a node.
-	*
-	* @param options An object describing nodes to look for.
-	* @returns A function that executes all checks in `options` and returns `true`
-	*   if any of them match a node.
-	*/
-	function compileTest(options) {
-		const funcs = Object.keys(options).map((key) => {
-			const value = options[key];
-			return Object.hasOwn(Checks, key) ? Checks[key](value) : getAttribCheck(key, value);
-		});
-		return funcs.length === 0 ? null : funcs.reduce(combineFuncs);
-	}
-	/**
-	* Checks whether a node matches the description in `options`.
-	*
-	* @category Legacy Query Functions
-	* @param options An object describing nodes to look for.
-	* @param node The element to test.
-	* @returns Whether the element matches the description in `options`.
-	*/
-	function testElement(options, node) {
-		const test = compileTest(options);
-		return test ? test(node) : true;
-	}
-	/**
-	* Returns all nodes that match `options`.
-	*
-	* @category Legacy Query Functions
-	* @param options An object describing nodes to look for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes that match `options`.
-	*/
-	function getElements(options, nodes, recurse, limit = Number.POSITIVE_INFINITY) {
-		const test = compileTest(options);
-		return test ? filter(test, nodes, recurse, limit) : [];
-	}
-	/**
-	* Returns the node with the supplied ID.
-	*
-	* @category Legacy Query Functions
-	* @param id The unique ID attribute value to look for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @returns The node with the supplied ID.
-	*/
-	function getElementById(id, nodes, recurse = true) {
-		if (!Array.isArray(nodes)) nodes = [nodes];
-		return findOne$1(getAttribCheck("id", id), nodes, recurse);
-	}
-	/**
-	* Returns all nodes with the supplied `tagName`.
-	*
-	* @category Legacy Query Functions
-	* @param tagName Tag name to search for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes with the supplied `tagName`.
-	*/
-	function getElementsByTagName(tagName, nodes, recurse = true, limit = Number.POSITIVE_INFINITY) {
-		return filter(Checks["tag_name"](tagName), nodes, recurse, limit);
-	}
-	/**
-	* Returns all nodes with the supplied `className`.
-	*
-	* @category Legacy Query Functions
-	* @param className Class name to search for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes with the supplied `className`.
-	*/
-	function getElementsByClassName(className, nodes, recurse = true, limit = Number.POSITIVE_INFINITY) {
-		return filter(getAttribCheck("class", className), nodes, recurse, limit);
-	}
-	/**
-	* Returns all nodes with the supplied `type`.
-	*
-	* @category Legacy Query Functions
-	* @param type Element type to look for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes with the supplied `type`.
-	*/
-	function getElementsByTagType(type, nodes, recurse = true, limit = Number.POSITIVE_INFINITY) {
-		return filter(Checks["tag_type"](type), nodes, recurse, limit);
-	}
-	// node_modules/dom-serializer/node_modules/entities/dist/escape.js
-	/**
-	* Get the named reference for an XML special character or U+00A0.
-	* @param char Code unit matched by one of the escape regexes.
-	*/
-	function getEscape(char) {
-		return char === 34 ? "&quot;" : char === 38 ? "&amp;" : char === 39 ? "&apos;" : char === 60 ? "&lt;" : char === 62 ? "&gt;" : "&nbsp;";
-	}
-	/**
-	* Matches exactly the characters `encodeXML` escapes: the five XML special
-	* characters plus every non-ASCII code unit (lone surrogates included — no
-	* `u` flag). Kept in sync with `XML_BITSET_VALUE`.
-	*
-	* Shared with `encodeNonAsciiHTML` in `encode.ts`. Because the regex is
-	* stateful (`g` flag), every call site must set `lastIndex` before use.
-	*/
-	var xmlEncodeRegex = /["&'<>\u0080-\uFFFF]/g;
-	/**
-	* Whether `code` (a UTF-16 code unit) is escaped by {@link encodeXML}: a
-	* non-ASCII unit, or one of the five XML specials flagged in
-	* `XML_BITSET_VALUE` (which is only meaningful for code units 32-63).
-	* @param code Code unit to test.
-	*/
-	function isXmlEscapable(code) {
-		return code >= 128 || code >= 32 && code < 64 && (0x500000c4 >>> code & 1) === 1;
-	}
-	/**
-	* Encodes all non-ASCII characters, as well as characters not valid in XML
-	* documents using XML entities.
-	*
-	* If a character has no equivalent entity, a numeric hexadecimal reference
-	* (eg. `&#xfc;`) will be used.
-	* @param input Input string to encode.
-	*/
-	function encodeXML(input) {
-		const { length } = input;
-		let out;
-		let last = 0;
-		let index = 0;
-		while (index < length) {
-			const char = input.charCodeAt(index);
-			if (!isXmlEscapable(char)) {
-				const bound = Math.min(index + 32, length);
-				let next = index + 1;
-				while (next < bound && !isXmlEscapable(input.charCodeAt(next))) next++;
-				if (next < bound) {
-					index = next;
-					continue;
-				}
-				if (next >= length) break;
-				xmlEncodeRegex.lastIndex = next;
-				if (!xmlEncodeRegex.test(input)) break;
-				index = xmlEncodeRegex.lastIndex - 1;
-				continue;
-			}
-			if (out === void 0) out = input.substring(0, index);
-			else if (last !== index) out += input.substring(last, index);
-			if (char < 64) {
-				out += getEscape(char);
-				last = index += 1;
-				continue;
-			}
-			const cp = input.codePointAt(index);
-			out += `&#x${cp.toString(16)};`;
-			if (cp !== char) index++;
-			last = index += 1;
-		}
-		if (out === void 0) return input;
-		if (last < length) out += input.substr(last);
-		return out;
-	}
-	/**
-	* Escape `data` using `re`, mapping each matched character to its entity.
-	* Every match is one UTF-16 code unit, so its index is `lastIndex - 1`.
-	* @param re Global regex matching exactly the characters to escape
-	*   (`"`, `&`, `'`, `<`, `>`, `\u00A0` at most).
-	* @param data String to escape.
-	*/
-	function escapeWithRegex(re, data) {
-		re.lastIndex = 0;
-		if (!re.test(data)) return data;
-		let out = "";
-		let last = 0;
-		do {
-			const index = re.lastIndex - 1;
-			if (last !== index) out += data.substring(last, index);
-			const char = data.charCodeAt(index);
-			out += getEscape(char);
-			last = index + 1;
-		} while (re.test(data));
-		return out + data.substring(last);
-	}
-	var attributeEscapeRegex = /["&\u{A0}]/gu;
-	/**
-	* Encodes all characters that have to be escaped in HTML attributes,
-	* following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
-	* @param data String to escape.
-	*/
-	function escapeAttribute(data) {
-		return escapeWithRegex(attributeEscapeRegex, data);
-	}
-	var textEscapeRegex = /[&<>\u{A0}]/gu;
-	/**
-	* Encodes all characters that have to be escaped in HTML text,
-	* following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
-	* @param data String to escape.
-	*/
-	function escapeText(data) {
-		return escapeWithRegex(textEscapeRegex, data);
-	}
-	// node_modules/dom-serializer/dist/foreign-names.js
-	/**
-	* Mixed-case SVG and MathML element names recognized in foreign content.
-	* @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
-	*/
-	var elementNames = new Map("altGlyph altGlyphDef altGlyphItem animateColor animateMotion animateTransform clipPath feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feImage feMerge feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence foreignObject glyphRef linearGradient radialGradient textPath".split(" ").map((name) => [name.toLowerCase(), name]));
-	/**
-	* Mixed-case SVG and MathML attribute names recognized in foreign content.
-	* @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
-	*/
-	var attributeNames = new Map("definitionURL attributeName attributeType baseFrequency baseProfile calcMode clipPathUnits diffuseConstant edgeMode filterUnits glyphRef gradientTransform gradientUnits kernelMatrix kernelUnitLength keyPoints keySplines keyTimes lengthAdjust limitingConeAngle markerHeight markerUnits markerWidth maskContentUnits maskUnits numOctaves pathLength patternContentUnits patternTransform patternUnits pointsAtX pointsAtY pointsAtZ preserveAlpha preserveAspectRatio primitiveUnits refX refY repeatCount repeatDur requiredExtensions requiredFeatures specularConstant specularExponent spreadMethod startOffset stdDeviation stitchTiles surfaceScale systemLanguage tableValues targetX targetY textLength viewBox viewTarget xChannelSelector yChannelSelector zoomAndPan".split(" ").map((name) => [name.toLowerCase(), name]));
-	// node_modules/dom-serializer/dist/index.js
-	/** Elements whose text content is never entity-encoded. */
-	var unencodedElements = new Set("style script xmp iframe noembed noframes plaintext noscript".split(" "));
-	/** HTML void elements — they cannot have children. */
-	var voidElements = new Set("area base basefont br col command embed frame hr img input isindex keygen link meta param source track wbr".split(" "));
-	/** Elements that switch the parser into foreign (XML-like) mode. */
-	var foreignElements = /* @__PURE__ */ new Set(["svg", "math"]);
-	/**
-	* Foreign-mode integration points: children of these elements are parsed
-	* as HTML again, not as foreign content.
-	*/
-	var foreignModeIntegrationPoints = new Set("mi mo mn ms mtext annotation-xml foreignObject desc title".split(" "));
-	/**
-	* Renders a DOM node or an array of DOM nodes to a string.
-	*
-	* Can be thought of as the equivalent of the `outerHTML` of the passed
-	* node(s).
-	* @param node Node to be rendered.
-	* @param options Changes serialization behavior
-	*/
-	function render(node, options = {}) {
-		var _options$xmlMode;
-		const nodes = "length" in node ? node : [node];
-		const xmlMode = (_options$xmlMode = options.xmlMode) !== null && _options$xmlMode !== void 0 ? _options$xmlMode : false;
-		let output = "";
-		for (let index = 0; index < nodes.length; index++) output += renderNode(nodes[index], options, xmlMode);
-		return output;
-	}
-	/**
-	* Render an array of child nodes (skips the single-node wrapping in `render`).
-	* @param children The child nodes to render.
-	* @param options The serialization options.
-	* @param xmlMode The XML mode to use.
-	*/
-	function renderChildren(children, options, xmlMode) {
-		let output = "";
-		for (let index = 0; index < children.length; index++) output += renderNode(children[index], options, xmlMode);
-		return output;
-	}
-	function renderNode(node, options, xmlMode) {
-		switch (node.type) {
-			case Root: return renderChildren(node.children, options, xmlMode);
-			case Directive: return `<${node.data}>`;
-			case Comment$1: return `<!--${node.data}-->`;
-			case CDATA$1: return `<![CDATA[${node.children[0].data}]]>`;
-			case Script:
-			case Style:
-			case Tag: return renderTag(node, options, xmlMode);
-			case Text$1: {
-				var _options$encodeEntiti;
-				const element = node;
-				const data = element.data || "";
-				if (((_options$encodeEntiti = options.encodeEntities) !== null && _options$encodeEntiti !== void 0 ? _options$encodeEntiti : options.decodeEntities) !== false && !(!xmlMode && element.parent && unencodedElements.has(element.parent.name))) return xmlMode || options.encodeEntities !== "utf8" ? encodeXML(data) : escapeText(data);
-				return data;
-			}
-		}
-	}
-	function renderTag(element, options, xmlMode) {
-		if (xmlMode === "foreign") {
-			var _elementNames$get;
-			element.name = (_elementNames$get = elementNames.get(element.name)) !== null && _elementNames$get !== void 0 ? _elementNames$get : element.name;
-			if (element.parent && foreignModeIntegrationPoints.has(element.parent.name)) xmlMode = false;
-		}
-		if (!xmlMode && foreignElements.has(element.name)) xmlMode = "foreign";
-		const { name, children } = element;
-		const isVoid = !xmlMode && voidElements.has(name);
-		let tag = `<${name}${formatAttributes(element.attribs, options, xmlMode)}`;
-		if (children.length === 0 && (xmlMode ? options.selfClosingTags !== false : options.selfClosingTags && isVoid)) tag += xmlMode ? "/>" : " />";
-		else {
-			tag += ">";
-			if (children.length > 0) tag += renderChildren(children, options, xmlMode);
-			if (!isVoid) tag += `</${name}>`;
-		}
-		return tag;
-	}
-	function replaceQuotes(value) {
-		return value.replaceAll("\"", "&quot;");
-	}
-	/**
-	* Serialize an element's attribute map to a string.
-	*
-	* Returns a string with a leading space before each attribute, or an
-	* empty string if there are no attributes. This convention lets the
-	* caller unconditionally concatenate the result onto the tag name.
-	* @param attributes
-	* @param options
-	* @param xmlMode
-	*/
-	function formatAttributes(attributes, options, xmlMode) {
-		var _options$encodeEntiti2, _options$emptyAttrs;
-		if (!attributes) return "";
-		const encode = ((_options$encodeEntiti2 = options.encodeEntities) !== null && _options$encodeEntiti2 !== void 0 ? _options$encodeEntiti2 : options.decodeEntities) === false ? replaceQuotes : xmlMode || options.encodeEntities !== "utf8" ? encodeXML : escapeAttribute;
-		const isForeign = xmlMode === "foreign";
-		const showEmpty = !!((_options$emptyAttrs = options.emptyAttrs) !== null && _options$emptyAttrs !== void 0 ? _options$emptyAttrs : xmlMode);
-		let result = "";
-		for (const key in attributes) {
-			var _attributeNames$get;
-			if (!Object.hasOwn(attributes, key)) continue;
-			const value = attributes[key];
-			const k = isForeign ? (_attributeNames$get = attributeNames.get(key)) !== null && _attributeNames$get !== void 0 ? _attributeNames$get : key : key;
-			result += !showEmpty && (value == null || value === "") ? ` ${k}` : ` ${k}="${encode(value == null ? "" : String(value))}"`;
-		}
-		return result;
-	}
-	// node_modules/domutils/dist/stringify.js
-	/**
-	* @category Stringify
-	* @deprecated Use the `dom-serializer` module directly.
-	* @param node Node to get the outer HTML of.
-	* @param options Options for serialization.
-	* @returns `node`'s outer HTML.
-	*/
-	function getOuterHTML(node, options) {
-		return render(node, options);
-	}
-	/**
-	* @category Stringify
-	* @deprecated Use the `dom-serializer` module directly.
-	* @param node Node to get the inner HTML of.
-	* @param options Options for serialization.
-	* @returns `node`'s inner HTML.
-	*/
-	function getInnerHTML(node, options) {
-		return hasChildren(node) ? node.children.map((node) => getOuterHTML(node, options)).join("") : "";
-	}
-	/**
-	* Get a node's inner text. Same as `textContent`, but inserts newlines for `<br>` tags. Ignores comments.
-	*
-	* @category Stringify
-	* @deprecated Use `textContent` instead.
-	* @param node Node to get the inner text of.
-	* @returns `node`'s inner text.
-	*/
-	function getText(node) {
-		if (Array.isArray(node)) return node.map(getText).join("");
-		if (isTag(node)) return node.name === "br" ? "\n" : getText(node.children);
-		if (isCDATA(node)) return getText(node.children);
-		if (isText(node)) return node.data;
-		return "";
-	}
-	/**
-	* Get a node's text content. Ignores comments.
-	*
-	* @category Stringify
-	* @param node Node to get the text content of.
-	* @returns `node`'s text content.
-	* @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent}
-	*/
-	function textContent(node) {
-		if (Array.isArray(node)) return node.map(textContent).join("");
-		if (hasChildren(node) && !isComment(node)) return textContent(node.children);
-		if (isText(node)) return node.data;
-		return "";
-	}
-	/**
-	* Get a node's inner text, ignoring `<script>` and `<style>` tags. Ignores comments.
-	*
-	* @category Stringify
-	* @param node Node to get the inner text of.
-	* @returns `node`'s inner text.
-	* @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Node/innerText}
-	*/
-	function innerText(node) {
-		if (Array.isArray(node)) return node.map(innerText).join("");
-		if (hasChildren(node) && (node.type === ElementType.Tag || isCDATA(node))) return innerText(node.children);
-		if (isText(node)) return node.data;
-		return "";
-	}
-	// node_modules/domutils/dist/feeds.js
-	/**
-	* Get the feed object from the root of a DOM tree.
-	*
-	* @category Feeds
-	* @param document The DOM to extract the feed from.
-	* @returns The feed.
-	*/
-	function getFeed(document) {
-		const feedRoot = getOneElement(isValidFeed, document);
-		return feedRoot ? feedRoot.name === "feed" ? getAtomFeed(feedRoot) : getRssFeed(feedRoot) : null;
-	}
-	/**
-	* Parse an Atom feed.
-	*
-	* @param feedRoot The root of the feed.
-	* @returns The parsed feed.
-	*/
-	function getAtomFeed(feedRoot) {
-		var _getOneElement2;
-		const childs = feedRoot.children;
-		const feed = {
-			type: "atom",
-			items: getElementsByTagName("entry", childs).map((item) => {
-				var _getOneElement;
-				const { children } = item;
-				const entry = { media: getMediaElements(children) };
-				addConditionally(entry, "id", "id", children);
-				addConditionally(entry, "title", "title", children);
-				const href = (_getOneElement = getOneElement("link", children)) === null || _getOneElement === void 0 ? void 0 : _getOneElement.attribs["href"];
-				if (href) entry.link = href;
-				const description = fetch("summary", children) || fetch("content", children);
-				if (description) entry.description = description;
-				const pubDate = fetch("updated", children);
-				if (pubDate) entry.pubDate = new Date(pubDate);
-				return entry;
-			})
-		};
-		addConditionally(feed, "id", "id", childs);
-		addConditionally(feed, "title", "title", childs);
-		const href = (_getOneElement2 = getOneElement("link", childs)) === null || _getOneElement2 === void 0 ? void 0 : _getOneElement2.attribs["href"];
-		if (href) feed.link = href;
-		addConditionally(feed, "description", "subtitle", childs);
-		const updated = fetch("updated", childs);
-		if (updated) feed.updated = new Date(updated);
-		addConditionally(feed, "author", "email", childs, true);
-		return feed;
-	}
-	/**
-	* Parse a RSS feed.
-	*
-	* @param feedRoot The root of the feed.
-	* @returns The parsed feed.
-	*/
-	function getRssFeed(feedRoot) {
-		var _getOneElement$childr, _getOneElement3;
-		const childs = (_getOneElement$childr = (_getOneElement3 = getOneElement("channel", feedRoot.children)) === null || _getOneElement3 === void 0 ? void 0 : _getOneElement3.children) !== null && _getOneElement$childr !== void 0 ? _getOneElement$childr : [];
-		const feed = {
-			type: feedRoot.name.substr(0, 3),
-			id: "",
-			items: getElementsByTagName("item", feedRoot.children).map((item) => {
-				const { children } = item;
-				const entry = { media: getMediaElements(children) };
-				addConditionally(entry, "id", "guid", children);
-				addConditionally(entry, "title", "title", children);
-				addConditionally(entry, "link", "link", children);
-				addConditionally(entry, "description", "description", children);
-				const pubDate = fetch("pubDate", children) || fetch("dc:date", children);
-				if (pubDate) entry.pubDate = new Date(pubDate);
-				return entry;
-			})
-		};
-		addConditionally(feed, "title", "title", childs);
-		addConditionally(feed, "link", "link", childs);
-		addConditionally(feed, "description", "description", childs);
-		const updated = fetch("lastBuildDate", childs);
-		if (updated) feed.updated = new Date(updated);
-		addConditionally(feed, "author", "managingEditor", childs, true);
-		return feed;
-	}
-	var MEDIA_KEYS_STRING = [
-		"url",
-		"type",
-		"lang"
-	];
-	var MEDIA_KEYS_INT = [
-		"fileSize",
-		"bitrate",
-		"framerate",
-		"samplingrate",
-		"channels",
-		"duration",
-		"height",
-		"width"
-	];
-	/**
-	* Get all media elements of a feed item.
-	*
-	* @param where Nodes to search in.
-	* @returns Media elements.
-	*/
-	function getMediaElements(where) {
-		return getElementsByTagName("media:content", where).map((element) => {
-			const { attribs } = element;
-			const media = {
-				medium: attribs["medium"],
-				isDefault: !!attribs["isDefault"]
-			};
-			for (const attrib of MEDIA_KEYS_STRING) if (attribs[attrib]) media[attrib] = attribs[attrib];
-			for (const attrib of MEDIA_KEYS_INT) if (attribs[attrib]) media[attrib] = Number.parseInt(attribs[attrib], 10);
-			if (attribs["expression"]) media.expression = attribs["expression"];
-			return media;
-		});
-	}
-	/**
-	* Get one element by tag name.
-	*
-	* @param tagName Tag name to look for
-	* @param node Node to search in
-	* @returns The element or null
-	*/
-	function getOneElement(tagName, node) {
-		return getElementsByTagName(tagName, node, true, 1)[0];
-	}
-	/**
-	* Get the text content of an element with a certain tag name.
-	*
-	* @param tagName Tag name to look for.
-	* @param where Node to search in.
-	* @param recurse Whether to recurse into child nodes.
-	* @returns The text content of the element.
-	*/
-	function fetch(tagName, where, recurse = false) {
-		return textContent(getElementsByTagName(tagName, where, recurse, 1)).trim();
-	}
-	/**
-	* Adds a property to an object if it has a value.
-	*
-	* @param object Object to be extended.
-	* @param property Property name.
-	* @param tagName Tag name that contains the conditionally added property.
-	* @param where Element to search for the property.
-	* @param recurse Whether to recurse into child nodes.
-	*/
-	function addConditionally(object, property, tagName, where, recurse = false) {
-		const value = fetch(tagName, where, recurse);
-		if (value) object[property] = value;
-	}
-	/**
-	* Checks if an element is a feed root node.
-	*
-	* @param value The name of the element to check.
-	* @returns Whether an element is a feed root node.
-	*/
-	function isValidFeed(value) {
-		return value === "rss" || value === "feed" || value === "rdf:RDF";
-	}
-	// node_modules/domutils/dist/helpers.js
-	/**
-	* Given an array of nodes, remove any member that is contained by another
-	* member.
-	*
-	* @category Helpers
-	* @param nodes Nodes to filter.
-	* @returns Remaining nodes that aren't contained by other nodes.
-	*/
-	function removeSubsets(nodes) {
-		let index = nodes.length;
-		while (--index >= 0) {
-			const node = nodes[index];
-			if (index > 0 && nodes.lastIndexOf(node, index - 1) >= 0) {
-				nodes.splice(index, 1);
-				continue;
-			}
-			for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) if (nodes.includes(ancestor)) {
-				nodes.splice(index, 1);
-				break;
-			}
-		}
-		return nodes;
-	}
-	/**
-	* @category Helpers
-	* @see {@link http://dom.spec.whatwg.org/#dom-node-comparedocumentposition}
-	*/
-	var DocumentPosition;
-	(function(DocumentPosition) {
-		DocumentPosition[DocumentPosition["DISCONNECTED"] = 1] = "DISCONNECTED";
-		DocumentPosition[DocumentPosition["PRECEDING"] = 2] = "PRECEDING";
-		DocumentPosition[DocumentPosition["FOLLOWING"] = 4] = "FOLLOWING";
-		DocumentPosition[DocumentPosition["CONTAINS"] = 8] = "CONTAINS";
-		DocumentPosition[DocumentPosition["CONTAINED_BY"] = 16] = "CONTAINED_BY";
-	})(DocumentPosition || (DocumentPosition = {}));
-	/**
-	* Compare the position of one node against another node in any other document,
-	* returning a bitmask with the values from {@link DocumentPosition}.
-	*
-	* Document order:
-	* > There is an ordering, document order, defined on all the nodes in the
-	* > document corresponding to the order in which the first character of the
-	* > XML representation of each node occurs in the XML representation of the
-	* > document after expansion of general entities. Thus, the document element
-	* > node will be the first node. Element nodes occur before their children.
-	* > Thus, document order orders element nodes in order of the occurrence of
-	* > their start-tag in the XML (after expansion of entities). The attribute
-	* > nodes of an element occur after the element and before its children. The
-	* > relative order of attribute nodes is implementation-dependent.
-	*
-	* Source:
-	* http://www.w3.org/TR/DOM-Level-3-Core/glossary.html#dt-document-order
-	*
-	* @category Helpers
-	* @param nodeA The first node to use in the comparison
-	* @param nodeB The second node to use in the comparison
-	* @returns A bitmask describing the input nodes' relative position.
-	*
-	* See http://dom.spec.whatwg.org/#dom-node-comparedocumentposition for
-	* a description of these values.
-	*/
-	function compareDocumentPosition(nodeA, nodeB) {
-		const aParents = [];
-		const bParents = [];
-		if (nodeA === nodeB) return 0;
-		let current = hasChildren(nodeA) ? nodeA : nodeA.parent;
-		while (current) {
-			aParents.unshift(current);
-			current = current.parent;
-		}
-		current = hasChildren(nodeB) ? nodeB : nodeB.parent;
-		while (current) {
-			bParents.unshift(current);
-			current = current.parent;
-		}
-		const maxIndex = Math.min(aParents.length, bParents.length);
-		let index = 0;
-		while (index < maxIndex && aParents[index] === bParents[index]) index++;
-		if (index === 0) return DocumentPosition.DISCONNECTED;
-		const sharedParent = aParents[index - 1];
-		const siblings = sharedParent.children;
-		const aSibling = aParents[index];
-		const bSibling = bParents[index];
-		if (siblings.indexOf(aSibling) > siblings.indexOf(bSibling)) {
-			if (sharedParent === nodeB) return DocumentPosition.FOLLOWING | DocumentPosition.CONTAINED_BY;
-			return DocumentPosition.FOLLOWING;
-		}
-		if (sharedParent === nodeA) return DocumentPosition.PRECEDING | DocumentPosition.CONTAINS;
-		return DocumentPosition.PRECEDING;
-	}
-	/**
-	* Sort an array of nodes based on their relative position in the document,
-	* removing any duplicate nodes. If the array contains nodes that do not belong
-	* to the same document, sort order is unspecified.
-	*
-	* @category Helpers
-	* @param nodes Array of DOM nodes.
-	* @returns Collection of unique nodes, sorted in document order.
-	*/
-	function uniqueSort(nodes) {
-		nodes = nodes.filter((node, index, array) => !array.includes(node, index + 1));
-		nodes.sort((a, b) => {
-			const relative = compareDocumentPosition(a, b);
-			if (relative & DocumentPosition.PRECEDING) return -1;
-			if (relative & DocumentPosition.FOLLOWING) return 1;
-			return 0;
-		});
-		return nodes;
-	}
-	// node_modules/domutils/dist/manipulation.js
-	/**
-	* Remove an element from the dom
-	*
-	* @category Manipulation
-	* @param element The element to be removed.
-	*/
-	function removeElement(element) {
-		if (element.prev) element.prev.next = element.next;
-		if (element.next) element.next.prev = element.prev;
-		if (element.parent) {
-			const childs = element.parent.children;
-			const childsIndex = childs.lastIndexOf(element);
-			if (childsIndex !== -1) childs.splice(childsIndex, 1);
-		}
-		element.next = null;
-		element.prev = null;
-		element.parent = null;
-	}
-	/**
-	* Replace an element in the dom
-	*
-	* @category Manipulation
-	* @param element The element to be replaced.
-	* @param replacement The element to be added
-	*/
-	function replaceElement(element, replacement) {
-		replacement.prev = element.prev;
-		if (replacement.prev) replacement.prev.next = replacement;
-		replacement.next = element.next;
-		if (replacement.next) replacement.next.prev = replacement;
-		replacement.parent = element.parent;
-		if (replacement.parent) {
-			const { children } = replacement.parent;
-			const elementIndex = children.lastIndexOf(element);
-			if (elementIndex === -1) return;
-			children[elementIndex] = replacement;
-			element.parent = null;
-		}
-	}
-	/**
-	* Append a child to an element.
-	*
-	* @category Manipulation
-	* @param parent The element to append to.
-	* @param child The element to be added as a child.
-	*/
-	function appendChild(parent, child) {
-		removeElement(child);
-		child.next = null;
-		child.parent = parent;
-		if (parent.children.push(child) > 1) {
-			const sibling = parent.children[parent.children.length - 2];
-			sibling.next = child;
-			child.prev = sibling;
-		} else child.prev = null;
-	}
-	/**
-	* Append an element after another.
-	*
-	* @category Manipulation
-	* @param element The element to append after.
-	* @param next The element be added.
-	*/
-	function append(element, next) {
-		removeElement(next);
-		const { parent } = element;
-		const currentNext = element.next;
-		next.next = currentNext;
-		next.prev = element;
-		element.next = next;
-		next.parent = parent;
-		if (currentNext) {
-			currentNext.prev = next;
-			if (parent) {
-				const childs = parent.children;
-				childs.splice(childs.lastIndexOf(currentNext), 0, next);
-			}
-		} else if (parent) parent.children.push(next);
-	}
-	/**
-	* Prepend a child to an element.
-	*
-	* @category Manipulation
-	* @param parent The element to prepend before.
-	* @param child The element to be added as a child.
-	*/
-	function prependChild(parent, child) {
-		removeElement(child);
-		child.parent = parent;
-		child.prev = null;
-		if (parent.children.unshift(child) === 1) child.next = null;
-		else {
-			const sibling = parent.children[1];
-			sibling.prev = child;
-			child.next = sibling;
-		}
-	}
-	/**
-	* Prepend an element before another.
-	*
-	* @category Manipulation
-	* @param element The element to prepend before.
-	* @param previous The element to be added.
-	*/
-	function prepend(element, previous) {
-		removeElement(previous);
-		const { parent } = element;
-		if (parent) {
-			const childs = parent.children;
-			childs.splice(childs.indexOf(element), 0, previous);
-		}
-		if (element.prev) element.prev.next = previous;
-		previous.parent = parent;
-		previous.prev = element.prev;
-		previous.next = element;
-		element.prev = previous;
-	}
-	// node_modules/domutils/dist/traversal.js
-	/**
-	* Get a node's children.
-	*
-	* @category Traversal
-	* @param element Node to get the children of.
-	* @returns `element`'s children, or an empty array.
-	*/
-	function getChildren(element) {
-		return hasChildren(element) ? element.children : [];
-	}
-	function getParent(element) {
-		return element.parent || null;
-	}
-	/**
-	* Gets an elements siblings, including the element itself.
-	*
-	* Attempts to get the children through the element's parent first. If we don't
-	* have a parent (the element is a root node), we walk the element's `prev` &
-	* `next` to get all remaining nodes.
-	*
-	* @category Traversal
-	* @param element Element to get the siblings of.
-	* @returns `element`'s siblings, including `element`.
-	*/
-	function getSiblings(element) {
-		const parent = getParent(element);
-		if (parent != null) return getChildren(parent);
-		const siblings = [element];
-		let { prev, next } = element;
-		while (prev != null) {
-			siblings.unshift(prev);
-			({prev} = prev);
-		}
-		while (next != null) {
-			siblings.push(next);
-			({next} = next);
-		}
-		return siblings;
-	}
-	/**
-	* Gets an attribute from an element.
-	*
-	* @category Traversal
-	* @param element Element to check.
-	* @param name Attribute name to retrieve.
-	* @returns The element's attribute value, or `undefined`.
-	*/
-	function getAttributeValue(element, name) {
-		const { attribs } = element;
-		return attribs === null || attribs === void 0 ? void 0 : attribs[name];
-	}
-	/**
-	* Checks whether an element has an attribute.
-	*
-	* @category Traversal
-	* @param element Element to check.
-	* @param name Attribute name to look for.
-	* @returns Returns whether `element` has the attribute `name`.
-	*/
-	function hasAttrib(element, name) {
-		const { attribs } = element;
-		return attribs != null && Object.hasOwn(attribs, name) && attribs[name] != null;
-	}
-	/**
-	* Get the tag name of an element.
-	*
-	* @category Traversal
-	* @param element The element to get the name for.
-	* @returns The tag name of `element`.
-	*/
-	function getName(element) {
-		return element.name;
-	}
-	/**
-	* Returns the next element sibling of a node.
-	*
-	* @category Traversal
-	* @param element The element to get the next sibling of.
-	* @returns `element`'s next sibling that is a tag, or `null` if there is no next
-	* sibling.
-	*/
-	function nextElementSibling(element) {
-		let { next } = element;
-		while (next !== null && !isTag(next)) ({next} = next);
-		return next;
-	}
-	/**
-	* Returns the previous element sibling of a node.
-	*
-	* @category Traversal
-	* @param element The element to get the previous sibling of.
-	* @returns `element`'s previous sibling that is a tag, or `null` if there is no
-	* previous sibling.
-	*/
-	function prevElementSibling(element) {
-		let { prev } = element;
-		while (prev !== null && !isTag(prev)) ({prev} = prev);
-		return prev;
-	}
-	// node_modules/domutils/dist/index.js
-	var dist_exports = /* @__PURE__ */ __exportAll({
-		DocumentPosition: () => DocumentPosition,
-		append: () => append,
-		appendChild: () => appendChild,
-		compareDocumentPosition: () => compareDocumentPosition,
-		existsOne: () => existsOne,
-		filter: () => filter,
-		find: () => find,
-		findAll: () => findAll$1,
-		findOne: () => findOne$1,
-		getAttributeValue: () => getAttributeValue,
-		getChildren: () => getChildren,
-		getElementById: () => getElementById,
-		getElements: () => getElements,
-		getElementsByClassName: () => getElementsByClassName,
-		getElementsByTagName: () => getElementsByTagName,
-		getElementsByTagType: () => getElementsByTagType,
-		getFeed: () => getFeed,
-		getInnerHTML: () => getInnerHTML,
-		getName: () => getName,
-		getOuterHTML: () => getOuterHTML,
-		getParent: () => getParent,
-		getSiblings: () => getSiblings,
-		getText: () => getText,
-		hasAttrib: () => hasAttrib,
-		innerText: () => innerText,
-		nextElementSibling: () => nextElementSibling,
-		prepend: () => prepend,
-		prependChild: () => prependChild,
-		prevElementSibling: () => prevElementSibling,
-		removeElement: () => removeElement,
-		removeSubsets: () => removeSubsets,
-		replaceElement: () => replaceElement,
-		testElement: () => testElement,
-		textContent: () => textContent,
-		uniqueSort: () => uniqueSort
-	});
-	// node_modules/css-select/dist/attributes.js
-	/**
-	* All reserved characters in a regex, used for escaping.
-	*
-	* Taken from XRegExp, (c) 2007-2020 Steven Levithan under the MIT license
-	* https://github.com/slevithan/xregexp/blob/95eeebeb8fac8754d54eafe2b4743661ac1cf028/src/xregexp.js#L794
-	*/
-	var reChars = /[-[\]{}()*+?.,\\^$|#\s]/g;
-	var whitespaceRe = /\s/;
-	function escapeRegex(value) {
-		return value.replace(reChars, "\\$&");
-	}
-	/**
-	* Attributes that are case-insensitive in HTML.
-	* @see https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors
-	*/
-	var caseInsensitiveAttributes = /* @__PURE__ */ new Set([
-		"accept",
-		"accept-charset",
-		"align",
-		"alink",
-		"axis",
-		"bgcolor",
-		"charset",
-		"checked",
-		"clear",
-		"codetype",
-		"color",
-		"compact",
-		"declare",
-		"defer",
-		"dir",
-		"direction",
-		"disabled",
-		"enctype",
-		"face",
-		"frame",
-		"hreflang",
-		"http-equiv",
-		"lang",
-		"language",
-		"link",
-		"media",
-		"method",
-		"multiple",
-		"nohref",
-		"noresize",
-		"noshade",
-		"nowrap",
-		"readonly",
-		"rel",
-		"rev",
-		"rules",
-		"scope",
-		"scrolling",
-		"selected",
-		"shape",
-		"target",
-		"text",
-		"type",
-		"valign",
-		"valuetype",
-		"vlink"
-	]);
-	function shouldIgnoreCase(selector, options) {
-		return typeof selector.ignoreCase === "boolean" ? selector.ignoreCase : selector.ignoreCase === "quirks" ? !!options.quirksMode : !options.xmlMode && caseInsensitiveAttributes.has(selector.name);
-	}
-	/**
-	* Attribute selectors
-	*/
-	var attributeRules = {
-		equals(next, data, options) {
-			const { adapter } = options;
-			const { name } = data;
-			let { value } = data;
-			if (shouldIgnoreCase(data, options)) {
-				value = value.toLowerCase();
-				return (element) => {
-					const attribute = adapter.getAttributeValue(element, name);
-					return attribute != null && attribute.length === value.length && attribute.toLowerCase() === value && next(element);
-				};
-			}
-			return (element) => adapter.getAttributeValue(element, name) === value && next(element);
-		},
-		hyphen(next, data, options) {
-			const { adapter } = options;
-			const { name } = data;
-			let { value } = data;
-			const { length } = value;
-			if (shouldIgnoreCase(data, options)) {
-				value = value.toLowerCase();
-				return function hyphenIC(element) {
-					const attribute = adapter.getAttributeValue(element, name);
-					return attribute != null && (attribute.length === length || attribute.charAt(length) === "-") && attribute.substr(0, length).toLowerCase() === value && next(element);
-				};
-			}
-			return function hyphen(element) {
-				const attribute = adapter.getAttributeValue(element, name);
-				return attribute != null && (attribute.length === length || attribute.charAt(length) === "-") && attribute.substr(0, length) === value && next(element);
-			};
-		},
-		element(next, data, options) {
-			const { adapter } = options;
-			const { name, value } = data;
-			if (whitespaceRe.test(value)) return falseFunc;
-			const regex = new RegExp(`(?:^|\\s)${escapeRegex(value)}(?:$|\\s)`, shouldIgnoreCase(data, options) ? "i" : "");
-			return function element(node) {
-				const attribute = adapter.getAttributeValue(node, name);
-				return attribute != null && attribute.length >= value.length && regex.test(attribute) && next(node);
-			};
-		},
-		exists(next, { name }, { adapter }) {
-			return (element) => adapter.hasAttrib(element, name) && next(element);
-		},
-		start(next, data, options) {
-			const { adapter } = options;
-			const { name } = data;
-			let { value } = data;
-			const { length } = value;
-			if (length === 0) return falseFunc;
-			if (shouldIgnoreCase(data, options)) {
-				value = value.toLowerCase();
-				return (element) => {
-					const attribute = adapter.getAttributeValue(element, name);
-					return attribute != null && attribute.length >= length && attribute.substr(0, length).toLowerCase() === value && next(element);
-				};
-			}
-			return (element) => {
-				var _adapter$getAttribute;
-				return !!((_adapter$getAttribute = adapter.getAttributeValue(element, name)) === null || _adapter$getAttribute === void 0 ? void 0 : _adapter$getAttribute.startsWith(value)) && next(element);
-			};
-		},
-		end(next, data, options) {
-			const { adapter } = options;
-			const { name } = data;
-			let { value } = data;
-			const length = -value.length;
-			if (length === 0) return falseFunc;
-			if (shouldIgnoreCase(data, options)) {
-				value = value.toLowerCase();
-				return (element) => {
-					var _adapter$getAttribute2;
-					return ((_adapter$getAttribute2 = adapter.getAttributeValue(element, name)) === null || _adapter$getAttribute2 === void 0 ? void 0 : _adapter$getAttribute2.substr(length).toLowerCase()) === value && next(element);
-				};
-			}
-			return (element) => {
-				var _adapter$getAttribute3;
-				return !!((_adapter$getAttribute3 = adapter.getAttributeValue(element, name)) === null || _adapter$getAttribute3 === void 0 ? void 0 : _adapter$getAttribute3.endsWith(value)) && next(element);
-			};
-		},
-		any(next, data, options) {
-			const { adapter } = options;
-			const { name, value } = data;
-			if (value === "") return falseFunc;
-			if (shouldIgnoreCase(data, options)) {
-				const regex = new RegExp(escapeRegex(value), "i");
-				return function anyIC(element) {
-					const attribute = adapter.getAttributeValue(element, name);
-					return attribute != null && attribute.length >= value.length && regex.test(attribute) && next(element);
-				};
-			}
-			return (element) => {
-				var _adapter$getAttribute4;
-				return !!((_adapter$getAttribute4 = adapter.getAttributeValue(element, name)) === null || _adapter$getAttribute4 === void 0 ? void 0 : _adapter$getAttribute4.includes(value)) && next(element);
-			};
-		},
-		not(next, data, options) {
-			const { adapter } = options;
-			const { name } = data;
-			let { value } = data;
-			if (value === "") return (element) => !!adapter.getAttributeValue(element, name) && next(element);
-			if (shouldIgnoreCase(data, options)) {
-				value = value.toLowerCase();
-				return (element) => {
-					const attribute = adapter.getAttributeValue(element, name);
-					return (attribute == null || attribute.length !== value.length || attribute.toLowerCase() !== value) && next(element);
-				};
-			}
-			return (element) => adapter.getAttributeValue(element, name) !== value && next(element);
-		}
-	};
-	/**
-	* Find the first element matching the query. If not in XML mode, the query will ignore
-	* the contents of `<template>` elements.
-	* @param query - Function that returns true if the element matches the query.
-	* @param nodes - Nodes to query. If a node is an element, its children will be queried.
-	* @param options - Options for querying the document.
-	* @returns The first matching element, or null if there was no match.
-	*/
-	function findOne(query, nodes, options) {
-		const { adapter, xmlMode = false } = options;
-		/** Stack of the arrays we are looking at. */
-		const nodeStack = [nodes];
-		/** Stack of the indices within the arrays. */
-		const indexStack = [0];
-		for (;;) {
-			if (indexStack[0] >= nodeStack[0].length) {
-				if (nodeStack.length === 1) return null;
-				nodeStack.shift();
-				indexStack.shift();
-				continue;
-			}
-			const element = nodeStack[0][indexStack[0]++];
-			if (!adapter.isTag(element)) continue;
-			if (query(element)) return element;
-			if (xmlMode || adapter.getName(element) !== "template") {
-				const children = adapter.getChildren(element);
-				if (children.length > 0) {
-					nodeStack.unshift(children);
-					indexStack.unshift(0);
-				}
-			}
-		}
-	}
-	/**
-	* Get all element siblings after the provided node.
-	* @param element Element candidate being tested.
-	* @param adapter Adapter implementation used for DOM operations.
-	*/
-	function getNextSiblings(element, adapter) {
-		const siblings = adapter.getSiblings(element);
-		if (siblings.length <= 1) return [];
-		const elementIndex = siblings.indexOf(element);
-		if (elementIndex === -1 || elementIndex === siblings.length - 1) return [];
-		return siblings.slice(elementIndex + 1).filter(adapter.isTag);
-	}
-	/**
-	* Get the parent element of a node.
-	* @param node Node to inspect.
-	* @param adapter Adapter implementation used for DOM operations.
-	*/
-	function getElementParent(node, adapter) {
-		const parent = adapter.getParent(node);
-		return parent != null && adapter.isTag(parent) ? parent : null;
-	}
-	// node_modules/css-select/dist/pseudo-selectors/aliases.js
-	/**
-	* Only text controls can be made read-only, since for other controls (such
-	* as checkboxes and buttons) there is no useful distinction between being
-	* read-only and being disabled.
-	* @see {@link https://html.spec.whatwg.org/multipage/input.html#attr-input-readonly}
-	*/
-	var textControl = "input:is([type=text i],[type=search i],[type=url i],[type=tel i],[type=email i],[type=password i],[type=date i],[type=month i],[type=week i],[type=time i],[type=datetime-local i],[type=number i])";
-	/**
-	* Aliases are pseudos that are expressed as selectors.
-	*/
-	var aliases = {
-		"any-link": ":is(a, area, link)[href]",
-		link: ":any-link:not(:visited)",
-		disabled: `:is(
-        :is(button, input, select, textarea, optgroup, option)[disabled],
-        optgroup[disabled] > option,
-        fieldset[disabled]:not(fieldset[disabled] legend:first-of-type *)
-    )`,
-		enabled: ":is(button, input, select, textarea, optgroup, option, fieldset):not(:disabled)",
-		checked: ":is(:is(input[type=radio], input[type=checkbox])[checked], :selected)",
-		required: ":is(input, select, textarea)[required]",
-		optional: ":is(input, select, textarea):not([required])",
-		"read-only": `[readonly]:is(textarea, ${textControl})`,
-		"read-write": `:not([readonly]):is(textarea, ${textControl})`,
-		/**
-		* `:selected` matches option elements that have the `selected` attribute,
-		* or are the first option element in a select element that does not have
-		* the `multiple` attribute and does not have any option elements with the
-		* `selected` attribute.
-		* @see https://html.spec.whatwg.org/multipage/form-elements.html#concept-option-selectedness
-		*/
-		selected: "option:is([selected], select:not([multiple]):not(:has(> option[selected])) > :first-of-type)",
-		checkbox: "[type=checkbox]",
-		file: "[type=file]",
-		password: "[type=password]",
-		radio: "[type=radio]",
-		reset: "[type=reset]",
-		image: "[type=image]",
-		submit: "[type=submit]",
-		parent: ":not(:empty)",
-		header: ":is(h1, h2, h3, h4, h5, h6)",
-		button: ":is(button, input[type=button])",
-		input: ":is(input, textarea, select, button)",
-		text: "input:is(:not([type!='']), [type=text])"
-	};
-	// node_modules/nth-check/dist/compile.js
-	/**
-	* Returns a function that checks if an elements index matches the given rule
-	* highly optimized to return the fastest solution.
-	* @param parsed A tuple [a, b], as returned by `parse`.
-	* @returns A highly optimized function that returns whether an index matches the nth-check.
-	* @example
-	*
-	* ```js
-	* const check = nthCheck.compile([2, 3]);
-	*
-	* check(0); // `false`
-	* check(1); // `false`
-	* check(2); // `true`
-	* check(3); // `false`
-	* check(4); // `true`
-	* check(5); // `false`
-	* check(6); // `true`
-	* ```
-	*/
-	function compile$1(parsed) {
-		const a = parsed[0];
-		const b = parsed[1] - 1;
-		if (b < 0 && a <= 0) return falseFunc;
-		if (a === -1) return (index) => index <= b;
-		if (a === 0) return (index) => index === b;
-		if (a === 1) return b < 0 ? trueFunc : (index) => index >= b;
-		const absA = Math.abs(a);
-		const bModulo = (b % absA + absA) % absA;
-		return a > 1 ? (index) => index >= b && index % absA === bModulo : (index) => index <= b && index % absA === bModulo;
-	}
-	// node_modules/nth-check/dist/parse.js
-	var whitespace = /* @__PURE__ */ new Set([
-		9,
-		10,
-		12,
-		13,
-		32
-	]);
-	var ZERO = "0".charCodeAt(0);
-	var NINE = "9".charCodeAt(0);
-	/**
-	* Parses an expression.
-	* @param formula CSS nth-formula to parse.
-	* @throws {Error} An `Error` if parsing fails.
-	* @returns An array containing the integer step size and the integer offset of the nth rule.
-	* @example nthCheck.parse("2n+3"); // returns [2, 3]
-	*/
-	function parse$1(formula) {
-		formula = formula.trim().toLowerCase();
-		switch (formula) {
-			case "even": return [2, 0];
-			case "odd": return [2, 1];
-		}
-		let index = 0;
-		let a = 0;
-		let sign = readSign();
-		let number = readNumber();
-		if (index < formula.length && formula.charAt(index) === "n") {
-			var _number;
-			index++;
-			a = sign * ((_number = number) !== null && _number !== void 0 ? _number : 1);
-			skipWhitespace();
-			if (index < formula.length) {
-				sign = readSign();
-				skipWhitespace();
-				number = readNumber();
-			} else sign = number = 0;
-		}
-		if (number === null || index < formula.length) throw new Error(`n-th rule couldn't be parsed ('${formula}')`);
-		return [a, sign * number];
-		function readSign() {
-			switch (formula.charAt(index)) {
-				case "-":
-					index++;
-					return -1;
-				case "+": index++;
-			}
-			return 1;
-		}
-		function readNumber() {
-			const start = index;
-			let value = 0;
-			while (index < formula.length && formula.charCodeAt(index) >= ZERO && formula.charCodeAt(index) <= NINE) {
-				value = value * 10 + (formula.charCodeAt(index) - ZERO);
-				index++;
-			}
-			return index === start ? null : value;
-		}
-		function skipWhitespace() {
-			while (index < formula.length && whitespace.has(formula.charCodeAt(index))) index++;
-		}
-	}
-	// node_modules/nth-check/dist/index.js
-	/**
-	* Parses and compiles a formula to a highly optimized function.
-	* Combination of {@link parse} and {@link compile}.
-	*
-	* If the formula doesn't match any elements,
-	* it returns [`boolbase`](https://github.com/fb55/boolbase)'s `falseFunc`.
-	* Otherwise, a function accepting an _index_ is returned, which returns
-	* whether or not the passed _index_ matches the formula.
-	*
-	* Note: The nth-rule starts counting at `1`, the returned function at `0`.
-	* @param formula The formula to compile.
-	* @example
-	* const check = nthCheck("2n+3");
-	*
-	* check(0); // `false`
-	* check(1); // `false`
-	* check(2); // `true`
-	* check(3); // `false`
-	* check(4); // `true`
-	* check(5); // `false`
-	* check(6); // `true`
-	*/
-	function nthCheck(formula) {
-		return compile$1(parse$1(formula));
-	}
-	// node_modules/css-select/dist/helpers/cache.js
-	/**
-	* Some selectors such as `:contains` and (non-relative) `:has` will only be
-	* able to match elements if their parents match the selector (as they contain
-	* a subset of the elements that the parent contains).
-	*
-	* This function wraps the given `matches` function in a function that caches
-	* the results of the parent elements, so that the `matches` function only
-	* needs to be called once for each subtree.
-	* @param next Matcher to run after this matcher succeeds.
-	* @param options Configuration object for cache behavior.
-	* @param options.adapter Adapter implementation used for DOM access.
-	* @param options.cacheResults Whether results should be memoized by input root.
-	* @param matches Compiled matcher function to wrap with caching.
-	*/
-	function cacheParentResults(next, { adapter, cacheResults }, matches) {
-		if (cacheResults === false || typeof WeakMap === "undefined") return (element) => next(element) && matches(element);
-		const resultCache = /* @__PURE__ */ new WeakMap();
-		function addResultToCache(element) {
-			const result = matches(element);
-			resultCache.set(element, result);
-			return result;
-		}
-		return function cachedMatcher(element) {
-			if (!next(element)) return false;
-			if (resultCache.has(element)) {
-				var _resultCache$get;
-				return (_resultCache$get = resultCache.get(element)) !== null && _resultCache$get !== void 0 ? _resultCache$get : false;
-			}
-			let node = element;
-			do {
-				const parent = getElementParent(node, adapter);
-				if (parent === null) return addResultToCache(element);
-				node = parent;
-			} while (!resultCache.has(node));
-			return resultCache.get(node) ? addResultToCache(element) : false;
-		};
-	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutPropertiesLoose.js
-	function _objectWithoutPropertiesLoose(r, e) {
-		if (null == r) return {};
-		var t = {};
-		for (var n in r) if ({}.hasOwnProperty.call(r, n)) {
-			if (-1 !== e.indexOf(n)) continue;
-			t[n] = r[n];
-		}
-		return t;
-	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutProperties.js
-	function _objectWithoutProperties(e, t) {
-		if (null == e) return {};
-		var o, r, i = _objectWithoutPropertiesLoose(e, t);
-		if (Object.getOwnPropertySymbols) {
-			var n = Object.getOwnPropertySymbols(e);
-			for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
-		}
-		return i;
-	}
-	// node_modules/css-select/dist/helpers/options.js
-	var _excluded$1 = ["context", "rootFunc"];
-	/**
-	* Create a copy of options, omitting `context` and `rootFunc`.
-	*
-	* This is used when compiling nested selectors (e.g. inside `:is`, `:not`,
-	* `:nth-child(… of S)`) so that the parent compilation state doesn't leak.
-	*/
-	function copyOptions(options) {
-		const { context: _, rootFunc: __ } = options;
-		return _objectWithoutProperties(options, _excluded$1);
-	}
-	// node_modules/css-select/dist/pseudo-selectors/filters.js
-	/**
-	* RFC 4647 extended filtering with pre-split subtags.
-	* @param tag - Lowercased subtags of the element's language value.
-	* @param range - Lowercased subtags of the language range to match against.
-	*/
-	function extendedFilter(tag, range) {
-		if (range[0] !== "*" && range[0] !== tag[0]) return false;
-		let tagIndex = 1;
-		for (let rangeIndex = 1; rangeIndex < range.length; rangeIndex++) {
-			if (range[rangeIndex] === "*") continue;
-			while (tagIndex < tag.length && tag[tagIndex] !== range[rangeIndex]) if (tag[tagIndex++].length <= 1) return false;
-			if (tagIndex >= tag.length) return false;
-			tagIndex++;
-		}
-		return true;
-	}
-	/** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
-	var nthOfRegex = new RegExp("^(.+?)\\s+of\\s+(.+)$", "is");
-	function compileNth(reverse, ofType) {
-		return function nth(next, rule, options, context, compileToken) {
-			const { adapter, equals } = options;
-			const ofMatch = ofType ? null : rule.match(nthOfRegex);
-			const nthCheck$1 = nthCheck(ofMatch ? ofMatch[1].trim() : rule);
-			if (nthCheck$1 === falseFunc) return falseFunc;
-			const ofSelector = ofMatch && compileToken ? compileToken(parse$2(ofMatch[2].trim()), copyOptions(options), context) : void 0;
-			if (ofSelector === falseFunc) return falseFunc;
-			if (nthCheck$1 === trueFunc && !ofSelector) return (element) => getElementParent(element, adapter) !== null && next(element);
-			const shouldCount = ofSelector ? (_element, sibling) => ofSelector(sibling) : ofType ? (element, sibling) => adapter.getName(sibling) === adapter.getName(element) : trueFunc;
-			if (reverse) return function nthLast(element) {
-				if (ofSelector && !ofSelector(element)) return false;
-				const siblings = adapter.getSiblings(element);
-				let pos = 0;
-				for (let index = siblings.length - 1; index >= 0; index--) {
-					const sibling = siblings[index];
-					if (equals(element, sibling)) break;
-					if (adapter.isTag(sibling) && shouldCount(element, sibling)) pos++;
-				}
-				return nthCheck$1(pos) && next(element);
-			};
-			return function nth(element) {
-				if (ofSelector && !ofSelector(element)) return false;
-				const siblings = adapter.getSiblings(element);
-				let pos = 0;
-				for (const sibling of siblings) {
-					if (equals(element, sibling)) break;
-					if (adapter.isTag(sibling) && shouldCount(element, sibling)) pos++;
-				}
-				return nthCheck$1(pos) && next(element);
-			};
-		};
-	}
-	/**
-	* Pre-compiled pseudo filters.
-	*/
-	var filters = {
-		contains(next, text, options) {
-			const { getText } = options.adapter;
-			return cacheParentResults(next, options, (element) => getText(element).includes(text));
-		},
-		icontains(next, text, options) {
-			const itext = text.toLowerCase();
-			const { getText } = options.adapter;
-			return cacheParentResults(next, options, (element) => getText(element).toLowerCase().includes(itext));
-		},
-		"nth-child": compileNth(false, false),
-		"nth-last-child": compileNth(true, false),
-		"nth-of-type": compileNth(false, true),
-		"nth-last-of-type": compileNth(true, true),
-		root(next, _rule, { adapter }) {
-			return (element) => getElementParent(element, adapter) === null && next(element);
-		},
-		scope(next, rule, options, context) {
-			const { equals } = options;
-			if (!context || context.length === 0) return filters["root"](next, rule, options);
-			if (context.length === 1) return (element) => equals(context[0], element) && next(element);
-			return (element) => context.includes(element) && next(element);
-		},
-		lang(next, code, { adapter }) {
-			const ranges = code.split(",").map((r) => r.trim()).filter((r) => r.length > 0).map((r) => r.replace(/^['"]|['"]$/g, "").toLowerCase().split("-"));
-			return function lang(element) {
-				let node = element;
-				while (node != null) {
-					var _adapter$getAttribute;
-					const value = (_adapter$getAttribute = adapter.getAttributeValue(node, "xml:lang")) !== null && _adapter$getAttribute !== void 0 ? _adapter$getAttribute : adapter.getAttributeValue(node, "lang");
-					if (value != null) {
-						if (!value) return ranges.some((r) => r[0] === "") && next(element);
-						const tag = value.toLowerCase().split("-");
-						return ranges.some((r) => extendedFilter(tag, r)) && next(element);
-					}
-					const parent = adapter.getParent(node);
-					node = parent != null && adapter.isTag(parent) ? parent : null;
-				}
-				return ranges.some((r) => r[0] === "") && next(element);
-			};
-		},
-		hover: dynamicStatePseudo("isHovered"),
-		visited: dynamicStatePseudo("isVisited"),
-		active: dynamicStatePseudo("isActive")
-	};
-	/**
-	* Dynamic state pseudos. These depend on optional Adapter methods.
-	* @param name The name of the adapter method to call.
-	* @returns Pseudo for the `filters` object.
-	*/
-	function dynamicStatePseudo(name) {
-		return function dynamicPseudo(next, _rule, { adapter }) {
-			const filterFunction = adapter[name];
-			if (typeof filterFunction !== "function") return falseFunc;
-			return function active(element) {
-				return filterFunction(element) && next(element);
-			};
-		};
-	}
-	// node_modules/css-select/dist/pseudo-selectors/pseudos.js
-	/**
-	* CSS limits the characters considered as whitespace to space, tab & line
-	* feed. We add carriage returns as htmlparser2 doesn't normalize them to
-	* line feeds.
-	* @see {@link https://www.w3.org/TR/css-text-3/#white-space}
-	*/
-	var isDocumentWhiteSpace = /^[ \t\r\n]*$/;
-	/** Runtime pseudo selector implementations. */
-	var pseudos = {
-		empty(element, { adapter }) {
-			const children = adapter.getChildren(element);
-			return children.every((element) => !adapter.isTag(element)) && children.every((element) => isDocumentWhiteSpace.test(adapter.getText(element)));
-		},
-		"first-child"(element, { adapter, equals }) {
-			if (adapter.prevElementSibling) return adapter.prevElementSibling(element) == null;
-			const firstChild = adapter.getSiblings(element).find((sibling) => adapter.isTag(sibling));
-			return firstChild != null && equals(element, firstChild);
-		},
-		"last-child"(element, { adapter, equals }) {
-			const siblings = adapter.getSiblings(element);
-			for (let index = siblings.length - 1; index >= 0; index--) {
-				if (equals(element, siblings[index])) return true;
-				if (adapter.isTag(siblings[index])) break;
-			}
-			return false;
-		},
-		"first-of-type"(element, { adapter, equals }) {
-			const siblings = adapter.getSiblings(element);
-			const elementName = adapter.getName(element);
-			for (const currentSibling of siblings) {
-				if (equals(element, currentSibling)) return true;
-				if (adapter.isTag(currentSibling) && adapter.getName(currentSibling) === elementName) break;
-			}
-			return false;
-		},
-		"last-of-type"(element, { adapter, equals }) {
-			const siblings = adapter.getSiblings(element);
-			const elementName = adapter.getName(element);
-			for (let index = siblings.length - 1; index >= 0; index--) {
-				const currentSibling = siblings[index];
-				if (equals(element, currentSibling)) return true;
-				if (adapter.isTag(currentSibling) && adapter.getName(currentSibling) === elementName) break;
-			}
-			return false;
-		},
-		"only-of-type"(element, { adapter, equals }) {
-			const elementName = adapter.getName(element);
-			return adapter.getSiblings(element).every((sibling) => equals(element, sibling) || !adapter.isTag(sibling) || adapter.getName(sibling) !== elementName);
-		},
-		"only-child"(element, { adapter, equals }) {
-			return adapter.getSiblings(element).every((sibling) => equals(element, sibling) || !adapter.isTag(sibling));
-		}
-	};
-	/**
-	* Validate pseudo selector argument arity.
-	* @param pseudoClassCondition Pseudo-function implementation to wrap.
-	* @param name Name of the pseudo selector.
-	* @param subselect Subselector passed to the pseudo-function.
-	* @param argumentIndex Index of the argument parser to apply.
-	*/
-	function verifyPseudoArguments(pseudoClassCondition, name, subselect, argumentIndex) {
-		if (subselect === null) {
-			if (pseudoClassCondition.length > argumentIndex) throw new Error(`Pseudo-class :${name} requires an argument`);
-		} else if (pseudoClassCondition.length === argumentIndex) throw new Error(`Pseudo-class :${name} doesn't have any arguments`);
-	}
-	// node_modules/css-select/dist/helpers/selectors.js
-	/**
-	* Check whether a selector token performs traversal.
-	* @param token Selector token(s) to compile.
-	*/
-	function isTraversal(token) {
-		return token.type === "_flexibleDescendant" || isTraversal$1(token);
-	}
-	/**
-	* Sort the parts of the passed selector, as there is potential for
-	* optimization (some types of selectors are faster than others).
-	* @param array Selector to sort
-	*/
-	function sortRules(array) {
-		const ratings = array.map(getQuality);
-		for (let index = 1; index < array.length; index++) {
-			const procNew = ratings[index];
-			if (procNew < 0) continue;
-			for (let currentIndex = index; currentIndex > 0 && procNew < ratings[currentIndex - 1]; currentIndex--) {
-				const token = array[currentIndex];
-				array[currentIndex] = array[currentIndex - 1];
-				array[currentIndex - 1] = token;
-				ratings[currentIndex] = ratings[currentIndex - 1];
-				ratings[currentIndex - 1] = procNew;
-			}
-		}
-	}
-	function getAttributeQuality(token) {
-		switch (token.action) {
-			case AttributeAction.Exists: return 10;
-			case AttributeAction.Equals: return token.name === "id" ? 9 : 8;
-			case AttributeAction.Not: return 7;
-			case AttributeAction.Start: return 6;
-			case AttributeAction.End: return 6;
-			case AttributeAction.Any: return 5;
-			case AttributeAction.Hyphen: return 4;
-			case AttributeAction.Element: return 3;
-		}
-	}
-	/**
-	* Determine the quality of the passed token. The higher the number, the
-	* faster the token is to execute.
-	* @param token Token to get the quality of.
-	* @returns The token's quality.
-	*/
-	function getQuality(token) {
-		switch (token.type) {
-			case SelectorType.Universal: return 50;
-			case SelectorType.Tag: return 30;
-			case SelectorType.Attribute: return Math.floor(getAttributeQuality(token) / (token.ignoreCase ? 2 : 1));
-			case SelectorType.Pseudo: return token.data ? token.name === "has" || token.name === "contains" || token.name === "icontains" ? 0 : Array.isArray(token.data) ? Math.max(0, Math.min(...token.data.map((d) => Math.min(...d.map(getQuality))))) : 2 : 3;
-			default: return -1;
-		}
-	}
-	/**
-	* Check whether a token or nested token includes `:scope`.
-	* @param t Selector token under inspection.
-	*/
-	function includesScopePseudo(t) {
-		return t.type === SelectorType.Pseudo && (t.name === "scope" || Array.isArray(t.data) && t.data.some((data) => data.some(includesScopePseudo)));
-	}
-	// node_modules/css-select/dist/pseudo-selectors/subselects.js
-	/** Used as a placeholder for :has. Will be replaced with the actual element. */
-	var PLACEHOLDER_ELEMENT = {};
-	/**
-	* Check if the selector has any properties that rely on the current element.
-	* If not, we can cache the result of the selector.
-	*
-	* We can't cache selectors that start with a traversal (e.g. `>`, `+`, `~`),
-	* or include a `:scope`.
-	* @param selector - The selector to check.
-	* @returns Whether the selector has any properties that rely on the current element.
-	*/
-	function hasDependsOnCurrentElement(selector) {
-		return selector.some((sel) => sel.length > 0 && (isTraversal(sel[0]) || sel.some(includesScopePseudo)));
-	}
-	var is = (next, token, options, context, compileToken) => {
-		const compiledToken = compileToken(token, copyOptions(options), context);
-		return compiledToken === trueFunc ? next : compiledToken === falseFunc ? falseFunc : (element) => compiledToken(element) && next(element);
-	};
-	/** Pseudo selectors that compile nested selectors. */
-	var subselects = {
-		is,
-		/**
-		* `:matches` and `:where` are aliases for `:is`.
-		*/
-		matches: is,
-		where: is,
-		not(next, token, options, context, compileToken) {
-			const compiledToken = compileToken(token, copyOptions(options), context);
-			return compiledToken === falseFunc ? next : compiledToken === trueFunc ? falseFunc : (element) => !compiledToken(element) && next(element);
-		},
-		has(next, subselect, options, _context, compileToken) {
-			const { adapter } = options;
-			const copiedOptions = copyOptions(options);
-			copiedOptions.relativeSelector = true;
-			const context = subselect.some((s) => s.some(isTraversal)) ? [PLACEHOLDER_ELEMENT] : void 0;
-			const skipCache = hasDependsOnCurrentElement(subselect);
-			const compiled = compileToken(subselect, copiedOptions, context);
-			if (compiled === falseFunc) return falseFunc;
-			if (context && compiled !== trueFunc) return skipCache ? (element) => {
-				if (!next(element)) return false;
-				context[0] = element;
-				const childs = adapter.getChildren(element);
-				return findOne(compiled, compiled.shouldTestNextSiblings ? [...childs, ...getNextSiblings(element, adapter)] : childs, options) !== null;
-			} : cacheParentResults(next, options, (element) => {
-				context[0] = element;
-				return findOne(compiled, adapter.getChildren(element), options) !== null;
-			});
-			const hasOne = (element) => findOne(compiled, adapter.getChildren(element), options) !== null;
-			return skipCache ? (element) => next(element) && hasOne(element) : cacheParentResults(next, options, hasOne);
-		}
-	};
-	// node_modules/css-select/dist/pseudo-selectors/index.js
-	/**
-	* Compile a pseudo selector into an executable query function.
-	* @param next Matcher to run after this matcher succeeds.
-	* @param selector Selector used to match elements.
-	* @param options Options that control this operation.
-	* @param context Context nodes used to scope selector matching.
-	* @param compileToken Function used to compile nested selector tokens.
-	*/
-	function compilePseudoSelector(next, selector, options, context, compileToken) {
-		var _options$pseudos;
-		const { name, data } = selector;
-		if (Array.isArray(data)) {
-			if (!(name in subselects)) throw new Error(`Unknown pseudo-class :${name}(${data})`);
-			return subselects[name](next, data, options, context, compileToken);
-		}
-		const userPseudo = (_options$pseudos = options.pseudos) === null || _options$pseudos === void 0 ? void 0 : _options$pseudos[name];
-		const stringPseudo = typeof userPseudo === "string" ? userPseudo : aliases[name];
-		if (typeof stringPseudo === "string") {
-			if (data != null) throw new Error(`Pseudo ${name} doesn't have any arguments`);
-			const alias = parse$2(stringPseudo);
-			return subselects["is"](next, alias, options, context, compileToken);
-		}
-		if (typeof userPseudo === "function") {
-			verifyPseudoArguments(userPseudo, name, data, 1);
-			return (element) => userPseudo(element, data) && next(element);
-		}
-		if (name in filters) return filters[name](next, data, options, context, compileToken);
-		if (name in pseudos) {
-			const pseudo = pseudos[name];
-			verifyPseudoArguments(pseudo, name, data, 2);
-			return (element) => pseudo(element, options, data) && next(element);
-		}
-		throw new Error(`Unknown pseudo-class :${name}`);
-	}
-	// node_modules/css-select/dist/general.js
-	/**
-	* Compile a single selector token.
-	* @param next Matcher to run after this matcher succeeds.
-	* @param selector Selector used to match elements.
-	* @param options Options that control this operation.
-	* @param context Context nodes used to scope selector matching.
-	* @param compileToken Function used to compile nested selector tokens.
-	* @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
-	*/
-	function compileGeneralSelector(next, selector, options, context, compileToken, hasExpensiveSubselector) {
-		const { adapter, equals, cacheResults } = options;
-		switch (selector.type) {
-			case SelectorType.PseudoElement: throw new Error("Pseudo-elements are not supported by css-select");
-			case SelectorType.ColumnCombinator: throw new Error("Column combinators are not yet supported by css-select");
-			case SelectorType.Attribute:
-				if (selector.namespace != null) throw new Error("Namespaced attributes are not yet supported by css-select");
-				if (!options.xmlMode || options.lowerCaseAttributeNames) selector.name = selector.name.toLowerCase();
-				return attributeRules[selector.action](next, selector, options);
-			case SelectorType.Pseudo: return compilePseudoSelector(next, selector, options, context, compileToken);
-			case SelectorType.Tag: {
-				if (selector.namespace != null) throw new Error("Namespaced tag names are not yet supported by css-select");
-				let { name } = selector;
-				if (!options.xmlMode || options.lowerCaseTags) name = name.toLowerCase();
-				return function tag(element) {
-					return adapter.getName(element) === name && next(element);
-				};
-			}
-			case SelectorType.Descendant: {
-				if (!hasExpensiveSubselector || cacheResults === false || typeof WeakMap === "undefined") return function descendant(element) {
-					let current = element;
-					while (current = getElementParent(current, adapter)) if (next(current)) return true;
-					return false;
-				};
-				const resultCache = /* @__PURE__ */ new WeakMap();
-				return function cachedDescendant(element) {
-					let current = element;
-					let result;
-					while (current = getElementParent(current, adapter)) {
-						const cached = resultCache.get(current);
-						if (cached === void 0) {
-							var _result;
-							(_result = result) !== null && _result !== void 0 || (result = { matches: false });
-							result.matches = next(current);
-							resultCache.set(current, result);
-							if (result.matches) return true;
-						} else {
-							if (result) result.matches = cached.matches;
-							return cached.matches;
-						}
-					}
-					return false;
-				};
-			}
-			case "_flexibleDescendant": return function flexibleDescendant(element) {
-				let current = element;
-				do {
-					if (next(current)) return true;
-					current = getElementParent(current, adapter);
-				} while (current);
-				return false;
-			};
-			case SelectorType.Parent: return function parent(element) {
-				return adapter.getChildren(element).some((element) => adapter.isTag(element) && next(element));
-			};
-			case SelectorType.Child: return function child(element) {
-				const parent = getElementParent(element, adapter);
-				return parent !== null && next(parent);
-			};
-			case SelectorType.Sibling: return function sibling(element) {
-				const siblings = adapter.getSiblings(element);
-				for (const currentSibling of siblings) {
-					if (equals(element, currentSibling)) break;
-					if (adapter.isTag(currentSibling) && next(currentSibling)) return true;
-				}
-				return false;
-			};
-			case SelectorType.Adjacent:
-				if (adapter.prevElementSibling) return function adjacent(element) {
-					const previous = adapter.prevElementSibling(element);
-					return previous != null && next(previous);
-				};
-				return function adjacent(element) {
-					const siblings = adapter.getSiblings(element);
-					let lastElement;
-					for (const currentSibling of siblings) {
-						if (equals(element, currentSibling)) break;
-						if (adapter.isTag(currentSibling)) lastElement = currentSibling;
-					}
-					return !!lastElement && next(lastElement);
-				};
-			case SelectorType.Universal:
-				if (selector.namespace != null && selector.namespace !== "*") throw new Error("Namespaced universal selectors are not yet supported by css-select");
-				return next;
-		}
-	}
-	// node_modules/css-select/dist/compile.js
-	var DESCENDANT_TOKEN = { type: SelectorType.Descendant };
-	var FLEXIBLE_DESCENDANT_TOKEN = { type: "_flexibleDescendant" };
-	var SCOPE_TOKEN = {
-		type: SelectorType.Pseudo,
-		name: "scope",
-		data: null
-	};
-	function absolutize(token, { adapter }, context) {
-		const hasContext = !!(context === null || context === void 0 ? void 0 : context.every((element) => element === PLACEHOLDER_ELEMENT || adapter.isTag(element) && getElementParent(element, adapter) !== null));
-		for (const t of token) {
-			if (t.length > 0 && isTraversal(t[0]) && t[0].type !== SelectorType.Descendant) {} else if (hasContext && !t.some(includesScopePseudo)) t.unshift(DESCENDANT_TOKEN);
-			else continue;
-			t.unshift(SCOPE_TOKEN);
-		}
-	}
-	/**
-	* Compile a parsed selector token into an executable query function.
-	* @param token Selector token(s) to compile.
-	* @param options Options that control this operation.
-	* @param compilationContext Compilation context for relative selector handling.
-	*/
-	function compileToken(token, options, compilationContext) {
-		for (const rules of token) sortRules(rules);
-		const { context = compilationContext, rootFunc: rootFunction = trueFunc } = options;
-		const isArrayContext = Array.isArray(context);
-		const finalContext = context && (Array.isArray(context) ? context : [context]);
-		if (options.relativeSelector !== false) absolutize(token, options, finalContext);
-		else if (token.some((t) => t.length > 0 && isTraversal(t[0]))) throw new Error("Relative selectors are not allowed when the `relativeSelector` option is disabled");
-		let shouldTestNextSiblings = false;
-		let query = falseFunc;
-		combineLoop: for (const rules of token) {
-			if (rules.length >= 2) {
-				const [first, second] = rules;
-				if (first.type !== SelectorType.Pseudo || first.name !== "scope") {} else if (isArrayContext && second.type === SelectorType.Descendant) rules[1] = FLEXIBLE_DESCENDANT_TOKEN;
-				else if (second.type === SelectorType.Adjacent || second.type === SelectorType.Sibling) shouldTestNextSiblings = true;
-			}
-			let next = rootFunction;
-			let hasExpensiveSubselector = false;
-			for (const rule of rules) {
-				next = compileGeneralSelector(next, rule, options, finalContext, compileToken, hasExpensiveSubselector);
-				if (getQuality(rule) === 0) hasExpensiveSubselector = true;
-				if (next === falseFunc) continue combineLoop;
-			}
-			if (next === rootFunction) return rootFunction;
-			query = query === falseFunc ? next : or(query, next);
-		}
-		query.shouldTestNextSiblings = shouldTestNextSiblings;
-		return query;
-	}
-	function or(a, b) {
-		return (element) => a(element) || b(element);
-	}
-	// node_modules/css-select/dist/index.js
-	var defaultEquals = (a, b) => a === b;
-	var defaultOptions = {
-		adapter: _objectSpread2(_objectSpread2({}, dist_exports), {}, { isTag }),
-		equals: defaultEquals
-	};
-	function convertOptionFormats(options) {
-		var _finalOptions$adapter, _finalOptions$equals, _finalOptions$adapter2, _finalOptions$adapter3;
-		const finalOptions = options !== null && options !== void 0 ? options : defaultOptions;
-		(_finalOptions$adapter = finalOptions.adapter) !== null && _finalOptions$adapter !== void 0 || (finalOptions.adapter = defaultOptions.adapter);
-		(_finalOptions$equals = finalOptions.equals) !== null && _finalOptions$equals !== void 0 || (finalOptions.equals = (_finalOptions$adapter2 = (_finalOptions$adapter3 = finalOptions.adapter) === null || _finalOptions$adapter3 === void 0 ? void 0 : _finalOptions$adapter3.equals) !== null && _finalOptions$adapter2 !== void 0 ? _finalOptions$adapter2 : defaultEquals);
-		return finalOptions;
-	}
-	/**
-	* Compiles a selector to an executable function.
-	*
-	* The returned function checks if each passed node is an element. Use
-	* `_compileUnsafe` to skip this check.
-	* @param selector Selector to compile.
-	* @param options Compilation options.
-	* @param context Optional context for the selector.
-	*/
-	function compile(selector, options, context) {
-		const convertedOptions = convertOptionFormats(options);
-		const next = _compileUnsafe(selector, convertedOptions, context);
-		return next === falseFunc ? falseFunc : (element) => convertedOptions.adapter.isTag(element) && next(element);
-	}
-	/**
-	* Like `compile`, but does not add a check if elements are tags.
-	* @param selector Selector used to match elements.
-	* @param options Options that control this operation.
-	* @param context Context nodes used to scope selector matching.
-	*/
-	function _compileUnsafe(selector, options, context) {
-		return compileToken(typeof selector === "string" ? parse$2(selector) : selector, convertOptionFormats(options), context);
-	}
-	// src/html/css/css-shorthands.ts
-	/**
-	* Turns CSS's shorthand properties, such as `margin` and `border`, into the properties they set, such as `margin-top`
-	* and `border-left-color`, and its other names for properties, such as `page-break-before`, into the names docx/html
-	* reads.
-	*
-	* @module
-	*/
-	var SIDES$1 = [
-		"top",
-		"right",
-		"bottom",
-		"left"
-	];
-	/** The four sides' values from one to four values, as `margin` and `padding` give them */
-	var sidesOf = (values) => {
-		switch (values.length) {
-			case 1: return [
-				values[0],
-				values[0],
-				values[0],
-				values[0]
-			];
-			case 2: return [
-				values[0],
-				values[1],
-				values[0],
-				values[1]
-			];
-			case 3: return [
-				values[0],
-				values[1],
-				values[2],
-				values[1]
-			];
-			case 4: return values;
-			default: return;
-		}
-	};
-	var BORDER_STYLES = /* @__PURE__ */ new Set([
-		"none",
-		"hidden",
-		"dotted",
-		"dashed",
-		"solid",
-		"double",
-		"groove",
-		"ridge",
-		"inset",
-		"outset"
-	]);
-	var BORDER_WIDTHS = /* @__PURE__ */ new Set([
-		"thin",
-		"medium",
-		"thick"
-	]);
-	/**
-	* Whether a word is a border's width: a keyword, or a length in any unit, such as `1px` or `0.25em`, but not a percentage
-	* or a negative length. A `calc()` that comes to a negative length is one, as CSS takes it as zero rather than leaving
-	* the border out: https://www.w3.org/TR/css-values-4/#calc-range
-	*/
-	var isBorderWidth = (word) => {
-		const length = parseLength(word);
-		return BORDER_WIDTHS.has(word.toLowerCase()) || length !== void 0 && length.unit !== "%" && (length.value >= 0 || /^calc\(/i.test(word));
-	};
-	/** A border's width, style and colour, from a `border` value, such as `1px solid red`, in any order */
-	var borderParts = (value) => {
-		var _width$, _style$, _color$;
-		const words = wordsOf(value);
-		const width = words.filter(isBorderWidth);
-		const style = words.filter((word) => BORDER_STYLES.has(word.toLowerCase()));
-		const color = words.filter((word) => !isBorderWidth(word) && !BORDER_STYLES.has(word.toLowerCase()));
-		return words.length === 0 || width.length > 1 || style.length > 1 || color.length > 1 || color.length === 1 && !parseColor(color[0]) ? void 0 : [
-			(_width$ = width[0]) !== null && _width$ !== void 0 ? _width$ : "medium",
-			(_style$ = style[0]) !== null && _style$ !== void 0 ? _style$ : "none",
-			(_color$ = color[0]) !== null && _color$ !== void 0 ? _color$ : "currentcolor"
-		];
-	};
-	var border = (sides, value) => {
-		const parts = borderParts(value);
-		return parts && sides.flatMap((side) => [
-			[`border-${side}-width`, parts[0]],
-			[`border-${side}-style`, parts[1]],
-			[`border-${side}-color`, parts[2]]
-		]);
-	};
-	var fourSides = (property, value) => {
-		var _sidesOf;
-		return (_sidesOf = sidesOf(wordsOf(value))) === null || _sidesOf === void 0 ? void 0 : _sidesOf.map((sideValue, index) => [property(SIDES$1[index]), sideValue]);
-	};
-	var FONT_STYLES = /* @__PURE__ */ new Set([
-		"italic",
-		"oblique",
-		"normal"
-	]);
-	var FONT_VARIANTS = /* @__PURE__ */ new Set(["small-caps"]);
-	var FONT_WEIGHTS = /* @__PURE__ */ new Set([
-		"bold",
-		"bolder",
-		"lighter"
-	]);
-	var FONT_SIZES$1 = /* @__PURE__ */ new Set([
-		"xx-small",
-		"x-small",
-		"small",
-		"medium",
-		"large",
-		"x-large",
-		"xx-large",
-		"xxx-large",
-		"smaller",
-		"larger"
-	]);
-	/**
-	* The properties `font` sets: its style, variant, weight and stretch, in any order, then its size, with a line height
-	* after a slash, and its families. A system font, such as `caption`, is left out, as its size and family can't be
-	* known.
-	*/
-	var font = (value) => {
-		const words = wordsOf(value.replace(/\s*\/\s*/, "/"));
-		const sizeIndex = words.findIndex((word) => FONT_SIZES$1.has(word.split("/")[0].toLowerCase()) || parseLength(word.split("/")[0]));
-		if (sizeIndex === -1 || sizeIndex === words.length - 1) return;
-		const before = words.slice(0, sizeIndex).map((word) => word.toLowerCase());
-		const [size, lineHeight] = words[sizeIndex].split("/");
-		const style = before.find((word) => FONT_STYLES.has(word) && word !== "normal");
-		const variant = before.find((word) => FONT_VARIANTS.has(word));
-		const weight = before.find((word) => FONT_WEIGHTS.has(word) || /^\d+$/.test(word));
-		return [
-			["font-style", style !== null && style !== void 0 ? style : "normal"],
-			["font-variant-caps", variant !== null && variant !== void 0 ? variant : "normal"],
-			["font-weight", weight !== null && weight !== void 0 ? weight : "normal"],
-			["font-size", size],
-			["line-height", lineHeight !== null && lineHeight !== void 0 ? lineHeight : "normal"],
-			["font-family", words.slice(sizeIndex + 1).join(" ")]
-		];
-	};
-	/** The colour of a `background`, which is the only part of it a paragraph, a run or a cell can have */
-	var background = (value) => {
-		var _wordsOf$find;
-		const layers = listOf(value);
-		return [["background-color", (_wordsOf$find = wordsOf(layers[layers.length - 1]).find((word) => parseColor(word))) !== null && _wordsOf$find !== void 0 ? _wordsOf$find : "transparent"]];
-	};
-	var DECORATION_LINES = /* @__PURE__ */ new Set([
-		"underline",
-		"overline",
-		"line-through",
-		"blink",
-		"none"
-	]);
-	var DECORATION_STYLES = /* @__PURE__ */ new Set([
-		"solid",
-		"double",
-		"dotted",
-		"dashed",
-		"wavy"
-	]);
-	/** The line, style and colour of a `text-decoration`, such as `underline wavy red`, in any order */
-	var textDecoration = (value) => {
-		const words = wordsOf(value);
-		const lines = words.filter((word) => DECORATION_LINES.has(word.toLowerCase()));
-		const style = words.find((word) => DECORATION_STYLES.has(word.toLowerCase()));
-		const color = words.find((word) => !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()));
-		return [
-			["text-decoration-line", lines.length === 0 ? "none" : lines.join(" ")],
-			["text-decoration-style", style !== null && style !== void 0 ? style : "solid"],
-			["text-decoration-color", color !== null && color !== void 0 ? color : "currentcolor"]
-		];
-	};
-	/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out */
-	var listStyle = (value) => {
-		var _ref, _words$find;
-		const words = wordsOf(value).filter((word) => !/^(?:inside|outside|url\(.*\))$/i.test(word));
-		return [["list-style-type", (_ref = (_words$find = words.find((word) => word.toLowerCase() !== "none")) !== null && _words$find !== void 0 ? _words$find : words[0]) !== null && _ref !== void 0 ? _ref : "none"]];
-	};
-	var PAGE_BREAKS = {
-		always: "page",
-		left: "page",
-		right: "page",
-		avoid: "avoid",
-		auto: "auto"
-	};
-	/**
-	* The properties a shorthand sets, or another name for a property sets, a property as it is, and undefined for a
-	* shorthand whose value isn't valid, which is left out, as a browser leaves it out. Logical properties, such as
-	* `margin-inline-start`, are the physical ones of left-to-right text. A CSS-wide keyword, such as `inherit`, is the
-	* value of each property a shorthand sets.
-	*/
-	var expandShorthand = (property, value) => {
-		if (isCssWideKeyword(value)) {
-			const keyword = value.trim();
-			return expandShorthand(property, property === "font" ? "medium serif" : "medium").map(([longhand]) => [longhand, keyword]);
-		}
-		switch (property) {
-			case "margin":
-			case "padding": return fourSides((side) => `${property}-${side}`, value);
-			case "margin-inline":
-			case "padding-inline": {
-				const [start, end = start] = wordsOf(value);
-				return [[`${property.split("-")[0]}-left`, start], [`${property.split("-")[0]}-right`, end]];
-			}
-			case "margin-block":
-			case "padding-block": {
-				const [start, end = start] = wordsOf(value);
-				return [[`${property.split("-")[0]}-top`, start], [`${property.split("-")[0]}-bottom`, end]];
-			}
-			case "border": return border(SIDES$1, value);
-			case "border-top":
-			case "border-right":
-			case "border-bottom":
-			case "border-left": return border([property.slice(7)], value);
-			case "border-inline-start": return border(["left"], value);
-			case "border-inline-end": return border(["right"], value);
-			case "border-block-start": return border(["top"], value);
-			case "border-block-end": return border(["bottom"], value);
-			case "border-width":
-			case "border-style":
-			case "border-color": return fourSides((side) => `border-${side}-${property.slice(7)}`, value);
-			case "font": return font(value);
-			case "font-variant": return [["font-variant-caps", wordsOf(value).some((word) => /^(?:all-)?small-caps$/i.test(word)) ? "small-caps" : "normal"]];
-			case "background": return background(value);
-			case "text-decoration": return textDecoration(value);
-			case "list-style": return listStyle(value);
-			case "page-break-before":
-			case "page-break-after":
-			case "page-break-inside":
-				var _PAGE_BREAKS$value$tr;
-				return [[property.replace("page-", ""), (_PAGE_BREAKS$value$tr = PAGE_BREAKS[value.trim().toLowerCase()]) !== null && _PAGE_BREAKS$value$tr !== void 0 ? _PAGE_BREAKS$value$tr : value]];
-			default: {
-				const logical = /^(margin|padding)-(inline|block)-(start|end)$/.exec(property);
-				if (logical) {
-					const [, box, axis, edge] = logical;
-					return [[`${box}-${axis === "inline" ? edge === "start" ? "left" : "right" : edge === "start" ? "top" : "bottom"}`, value]];
-				}
-				return [[property, value]];
-			}
-		}
-	};
-	// src/html/css/css-cascade.ts
-	/**
-	* CSS's cascade: the values each element's properties are given, by the style sheets' rules that match it, the styles
-	* its attributes stand for, such as `align`, and its `style` attribute, with the most important first.
-	*
-	* Rules are matched with css-select. A rule whose selector it can't match, such as one with `::before` or `:hover`, is
-	* left out, as it styles no element of the document.
-	*
-	* @module
-	*/
-	/**
-	* Where a declaration comes from, from the least important: a browser's own style sheet, the styles an element's
-	* attributes stand for, such as `align` and `bgcolor`, the document's style sheets, and the element's `style`
-	*/
-	var Origin = {
-		UserAgent: 0,
-		Presentational: 1,
-		Author: 2,
-		Inline: 3
-	};
-	var ID = 1e6;
-	var CLASS = 1e3;
-	var TYPE = 1;
-	/** A selector's specificity, as one number: its ids, then its classes, attributes and pseudo-classes, then its types */
-	var specificityOf = (selector) => selector.reduce((total, token) => {
-		switch (token.type) {
-			case "attribute": return total + (token.name === "id" && token.action === "equals" ? ID : CLASS);
-			case "pseudo":
-				if (token.name === "where") return total;
-				return total + (Array.isArray(token.data) ? Math.max(...token.data.map(specificityOf)) : CLASS);
-			case "tag": return total + TYPE;
-			default: return total;
-		}
-	}, 0);
-	/** Compiles the style rules of style sheets, in order, each selector of a rule on its own, as each has a specificity */
-	var compileRules = (styleSheets, firstOrder) => {
-		let order = firstOrder;
-		return styleSheets.flatMap(({ css, origin }) => parseStyleSheet(css).flatMap(({ selectors, declarations }) => {
-			order++;
-			const ruleOrder = order;
-			return splitTopLevel(selectors, ",").flatMap((text) => {
-				try {
-					const [selector] = parse$2(text);
-					if (selector.some((token) => token.type === "pseudo-element")) return [];
-					return [{
-						matches: compile([selector], { xmlMode: false }),
-						origin,
-						specificity: specificityOf(selector),
-						order: ruleOrder,
-						declarations
-					}];
-				} catch (_unused) {
-					return [];
-				}
-			});
-		}));
-	};
-	var DECLARATIONS = 1e5;
-	/** Whether a candidate is more important than another: `!important`, then its origin, its specificity and its order */
-	var compareCandidates = (a, b) => Number(b.declaration.important) - Number(a.declaration.important) || b.origin - a.origin || b.specificity - a.specificity || b.order - a.order;
-	var LONGEST_VALUE = 65536;
-	var DEEPEST_REFERENCE = 256;
-	var DEEPEST_FALLBACK = 32;
-	/**
-	* A value with each `var()` replaced by the custom property's value, or its fallback when the element has no such
-	* property, or undefined when it has neither, as the value is then invalid, as is one longer than browsers allow.
-	*
-	* @param value - The value, such as `1px solid var(--border-color, black)`
-	* @param variableOf - The value of each of the element's custom properties, by its name, with its own `var()`s replaced
-	* @param depth - How many fallbacks the value is in
-	*/
-	var substituteVariables = (value, variableOf, depth = 0) => {
-		const references = /var\(/gi;
-		let substituted = "";
-		let from = 0;
-		for (let match = references.exec(value); match; match = references.exec(value)) {
-			var _variableOf;
-			const start = match.index + match[0].length;
-			const end = indexOfTopLevel(value, start, ")");
-			const inside = value.slice(start, end);
-			const comma = indexOfTopLevel(inside, 0, ",");
-			const replacement = (_variableOf = variableOf(inside.slice(0, comma).trim())) !== null && _variableOf !== void 0 ? _variableOf : comma < inside.length && depth < DEEPEST_FALLBACK ? substituteVariables(inside.slice(comma + 1).trim(), variableOf, depth + 1) : void 0;
-			if (replacement === void 0) return;
-			substituted += value.slice(from, match.index) + replacement;
-			if (substituted.length > LONGEST_VALUE) return;
-			from = end + 1;
-			references.lastIndex = from;
-		}
-		substituted += value.slice(from);
-		return substituted.length > LONGEST_VALUE ? void 0 : substituted;
-	};
-	/**
-	* The custom properties an element has: those it inherits, and its own, whose `var()`s are worked out with each other,
-	* each once. Those that refer to each other in a cycle are invalid, and left out, as are those more than 256 references
-	* deep, those longer than browsers allow, and those that are `initial`. One that is `inherit`, `unset` or `revert` is
-	* the one it inherits.
-	*/
-	var customPropertiesOf = (own, inherited) => {
-		const resolved = /* @__PURE__ */ new Map();
-		const resolving = [];
-		const cyclic = /* @__PURE__ */ new Set();
-		const resolve = (name) => {
-			const value = own.get(name);
-			if (value === void 0) return inherited.get(name);
-			if (isCssWideKeyword(value)) return value.trim().toLowerCase() === "initial" ? void 0 : inherited.get(name);
-			if (resolved.has(name)) return resolved.get(name);
-			const index = resolving.indexOf(name);
-			if (index !== -1) {
-				for (const member of resolving.slice(index)) cyclic.add(member);
-				return;
-			}
-			if (resolving.length >= DEEPEST_REFERENCE) return;
-			resolving.push(name);
-			const substituted = substituteVariables(value, resolve);
-			resolving.pop();
-			const result = cyclic.has(name) ? void 0 : substituted;
-			resolved.set(name, result);
-			return result;
-		};
-		return new Map([.../* @__PURE__ */ new Set([...inherited.keys(), ...own.keys()])].flatMap((name) => {
-			const value = resolve(name);
-			return value === void 0 ? [] : [[name, value]];
-		}));
-	};
-	/**
-	* Creates the cascade of a document: its style sheets' rules, after a browser's own, are compiled once, and matched
-	* against each element it is asked for.
-	*
-	* @param userAgentStyleSheet - The styles a browser gives elements of its own
-	* @param styleSheets - The document's style sheets, in order
-	* @param presentationalHints - The declarations an element's attributes stand for, such as `align="center"`
-	*/
-	var createCascade = (userAgentStyleSheet, styleSheets, presentationalHints) => {
-		const rules = [...userAgentStyleSheet, ...compileRules(styleSheets.map((css) => ({
-			css,
-			origin: Origin.Author
-		})), 1e6)];
-		return (element, inherited) => {
-			var _element$attribs$styl;
-			const candidates = [
-				...rules.filter((rule) => rule.matches(element)).flatMap(({ declarations, origin, specificity, order }) => declarations.map((declaration, index) => ({
-					declaration,
-					origin,
-					specificity,
-					order: order + index / DECLARATIONS
-				}))),
-				...presentationalHints(element).map((declaration, order) => ({
-					declaration,
-					origin: Origin.Presentational,
-					specificity: 0,
-					order
-				})),
-				...parseDeclarations((_element$attribs$styl = element.attribs.style) !== null && _element$attribs$styl !== void 0 ? _element$attribs$styl : "").map((declaration, order) => ({
-					declaration,
-					origin: Origin.Inline,
-					specificity: 0,
-					order
-				}))
-			].sort(compareCandidates);
-			const custom = /* @__PURE__ */ new Map();
-			for (const { declaration } of candidates) if (declaration.property.startsWith("--") && !custom.has(declaration.property)) custom.set(declaration.property, declaration.value);
-			const customProperties = customPropertiesOf(custom, inherited);
-			const values = /* @__PURE__ */ new Map();
-			for (const { declaration } of candidates) {
-				var _ref;
-				const value = declaration.property.startsWith("--") ? void 0 : substituteVariables(declaration.value, (name) => customProperties.get(name));
-				for (const [property, longhandValue] of (_ref = value === void 0 ? void 0 : expandShorthand(declaration.property, value)) !== null && _ref !== void 0 ? _ref : []) {
-					var _values$get;
-					values.set(property, [...(_values$get = values.get(property)) !== null && _values$get !== void 0 ? _values$get : [], longhandValue]);
-				}
-			}
-			return {
-				values,
-				customProperties
-			};
-		};
-	};
-	/** Compiles a browser's own style sheet */
-	var compileUserAgentStyleSheet = (css) => compileRules([{
-		css,
-		origin: Origin.UserAgent
-	}], 0);
-	// src/html/css/presentational-hints.ts
-	/** A dimension attribute's length, such as `width="200"` (pixels) or `width="50%"`, or undefined if it has none */
-	var dimensionOf = (value) => {
-		const match = /^\s*(\d+(?:\.\d+)?)\s*(%?)/.exec(value !== null && value !== void 0 ? value : "");
-		return match ? `${match[1]}${match[2] === "%" ? "%" : "px"}` : void 0;
-	};
-	/**
-	* An attribute's colour, which HTML reads in its own way rather than as CSS does: a colour's name, or hex digits with or
-	* without a `#`, such as `bgcolor="eeeeee"`. It reads anything else as hex digits too, with a 0 for each character that
-	* isn't one, except `transparent` and an empty value, which are no colour.
-	*
-	* @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-a-legacy-colour-value
-	*/
-	var colorOf = (value) => {
-		var _exec$, _exec;
-		const text = (_exec$ = (_exec = /[^\t\n\f\r ](?:[^]*[^\t\n\f\r ])?/.exec(value !== null && value !== void 0 ? value : "")) === null || _exec === void 0 ? void 0 : _exec[0]) !== null && _exec$ !== void 0 ? _exec$ : "";
-		if (!value || /^transparent$/i.test(text)) return;
-		if (/^#[\da-f]{3}$/i.test(text) || /^[a-z]+$/i.test(text) && typeof parseColor(text) === "object") return text;
-		const digits = text.replace(/[\u{10000}-\u{10ffff}]/gu, "00").slice(0, 128).replace(/^#/, "").replace(/[^\da-f]/gi, "0");
-		const third = Math.max(Math.ceil(digits.length / 3), 1);
-		const channels = [
-			0,
-			1,
-			2
-		].map((index) => digits.padEnd(third * 3, "0").slice(index * third, (index + 1) * third).slice(-8));
-		const zeros = Math.min(...channels.map((channel) => channel.search(/[^0]|$/)), Math.max(channels[0].length - 2, 0));
-		return `#${channels.map((channel) => channel.slice(zeros, zeros + 2).padStart(2, "0")).join("")}`;
-	};
-	var FONT_SIZES = [
-		"x-small",
-		"small",
-		"medium",
-		"large",
-		"x-large",
-		"xx-large",
-		"xxx-large"
-	];
-	/** The size of `<font size>`: 1 to 7, or one more or less than 3 with a sign, kept within 1 to 7 */
-	var fontSizeOf = (value) => {
-		const match = /^\s*([+-]?)(\d+)/.exec(value);
-		if (!match) return;
-		const amount = Number(match[2]);
-		const size = match[1] === "+" ? 3 + amount : match[1] === "-" ? 3 - amount : amount;
-		return FONT_SIZES[Math.min(Math.max(size, 1), 7) - 1];
-	};
-	var LIST_TYPES = {
-		"1": "decimal",
-		a: "lower-alpha",
-		A: "upper-alpha",
-		i: "lower-roman",
-		I: "upper-roman",
-		disc: "disc",
-		circle: "circle",
-		square: "square"
-	};
-	var ALIGNED = /* @__PURE__ */ new Set([
-		"p",
-		"div",
-		"h1",
-		"h2",
-		"h3",
-		"h4",
-		"h5",
-		"h6",
-		"caption",
-		"td",
-		"th",
-		"tr",
-		"thead",
-		"tbody",
-		"tfoot",
-		"legend"
-	]);
-	var TABLE_PARTS = /* @__PURE__ */ new Set([
-		"table",
-		"thead",
-		"tbody",
-		"tfoot",
-		"tr",
-		"td",
-		"th"
-	]);
-	var SIZED = /* @__PURE__ */ new Set([
-		"table",
-		"td",
-		"th",
-		"img",
-		"col",
-		"colgroup",
-		"hr",
-		"iframe",
-		"video",
-		"canvas"
-	]);
-	var HEIGHTS = /* @__PURE__ */ new Set([
-		"table",
-		"tr",
-		"td",
-		"th",
-		"img",
-		"iframe",
-		"video",
-		"canvas"
-	]);
-	/** The table a cell is in */
-	var tableOf = (cell) => {
-		var _ancestor;
-		let ancestor = cell.parent;
-		while (ancestor && (ancestor.type !== "tag" || ancestor.name !== "table")) ancestor = ancestor.parent;
-		return (_ancestor = ancestor) !== null && _ancestor !== void 0 ? _ancestor : void 0;
-	};
-	/** Whether a table has a border by its `border` attribute, which is a number of pixels, or 1 if it has no number */
-	var tableBorderOf = (table) => {
-		const { border } = table.attribs;
-		return border === void 0 ? void 0 : Number(/^\s*(\d*)/.exec(border)[1] || "1");
-	};
-	/** A declaration if what it stands for is given, or none */
-	var hint = (property, value) => value ? [{
-		property,
-		value,
-		important: false
-	}] : [];
-	/** A table's or cell's border, from its table's `border` attribute */
-	var borderHint = (border, width) => border === void 0 ? [] : hint("border", border === 0 ? "none" : `${width} solid`);
-	/** The list type of a `type` attribute, whose case matters on an `<ol>`, as `a` and `A` are different */
-	var listTypeOf = (name, type) => {
-		var _type$trim, _LIST_TYPES$trimmed;
-		const trimmed = (_type$trim = type === null || type === void 0 ? void 0 : type.trim()) !== null && _type$trim !== void 0 ? _type$trim : "";
-		return name === "ol" ? LIST_TYPES[trimmed] : (_LIST_TYPES$trimmed = LIST_TYPES[trimmed]) !== null && _LIST_TYPES$trimmed !== void 0 ? _LIST_TYPES$trimmed : LIST_TYPES[trimmed.toLowerCase()];
-	};
-	/**
-	* The declarations an element's presentational attributes stand for.
-	*/
-	var presentationalHints = (element) => {
-		var _attribs$align;
-		const { name, attribs } = element;
-		const align = (_attribs$align = attribs.align) === null || _attribs$align === void 0 ? void 0 : _attribs$align.trim().toLowerCase();
-		const table = name === "td" || name === "th" ? tableOf(element) : void 0;
-		return [
-			...hint("text-align", ALIGNED.has(name) && [
-				"left",
-				"right",
-				"center",
-				"justify"
-			].includes(align !== null && align !== void 0 ? align : "") && align),
-			...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
-			...hint("margin-right", name === "table" && align === "center" && "auto"),
-			...hint("float", name === "img" && (align === "left" || align === "right") && align),
-			...hint("vertical-align", TABLE_PARTS.has(name) && attribs.valign),
-			...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && colorOf(attribs.bgcolor)),
-			...hint("width", SIZED.has(name) && dimensionOf(attribs.width)),
-			...hint("height", HEIGHTS.has(name) && dimensionOf(attribs.height)),
-			...hint("white-space", (name === "td" || name === "th") && attribs.nowrap !== void 0 && "nowrap"),
-			...name === "table" ? borderHint(tableBorderOf(element), `${tableBorderOf(element)}px`) : [],
-			...table ? borderHint(tableBorderOf(table), "1px") : [],
-			...hint("padding", table && dimensionOf(table.attribs.cellpadding)),
-			...hint("color", name === "font" && colorOf(attribs.color)),
-			...hint("font-family", name === "font" && attribs.face),
-			...hint("font-size", name === "font" && attribs.size !== void 0 && fontSizeOf(attribs.size)),
-			...hint("list-style-type", (name === "ol" || name === "ul" || name === "li") && listTypeOf(name, attribs.type))
-		];
-	};
-	// src/html/css/user-agent-styles.ts
-	/**
-	* The styles docx/html gives HTML's elements before the document's own, as a browser's style sheet does.
-	*
-	* It gives elements what they mean, such as `<b>`'s bold and `<p>`'s being a block, but not a browser's sizes and
-	* margins: paragraphs, headings and links are written in the Word document's own styles instead, so they look like the
-	* rest of the document. Elements that are never shown, such as `<script>`, aren't shown.
-	*
-	* It also has the styles of the classes rich-text editors write, which are in their own style sheets rather than in
-	* the HTML they give, so their content looks as it did in the editor: CKEditor 5's markers, pens, text sizes and
-	* image styles, Quill's alignment, sizes, fonts and indents, and the lists of to-dos that TipTap, Lexical and GitHub
-	* write, which have checkboxes rather than bullets. The line break that browsers add to what they copy is left out.
-	*
-	* @module
-	*/
-	var USER_AGENT_STYLES = `
-html, body, address, blockquote, center, dialog, div, figure, figcaption, footer, form, header, hr, legend, listing,
-main, p, plaintext, pre, search, xmp, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section, dir, dd, dl, dt,
-menu, ol, ul, details, summary, fieldset, optgroup {
-    display: block;
-}
-li { display: list-item; }
-table { display: table; }
-caption { display: table-caption; }
-colgroup, col { display: none; }
-thead, tbody, tfoot { display: table-row-group; }
-tr { display: table-row; }
-td, th { display: table-cell; }
-area, base, basefont, datalist, head, link, meta, noembed, noframes, param, script, style, template, title,
-noscript, [hidden], dialog:not([open]) {
-    display: none;
-}
-
-b, strong { font-weight: bold; }
-i, em, cite, dfn, var, address { font-style: italic; }
-u, ins { text-decoration: underline; }
-s, strike, del { text-decoration: line-through; }
-sub { vertical-align: sub; }
-sup { vertical-align: super; }
-small { font-size: smaller; }
-big { font-size: larger; }
-code, kbd, samp, tt, pre, listing, xmp, plaintext { font-family: monospace; }
-pre, listing, xmp, plaintext { white-space: pre; }
-textarea { white-space: pre-wrap; }
-nobr { white-space: nowrap; }
-center { text-align: center; }
-th { font-weight: bold; text-align: center; }
-caption { text-align: center; }
-blockquote { margin-left: 0.5in; margin-right: 0.5in; }
-dd { margin-left: 0.5in; }
-ul { list-style-type: disc; }
-ol { list-style-type: decimal; }
-ul ul, ol ul, menu ul, ul menu, ol menu { list-style-type: circle; }
-ul ul ul, ul ol ul, ol ul ul, ol ol ul, ul ul menu { list-style-type: square; }
-menu, dir { list-style-type: disc; }
-[dir="rtl" i] { direction: rtl; }
-[dir="ltr" i] { direction: ltr; }
-mark { background-color: yellow; }
-
-.marker-yellow { background-color: #fdfd77; }
-.marker-green { background-color: #62f962; }
-.marker-pink { background-color: #fc7899; }
-.marker-blue { background-color: #72ccfd; }
-.pen-red { color: #e71313; background-color: transparent; }
-.pen-green { color: #128a00; background-color: transparent; }
-.text-tiny { font-size: 0.7em; }
-.text-small { font-size: 0.85em; }
-.text-big { font-size: 1.4em; }
-.text-huge { font-size: 1.8em; }
-img.image-style-side, img.image-style-align-right, .image-style-side img, .image-style-align-right img { float: right; }
-img.image-style-align-left, .image-style-align-left img { float: left; }
-figure.image { text-align: center; }
-.image-style-block-align-left { text-align: left; }
-.image-style-block-align-right { text-align: right; }
-figure.table > table { margin-left: auto; margin-right: auto; }
-
-.ql-direction-rtl { direction: rtl; text-align: inherit; }
-.ql-align-center { text-align: center; }
-.ql-align-right { text-align: right; }
-.ql-align-justify { text-align: justify; }
-.ql-size-small { font-size: 0.75em; }
-.ql-size-large { font-size: 1.5em; }
-.ql-size-huge { font-size: 2.5em; }
-.ql-font-serif { font-family: Georgia, "Times New Roman", serif; }
-.ql-font-monospace { font-family: Monaco, "Courier New", monospace; }
-.ql-indent-1:not(li) { padding-left: 3em; }
-.ql-indent-2:not(li) { padding-left: 6em; }
-.ql-indent-3:not(li) { padding-left: 9em; }
-.ql-indent-4:not(li) { padding-left: 12em; }
-.ql-indent-5:not(li) { padding-left: 15em; }
-.ql-indent-6:not(li) { padding-left: 18em; }
-.ql-indent-7:not(li) { padding-left: 21em; }
-.ql-indent-8:not(li) { padding-left: 24em; }
-.ql-ui { display: none; }
-br.Apple-interchange-newline { display: none; }
-.ql-code-block-container { font-family: monospace; white-space: pre-wrap; }
-
-ul[data-type="taskList"], ul.contains-task-list, ul.todo-list, ul:has(> li[role="checkbox"]), ul[data-checked] {
-    list-style-type: none;
-}
-li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="taskItem"] > div > p:first-child {
-    display: inline;
-}
-`;
 	// node_modules/parse5/dist/common/unicode.js
 	var UNDEFINED_CODE_POINTS = /* @__PURE__ */ new Set([
 		65534,
@@ -5258,6 +1071,40 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			lengthBits,
 			middles: new Uint32Array(middles)
 		};
+	}
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
+	function _typeof(o) {
+		"@babel/helpers - typeof";
+		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
+			return typeof o;
+		} : function(o) {
+			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
+		}, _typeof(o);
+	}
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	function toPrimitive(t, e) {
+		if ("object" != _typeof(t) || !t) return t;
+		var r;
+		if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+			var i = r.call(t, e || "default");
+			if ("object" != _typeof(i)) return i;
+			throw new TypeError("@@toPrimitive must return a primitive value.");
+		}
+		return ("string" === e ? String : Number)(t);
+	}
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
+	function toPropertyKey(t) {
+		var i = toPrimitive(t, "string");
+		return "symbol" == _typeof(i) ? i : i + "";
+	}
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
+	function _defineProperty(e, r, t) {
+		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
+			value: t,
+			enumerable: !0,
+			configurable: !0,
+			writable: !0
+		}) : e[r] = t, e;
 	}
 	// node_modules/parse5/node_modules/entities/dist/decode.js
 	var CHAR_NUM = 35;
@@ -6430,11 +2277,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	function toAsciiLower(cp) {
 		return cp + 32;
 	}
-	function isWhitespace(cp) {
+	function isWhitespace$1(cp) {
 		return cp === CODE_POINTS.SPACE || cp === CODE_POINTS.LINE_FEED || cp === CODE_POINTS.TABULATION || cp === CODE_POINTS.FORM_FEED || cp === CODE_POINTS.CARRIAGE_RETURN;
 	}
 	function isScriptDataDoubleEscapeSequenceEnd(cp) {
-		return isWhitespace(cp) || cp === CODE_POINTS.SOLIDUS || cp === CODE_POINTS.GREATER_THAN_SIGN;
+		return isWhitespace$1(cp) || cp === CODE_POINTS.SOLIDUS || cp === CODE_POINTS.GREATER_THAN_SIGN;
 	}
 	function getErrorForNumericCharacterReference(code) {
 		if (code === CODE_POINTS.NULL) return ERR.nullCharacterReference;
@@ -6482,7 +2329,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			this.currentLocation = this.getCurrentLocation(-1);
 			this.entityDecoder = new HtmlEntityDecoder((cp, consumed) => {
 				this.preprocessor.pos = this.entityStartPos + consumed - 1;
-				if (!this._isCharacterReferenceInAttribute()) this._ensureCharacterToken(isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER);
+				if (!this._isCharacterReferenceInAttribute()) this._ensureCharacterToken(isWhitespace$1(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER);
 				this._extendRunWith(String.fromCodePoint(cp), 0);
 				this.entityStartPos = this.preprocessor.pos - consumed + 1;
 			}, handler.onParseError ? {
@@ -6874,7 +2721,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}
 		/** Emit the current input code point, read as `cp`. */
 		_emitCodePoint(cp) {
-			const type = isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER;
+			const type = isWhitespace$1(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER;
 			const token = this.currentCharacterToken;
 			if (token === null || token.type !== type) this._ensureCharacterToken(type);
 			this._extendRun(cp);
@@ -9272,6 +5119,28 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			return this.elementEntries.get(element);
 		}
 	};
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
+	function ownKeys(e, r) {
+		var t = Object.keys(e);
+		if (Object.getOwnPropertySymbols) {
+			var o = Object.getOwnPropertySymbols(e);
+			r && (o = o.filter(function(r) {
+				return Object.getOwnPropertyDescriptor(e, r).enumerable;
+			})), t.push.apply(t, o);
+		}
+		return t;
+	}
+	function _objectSpread2(e) {
+		for (var r = 1; r < arguments.length; r++) {
+			var t = null != arguments[r] ? arguments[r] : {};
+			r % 2 ? ownKeys(Object(t), !0).forEach(function(r) {
+				_defineProperty(e, r, t[r]);
+			}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function(r) {
+				Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r));
+			});
+		}
+		return e;
+	}
 	// node_modules/parse5/dist/tree-adapters/default.js
 	/** The position of each name in the attribute lists `adoptAttributes` merged into, kept for the next merge into that list. */
 	var attrListIndexes = /* @__PURE__ */ new WeakMap();
@@ -12334,8 +8203,442 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* console.log(document.childNodes[1].tagName); //> 'html'
 	*```
 	*/
-	function parse(html, options) {
+	function parse$2(html, options) {
 		return Parser.parse(html, options);
+	}
+	// node_modules/domelementtype/dist/index.js
+	/** Types of elements found in htmlparser2's DOM */
+	var ElementType;
+	(function(ElementType) {
+		/** Type for the root element of a document */
+		ElementType["Root"] = "root";
+		/** Type for Text */
+		ElementType["Text"] = "text";
+		/** Type for <? ... ?> */
+		ElementType["Directive"] = "directive";
+		/** Type for <!-- ... --> */
+		ElementType["Comment"] = "comment";
+		/** Type for <script> tags */
+		ElementType["Script"] = "script";
+		/** Type for <style> tags */
+		ElementType["Style"] = "style";
+		/** Type for Any tag */
+		ElementType["Tag"] = "tag";
+		/** Type for <![CDATA[ ... ]]> */
+		ElementType["CDATA"] = "cdata";
+		/** Type for <!doctype ...> */
+		ElementType["Doctype"] = "doctype";
+	})(ElementType || (ElementType = {}));
+	/**
+	* Tests whether an element is a tag or not.
+	* @param element Element to test
+	* @param element.type Node type discriminator to check.
+	*/
+	function isTag$1(element) {
+		return element.type === ElementType.Tag || element.type === ElementType.Script || element.type === ElementType.Style;
+	}
+	/** Type for the root element of a document */
+	var Root = ElementType.Root;
+	/** Type for Text */
+	var Text$1 = ElementType.Text;
+	/** Type for <? ... ?> */
+	var Directive = ElementType.Directive;
+	/** Type for <!-- ... --> */
+	var Comment$1 = ElementType.Comment;
+	/** Type for <script> tags */
+	var Script = ElementType.Script;
+	/** Type for <style> tags */
+	var Style = ElementType.Style;
+	/** Type for Any tag */
+	var Tag = ElementType.Tag;
+	/** Type for <![CDATA[ ... ]]> */
+	var CDATA$1 = ElementType.CDATA;
+	ElementType.Doctype;
+	// node_modules/domhandler/dist/node.js
+	/**
+	* This object will be used as the prototype for Nodes when creating a
+	* DOM-Level-1-compliant structure.
+	*/
+	var Node = class {
+		constructor() {
+			_defineProperty(
+				this,
+				/** Parent of the node */
+				"parent",
+				null
+			);
+			_defineProperty(
+				this,
+				/** Previous sibling */
+				"prev",
+				null
+			);
+			_defineProperty(
+				this,
+				/** Next sibling */
+				"next",
+				null
+			);
+			_defineProperty(
+				this,
+				/** The start index of the node. Requires `withStartIndices` on the handler to be `true. */
+				"startIndex",
+				null
+			);
+			_defineProperty(
+				this,
+				/** The end index of the node. Requires `withEndIndices` on the handler to be `true. */
+				"endIndex",
+				null
+			);
+		}
+		/**
+		* Same as {@link parent}.
+		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
+		*/
+		get parentNode() {
+			return this.parent;
+		}
+		set parentNode(parent) {
+			this.parent = parent;
+		}
+		/**
+		* Same as {@link prev}.
+		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
+		*/
+		get previousSibling() {
+			return this.prev;
+		}
+		set previousSibling(previous) {
+			this.prev = previous;
+		}
+		/**
+		* Same as {@link next}.
+		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
+		*/
+		get nextSibling() {
+			return this.next;
+		}
+		set nextSibling(next) {
+			this.next = next;
+		}
+		/**
+		* Clone this node, and optionally its children.
+		* @param recursive Clone child nodes as well.
+		* @returns A clone of the node.
+		*/
+		cloneNode(recursive = false) {
+			return cloneNode(this, recursive);
+		}
+	};
+	/**
+	* A node that contains some data.
+	*/
+	var DataNode = class extends Node {
+		/**
+		* @param data The content of the data node
+		*/
+		constructor(data) {
+			super();
+			_defineProperty(this, "data", void 0);
+			this.data = data;
+		}
+		/**
+		* Same as {@link data}.
+		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
+		*/
+		get nodeValue() {
+			return this.data;
+		}
+		set nodeValue(data) {
+			this.data = data;
+		}
+	};
+	/**
+	* Text within the document.
+	*/
+	var Text = class extends DataNode {
+		constructor(..._args) {
+			super(..._args);
+			_defineProperty(this, "type", ElementType.Text);
+		}
+		get nodeType() {
+			return 3;
+		}
+	};
+	/**
+	* Comments within the document.
+	*/
+	var Comment = class extends DataNode {
+		constructor(..._args2) {
+			super(..._args2);
+			_defineProperty(this, "type", ElementType.Comment);
+		}
+		get nodeType() {
+			return 8;
+		}
+	};
+	/**
+	* Processing instructions, including doc types.
+	*/
+	var ProcessingInstruction = class extends DataNode {
+		constructor(name, data) {
+			super(data);
+			_defineProperty(this, "type", ElementType.Directive);
+			_defineProperty(this, "name", void 0);
+			_defineProperty(
+				this,
+				/** If this is a doctype, the document type name (parse5 only). */
+				"x-name",
+				void 0
+			);
+			_defineProperty(
+				this,
+				/** If this is a doctype, the document type public identifier (parse5 only). */
+				"x-publicId",
+				void 0
+			);
+			_defineProperty(
+				this,
+				/** If this is a doctype, the document type system identifier (parse5 only). */
+				"x-systemId",
+				void 0
+			);
+			this.name = name;
+		}
+		get nodeType() {
+			return 1;
+		}
+	};
+	/**
+	* A node that can have children.
+	*/
+	var NodeWithChildren = class extends Node {
+		/**
+		* @param children Children of the node. Only certain node types can have children.
+		*/
+		constructor(children) {
+			super();
+			_defineProperty(this, "children", void 0);
+			this.children = children;
+		}
+		/** First child of the node. */
+		get firstChild() {
+			var _this$children$;
+			return (_this$children$ = this.children[0]) !== null && _this$children$ !== void 0 ? _this$children$ : null;
+		}
+		/** Last child of the node. */
+		get lastChild() {
+			return this.children.length > 0 ? this.children[this.children.length - 1] : null;
+		}
+		/**
+		* Same as {@link children}.
+		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
+		*/
+		get childNodes() {
+			return this.children;
+		}
+		set childNodes(children) {
+			this.children = children;
+		}
+	};
+	/**
+	* CDATA nodes.
+	*/
+	var CDATA = class extends NodeWithChildren {
+		constructor(..._args3) {
+			super(..._args3);
+			_defineProperty(this, "type", ElementType.CDATA);
+		}
+		get nodeType() {
+			return 4;
+		}
+	};
+	/**
+	* The root node of the document.
+	*/
+	var Document = class extends NodeWithChildren {
+		constructor(..._args4) {
+			super(..._args4);
+			_defineProperty(this, "type", ElementType.Root);
+		}
+		get nodeType() {
+			return 9;
+		}
+	};
+	/**
+	* An element within the DOM.
+	*/
+	var Element = class extends NodeWithChildren {
+		/**
+		* @param name Name of the tag, eg. `div`, `span`.
+		* @param attribs Object mapping attribute names to attribute values.
+		* @param children Children of the node.
+		* @param type Node type used for the new node instance.
+		*/
+		constructor(name, attribs, children = [], type = name === "script" ? ElementType.Script : name === "style" ? ElementType.Style : ElementType.Tag) {
+			super(children);
+			_defineProperty(this, "name", void 0);
+			_defineProperty(this, "attribs", void 0);
+			_defineProperty(this, "type", void 0);
+			_defineProperty(
+				this,
+				/** Element namespace (parse5 only). */
+				"namespace",
+				void 0
+			);
+			_defineProperty(
+				this,
+				/** Element attribute namespaces (parse5 only). */
+				"x-attribsNamespace",
+				void 0
+			);
+			_defineProperty(
+				this,
+				/** Element attribute namespace-related prefixes (parse5 only). */
+				"x-attribsPrefix",
+				void 0
+			);
+			this.name = name;
+			this.attribs = attribs;
+			this.type = type;
+		}
+		get nodeType() {
+			return 1;
+		}
+		/**
+		* Same as {@link name}.
+		* [DOM spec](https://dom.spec.whatwg.org)-compatible alias.
+		*/
+		get tagName() {
+			return this.name;
+		}
+		set tagName(name) {
+			this.name = name;
+		}
+		get attributes() {
+			return Object.keys(this.attribs).map((name) => {
+				var _this$xAttribsNamesp, _this$xAttribsPrefix;
+				return {
+					name,
+					value: this.attribs[name],
+					namespace: (_this$xAttribsNamesp = this["x-attribsNamespace"]) === null || _this$xAttribsNamesp === void 0 ? void 0 : _this$xAttribsNamesp[name],
+					prefix: (_this$xAttribsPrefix = this["x-attribsPrefix"]) === null || _this$xAttribsPrefix === void 0 ? void 0 : _this$xAttribsPrefix[name]
+				};
+			});
+		}
+	};
+	/**
+	* Checks if `node` is an element node.
+	* @param node Node to check.
+	* @returns `true` if the node is an element node.
+	*/
+	function isTag(node) {
+		return isTag$1(node);
+	}
+	/**
+	* Checks if `node` is a CDATA node.
+	* @param node Node to check.
+	* @returns `true` if the node is a CDATA node.
+	*/
+	function isCDATA(node) {
+		return node.type === ElementType.CDATA;
+	}
+	/**
+	* Checks if `node` is a text node.
+	* @param node Node to check.
+	* @returns `true` if the node is a text node.
+	*/
+	function isText(node) {
+		return node.type === ElementType.Text;
+	}
+	/**
+	* Checks if `node` is a comment node.
+	* @param node Node to check.
+	* @returns `true` if the node is a comment node.
+	*/
+	function isComment(node) {
+		return node.type === ElementType.Comment;
+	}
+	/**
+	* Checks if `node` is a directive node.
+	* @param node Node to check.
+	* @returns `true` if the node is a directive node.
+	*/
+	function isDirective(node) {
+		return node.type === ElementType.Directive;
+	}
+	/**
+	* Checks if `node` is a document node.
+	* @param node Node to check.
+	* @returns `true` if the node is a document node.
+	*/
+	function isDocument(node) {
+		return node.type === ElementType.Root;
+	}
+	/**
+	* Checks if `node` has children.
+	* @param node Node to check.
+	* @returns `true` if the node has children.
+	*/
+	function hasChildren(node) {
+		return Object.hasOwn(node, "children");
+	}
+	/**
+	* Clone a node, and optionally its children.
+	* @param node Node to clone.
+	* @param recursive Clone child nodes as well.
+	* @returns A clone of the node.
+	*/
+	function cloneNode(node, recursive = false) {
+		let result;
+		if (isText(node)) result = new Text(node.data);
+		else if (isComment(node)) result = new Comment(node.data);
+		else if (isTag(node)) {
+			const children = recursive ? cloneChildren(node.children) : [];
+			const clone = new Element(node.name, _objectSpread2({}, node.attribs), children);
+			for (const child of children) child.parent = clone;
+			if (node.namespace != null) clone.namespace = node.namespace;
+			if (node["x-attribsNamespace"]) clone["x-attribsNamespace"] = _objectSpread2({}, node["x-attribsNamespace"]);
+			if (node["x-attribsPrefix"]) clone["x-attribsPrefix"] = _objectSpread2({}, node["x-attribsPrefix"]);
+			result = clone;
+		} else if (isCDATA(node)) {
+			const children = recursive ? cloneChildren(node.children) : [];
+			const clone = new CDATA(children);
+			for (const child of children) child.parent = clone;
+			result = clone;
+		} else if (isDocument(node)) {
+			const children = recursive ? cloneChildren(node.children) : [];
+			const clone = new Document(children);
+			for (const child of children) child.parent = clone;
+			if (node["x-mode"]) clone["x-mode"] = node["x-mode"];
+			result = clone;
+		} else if (isDirective(node)) {
+			const instruction = new ProcessingInstruction(node.name, node.data);
+			if (node["x-name"] != null) {
+				instruction["x-name"] = node["x-name"];
+				instruction["x-publicId"] = node["x-publicId"];
+				instruction["x-systemId"] = node["x-systemId"];
+			}
+			result = instruction;
+		} else throw new Error(`Not implemented yet: ${node.type}`);
+		result.startIndex = node.startIndex;
+		result.endIndex = node.endIndex;
+		if (node.sourceCodeLocation != null) result.sourceCodeLocation = node.sourceCodeLocation;
+		return result;
+	}
+	/**
+	* Clone a list of child nodes.
+	* @param childs The child nodes to clone.
+	* @returns A list of cloned child nodes.
+	*/
+	function cloneChildren(childs) {
+		const children = childs.map((child) => cloneNode(child, true));
+		for (let index = 1; index < children.length; index++) {
+			children[index].prev = children[index - 1];
+			children[index - 1].next = children[index];
+		}
+		return children;
 	}
 	// node_modules/parse5-htmlparser2-tree-adapter/dist/index.js
 	function enquoteDoctypeId(id) {
@@ -12537,7 +8840,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}
 	});
 	/** Parses HTML as a browser does, without the characters XML doesn't allow in its text and attribute values */
-	var parseHtml = (html) => parse(html, { treeAdapter: TREE_ADAPTER });
+	var parseHtml = (html) => parse$2(html, { treeAdapter: TREE_ADAPTER });
 	/** Whether a node is an element: `<script>` and `<style>` are elements of their own types */
 	var isElement = (node) => node.type === "tag" || node.type === "script" || node.type === "style";
 	/** An element's children that are elements */
@@ -12595,6 +8898,3713 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		var _element$attribs$href;
 		return (_element$attribs$href = element.attribs.href) === null || _element$attribs$href === void 0 ? void 0 : _element$attribs$href.replace(/[\t\n\r]/g, "").replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, "").replace(/\u007F/g, "%7F");
 	};
+	// src/html/css/css-syntax.ts
+	/** The closing bracket of each opening one */
+	var OPENING = /* @__PURE__ */ new Map([
+		["(", ")"],
+		["[", "]"],
+		["{", "}"]
+	]);
+	/**
+	* The CSS without its comments, each of which is a space, as it separates what is on either side of it. A comment
+	* that isn't closed runs to the end. Comments in strings are part of the strings.
+	*/
+	var withoutComments = (css) => {
+		let result = "";
+		let index = 0;
+		while (index < css.length) {
+			const character = css[index];
+			if (character === "/" && css[index + 1] === "*") {
+				const end = css.indexOf("*/", index + 2);
+				result += " ";
+				index = end === -1 ? css.length : end + 2;
+			} else if (character === "\"" || character === "'") {
+				const end = endOfString(css, index);
+				result += css.slice(index, end);
+				index = end;
+			} else {
+				result += character;
+				index++;
+			}
+		}
+		return result;
+	};
+	/** The index after the string that starts at `start`, after its closing quote, or at the end of a line it doesn't close */
+	var endOfString = (css, start) => {
+		const quote = css[start];
+		let index = start + 1;
+		while (index < css.length && css[index] !== quote && css[index] !== "\n") index += css[index] === "\\" ? 2 : 1;
+		return Math.min(index + 1, css.length);
+	};
+	/**
+	* The index of the first of the characters given, from `start`, that isn't in a string or in brackets, in CSS without
+	* comments, or its length if there is none. A closing bracket without an opening one is skipped over, as is anything
+	* after a backslash.
+	*/
+	var indexOfTopLevel = (css, start, characters) => {
+		const closing = [];
+		let index = start;
+		while (index < css.length) {
+			const character = css[index];
+			if (character === "\\") {
+				index += 2;
+				continue;
+			}
+			if (character === "\"" || character === "'") {
+				index = endOfString(css, index);
+				continue;
+			}
+			const closer = OPENING.get(character);
+			if (closing.length === 0 && characters.includes(character)) return index;
+			if (closer !== void 0) closing.push(closer);
+			else if (character === closing[closing.length - 1]) closing.pop();
+			index++;
+		}
+		return css.length;
+	};
+	/**
+	* Splits CSS without comments at each of the characters given that isn't in a string or in brackets. A closing
+	* bracket without an opening one is skipped over, as is anything after a backslash.
+	*/
+	var splitTopLevel = (css, separators) => {
+		const parts = [];
+		let start = 0;
+		let end = indexOfTopLevel(css, start, separators);
+		while (end < css.length) {
+			parts.push(css.slice(start, end));
+			start = end + 1;
+			end = indexOfTopLevel(css, start, separators);
+		}
+		parts.push(css.slice(start));
+		return parts;
+	};
+	var PROPERTY = /^(?:--[^\s:]+|-?[a-z_][a-z0-9_-]*)$/i;
+	var IMPORTANT = /!\s*important\s*$/i;
+	/**
+	* Reads the declarations of a `style` attribute, or of a rule's block. A declaration without a property, a colon or
+	* a value is left out, as is one with a block in it, such as a nested rule.
+	*/
+	var parseDeclarations = (css) => splitTopLevel(withoutComments(css), ";").flatMap((text) => {
+		const colon = splitTopLevel(text, ":")[0].length;
+		const property = text.slice(0, colon).trim();
+		const written = text.slice(colon + 1).trim();
+		const important = IMPORTANT.test(written);
+		const value = important ? written.replace(IMPORTANT, "").trim() : written;
+		if (colon === text.length || !PROPERTY.test(property) || value === "" || value.includes("{")) return [];
+		return [{
+			property: property.startsWith("--") ? property : property.toLowerCase(),
+			value,
+			important
+		}];
+	});
+	/**
+	* Whether a media query list, such as that of `@media` or of a `<style media>`, is for print: a list is when one of
+	* its queries is for print, or for all media without conditions, as docx/html writes a document to be printed. A
+	* query that only holds on screens of some width can't be known, and isn't.
+	*/
+	var isForPrint = (media) => media.trim() === "" || splitTopLevel(media.toLowerCase(), ",").some((query) => {
+		const words = query.trim().replace(/^only\s+/, "").split(/\s+/);
+		return words[0] === "print" || words.length === 1 && words[0] === "all";
+	});
+	var GROUPING_RULES = /* @__PURE__ */ new Set([
+		"media",
+		"supports",
+		"layer"
+	]);
+	/**
+	* Reads the style rules of a style sheet, in order, with those in `@media` blocks for print, and in `@supports` and
+	* `@layer` blocks. Other at-rules, such as `@import`, `@font-face` and `@page`, are left out, as are rules whose
+	* selectors are empty and the HTML comment marks a style sheet in a `<style>` can have.
+	*/
+	var parseStyleSheet = (css) => rulesOf(withoutComments(css));
+	var rulesOf = (css) => {
+		const rules = [];
+		let index = 0;
+		while (index < css.length) {
+			const blockStart = indexOfTopLevel(css, index, "{;");
+			const prelude = css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" ").trim();
+			if (css[blockStart] !== "{") {
+				index = blockStart + 1;
+				continue;
+			}
+			const blockEnd = indexOfTopLevel(css, blockStart + 1, "}");
+			const block = css.slice(blockStart + 1, blockEnd);
+			index = blockEnd + 1;
+			const atRule = /^@([a-z-]+)\s*([^]*)$/i.exec(prelude);
+			if (atRule) {
+				const [, name, condition] = atRule;
+				if (GROUPING_RULES.has(name.toLowerCase()) && (name.toLowerCase() !== "media" || isForPrint(condition))) rules.push(...rulesOf(block));
+			} else if (prelude !== "") rules.push({
+				selectors: prelude,
+				declarations: parseDeclarations(block)
+			});
+		}
+		return rules;
+	};
+	// src/html/css/css-values.ts
+	/**
+	* Reads CSS values: lengths, with `calc()`, and the words of a value.
+	*
+	* @module
+	*/
+	/** The size of each absolute unit, in points */
+	var POINTS = {
+		px: .75,
+		pt: 1,
+		pc: 12,
+		in: 72,
+		cm: 72 / 2.54,
+		mm: 72 / 25.4,
+		q: 72 / 101.6
+	};
+	/** The size of these units, relative to the font size: an `ex` and a `ch` are about half a letter's height and width */
+	var FONT_RELATIVE = {
+		em: 1,
+		ex: .5,
+		ch: .5,
+		cap: .7,
+		ic: 1,
+		lh: 1.2
+	};
+	var NUMBER$1 = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
+	/** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
+	var wordsOf = (value) => splitTopLevel(value.trim(), " 	\n\r\f").filter((word) => word !== "");
+	/** The values of a list, such as the fonts of `font-family`, split at the commas that aren't in brackets or strings */
+	var listOf = (value) => splitTopLevel(value, ",").map((item) => item.trim());
+	/**
+	* Reads a number, such as `1.5` or `-2e3`, or undefined for anything else.
+	*/
+	var parseNumber = (value) => {
+		const match = NUMBER$1.exec(value.trim());
+		return match && match[2] === "" ? Number(match[1]) : void 0;
+	};
+	/**
+	* Reads a length, such as `12px`, `1.5em`, `50%` or `calc(100% - 2em)` with lengths of one kind, or `0` without a
+	* unit. Viewport units are undefined, as a document has no viewport.
+	*/
+	var parseLength = (value) => {
+		const text = value.trim().toLowerCase();
+		const calc = /^calc\(([^]*)\)$/.exec(text);
+		if (calc) return calculate(calc[1]);
+		const match = NUMBER$1.exec(text);
+		if (!match) return;
+		const [, written, unit] = match;
+		const amount = Number(written);
+		if (unit === "") return amount === 0 ? {
+			unit: "pt",
+			value: 0
+		} : void 0;
+		if (unit === "%") return {
+			unit: "%",
+			value: amount
+		};
+		if (unit === "rem") return {
+			unit: "rem",
+			value: amount
+		};
+		if (POINTS[unit] !== void 0) return {
+			unit: "pt",
+			value: amount * POINTS[unit]
+		};
+		return FONT_RELATIVE[unit] === void 0 ? void 0 : {
+			unit: "em",
+			value: amount * FONT_RELATIVE[unit]
+		};
+	};
+	/**
+	* Works out `calc()`: sums and differences of lengths of one kind, and lengths multiplied or divided by numbers, in
+	* brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing what they are
+	* relative to, and are undefined, as is anything else.
+	*/
+	var calculate = (expression) => {
+		const terms = splitTopLevel(expression.replace(/\s([+-])\s/g, "\0$1"), "\0");
+		let total;
+		for (const term of terms) {
+			var _total$value;
+			const [, sign, rest] = /^([+-]?)([^]*)$/.exec(term.trim());
+			const length = product(rest);
+			if (length === void 0 || total !== void 0 && total.unit !== length.unit) return;
+			const value = sign === "-" ? -length.value : length.value;
+			total = {
+				unit: length.unit,
+				value: ((_total$value = total === null || total === void 0 ? void 0 : total.value) !== null && _total$value !== void 0 ? _total$value : 0) + value
+			};
+		}
+		return Number.isFinite(total === null || total === void 0 ? void 0 : total.value) ? total : void 0;
+	};
+	/** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */
+	var product = (term) => {
+		const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "\0$1"), "\0");
+		let length;
+		let multiplier = 1;
+		for (const factor of factors) {
+			const divide = factor.startsWith("/");
+			const text = factor.replace(/^[*/]/, "").trim();
+			const scalar = parseNumber(text);
+			if (scalar !== void 0) {
+				multiplier = divide ? multiplier / scalar : multiplier * scalar;
+				continue;
+			}
+			const bracketed = /^\(([^]*)\)$/.exec(text);
+			const factorLength = bracketed ? calculate(bracketed[1]) : parseLength(text);
+			if (factorLength === void 0 || divide || length !== void 0) return;
+			length = factorLength;
+		}
+		return length === void 0 || !Number.isFinite(multiplier) ? void 0 : {
+			unit: length.unit,
+			value: length.value * multiplier
+		};
+	};
+	/**
+	* A length in points: an `em` of the font size, a `rem` of the root's font size and a percentage of what it is
+	* relative to, or undefined when a percentage has nothing to be relative to.
+	*/
+	var toPoints = (length, fontSize, rootFontSize, percentOf) => {
+		switch (length.unit) {
+			case "pt": return length.value;
+			case "em": return length.value * fontSize;
+			case "rem": return length.value * rootFontSize;
+			default: return percentOf === void 0 ? void 0 : length.value * percentOf / 100;
+		}
+	};
+	/** Whether a value is one of CSS's keywords that every property takes */
+	var isCssWideKeyword = (value) => /^(?:inherit|initial|unset|revert|revert-layer)$/i.test(value.trim());
+	var ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([^]))/gi;
+	/**
+	* Text with its CSS escapes read, such as `\5B8B\4F53` for the font 宋体 and `Segoe\ UI`, without the characters XML
+	* doesn't allow that they stand for. The code of no character is U+FFFD: https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point
+	*/
+	var readEscapes = (text) => withoutInvalidCharacters(text.replace(ESCAPE, (_, hex, newLine, character) => {
+		if (hex === void 0) return newLine === void 0 ? character : "";
+		const code = Number.parseInt(hex, 16);
+		return code === 0 || code > 1114111 || code >= 55296 && code <= 57343 ? "�" : String.fromCodePoint(code);
+	}));
+	/** A string's text without its quotes, or the value as it is when it isn't a string, with its escapes read */
+	var unquote = (value) => {
+		const text = value.trim();
+		const quoted = /^(["'])([^]*?)\1?$/.exec(text);
+		return readEscapes(quoted ? quoted[2] : text);
+	};
+	// src/html/css/computed-style.ts
+	/**
+	* The property that the `styleMap` option's selectors give the elements they match, with the id of a Word style. It
+	* can't be a property of CSS's, or a custom property, which is inherited
+	*/
+	var WORD_STYLE = "-docx-word-style";
+	/** The style of the root of a document, which every element's is worked out from */
+	var ROOT_STYLE = {
+		baseFontSize: 12,
+		rootFontSize: 12,
+		fontWeight: 400,
+		whiteSpace: "normal",
+		hidden: false,
+		decorations: {},
+		customProperties: /* @__PURE__ */ new Map(),
+		display: "block",
+		margin: {},
+		padding: {
+			top: 0,
+			right: 0,
+			bottom: 0,
+			left: 0
+		},
+		border: {}
+	};
+	var FONT_SIZE_KEYWORDS = /* @__PURE__ */ new Map([
+		["xx-small", 6.75],
+		["x-small", 7.5],
+		["small", 9.75],
+		["medium", 12],
+		["large", 13.5],
+		["x-large", 18],
+		["xx-large", 24],
+		["xxx-large", 36]
+	]);
+	var GENERIC_FAMILIES = /* @__PURE__ */ new Map([
+		["serif", "Times New Roman"],
+		["sans-serif", "Arial"],
+		["monospace", "Courier New"],
+		["ui-monospace", "Courier New"],
+		["cursive", "Comic Sans MS"],
+		["fantasy", "Impact"],
+		["system-ui", void 0],
+		["ui-serif", void 0],
+		["ui-sans-serif", void 0],
+		["ui-rounded", void 0],
+		["math", void 0],
+		["emoji", void 0],
+		["fangsong", void 0],
+		["-apple-system", void 0],
+		["blinkmacsystemfont", void 0]
+	]);
+	var BORDER_WIDTHS$1 = {
+		thin: .75,
+		medium: 2.25,
+		thick: 3.75
+	};
+	/** The value a property has in its first cascaded value that `read` reads, `inherit` for the parent's, or the default */
+	var valueOf = (cascaded, property, read, { inherited, initial, inherits }) => {
+		var _cascaded$values$get;
+		for (const value of (_cascaded$values$get = cascaded.values.get(property)) !== null && _cascaded$values$get !== void 0 ? _cascaded$values$get : []) {
+			if (isCssWideKeyword(value)) {
+				const keyword = value.trim().toLowerCase();
+				return keyword === "inherit" || keyword === "unset" && inherits ? inherited : initial;
+			}
+			const parsed = read(value);
+			if (parsed !== void 0) return parsed;
+		}
+		return inherits ? inherited : initial;
+	};
+	var keywordOf = (...keywords) => (value) => {
+		const keyword = value.trim().toLowerCase();
+		return keywords.find((candidate) => candidate === keyword);
+	};
+	/**
+	* A colour's hex digits, blended over white when it is partly transparent, "transparent" when it is all transparent,
+	* and the text's colour for `currentcolor`, or the fallback when the HTML gives the text no colour
+	*/
+	var colorOf$1 = (value, currentColor, fallback) => {
+		var _toHex;
+		const color = parseColor(value);
+		return color === "currentcolor" ? currentColor !== null && currentColor !== void 0 ? currentColor : fallback : color && ((_toHex = toHex(color)) !== null && _toHex !== void 0 ? _toHex : "transparent");
+	};
+	/** The first family of a `font-family` that Word can have, or a font for its generic family */
+	var fontFamilyOf = (value) => {
+		for (const family of listOf(value)) {
+			const name = unquote(family);
+			const generic = /^["']/.test(family.trim()) ? "" : name.toLowerCase();
+			if (GENERIC_FAMILIES.has(generic)) {
+				const font = GENERIC_FAMILIES.get(generic);
+				if (font) return font;
+			} else if (name !== "") return name;
+		}
+	};
+	/** A font weight from 1 to 1000, of a number or keyword, with `bolder` and `lighter` relative to the parent's */
+	var fontWeightOf = (value, parent) => {
+		const keyword = value.trim().toLowerCase();
+		switch (keyword) {
+			case "normal": return 400;
+			case "bold": return 700;
+			case "bolder": return parent < 350 ? 400 : parent < 550 ? 700 : 900;
+			case "lighter": return parent < 550 ? 100 : parent < 750 ? 400 : 700;
+			default: {
+				const weight = parseNumber(keyword);
+				return weight !== void 0 && weight >= 1 && weight <= 1e3 ? weight : void 0;
+			}
+		}
+	};
+	/** A length, with `em`s of the font size, in points, or undefined for a percentage, which has nothing to be of */
+	var pointsOf = (value, fontSize, rootFontSize) => {
+		const length = parseLength(value);
+		return length && toPoints(length, fontSize, rootFontSize);
+	};
+	var sizeOf$1 = (fontSize, rootFontSize, keywords) => (value) => {
+		if (keywords.includes(value.trim().toLowerCase())) return "none";
+		const length = parseLength(value);
+		if (length === void 0 || length.value < 0) return;
+		return length.unit === "%" ? { percent: length.value } : { points: toPoints(length, fontSize, rootFontSize) };
+	};
+	/** Whether a property's own value turns something on, or off where it was on, and undefined if it says nothing */
+	var turnedOnOrOff = (on, parent) => on === true ? true : on === false && parent !== void 0 ? false : parent;
+	/**
+	* Works out an element's style.
+	*
+	* @param cascaded - The element's cascaded values
+	* @param parent - Its parent's style
+	* @param language - Its `lang` attribute, if it has one
+	*/
+	var computeStyle = (cascaded, parent, language) => {
+		var _own2, _own3, _own4, _own5, _own6, _own7, _own8, _cascaded$values$get2;
+		const inheritedFrom = (property, read, inherited, initial) => valueOf(cascaded, property, read, {
+			inherited,
+			initial,
+			inherits: true
+		});
+		const own = (property, read, inherited) => valueOf(cascaded, property, read, {
+			inherited,
+			initial: void 0,
+			inherits: false
+		});
+		const fontSize = inheritedFrom("font-size", (value) => {
+			const keyword = value.trim().toLowerCase();
+			if (keyword === "smaller" || keyword === "larger") return keyword === "smaller" ? parent.baseFontSize / 1.2 : parent.baseFontSize * 1.2;
+			const keywordSize = FONT_SIZE_KEYWORDS.get(keyword);
+			if (keywordSize !== void 0) return keywordSize;
+			const length = parseLength(value);
+			return length && length.value >= 0 ? toPoints(length, parent.baseFontSize, parent.rootFontSize, parent.baseFontSize) : void 0;
+		}, parent.fontSize);
+		const baseFontSize = fontSize !== null && fontSize !== void 0 ? fontSize : parent.baseFontSize;
+		const rootFontSize = parent === ROOT_STYLE ? baseFontSize : parent.rootFontSize;
+		const color = inheritedFrom("color", (value) => colorOf$1(value, parent.color), parent.color);
+		const currentColor = color === "transparent" ? void 0 : color;
+		const fontWeight = inheritedFrom("font-weight", (value) => fontWeightOf(value, parent.fontWeight), parent.fontWeight, 400);
+		const ownWeight = cascaded.values.has("font-weight") ? fontWeight >= 600 : void 0;
+		const italic = inheritedFrom("font-style", keywordOf("italic", "oblique", "normal"), void 0, "normal");
+		const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), void 0, "normal");
+		const borderOf = (side) => {
+			var _parent$border$side, _own, _parent$border$side2, _parent$border$side3, _ref;
+			const style = own(`border-${side}-style`, keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset"), (_parent$border$side = parent.border[side]) === null || _parent$border$side === void 0 ? void 0 : _parent$border$side.style);
+			if (style === void 0 || style === "none" || style === "hidden") return;
+			const width = (_own = own(`border-${side}-width`, (value) => {
+				var _BORDER_WIDTHS$value$;
+				return (_BORDER_WIDTHS$value$ = BORDER_WIDTHS$1[value.trim().toLowerCase()]) !== null && _BORDER_WIDTHS$value$ !== void 0 ? _BORDER_WIDTHS$value$ : pointsOf(value, baseFontSize, rootFontSize);
+			}, (_parent$border$side2 = parent.border[side]) === null || _parent$border$side2 === void 0 ? void 0 : _parent$border$side2.width)) !== null && _own !== void 0 ? _own : BORDER_WIDTHS$1.medium;
+			const sideColor = own(`border-${side}-color`, (value) => colorOf$1(value, currentColor, "000000"), (_parent$border$side3 = parent.border[side]) === null || _parent$border$side3 === void 0 ? void 0 : _parent$border$side3.color);
+			return width <= 0 || sideColor === "transparent" ? void 0 : {
+				style,
+				width,
+				color: (_ref = sideColor !== null && sideColor !== void 0 ? sideColor : currentColor) !== null && _ref !== void 0 ? _ref : "000000"
+			};
+		};
+		const lengthWithAuto = (property, inherited) => own(property, (value) => value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, rootFontSize), inherited);
+		const size = (property, cssProperty, keywords) => {
+			const value = own(cssProperty, sizeOf$1(baseFontSize, rootFontSize, keywords), parent[property]);
+			return value === "none" ? void 0 : value;
+		};
+		const decorationLines = own("text-decoration-line", (value) => {
+			const words = wordsOf(value.toLowerCase());
+			return words.every((word) => [
+				"underline",
+				"line-through",
+				"overline",
+				"none",
+				"blink"
+			].includes(word)) ? words : void 0;
+		}, void 0);
+		const decorationStyle = (_own2 = own("text-decoration-style", keywordOf("solid", "double", "dotted", "dashed", "wavy"), void 0)) !== null && _own2 !== void 0 ? _own2 : "solid";
+		const decorationColor = own("text-decoration-color", (value) => colorOf$1(value, currentColor), void 0);
+		const decoration = _objectSpread2({ style: decorationStyle }, decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {});
+		const decorations = _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, parent.decorations), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("underline")) ? { underline: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("line-through")) ? { lineThrough: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("overline")) ? { overline: decoration } : {});
+		const display = (_own3 = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display)) !== null && _own3 !== void 0 ? _own3 : "inline";
+		const breakOf = (value) => {
+			const keyword = value.trim().toLowerCase();
+			if ([
+				"page",
+				"left",
+				"right",
+				"recto",
+				"verso",
+				"always",
+				"all"
+			].includes(keyword)) return "page";
+			return keyword === "column" ? "column" : [
+				"auto",
+				"avoid",
+				"avoid-page",
+				"avoid-column"
+			].includes(keyword) ? "auto" : void 0;
+		};
+		const breakBefore = own("break-before", breakOf, parent.breakBefore);
+		const breakAfter = own("break-after", breakOf, parent.breakAfter);
+		const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
+		const verticalAlign = own("vertical-align", (value) => {
+			const keyword = keywordOf("super", "sub", "top", "middle", "bottom", "baseline", "text-top", "text-bottom")(value);
+			if (keyword) return keyword === "text-top" ? "top" : keyword === "text-bottom" ? "bottom" : keyword;
+			const length = parseLength(value);
+			return length && { raise: toPoints(length, baseFontSize, rootFontSize, baseFontSize) };
+		}, parent.verticalAlign);
+		const lineHeight = inheritedFrom("line-height", (value) => {
+			if (value.trim().toLowerCase() === "normal") return "normal";
+			const multiple = parseNumber(value);
+			if (multiple !== void 0) return multiple >= 0 ? { multiple } : void 0;
+			const length = parseLength(value);
+			if (length === void 0 || length.value < 0) return;
+			return length.unit === "%" ? { lines: length.value / 100 } : { points: toPoints(length, baseFontSize, rootFontSize) };
+		}, parent.lineHeight);
+		const textAlign = inheritedFrom("text-align", (value) => {
+			const keyword = value.trim().toLowerCase().replace(/^-(?:webkit|moz)-/, "");
+			return keyword === "match-parent" ? parent.textAlign : keywordOf("left", "right", "center", "justify", "start", "end")(keyword);
+		}, parent.textAlign);
+		const backgroundColor = own("background-color", (value) => colorOf$1(value, currentColor, "000000"), parent.backgroundColor);
+		return {
+			color: currentColor,
+			fontFamily: inheritedFrom("font-family", fontFamilyOf, parent.fontFamily),
+			fontSize: fontSize === void 0 ? void 0 : Math.min(Math.max(fontSize, 1), 1638),
+			baseFontSize,
+			rootFontSize,
+			fontWeight,
+			bold: turnedOnOrOff(ownWeight, parent.bold),
+			italic: turnedOnOrOff(italic === void 0 ? void 0 : italic !== "normal", parent.italic),
+			smallCaps: turnedOnOrOff(smallCaps === void 0 ? void 0 : smallCaps !== "normal", parent.smallCaps),
+			textTransform: inheritedFrom("text-transform", keywordOf("uppercase", "lowercase", "capitalize", "none"), parent.textTransform),
+			letterSpacing: inheritedFrom("letter-spacing", (value) => value.trim().toLowerCase() === "normal" ? 0 : pointsOf(value, baseFontSize, rootFontSize), parent.letterSpacing),
+			lineHeight: lineHeight === "normal" ? void 0 : lineHeight,
+			textAlign,
+			textIndent: inheritedFrom("text-indent", (value) => pointsOf(wordsOf(value)[0], baseFontSize, rootFontSize), parent.textIndent),
+			whiteSpace: inheritedFrom("white-space", keywordOf("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"), parent.whiteSpace, "normal"),
+			direction: inheritedFrom("direction", keywordOf("ltr", "rtl"), parent.direction),
+			listStyleType: inheritedFrom("list-style-type", (value) => /^["']/.test(value.trim()) ? value.trim() : /^[a-z-]+$/i.test(value.trim()) ? value.trim().toLowerCase() : void 0, parent.listStyleType),
+			hidden: inheritedFrom("visibility", (value) => {
+				const keyword = keywordOf("visible", "hidden", "collapse")(value);
+				return keyword && keyword !== "visible";
+			}, parent.hidden, false),
+			language: language !== null && language !== void 0 ? language : parent.language,
+			decorations,
+			customProperties: cascaded.customProperties,
+			display,
+			margin: {
+				top: lengthWithAuto("margin-top", parent.margin.top),
+				right: lengthWithAuto("margin-right", parent.margin.right),
+				bottom: lengthWithAuto("margin-bottom", parent.margin.bottom),
+				left: lengthWithAuto("margin-left", parent.margin.left)
+			},
+			padding: {
+				top: (_own4 = own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.top)) !== null && _own4 !== void 0 ? _own4 : 0,
+				right: (_own5 = own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.right)) !== null && _own5 !== void 0 ? _own5 : 0,
+				bottom: (_own6 = own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom)) !== null && _own6 !== void 0 ? _own6 : 0,
+				left: (_own7 = own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left)) !== null && _own7 !== void 0 ? _own7 : 0
+			},
+			border: {
+				top: borderOf("top"),
+				right: borderOf("right"),
+				bottom: borderOf("bottom"),
+				left: borderOf("left")
+			},
+			backgroundColor: backgroundColor === "transparent" ? void 0 : backgroundColor,
+			width: size("width", "width", ["auto"]),
+			height: size("height", "height", ["auto"]),
+			maxWidth: size("maxWidth", "max-width", ["none"]),
+			maxHeight: size("maxHeight", "max-height", ["none"]),
+			minWidth: size("minWidth", "min-width", ["auto"]),
+			minHeight: size("minHeight", "min-height", ["auto"]),
+			verticalAlign: verticalAlign === "baseline" ? void 0 : verticalAlign,
+			float: float === "left" || float === "inline-start" ? "left" : float === "right" || float === "inline-end" ? "right" : void 0,
+			breakBefore: breakBefore === "auto" ? void 0 : breakBefore,
+			breakAfter: breakAfter === "auto" ? void 0 : breakAfter,
+			breakInside: ((_own8 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own8 === void 0 ? void 0 : _own8.startsWith("avoid")) ? "avoid" : void 0,
+			tableLayout: own("table-layout", keywordOf("fixed", "auto"), parent.tableLayout) === "fixed" ? "fixed" : void 0,
+			wordStyle: (_cascaded$values$get2 = cascaded.values.get("-docx-word-style")) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.map(unquote)[0]
+		};
+	};
+	var nonNegative = (points) => points !== void 0 && points >= 0 ? points : void 0;
+	// node_modules/boolbase/dist/index.js
+	function trueFunc() {
+		return true;
+	}
+	function falseFunc() {
+		return false;
+	}
+	// node_modules/css-what/dist/types.js
+	/** Discriminants for selector token kinds. */
+	var SelectorType;
+	(function(SelectorType) {
+		SelectorType["Attribute"] = "attribute";
+		SelectorType["Pseudo"] = "pseudo";
+		SelectorType["PseudoElement"] = "pseudo-element";
+		SelectorType["Tag"] = "tag";
+		SelectorType["Universal"] = "universal";
+		SelectorType["Adjacent"] = "adjacent";
+		SelectorType["Child"] = "child";
+		SelectorType["Descendant"] = "descendant";
+		SelectorType["Parent"] = "parent";
+		SelectorType["Sibling"] = "sibling";
+		SelectorType["ColumnCombinator"] = "column-combinator";
+	})(SelectorType || (SelectorType = {}));
+	/** Operators available for attribute selectors. */
+	var AttributeAction;
+	(function(AttributeAction) {
+		AttributeAction["Any"] = "any";
+		AttributeAction["Element"] = "element";
+		AttributeAction["End"] = "end";
+		AttributeAction["Equals"] = "equals";
+		AttributeAction["Exists"] = "exists";
+		AttributeAction["Hyphen"] = "hyphen";
+		AttributeAction["Not"] = "not";
+		AttributeAction["Start"] = "start";
+	})(AttributeAction || (AttributeAction = {}));
+	// node_modules/css-what/dist/parse.js
+	var reName = /^[^#\\]?(?:\\(?:[\da-f]{1,6}\s?|.)|[\w\u00B0-\uFFFF-])+/;
+	var reEscape = /\\([\da-f]{1,6}\s?|(\s)|.)/gi;
+	var CharCode;
+	(function(CharCode) {
+		CharCode[CharCode["LeftParenthesis"] = 40] = "LeftParenthesis";
+		CharCode[CharCode["RightParenthesis"] = 41] = "RightParenthesis";
+		CharCode[CharCode["LeftSquareBracket"] = 91] = "LeftSquareBracket";
+		CharCode[CharCode["RightSquareBracket"] = 93] = "RightSquareBracket";
+		CharCode[CharCode["Comma"] = 44] = "Comma";
+		CharCode[CharCode["Period"] = 46] = "Period";
+		CharCode[CharCode["Colon"] = 58] = "Colon";
+		CharCode[CharCode["SingleQuote"] = 39] = "SingleQuote";
+		CharCode[CharCode["DoubleQuote"] = 34] = "DoubleQuote";
+		CharCode[CharCode["Plus"] = 43] = "Plus";
+		CharCode[CharCode["Tilde"] = 126] = "Tilde";
+		CharCode[CharCode["QuestionMark"] = 63] = "QuestionMark";
+		CharCode[CharCode["ExclamationMark"] = 33] = "ExclamationMark";
+		CharCode[CharCode["Slash"] = 47] = "Slash";
+		CharCode[CharCode["Equal"] = 61] = "Equal";
+		CharCode[CharCode["Dollar"] = 36] = "Dollar";
+		CharCode[CharCode["Pipe"] = 124] = "Pipe";
+		CharCode[CharCode["Circumflex"] = 94] = "Circumflex";
+		CharCode[CharCode["Asterisk"] = 42] = "Asterisk";
+		CharCode[CharCode["GreaterThan"] = 62] = "GreaterThan";
+		CharCode[CharCode["LessThan"] = 60] = "LessThan";
+		CharCode[CharCode["Hash"] = 35] = "Hash";
+		CharCode[CharCode["LowerI"] = 105] = "LowerI";
+		CharCode[CharCode["LowerS"] = 115] = "LowerS";
+		CharCode[CharCode["BackSlash"] = 92] = "BackSlash";
+		CharCode[CharCode["Space"] = 32] = "Space";
+		CharCode[CharCode["Tab"] = 9] = "Tab";
+		CharCode[CharCode["NewLine"] = 10] = "NewLine";
+		CharCode[CharCode["FormFeed"] = 12] = "FormFeed";
+		CharCode[CharCode["CarriageReturn"] = 13] = "CarriageReturn";
+	})(CharCode || (CharCode = {}));
+	var actionTypes = /* @__PURE__ */ new Map([
+		[CharCode.Tilde, AttributeAction.Element],
+		[CharCode.Circumflex, AttributeAction.Start],
+		[CharCode.Dollar, AttributeAction.End],
+		[CharCode.Asterisk, AttributeAction.Any],
+		[CharCode.ExclamationMark, AttributeAction.Not],
+		[CharCode.Pipe, AttributeAction.Hyphen]
+	]);
+	var unpackPseudos = /* @__PURE__ */ new Set([
+		"has",
+		"not",
+		"matches",
+		"is",
+		"where",
+		"host",
+		"host-context"
+	]);
+	/**
+	* Pseudo elements defined in CSS Level 1 and CSS Level 2 can be written with
+	* a single colon; eg. :before will turn into ::before.
+	* @see {@link https://www.w3.org/TR/2018/WD-selectors-4-20181121/#pseudo-element-syntax}
+	*/
+	var pseudosToPseudoElements = /* @__PURE__ */ new Set([
+		"before",
+		"after",
+		"first-line",
+		"first-letter"
+	]);
+	/**
+	* Checks whether a specific selector is a traversal.
+	* This is useful eg. in swapping the order of elements that
+	* are not traversals.
+	* @param selector Selector to check.
+	*/
+	function isTraversal$1(selector) {
+		switch (selector.type) {
+			case SelectorType.Adjacent:
+			case SelectorType.Child:
+			case SelectorType.Descendant:
+			case SelectorType.Parent:
+			case SelectorType.Sibling:
+			case SelectorType.ColumnCombinator: return true;
+			case SelectorType.Attribute:
+			case SelectorType.Pseudo:
+			case SelectorType.PseudoElement:
+			case SelectorType.Tag:
+			case SelectorType.Universal: return false;
+		}
+	}
+	var stripQuotesFromPseudos = /* @__PURE__ */ new Set(["contains", "icontains"]);
+	function funescape(_, escaped, escapedWhitespace) {
+		const high = Number.parseInt(escaped, 16) - 65536;
+		return Number.isNaN(high) || escapedWhitespace ? escaped : high < 0 ? String.fromCharCode(high + 65536) : String.fromCharCode(high >> 10 | 55296, high & 1023 | 56320);
+	}
+	function unescapeCSS(cssString) {
+		return cssString.replace(reEscape, funescape);
+	}
+	function isQuote(c) {
+		return c === CharCode.SingleQuote || c === CharCode.DoubleQuote;
+	}
+	function isWhitespace(c) {
+		return c === CharCode.Space || c === CharCode.Tab || c === CharCode.NewLine || c === CharCode.FormFeed || c === CharCode.CarriageReturn;
+	}
+	/**
+	* Parses `selector`.
+	* @param selector Selector to parse.
+	* @returns Returns a two-dimensional array.
+	* The first dimension represents selectors separated by commas (eg. `sub1, sub2`),
+	* the second contains the relevant tokens for that selector.
+	*/
+	function parse$1(selector) {
+		const subselects = [];
+		const endIndex = parseSelector(subselects, `${selector}`, 0);
+		if (endIndex < selector.length) throw new Error(`Unmatched selector: ${selector.slice(endIndex)}`);
+		return subselects;
+	}
+	function parseSelector(subselects, selector, selectorIndex) {
+		let tokens = [];
+		function getName(offset) {
+			const match = selector.slice(selectorIndex + offset).match(reName);
+			if (!match) throw new Error(`Expected name, found ${selector.slice(selectorIndex)}`);
+			const [name] = match;
+			selectorIndex += offset + name.length;
+			return unescapeCSS(name);
+		}
+		function stripWhitespace(offset) {
+			selectorIndex += offset;
+			while (selectorIndex < selector.length && isWhitespace(selector.charCodeAt(selectorIndex))) selectorIndex++;
+		}
+		function readValueWithParenthesis() {
+			selectorIndex += 1;
+			const start = selectorIndex;
+			for (let counter = 1; selectorIndex < selector.length; selectorIndex++) switch (selector.charCodeAt(selectorIndex)) {
+				case CharCode.BackSlash:
+					selectorIndex += 1;
+					break;
+				case CharCode.LeftParenthesis:
+					counter += 1;
+					break;
+				case CharCode.RightParenthesis:
+					counter -= 1;
+					if (counter === 0) return unescapeCSS(selector.slice(start, selectorIndex++));
+			}
+			throw new Error("Parenthesis not matched");
+		}
+		function ensureNotTraversal() {
+			if (tokens.length > 0 && isTraversal$1(tokens[tokens.length - 1])) throw new Error("Did not expect successive traversals.");
+		}
+		function addTraversal(type) {
+			if (tokens.length > 0 && tokens[tokens.length - 1].type === SelectorType.Descendant) {
+				tokens[tokens.length - 1].type = type;
+				return;
+			}
+			ensureNotTraversal();
+			tokens.push({ type });
+		}
+		function addSpecialAttribute(name, action) {
+			tokens.push({
+				type: SelectorType.Attribute,
+				name,
+				action,
+				value: getName(1),
+				namespace: null,
+				ignoreCase: "quirks"
+			});
+		}
+		/**
+		* We have finished parsing the current part of the selector.
+		*
+		* Remove descendant tokens at the end if they exist,
+		* and return the last index, so that parsing can be
+		* picked up from here.
+		*/
+		function finalizeSubselector() {
+			if (tokens.length > 0 && tokens[tokens.length - 1].type === SelectorType.Descendant) tokens.pop();
+			if (tokens.length === 0) throw new Error("Empty sub-selector");
+			subselects.push(tokens);
+		}
+		stripWhitespace(0);
+		if (selector.length === selectorIndex) return selectorIndex;
+		loop: while (selectorIndex < selector.length) {
+			const firstChar = selector.charCodeAt(selectorIndex);
+			switch (firstChar) {
+				case CharCode.Space:
+				case CharCode.Tab:
+				case CharCode.NewLine:
+				case CharCode.FormFeed:
+				case CharCode.CarriageReturn:
+					if (tokens.length === 0 || tokens[0].type !== SelectorType.Descendant) {
+						ensureNotTraversal();
+						tokens.push({ type: SelectorType.Descendant });
+					}
+					stripWhitespace(1);
+					break;
+				case CharCode.GreaterThan:
+					addTraversal(SelectorType.Child);
+					stripWhitespace(1);
+					break;
+				case CharCode.LessThan:
+					addTraversal(SelectorType.Parent);
+					stripWhitespace(1);
+					break;
+				case CharCode.Tilde:
+					addTraversal(SelectorType.Sibling);
+					stripWhitespace(1);
+					break;
+				case CharCode.Plus:
+					addTraversal(SelectorType.Adjacent);
+					stripWhitespace(1);
+					break;
+				case CharCode.Period:
+					addSpecialAttribute("class", AttributeAction.Element);
+					break;
+				case CharCode.Hash:
+					addSpecialAttribute("id", AttributeAction.Equals);
+					break;
+				case CharCode.LeftSquareBracket: {
+					stripWhitespace(1);
+					let name;
+					let namespace = null;
+					if (selector.charCodeAt(selectorIndex) === CharCode.Pipe) name = getName(1);
+					else if (selector.startsWith("*|", selectorIndex)) {
+						namespace = "*";
+						name = getName(2);
+					} else {
+						name = getName(0);
+						if (selector.charCodeAt(selectorIndex) === CharCode.Pipe && selector.charCodeAt(selectorIndex + 1) !== CharCode.Equal) {
+							namespace = name;
+							name = getName(1);
+						}
+					}
+					stripWhitespace(0);
+					let action = AttributeAction.Exists;
+					const possibleAction = actionTypes.get(selector.charCodeAt(selectorIndex));
+					if (possibleAction) {
+						action = possibleAction;
+						if (selector.charCodeAt(selectorIndex + 1) !== CharCode.Equal) throw new Error("Expected `=`");
+						stripWhitespace(2);
+					} else if (selector.charCodeAt(selectorIndex) === CharCode.Equal) {
+						action = AttributeAction.Equals;
+						stripWhitespace(1);
+					}
+					let value = "";
+					let ignoreCase = null;
+					if (action !== "exists") {
+						if (isQuote(selector.charCodeAt(selectorIndex))) {
+							const quote = selector.charCodeAt(selectorIndex);
+							selectorIndex += 1;
+							const sectionStart = selectorIndex;
+							while (selectorIndex < selector.length && selector.charCodeAt(selectorIndex) !== quote) selectorIndex += selector.charCodeAt(selectorIndex) === CharCode.BackSlash ? 2 : 1;
+							if (selector.charCodeAt(selectorIndex) !== quote) throw new Error("Attribute value didn't end");
+							value = unescapeCSS(selector.slice(sectionStart, selectorIndex));
+							selectorIndex += 1;
+						} else {
+							const valueStart = selectorIndex;
+							while (selectorIndex < selector.length && !isWhitespace(selector.charCodeAt(selectorIndex)) && selector.charCodeAt(selectorIndex) !== CharCode.RightSquareBracket) selectorIndex += selector.charCodeAt(selectorIndex) === CharCode.BackSlash ? 2 : 1;
+							value = unescapeCSS(selector.slice(valueStart, selectorIndex));
+						}
+						stripWhitespace(0);
+						switch (selector.charCodeAt(selectorIndex) | 32) {
+							case CharCode.LowerI:
+								ignoreCase = true;
+								stripWhitespace(1);
+								break;
+							case CharCode.LowerS:
+								ignoreCase = false;
+								stripWhitespace(1);
+						}
+					}
+					if (selector.charCodeAt(selectorIndex) !== CharCode.RightSquareBracket) throw new Error("Attribute selector didn't terminate");
+					selectorIndex += 1;
+					const attributeSelector = {
+						type: SelectorType.Attribute,
+						name,
+						action,
+						value,
+						namespace,
+						ignoreCase
+					};
+					tokens.push(attributeSelector);
+					break;
+				}
+				case CharCode.Colon: {
+					if (selector.charCodeAt(selectorIndex + 1) === CharCode.Colon) {
+						tokens.push({
+							type: SelectorType.PseudoElement,
+							name: getName(2).toLowerCase(),
+							data: selector.charCodeAt(selectorIndex) === CharCode.LeftParenthesis ? readValueWithParenthesis() : null
+						});
+						break;
+					}
+					const name = getName(1).toLowerCase();
+					if (pseudosToPseudoElements.has(name)) {
+						tokens.push({
+							type: SelectorType.PseudoElement,
+							name,
+							data: null
+						});
+						break;
+					}
+					let data = null;
+					if (selector.charCodeAt(selectorIndex) === CharCode.LeftParenthesis) {
+						if (unpackPseudos.has(name)) {
+							if (isQuote(selector.charCodeAt(selectorIndex + 1))) throw new Error(`Pseudo-selector ${name} cannot be quoted`);
+							data = [];
+							selectorIndex = parseSelector(data, selector, selectorIndex + 1);
+							if (selector.charCodeAt(selectorIndex) !== CharCode.RightParenthesis) throw new Error(`Missing closing parenthesis in :${name} (${selector})`);
+							selectorIndex += 1;
+						} else {
+							data = readValueWithParenthesis();
+							if (stripQuotesFromPseudos.has(name)) {
+								const quot = data.charCodeAt(0);
+								if (quot === data.charCodeAt(data.length - 1) && isQuote(quot)) data = data.slice(1, -1);
+							}
+							data = unescapeCSS(data);
+						}
+					}
+					tokens.push({
+						type: SelectorType.Pseudo,
+						name,
+						data
+					});
+					break;
+				}
+				case CharCode.Comma:
+					finalizeSubselector();
+					tokens = [];
+					stripWhitespace(1);
+					break;
+				default: {
+					if (selector.startsWith("/*", selectorIndex)) {
+						const endIndex = selector.indexOf("*/", selectorIndex + 2);
+						if (endIndex === -1) throw new Error("Comment was not terminated");
+						selectorIndex = endIndex + 2;
+						if (tokens.length === 0) stripWhitespace(0);
+						break;
+					}
+					let namespace = null;
+					let name;
+					if (firstChar === CharCode.Asterisk) {
+						selectorIndex += 1;
+						name = "*";
+					} else if (firstChar === CharCode.Pipe) {
+						name = "";
+						if (selector.charCodeAt(selectorIndex + 1) === CharCode.Pipe) {
+							addTraversal(SelectorType.ColumnCombinator);
+							stripWhitespace(2);
+							break;
+						}
+					} else if (reName.test(selector.slice(selectorIndex))) name = getName(0);
+					else break loop;
+					if (selector.charCodeAt(selectorIndex) === CharCode.Pipe && selector.charCodeAt(selectorIndex + 1) !== CharCode.Pipe) {
+						namespace = name;
+						if (selector.charCodeAt(selectorIndex + 1) === CharCode.Asterisk) {
+							name = "*";
+							selectorIndex += 2;
+						} else name = getName(1);
+					}
+					tokens.push(name === "*" ? {
+						type: SelectorType.Universal,
+						namespace
+					} : {
+						type: SelectorType.Tag,
+						name,
+						namespace
+					});
+				}
+			}
+		}
+		finalizeSubselector();
+		return selectorIndex;
+	}
+	// node_modules/domutils/dist/querying.js
+	/**
+	* Search a node and its children for nodes passing a test function. If `node` is not an array, it will be wrapped in one.
+	*
+	* @category Querying
+	* @param test Function to test nodes on.
+	* @param node Node to search. Will be included in the result set if it matches.
+	* @param recurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes passing `test`.
+	*/
+	function filter(test, node, recurse = true, limit = Number.POSITIVE_INFINITY) {
+		return find(test, Array.isArray(node) ? node : [node], recurse, limit);
+	}
+	/**
+	* Search an array of nodes and their children for nodes passing a test function.
+	*
+	* @category Querying
+	* @param test Function to test nodes on.
+	* @param nodes Array of nodes to search.
+	* @param recurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes passing `test`.
+	*/
+	function find(test, nodes, recurse, limit) {
+		const result = [];
+		/** Stack of the arrays we are looking at. */
+		const nodeStack = [Array.isArray(nodes) ? nodes : [nodes]];
+		/** Stack of the indices within the arrays. */
+		const indexStack = [0];
+		for (;;) {
+			if (indexStack[0] >= nodeStack[0].length) {
+				if (indexStack.length === 1) return result;
+				nodeStack.shift();
+				indexStack.shift();
+				continue;
+			}
+			const element = nodeStack[0][indexStack[0]++];
+			if (test(element)) {
+				result.push(element);
+				if (--limit <= 0) return result;
+			}
+			if (recurse && hasChildren(element) && element.children.length > 0) {
+				indexStack.unshift(0);
+				nodeStack.unshift(element.children);
+			}
+		}
+	}
+	/**
+	* Finds one element in a tree that passes a test.
+	*
+	* @category Querying
+	* @param test Function to test nodes on.
+	* @param nodes Node or array of nodes to search.
+	* @param recurse Also consider child nodes.
+	* @returns The first node that passes `test`.
+	*/
+	function findOne$1(test, nodes, recurse = true) {
+		const searchedNodes = Array.isArray(nodes) ? nodes : [nodes];
+		for (const node of searchedNodes) {
+			if (isTag(node) && test(node)) return node;
+			if (recurse && hasChildren(node) && node.children.length > 0) {
+				const found = findOne$1(test, node.children, true);
+				if (found) return found;
+			}
+		}
+		return null;
+	}
+	/**
+	* Checks if a tree of nodes contains at least one node passing a test.
+	*
+	* @category Querying
+	* @param test Function to test nodes on.
+	* @param nodes Array of nodes to search.
+	* @returns Whether a tree of nodes contains at least one node passing the test.
+	*/
+	function existsOne(test, nodes) {
+		return (Array.isArray(nodes) ? nodes : [nodes]).some((node) => isTag(node) && test(node) || hasChildren(node) && existsOne(test, node.children));
+	}
+	/**
+	* Search an array of nodes and their children for elements passing a test function.
+	*
+	* Same as `find`, but limited to elements and with less options, leading to reduced complexity.
+	*
+	* @category Querying
+	* @param test Function to test nodes on.
+	* @param nodes Array of nodes to search.
+	* @returns All nodes passing `test`.
+	*/
+	function findAll$1(test, nodes) {
+		const result = [];
+		const nodeStack = [Array.isArray(nodes) ? nodes : [nodes]];
+		const indexStack = [0];
+		for (;;) {
+			if (indexStack[0] >= nodeStack[0].length) {
+				if (nodeStack.length === 1) return result;
+				nodeStack.shift();
+				indexStack.shift();
+				continue;
+			}
+			const element = nodeStack[0][indexStack[0]++];
+			if (isTag(element) && test(element)) result.push(element);
+			if (hasChildren(element) && element.children.length > 0) {
+				indexStack.unshift(0);
+				nodeStack.unshift(element.children);
+			}
+		}
+	}
+	// node_modules/domutils/dist/legacy.js
+	/**
+	* A map of functions to check nodes against.
+	*/
+	var Checks = {
+		tag_name(name) {
+			if (typeof name === "function") return (element) => isTag(element) && name(element.name);
+			if (name === "*") return isTag;
+			return (element) => isTag(element) && element.name === name;
+		},
+		tag_type(type) {
+			if (typeof type === "function") return (element) => type(element.type);
+			return (element) => element.type === type;
+		},
+		tag_contains(data) {
+			if (typeof data === "function") return (element) => isText(element) && data(element.data);
+			return (element) => isText(element) && element.data === data;
+		}
+	};
+	/**
+	* Returns a function to check whether a node has an attribute with a particular
+	* value.
+	*
+	* @param attrib Attribute to check.
+	* @param value Attribute value to look for.
+	* @returns A function to check whether the a node has an attribute with a
+	*   particular value.
+	*/
+	function getAttribCheck(attrib, value) {
+		if (typeof value === "function") return (element) => isTag(element) && value(element.attribs[attrib]);
+		return (element) => isTag(element) && element.attribs[attrib] === value;
+	}
+	/**
+	* Returns a function that returns `true` if either of the input functions
+	* returns `true` for a node.
+	*
+	* @param a First function to combine.
+	* @param b Second function to combine.
+	* @returns A function taking a node and returning `true` if either of the input
+	*   functions returns `true` for the node.
+	*/
+	function combineFuncs(a, b) {
+		return (element) => a(element) || b(element);
+	}
+	/**
+	* Returns a function that executes all checks in `options` and returns `true`
+	* if any of them match a node.
+	*
+	* @param options An object describing nodes to look for.
+	* @returns A function that executes all checks in `options` and returns `true`
+	*   if any of them match a node.
+	*/
+	function compileTest(options) {
+		const funcs = Object.keys(options).map((key) => {
+			const value = options[key];
+			return Object.hasOwn(Checks, key) ? Checks[key](value) : getAttribCheck(key, value);
+		});
+		return funcs.length === 0 ? null : funcs.reduce(combineFuncs);
+	}
+	/**
+	* Checks whether a node matches the description in `options`.
+	*
+	* @category Legacy Query Functions
+	* @param options An object describing nodes to look for.
+	* @param node The element to test.
+	* @returns Whether the element matches the description in `options`.
+	*/
+	function testElement(options, node) {
+		const test = compileTest(options);
+		return test ? test(node) : true;
+	}
+	/**
+	* Returns all nodes that match `options`.
+	*
+	* @category Legacy Query Functions
+	* @param options An object describing nodes to look for.
+	* @param nodes Nodes to search through.
+	* @param recurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes that match `options`.
+	*/
+	function getElements(options, nodes, recurse, limit = Number.POSITIVE_INFINITY) {
+		const test = compileTest(options);
+		return test ? filter(test, nodes, recurse, limit) : [];
+	}
+	/**
+	* Returns the node with the supplied ID.
+	*
+	* @category Legacy Query Functions
+	* @param id The unique ID attribute value to look for.
+	* @param nodes Nodes to search through.
+	* @param recurse Also consider child nodes.
+	* @returns The node with the supplied ID.
+	*/
+	function getElementById(id, nodes, recurse = true) {
+		if (!Array.isArray(nodes)) nodes = [nodes];
+		return findOne$1(getAttribCheck("id", id), nodes, recurse);
+	}
+	/**
+	* Returns all nodes with the supplied `tagName`.
+	*
+	* @category Legacy Query Functions
+	* @param tagName Tag name to search for.
+	* @param nodes Nodes to search through.
+	* @param recurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes with the supplied `tagName`.
+	*/
+	function getElementsByTagName(tagName, nodes, recurse = true, limit = Number.POSITIVE_INFINITY) {
+		return filter(Checks["tag_name"](tagName), nodes, recurse, limit);
+	}
+	/**
+	* Returns all nodes with the supplied `className`.
+	*
+	* @category Legacy Query Functions
+	* @param className Class name to search for.
+	* @param nodes Nodes to search through.
+	* @param recurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes with the supplied `className`.
+	*/
+	function getElementsByClassName(className, nodes, recurse = true, limit = Number.POSITIVE_INFINITY) {
+		return filter(getAttribCheck("class", className), nodes, recurse, limit);
+	}
+	/**
+	* Returns all nodes with the supplied `type`.
+	*
+	* @category Legacy Query Functions
+	* @param type Element type to look for.
+	* @param nodes Nodes to search through.
+	* @param recurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes with the supplied `type`.
+	*/
+	function getElementsByTagType(type, nodes, recurse = true, limit = Number.POSITIVE_INFINITY) {
+		return filter(Checks["tag_type"](type), nodes, recurse, limit);
+	}
+	// node_modules/dom-serializer/node_modules/entities/dist/escape.js
+	/**
+	* Get the named reference for an XML special character or U+00A0.
+	* @param char Code unit matched by one of the escape regexes.
+	*/
+	function getEscape(char) {
+		return char === 34 ? "&quot;" : char === 38 ? "&amp;" : char === 39 ? "&apos;" : char === 60 ? "&lt;" : char === 62 ? "&gt;" : "&nbsp;";
+	}
+	/**
+	* Matches exactly the characters `encodeXML` escapes: the five XML special
+	* characters plus every non-ASCII code unit (lone surrogates included — no
+	* `u` flag). Kept in sync with `XML_BITSET_VALUE`.
+	*
+	* Shared with `encodeNonAsciiHTML` in `encode.ts`. Because the regex is
+	* stateful (`g` flag), every call site must set `lastIndex` before use.
+	*/
+	var xmlEncodeRegex = /["&'<>\u0080-\uFFFF]/g;
+	/**
+	* Whether `code` (a UTF-16 code unit) is escaped by {@link encodeXML}: a
+	* non-ASCII unit, or one of the five XML specials flagged in
+	* `XML_BITSET_VALUE` (which is only meaningful for code units 32-63).
+	* @param code Code unit to test.
+	*/
+	function isXmlEscapable(code) {
+		return code >= 128 || code >= 32 && code < 64 && (0x500000c4 >>> code & 1) === 1;
+	}
+	/**
+	* Encodes all non-ASCII characters, as well as characters not valid in XML
+	* documents using XML entities.
+	*
+	* If a character has no equivalent entity, a numeric hexadecimal reference
+	* (eg. `&#xfc;`) will be used.
+	* @param input Input string to encode.
+	*/
+	function encodeXML(input) {
+		const { length } = input;
+		let out;
+		let last = 0;
+		let index = 0;
+		while (index < length) {
+			const char = input.charCodeAt(index);
+			if (!isXmlEscapable(char)) {
+				const bound = Math.min(index + 32, length);
+				let next = index + 1;
+				while (next < bound && !isXmlEscapable(input.charCodeAt(next))) next++;
+				if (next < bound) {
+					index = next;
+					continue;
+				}
+				if (next >= length) break;
+				xmlEncodeRegex.lastIndex = next;
+				if (!xmlEncodeRegex.test(input)) break;
+				index = xmlEncodeRegex.lastIndex - 1;
+				continue;
+			}
+			if (out === void 0) out = input.substring(0, index);
+			else if (last !== index) out += input.substring(last, index);
+			if (char < 64) {
+				out += getEscape(char);
+				last = index += 1;
+				continue;
+			}
+			const cp = input.codePointAt(index);
+			out += `&#x${cp.toString(16)};`;
+			if (cp !== char) index++;
+			last = index += 1;
+		}
+		if (out === void 0) return input;
+		if (last < length) out += input.substr(last);
+		return out;
+	}
+	/**
+	* Escape `data` using `re`, mapping each matched character to its entity.
+	* Every match is one UTF-16 code unit, so its index is `lastIndex - 1`.
+	* @param re Global regex matching exactly the characters to escape
+	*   (`"`, `&`, `'`, `<`, `>`, `\u00A0` at most).
+	* @param data String to escape.
+	*/
+	function escapeWithRegex(re, data) {
+		re.lastIndex = 0;
+		if (!re.test(data)) return data;
+		let out = "";
+		let last = 0;
+		do {
+			const index = re.lastIndex - 1;
+			if (last !== index) out += data.substring(last, index);
+			const char = data.charCodeAt(index);
+			out += getEscape(char);
+			last = index + 1;
+		} while (re.test(data));
+		return out + data.substring(last);
+	}
+	var attributeEscapeRegex = /["&\u{A0}]/gu;
+	/**
+	* Encodes all characters that have to be escaped in HTML attributes,
+	* following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
+	* @param data String to escape.
+	*/
+	function escapeAttribute(data) {
+		return escapeWithRegex(attributeEscapeRegex, data);
+	}
+	var textEscapeRegex = /[&<>\u{A0}]/gu;
+	/**
+	* Encodes all characters that have to be escaped in HTML text,
+	* following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
+	* @param data String to escape.
+	*/
+	function escapeText(data) {
+		return escapeWithRegex(textEscapeRegex, data);
+	}
+	// node_modules/dom-serializer/dist/foreign-names.js
+	/**
+	* Mixed-case SVG and MathML element names recognized in foreign content.
+	* @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+	*/
+	var elementNames = new Map("altGlyph altGlyphDef altGlyphItem animateColor animateMotion animateTransform clipPath feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feImage feMerge feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence foreignObject glyphRef linearGradient radialGradient textPath".split(" ").map((name) => [name.toLowerCase(), name]));
+	/**
+	* Mixed-case SVG and MathML attribute names recognized in foreign content.
+	* @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+	*/
+	var attributeNames = new Map("definitionURL attributeName attributeType baseFrequency baseProfile calcMode clipPathUnits diffuseConstant edgeMode filterUnits glyphRef gradientTransform gradientUnits kernelMatrix kernelUnitLength keyPoints keySplines keyTimes lengthAdjust limitingConeAngle markerHeight markerUnits markerWidth maskContentUnits maskUnits numOctaves pathLength patternContentUnits patternTransform patternUnits pointsAtX pointsAtY pointsAtZ preserveAlpha preserveAspectRatio primitiveUnits refX refY repeatCount repeatDur requiredExtensions requiredFeatures specularConstant specularExponent spreadMethod startOffset stdDeviation stitchTiles surfaceScale systemLanguage tableValues targetX targetY textLength viewBox viewTarget xChannelSelector yChannelSelector zoomAndPan".split(" ").map((name) => [name.toLowerCase(), name]));
+	// node_modules/dom-serializer/dist/index.js
+	/** Elements whose text content is never entity-encoded. */
+	var unencodedElements = new Set("style script xmp iframe noembed noframes plaintext noscript".split(" "));
+	/** HTML void elements — they cannot have children. */
+	var voidElements = new Set("area base basefont br col command embed frame hr img input isindex keygen link meta param source track wbr".split(" "));
+	/** Elements that switch the parser into foreign (XML-like) mode. */
+	var foreignElements = /* @__PURE__ */ new Set(["svg", "math"]);
+	/**
+	* Foreign-mode integration points: children of these elements are parsed
+	* as HTML again, not as foreign content.
+	*/
+	var foreignModeIntegrationPoints = new Set("mi mo mn ms mtext annotation-xml foreignObject desc title".split(" "));
+	/**
+	* Renders a DOM node or an array of DOM nodes to a string.
+	*
+	* Can be thought of as the equivalent of the `outerHTML` of the passed
+	* node(s).
+	* @param node Node to be rendered.
+	* @param options Changes serialization behavior
+	*/
+	function render(node, options = {}) {
+		var _options$xmlMode;
+		const nodes = "length" in node ? node : [node];
+		const xmlMode = (_options$xmlMode = options.xmlMode) !== null && _options$xmlMode !== void 0 ? _options$xmlMode : false;
+		let output = "";
+		for (let index = 0; index < nodes.length; index++) output += renderNode(nodes[index], options, xmlMode);
+		return output;
+	}
+	/**
+	* Render an array of child nodes (skips the single-node wrapping in `render`).
+	* @param children The child nodes to render.
+	* @param options The serialization options.
+	* @param xmlMode The XML mode to use.
+	*/
+	function renderChildren(children, options, xmlMode) {
+		let output = "";
+		for (let index = 0; index < children.length; index++) output += renderNode(children[index], options, xmlMode);
+		return output;
+	}
+	function renderNode(node, options, xmlMode) {
+		switch (node.type) {
+			case Root: return renderChildren(node.children, options, xmlMode);
+			case Directive: return `<${node.data}>`;
+			case Comment$1: return `<!--${node.data}-->`;
+			case CDATA$1: return `<![CDATA[${node.children[0].data}]]>`;
+			case Script:
+			case Style:
+			case Tag: return renderTag(node, options, xmlMode);
+			case Text$1: {
+				var _options$encodeEntiti;
+				const element = node;
+				const data = element.data || "";
+				if (((_options$encodeEntiti = options.encodeEntities) !== null && _options$encodeEntiti !== void 0 ? _options$encodeEntiti : options.decodeEntities) !== false && !(!xmlMode && element.parent && unencodedElements.has(element.parent.name))) return xmlMode || options.encodeEntities !== "utf8" ? encodeXML(data) : escapeText(data);
+				return data;
+			}
+		}
+	}
+	function renderTag(element, options, xmlMode) {
+		if (xmlMode === "foreign") {
+			var _elementNames$get;
+			element.name = (_elementNames$get = elementNames.get(element.name)) !== null && _elementNames$get !== void 0 ? _elementNames$get : element.name;
+			if (element.parent && foreignModeIntegrationPoints.has(element.parent.name)) xmlMode = false;
+		}
+		if (!xmlMode && foreignElements.has(element.name)) xmlMode = "foreign";
+		const { name, children } = element;
+		const isVoid = !xmlMode && voidElements.has(name);
+		let tag = `<${name}${formatAttributes(element.attribs, options, xmlMode)}`;
+		if (children.length === 0 && (xmlMode ? options.selfClosingTags !== false : options.selfClosingTags && isVoid)) tag += xmlMode ? "/>" : " />";
+		else {
+			tag += ">";
+			if (children.length > 0) tag += renderChildren(children, options, xmlMode);
+			if (!isVoid) tag += `</${name}>`;
+		}
+		return tag;
+	}
+	function replaceQuotes(value) {
+		return value.replaceAll("\"", "&quot;");
+	}
+	/**
+	* Serialize an element's attribute map to a string.
+	*
+	* Returns a string with a leading space before each attribute, or an
+	* empty string if there are no attributes. This convention lets the
+	* caller unconditionally concatenate the result onto the tag name.
+	* @param attributes
+	* @param options
+	* @param xmlMode
+	*/
+	function formatAttributes(attributes, options, xmlMode) {
+		var _options$encodeEntiti2, _options$emptyAttrs;
+		if (!attributes) return "";
+		const encode = ((_options$encodeEntiti2 = options.encodeEntities) !== null && _options$encodeEntiti2 !== void 0 ? _options$encodeEntiti2 : options.decodeEntities) === false ? replaceQuotes : xmlMode || options.encodeEntities !== "utf8" ? encodeXML : escapeAttribute;
+		const isForeign = xmlMode === "foreign";
+		const showEmpty = !!((_options$emptyAttrs = options.emptyAttrs) !== null && _options$emptyAttrs !== void 0 ? _options$emptyAttrs : xmlMode);
+		let result = "";
+		for (const key in attributes) {
+			var _attributeNames$get;
+			if (!Object.hasOwn(attributes, key)) continue;
+			const value = attributes[key];
+			const k = isForeign ? (_attributeNames$get = attributeNames.get(key)) !== null && _attributeNames$get !== void 0 ? _attributeNames$get : key : key;
+			result += !showEmpty && (value == null || value === "") ? ` ${k}` : ` ${k}="${encode(value == null ? "" : String(value))}"`;
+		}
+		return result;
+	}
+	// node_modules/domutils/dist/stringify.js
+	/**
+	* @category Stringify
+	* @deprecated Use the `dom-serializer` module directly.
+	* @param node Node to get the outer HTML of.
+	* @param options Options for serialization.
+	* @returns `node`'s outer HTML.
+	*/
+	function getOuterHTML(node, options) {
+		return render(node, options);
+	}
+	/**
+	* @category Stringify
+	* @deprecated Use the `dom-serializer` module directly.
+	* @param node Node to get the inner HTML of.
+	* @param options Options for serialization.
+	* @returns `node`'s inner HTML.
+	*/
+	function getInnerHTML(node, options) {
+		return hasChildren(node) ? node.children.map((node) => getOuterHTML(node, options)).join("") : "";
+	}
+	/**
+	* Get a node's inner text. Same as `textContent`, but inserts newlines for `<br>` tags. Ignores comments.
+	*
+	* @category Stringify
+	* @deprecated Use `textContent` instead.
+	* @param node Node to get the inner text of.
+	* @returns `node`'s inner text.
+	*/
+	function getText(node) {
+		if (Array.isArray(node)) return node.map(getText).join("");
+		if (isTag(node)) return node.name === "br" ? "\n" : getText(node.children);
+		if (isCDATA(node)) return getText(node.children);
+		if (isText(node)) return node.data;
+		return "";
+	}
+	/**
+	* Get a node's text content. Ignores comments.
+	*
+	* @category Stringify
+	* @param node Node to get the text content of.
+	* @returns `node`'s text content.
+	* @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent}
+	*/
+	function textContent(node) {
+		if (Array.isArray(node)) return node.map(textContent).join("");
+		if (hasChildren(node) && !isComment(node)) return textContent(node.children);
+		if (isText(node)) return node.data;
+		return "";
+	}
+	/**
+	* Get a node's inner text, ignoring `<script>` and `<style>` tags. Ignores comments.
+	*
+	* @category Stringify
+	* @param node Node to get the inner text of.
+	* @returns `node`'s inner text.
+	* @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Node/innerText}
+	*/
+	function innerText(node) {
+		if (Array.isArray(node)) return node.map(innerText).join("");
+		if (hasChildren(node) && (node.type === ElementType.Tag || isCDATA(node))) return innerText(node.children);
+		if (isText(node)) return node.data;
+		return "";
+	}
+	// node_modules/domutils/dist/feeds.js
+	/**
+	* Get the feed object from the root of a DOM tree.
+	*
+	* @category Feeds
+	* @param document The DOM to extract the feed from.
+	* @returns The feed.
+	*/
+	function getFeed(document) {
+		const feedRoot = getOneElement(isValidFeed, document);
+		return feedRoot ? feedRoot.name === "feed" ? getAtomFeed(feedRoot) : getRssFeed(feedRoot) : null;
+	}
+	/**
+	* Parse an Atom feed.
+	*
+	* @param feedRoot The root of the feed.
+	* @returns The parsed feed.
+	*/
+	function getAtomFeed(feedRoot) {
+		var _getOneElement2;
+		const childs = feedRoot.children;
+		const feed = {
+			type: "atom",
+			items: getElementsByTagName("entry", childs).map((item) => {
+				var _getOneElement;
+				const { children } = item;
+				const entry = { media: getMediaElements(children) };
+				addConditionally(entry, "id", "id", children);
+				addConditionally(entry, "title", "title", children);
+				const href = (_getOneElement = getOneElement("link", children)) === null || _getOneElement === void 0 ? void 0 : _getOneElement.attribs["href"];
+				if (href) entry.link = href;
+				const description = fetch("summary", children) || fetch("content", children);
+				if (description) entry.description = description;
+				const pubDate = fetch("updated", children);
+				if (pubDate) entry.pubDate = new Date(pubDate);
+				return entry;
+			})
+		};
+		addConditionally(feed, "id", "id", childs);
+		addConditionally(feed, "title", "title", childs);
+		const href = (_getOneElement2 = getOneElement("link", childs)) === null || _getOneElement2 === void 0 ? void 0 : _getOneElement2.attribs["href"];
+		if (href) feed.link = href;
+		addConditionally(feed, "description", "subtitle", childs);
+		const updated = fetch("updated", childs);
+		if (updated) feed.updated = new Date(updated);
+		addConditionally(feed, "author", "email", childs, true);
+		return feed;
+	}
+	/**
+	* Parse a RSS feed.
+	*
+	* @param feedRoot The root of the feed.
+	* @returns The parsed feed.
+	*/
+	function getRssFeed(feedRoot) {
+		var _getOneElement$childr, _getOneElement3;
+		const childs = (_getOneElement$childr = (_getOneElement3 = getOneElement("channel", feedRoot.children)) === null || _getOneElement3 === void 0 ? void 0 : _getOneElement3.children) !== null && _getOneElement$childr !== void 0 ? _getOneElement$childr : [];
+		const feed = {
+			type: feedRoot.name.substr(0, 3),
+			id: "",
+			items: getElementsByTagName("item", feedRoot.children).map((item) => {
+				const { children } = item;
+				const entry = { media: getMediaElements(children) };
+				addConditionally(entry, "id", "guid", children);
+				addConditionally(entry, "title", "title", children);
+				addConditionally(entry, "link", "link", children);
+				addConditionally(entry, "description", "description", children);
+				const pubDate = fetch("pubDate", children) || fetch("dc:date", children);
+				if (pubDate) entry.pubDate = new Date(pubDate);
+				return entry;
+			})
+		};
+		addConditionally(feed, "title", "title", childs);
+		addConditionally(feed, "link", "link", childs);
+		addConditionally(feed, "description", "description", childs);
+		const updated = fetch("lastBuildDate", childs);
+		if (updated) feed.updated = new Date(updated);
+		addConditionally(feed, "author", "managingEditor", childs, true);
+		return feed;
+	}
+	var MEDIA_KEYS_STRING = [
+		"url",
+		"type",
+		"lang"
+	];
+	var MEDIA_KEYS_INT = [
+		"fileSize",
+		"bitrate",
+		"framerate",
+		"samplingrate",
+		"channels",
+		"duration",
+		"height",
+		"width"
+	];
+	/**
+	* Get all media elements of a feed item.
+	*
+	* @param where Nodes to search in.
+	* @returns Media elements.
+	*/
+	function getMediaElements(where) {
+		return getElementsByTagName("media:content", where).map((element) => {
+			const { attribs } = element;
+			const media = {
+				medium: attribs["medium"],
+				isDefault: !!attribs["isDefault"]
+			};
+			for (const attrib of MEDIA_KEYS_STRING) if (attribs[attrib]) media[attrib] = attribs[attrib];
+			for (const attrib of MEDIA_KEYS_INT) if (attribs[attrib]) media[attrib] = Number.parseInt(attribs[attrib], 10);
+			if (attribs["expression"]) media.expression = attribs["expression"];
+			return media;
+		});
+	}
+	/**
+	* Get one element by tag name.
+	*
+	* @param tagName Tag name to look for
+	* @param node Node to search in
+	* @returns The element or null
+	*/
+	function getOneElement(tagName, node) {
+		return getElementsByTagName(tagName, node, true, 1)[0];
+	}
+	/**
+	* Get the text content of an element with a certain tag name.
+	*
+	* @param tagName Tag name to look for.
+	* @param where Node to search in.
+	* @param recurse Whether to recurse into child nodes.
+	* @returns The text content of the element.
+	*/
+	function fetch(tagName, where, recurse = false) {
+		return textContent(getElementsByTagName(tagName, where, recurse, 1)).trim();
+	}
+	/**
+	* Adds a property to an object if it has a value.
+	*
+	* @param object Object to be extended.
+	* @param property Property name.
+	* @param tagName Tag name that contains the conditionally added property.
+	* @param where Element to search for the property.
+	* @param recurse Whether to recurse into child nodes.
+	*/
+	function addConditionally(object, property, tagName, where, recurse = false) {
+		const value = fetch(tagName, where, recurse);
+		if (value) object[property] = value;
+	}
+	/**
+	* Checks if an element is a feed root node.
+	*
+	* @param value The name of the element to check.
+	* @returns Whether an element is a feed root node.
+	*/
+	function isValidFeed(value) {
+		return value === "rss" || value === "feed" || value === "rdf:RDF";
+	}
+	// node_modules/domutils/dist/helpers.js
+	/**
+	* Given an array of nodes, remove any member that is contained by another
+	* member.
+	*
+	* @category Helpers
+	* @param nodes Nodes to filter.
+	* @returns Remaining nodes that aren't contained by other nodes.
+	*/
+	function removeSubsets(nodes) {
+		let index = nodes.length;
+		while (--index >= 0) {
+			const node = nodes[index];
+			if (index > 0 && nodes.lastIndexOf(node, index - 1) >= 0) {
+				nodes.splice(index, 1);
+				continue;
+			}
+			for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) if (nodes.includes(ancestor)) {
+				nodes.splice(index, 1);
+				break;
+			}
+		}
+		return nodes;
+	}
+	/**
+	* @category Helpers
+	* @see {@link http://dom.spec.whatwg.org/#dom-node-comparedocumentposition}
+	*/
+	var DocumentPosition;
+	(function(DocumentPosition) {
+		DocumentPosition[DocumentPosition["DISCONNECTED"] = 1] = "DISCONNECTED";
+		DocumentPosition[DocumentPosition["PRECEDING"] = 2] = "PRECEDING";
+		DocumentPosition[DocumentPosition["FOLLOWING"] = 4] = "FOLLOWING";
+		DocumentPosition[DocumentPosition["CONTAINS"] = 8] = "CONTAINS";
+		DocumentPosition[DocumentPosition["CONTAINED_BY"] = 16] = "CONTAINED_BY";
+	})(DocumentPosition || (DocumentPosition = {}));
+	/**
+	* Compare the position of one node against another node in any other document,
+	* returning a bitmask with the values from {@link DocumentPosition}.
+	*
+	* Document order:
+	* > There is an ordering, document order, defined on all the nodes in the
+	* > document corresponding to the order in which the first character of the
+	* > XML representation of each node occurs in the XML representation of the
+	* > document after expansion of general entities. Thus, the document element
+	* > node will be the first node. Element nodes occur before their children.
+	* > Thus, document order orders element nodes in order of the occurrence of
+	* > their start-tag in the XML (after expansion of entities). The attribute
+	* > nodes of an element occur after the element and before its children. The
+	* > relative order of attribute nodes is implementation-dependent.
+	*
+	* Source:
+	* http://www.w3.org/TR/DOM-Level-3-Core/glossary.html#dt-document-order
+	*
+	* @category Helpers
+	* @param nodeA The first node to use in the comparison
+	* @param nodeB The second node to use in the comparison
+	* @returns A bitmask describing the input nodes' relative position.
+	*
+	* See http://dom.spec.whatwg.org/#dom-node-comparedocumentposition for
+	* a description of these values.
+	*/
+	function compareDocumentPosition(nodeA, nodeB) {
+		const aParents = [];
+		const bParents = [];
+		if (nodeA === nodeB) return 0;
+		let current = hasChildren(nodeA) ? nodeA : nodeA.parent;
+		while (current) {
+			aParents.unshift(current);
+			current = current.parent;
+		}
+		current = hasChildren(nodeB) ? nodeB : nodeB.parent;
+		while (current) {
+			bParents.unshift(current);
+			current = current.parent;
+		}
+		const maxIndex = Math.min(aParents.length, bParents.length);
+		let index = 0;
+		while (index < maxIndex && aParents[index] === bParents[index]) index++;
+		if (index === 0) return DocumentPosition.DISCONNECTED;
+		const sharedParent = aParents[index - 1];
+		const siblings = sharedParent.children;
+		const aSibling = aParents[index];
+		const bSibling = bParents[index];
+		if (siblings.indexOf(aSibling) > siblings.indexOf(bSibling)) {
+			if (sharedParent === nodeB) return DocumentPosition.FOLLOWING | DocumentPosition.CONTAINED_BY;
+			return DocumentPosition.FOLLOWING;
+		}
+		if (sharedParent === nodeA) return DocumentPosition.PRECEDING | DocumentPosition.CONTAINS;
+		return DocumentPosition.PRECEDING;
+	}
+	/**
+	* Sort an array of nodes based on their relative position in the document,
+	* removing any duplicate nodes. If the array contains nodes that do not belong
+	* to the same document, sort order is unspecified.
+	*
+	* @category Helpers
+	* @param nodes Array of DOM nodes.
+	* @returns Collection of unique nodes, sorted in document order.
+	*/
+	function uniqueSort(nodes) {
+		nodes = nodes.filter((node, index, array) => !array.includes(node, index + 1));
+		nodes.sort((a, b) => {
+			const relative = compareDocumentPosition(a, b);
+			if (relative & DocumentPosition.PRECEDING) return -1;
+			if (relative & DocumentPosition.FOLLOWING) return 1;
+			return 0;
+		});
+		return nodes;
+	}
+	// node_modules/domutils/dist/manipulation.js
+	/**
+	* Remove an element from the dom
+	*
+	* @category Manipulation
+	* @param element The element to be removed.
+	*/
+	function removeElement(element) {
+		if (element.prev) element.prev.next = element.next;
+		if (element.next) element.next.prev = element.prev;
+		if (element.parent) {
+			const childs = element.parent.children;
+			const childsIndex = childs.lastIndexOf(element);
+			if (childsIndex !== -1) childs.splice(childsIndex, 1);
+		}
+		element.next = null;
+		element.prev = null;
+		element.parent = null;
+	}
+	/**
+	* Replace an element in the dom
+	*
+	* @category Manipulation
+	* @param element The element to be replaced.
+	* @param replacement The element to be added
+	*/
+	function replaceElement(element, replacement) {
+		replacement.prev = element.prev;
+		if (replacement.prev) replacement.prev.next = replacement;
+		replacement.next = element.next;
+		if (replacement.next) replacement.next.prev = replacement;
+		replacement.parent = element.parent;
+		if (replacement.parent) {
+			const { children } = replacement.parent;
+			const elementIndex = children.lastIndexOf(element);
+			if (elementIndex === -1) return;
+			children[elementIndex] = replacement;
+			element.parent = null;
+		}
+	}
+	/**
+	* Append a child to an element.
+	*
+	* @category Manipulation
+	* @param parent The element to append to.
+	* @param child The element to be added as a child.
+	*/
+	function appendChild(parent, child) {
+		removeElement(child);
+		child.next = null;
+		child.parent = parent;
+		if (parent.children.push(child) > 1) {
+			const sibling = parent.children[parent.children.length - 2];
+			sibling.next = child;
+			child.prev = sibling;
+		} else child.prev = null;
+	}
+	/**
+	* Append an element after another.
+	*
+	* @category Manipulation
+	* @param element The element to append after.
+	* @param next The element be added.
+	*/
+	function append(element, next) {
+		removeElement(next);
+		const { parent } = element;
+		const currentNext = element.next;
+		next.next = currentNext;
+		next.prev = element;
+		element.next = next;
+		next.parent = parent;
+		if (currentNext) {
+			currentNext.prev = next;
+			if (parent) {
+				const childs = parent.children;
+				childs.splice(childs.lastIndexOf(currentNext), 0, next);
+			}
+		} else if (parent) parent.children.push(next);
+	}
+	/**
+	* Prepend a child to an element.
+	*
+	* @category Manipulation
+	* @param parent The element to prepend before.
+	* @param child The element to be added as a child.
+	*/
+	function prependChild(parent, child) {
+		removeElement(child);
+		child.parent = parent;
+		child.prev = null;
+		if (parent.children.unshift(child) === 1) child.next = null;
+		else {
+			const sibling = parent.children[1];
+			sibling.prev = child;
+			child.next = sibling;
+		}
+	}
+	/**
+	* Prepend an element before another.
+	*
+	* @category Manipulation
+	* @param element The element to prepend before.
+	* @param previous The element to be added.
+	*/
+	function prepend(element, previous) {
+		removeElement(previous);
+		const { parent } = element;
+		if (parent) {
+			const childs = parent.children;
+			childs.splice(childs.indexOf(element), 0, previous);
+		}
+		if (element.prev) element.prev.next = previous;
+		previous.parent = parent;
+		previous.prev = element.prev;
+		previous.next = element;
+		element.prev = previous;
+	}
+	// node_modules/domutils/dist/traversal.js
+	/**
+	* Get a node's children.
+	*
+	* @category Traversal
+	* @param element Node to get the children of.
+	* @returns `element`'s children, or an empty array.
+	*/
+	function getChildren(element) {
+		return hasChildren(element) ? element.children : [];
+	}
+	function getParent(element) {
+		return element.parent || null;
+	}
+	/**
+	* Gets an elements siblings, including the element itself.
+	*
+	* Attempts to get the children through the element's parent first. If we don't
+	* have a parent (the element is a root node), we walk the element's `prev` &
+	* `next` to get all remaining nodes.
+	*
+	* @category Traversal
+	* @param element Element to get the siblings of.
+	* @returns `element`'s siblings, including `element`.
+	*/
+	function getSiblings(element) {
+		const parent = getParent(element);
+		if (parent != null) return getChildren(parent);
+		const siblings = [element];
+		let { prev, next } = element;
+		while (prev != null) {
+			siblings.unshift(prev);
+			({prev} = prev);
+		}
+		while (next != null) {
+			siblings.push(next);
+			({next} = next);
+		}
+		return siblings;
+	}
+	/**
+	* Gets an attribute from an element.
+	*
+	* @category Traversal
+	* @param element Element to check.
+	* @param name Attribute name to retrieve.
+	* @returns The element's attribute value, or `undefined`.
+	*/
+	function getAttributeValue(element, name) {
+		const { attribs } = element;
+		return attribs === null || attribs === void 0 ? void 0 : attribs[name];
+	}
+	/**
+	* Checks whether an element has an attribute.
+	*
+	* @category Traversal
+	* @param element Element to check.
+	* @param name Attribute name to look for.
+	* @returns Returns whether `element` has the attribute `name`.
+	*/
+	function hasAttrib(element, name) {
+		const { attribs } = element;
+		return attribs != null && Object.hasOwn(attribs, name) && attribs[name] != null;
+	}
+	/**
+	* Get the tag name of an element.
+	*
+	* @category Traversal
+	* @param element The element to get the name for.
+	* @returns The tag name of `element`.
+	*/
+	function getName(element) {
+		return element.name;
+	}
+	/**
+	* Returns the next element sibling of a node.
+	*
+	* @category Traversal
+	* @param element The element to get the next sibling of.
+	* @returns `element`'s next sibling that is a tag, or `null` if there is no next
+	* sibling.
+	*/
+	function nextElementSibling(element) {
+		let { next } = element;
+		while (next !== null && !isTag(next)) ({next} = next);
+		return next;
+	}
+	/**
+	* Returns the previous element sibling of a node.
+	*
+	* @category Traversal
+	* @param element The element to get the previous sibling of.
+	* @returns `element`'s previous sibling that is a tag, or `null` if there is no
+	* previous sibling.
+	*/
+	function prevElementSibling(element) {
+		let { prev } = element;
+		while (prev !== null && !isTag(prev)) ({prev} = prev);
+		return prev;
+	}
+	// node_modules/domutils/dist/index.js
+	var dist_exports = /* @__PURE__ */ __exportAll({
+		DocumentPosition: () => DocumentPosition,
+		append: () => append,
+		appendChild: () => appendChild,
+		compareDocumentPosition: () => compareDocumentPosition,
+		existsOne: () => existsOne,
+		filter: () => filter,
+		find: () => find,
+		findAll: () => findAll$1,
+		findOne: () => findOne$1,
+		getAttributeValue: () => getAttributeValue,
+		getChildren: () => getChildren,
+		getElementById: () => getElementById,
+		getElements: () => getElements,
+		getElementsByClassName: () => getElementsByClassName,
+		getElementsByTagName: () => getElementsByTagName,
+		getElementsByTagType: () => getElementsByTagType,
+		getFeed: () => getFeed,
+		getInnerHTML: () => getInnerHTML,
+		getName: () => getName,
+		getOuterHTML: () => getOuterHTML,
+		getParent: () => getParent,
+		getSiblings: () => getSiblings,
+		getText: () => getText,
+		hasAttrib: () => hasAttrib,
+		innerText: () => innerText,
+		nextElementSibling: () => nextElementSibling,
+		prepend: () => prepend,
+		prependChild: () => prependChild,
+		prevElementSibling: () => prevElementSibling,
+		removeElement: () => removeElement,
+		removeSubsets: () => removeSubsets,
+		replaceElement: () => replaceElement,
+		testElement: () => testElement,
+		textContent: () => textContent,
+		uniqueSort: () => uniqueSort
+	});
+	// node_modules/css-select/dist/attributes.js
+	/**
+	* All reserved characters in a regex, used for escaping.
+	*
+	* Taken from XRegExp, (c) 2007-2020 Steven Levithan under the MIT license
+	* https://github.com/slevithan/xregexp/blob/95eeebeb8fac8754d54eafe2b4743661ac1cf028/src/xregexp.js#L794
+	*/
+	var reChars = /[-[\]{}()*+?.,\\^$|#\s]/g;
+	var whitespaceRe = /\s/;
+	function escapeRegex(value) {
+		return value.replace(reChars, "\\$&");
+	}
+	/**
+	* Attributes that are case-insensitive in HTML.
+	* @see https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors
+	*/
+	var caseInsensitiveAttributes = /* @__PURE__ */ new Set([
+		"accept",
+		"accept-charset",
+		"align",
+		"alink",
+		"axis",
+		"bgcolor",
+		"charset",
+		"checked",
+		"clear",
+		"codetype",
+		"color",
+		"compact",
+		"declare",
+		"defer",
+		"dir",
+		"direction",
+		"disabled",
+		"enctype",
+		"face",
+		"frame",
+		"hreflang",
+		"http-equiv",
+		"lang",
+		"language",
+		"link",
+		"media",
+		"method",
+		"multiple",
+		"nohref",
+		"noresize",
+		"noshade",
+		"nowrap",
+		"readonly",
+		"rel",
+		"rev",
+		"rules",
+		"scope",
+		"scrolling",
+		"selected",
+		"shape",
+		"target",
+		"text",
+		"type",
+		"valign",
+		"valuetype",
+		"vlink"
+	]);
+	function shouldIgnoreCase(selector, options) {
+		return typeof selector.ignoreCase === "boolean" ? selector.ignoreCase : selector.ignoreCase === "quirks" ? !!options.quirksMode : !options.xmlMode && caseInsensitiveAttributes.has(selector.name);
+	}
+	/**
+	* Attribute selectors
+	*/
+	var attributeRules = {
+		equals(next, data, options) {
+			const { adapter } = options;
+			const { name } = data;
+			let { value } = data;
+			if (shouldIgnoreCase(data, options)) {
+				value = value.toLowerCase();
+				return (element) => {
+					const attribute = adapter.getAttributeValue(element, name);
+					return attribute != null && attribute.length === value.length && attribute.toLowerCase() === value && next(element);
+				};
+			}
+			return (element) => adapter.getAttributeValue(element, name) === value && next(element);
+		},
+		hyphen(next, data, options) {
+			const { adapter } = options;
+			const { name } = data;
+			let { value } = data;
+			const { length } = value;
+			if (shouldIgnoreCase(data, options)) {
+				value = value.toLowerCase();
+				return function hyphenIC(element) {
+					const attribute = adapter.getAttributeValue(element, name);
+					return attribute != null && (attribute.length === length || attribute.charAt(length) === "-") && attribute.substr(0, length).toLowerCase() === value && next(element);
+				};
+			}
+			return function hyphen(element) {
+				const attribute = adapter.getAttributeValue(element, name);
+				return attribute != null && (attribute.length === length || attribute.charAt(length) === "-") && attribute.substr(0, length) === value && next(element);
+			};
+		},
+		element(next, data, options) {
+			const { adapter } = options;
+			const { name, value } = data;
+			if (whitespaceRe.test(value)) return falseFunc;
+			const regex = new RegExp(`(?:^|\\s)${escapeRegex(value)}(?:$|\\s)`, shouldIgnoreCase(data, options) ? "i" : "");
+			return function element(node) {
+				const attribute = adapter.getAttributeValue(node, name);
+				return attribute != null && attribute.length >= value.length && regex.test(attribute) && next(node);
+			};
+		},
+		exists(next, { name }, { adapter }) {
+			return (element) => adapter.hasAttrib(element, name) && next(element);
+		},
+		start(next, data, options) {
+			const { adapter } = options;
+			const { name } = data;
+			let { value } = data;
+			const { length } = value;
+			if (length === 0) return falseFunc;
+			if (shouldIgnoreCase(data, options)) {
+				value = value.toLowerCase();
+				return (element) => {
+					const attribute = adapter.getAttributeValue(element, name);
+					return attribute != null && attribute.length >= length && attribute.substr(0, length).toLowerCase() === value && next(element);
+				};
+			}
+			return (element) => {
+				var _adapter$getAttribute;
+				return !!((_adapter$getAttribute = adapter.getAttributeValue(element, name)) === null || _adapter$getAttribute === void 0 ? void 0 : _adapter$getAttribute.startsWith(value)) && next(element);
+			};
+		},
+		end(next, data, options) {
+			const { adapter } = options;
+			const { name } = data;
+			let { value } = data;
+			const length = -value.length;
+			if (length === 0) return falseFunc;
+			if (shouldIgnoreCase(data, options)) {
+				value = value.toLowerCase();
+				return (element) => {
+					var _adapter$getAttribute2;
+					return ((_adapter$getAttribute2 = adapter.getAttributeValue(element, name)) === null || _adapter$getAttribute2 === void 0 ? void 0 : _adapter$getAttribute2.substr(length).toLowerCase()) === value && next(element);
+				};
+			}
+			return (element) => {
+				var _adapter$getAttribute3;
+				return !!((_adapter$getAttribute3 = adapter.getAttributeValue(element, name)) === null || _adapter$getAttribute3 === void 0 ? void 0 : _adapter$getAttribute3.endsWith(value)) && next(element);
+			};
+		},
+		any(next, data, options) {
+			const { adapter } = options;
+			const { name, value } = data;
+			if (value === "") return falseFunc;
+			if (shouldIgnoreCase(data, options)) {
+				const regex = new RegExp(escapeRegex(value), "i");
+				return function anyIC(element) {
+					const attribute = adapter.getAttributeValue(element, name);
+					return attribute != null && attribute.length >= value.length && regex.test(attribute) && next(element);
+				};
+			}
+			return (element) => {
+				var _adapter$getAttribute4;
+				return !!((_adapter$getAttribute4 = adapter.getAttributeValue(element, name)) === null || _adapter$getAttribute4 === void 0 ? void 0 : _adapter$getAttribute4.includes(value)) && next(element);
+			};
+		},
+		not(next, data, options) {
+			const { adapter } = options;
+			const { name } = data;
+			let { value } = data;
+			if (value === "") return (element) => !!adapter.getAttributeValue(element, name) && next(element);
+			if (shouldIgnoreCase(data, options)) {
+				value = value.toLowerCase();
+				return (element) => {
+					const attribute = adapter.getAttributeValue(element, name);
+					return (attribute == null || attribute.length !== value.length || attribute.toLowerCase() !== value) && next(element);
+				};
+			}
+			return (element) => adapter.getAttributeValue(element, name) !== value && next(element);
+		}
+	};
+	/**
+	* Find the first element matching the query. If not in XML mode, the query will ignore
+	* the contents of `<template>` elements.
+	* @param query - Function that returns true if the element matches the query.
+	* @param nodes - Nodes to query. If a node is an element, its children will be queried.
+	* @param options - Options for querying the document.
+	* @returns The first matching element, or null if there was no match.
+	*/
+	function findOne(query, nodes, options) {
+		const { adapter, xmlMode = false } = options;
+		/** Stack of the arrays we are looking at. */
+		const nodeStack = [nodes];
+		/** Stack of the indices within the arrays. */
+		const indexStack = [0];
+		for (;;) {
+			if (indexStack[0] >= nodeStack[0].length) {
+				if (nodeStack.length === 1) return null;
+				nodeStack.shift();
+				indexStack.shift();
+				continue;
+			}
+			const element = nodeStack[0][indexStack[0]++];
+			if (!adapter.isTag(element)) continue;
+			if (query(element)) return element;
+			if (xmlMode || adapter.getName(element) !== "template") {
+				const children = adapter.getChildren(element);
+				if (children.length > 0) {
+					nodeStack.unshift(children);
+					indexStack.unshift(0);
+				}
+			}
+		}
+	}
+	/**
+	* Get all element siblings after the provided node.
+	* @param element Element candidate being tested.
+	* @param adapter Adapter implementation used for DOM operations.
+	*/
+	function getNextSiblings(element, adapter) {
+		const siblings = adapter.getSiblings(element);
+		if (siblings.length <= 1) return [];
+		const elementIndex = siblings.indexOf(element);
+		if (elementIndex === -1 || elementIndex === siblings.length - 1) return [];
+		return siblings.slice(elementIndex + 1).filter(adapter.isTag);
+	}
+	/**
+	* Get the parent element of a node.
+	* @param node Node to inspect.
+	* @param adapter Adapter implementation used for DOM operations.
+	*/
+	function getElementParent(node, adapter) {
+		const parent = adapter.getParent(node);
+		return parent != null && adapter.isTag(parent) ? parent : null;
+	}
+	// node_modules/css-select/dist/pseudo-selectors/aliases.js
+	/**
+	* Only text controls can be made read-only, since for other controls (such
+	* as checkboxes and buttons) there is no useful distinction between being
+	* read-only and being disabled.
+	* @see {@link https://html.spec.whatwg.org/multipage/input.html#attr-input-readonly}
+	*/
+	var textControl = "input:is([type=text i],[type=search i],[type=url i],[type=tel i],[type=email i],[type=password i],[type=date i],[type=month i],[type=week i],[type=time i],[type=datetime-local i],[type=number i])";
+	/**
+	* Aliases are pseudos that are expressed as selectors.
+	*/
+	var aliases = {
+		"any-link": ":is(a, area, link)[href]",
+		link: ":any-link:not(:visited)",
+		disabled: `:is(
+        :is(button, input, select, textarea, optgroup, option)[disabled],
+        optgroup[disabled] > option,
+        fieldset[disabled]:not(fieldset[disabled] legend:first-of-type *)
+    )`,
+		enabled: ":is(button, input, select, textarea, optgroup, option, fieldset):not(:disabled)",
+		checked: ":is(:is(input[type=radio], input[type=checkbox])[checked], :selected)",
+		required: ":is(input, select, textarea)[required]",
+		optional: ":is(input, select, textarea):not([required])",
+		"read-only": `[readonly]:is(textarea, ${textControl})`,
+		"read-write": `:not([readonly]):is(textarea, ${textControl})`,
+		/**
+		* `:selected` matches option elements that have the `selected` attribute,
+		* or are the first option element in a select element that does not have
+		* the `multiple` attribute and does not have any option elements with the
+		* `selected` attribute.
+		* @see https://html.spec.whatwg.org/multipage/form-elements.html#concept-option-selectedness
+		*/
+		selected: "option:is([selected], select:not([multiple]):not(:has(> option[selected])) > :first-of-type)",
+		checkbox: "[type=checkbox]",
+		file: "[type=file]",
+		password: "[type=password]",
+		radio: "[type=radio]",
+		reset: "[type=reset]",
+		image: "[type=image]",
+		submit: "[type=submit]",
+		parent: ":not(:empty)",
+		header: ":is(h1, h2, h3, h4, h5, h6)",
+		button: ":is(button, input[type=button])",
+		input: ":is(input, textarea, select, button)",
+		text: "input:is(:not([type!='']), [type=text])"
+	};
+	// node_modules/nth-check/dist/compile.js
+	/**
+	* Returns a function that checks if an elements index matches the given rule
+	* highly optimized to return the fastest solution.
+	* @param parsed A tuple [a, b], as returned by `parse`.
+	* @returns A highly optimized function that returns whether an index matches the nth-check.
+	* @example
+	*
+	* ```js
+	* const check = nthCheck.compile([2, 3]);
+	*
+	* check(0); // `false`
+	* check(1); // `false`
+	* check(2); // `true`
+	* check(3); // `false`
+	* check(4); // `true`
+	* check(5); // `false`
+	* check(6); // `true`
+	* ```
+	*/
+	function compile$1(parsed) {
+		const a = parsed[0];
+		const b = parsed[1] - 1;
+		if (b < 0 && a <= 0) return falseFunc;
+		if (a === -1) return (index) => index <= b;
+		if (a === 0) return (index) => index === b;
+		if (a === 1) return b < 0 ? trueFunc : (index) => index >= b;
+		const absA = Math.abs(a);
+		const bModulo = (b % absA + absA) % absA;
+		return a > 1 ? (index) => index >= b && index % absA === bModulo : (index) => index <= b && index % absA === bModulo;
+	}
+	// node_modules/nth-check/dist/parse.js
+	var whitespace = /* @__PURE__ */ new Set([
+		9,
+		10,
+		12,
+		13,
+		32
+	]);
+	var ZERO = "0".charCodeAt(0);
+	var NINE = "9".charCodeAt(0);
+	/**
+	* Parses an expression.
+	* @param formula CSS nth-formula to parse.
+	* @throws {Error} An `Error` if parsing fails.
+	* @returns An array containing the integer step size and the integer offset of the nth rule.
+	* @example nthCheck.parse("2n+3"); // returns [2, 3]
+	*/
+	function parse(formula) {
+		formula = formula.trim().toLowerCase();
+		switch (formula) {
+			case "even": return [2, 0];
+			case "odd": return [2, 1];
+		}
+		let index = 0;
+		let a = 0;
+		let sign = readSign();
+		let number = readNumber();
+		if (index < formula.length && formula.charAt(index) === "n") {
+			var _number;
+			index++;
+			a = sign * ((_number = number) !== null && _number !== void 0 ? _number : 1);
+			skipWhitespace();
+			if (index < formula.length) {
+				sign = readSign();
+				skipWhitespace();
+				number = readNumber();
+			} else sign = number = 0;
+		}
+		if (number === null || index < formula.length) throw new Error(`n-th rule couldn't be parsed ('${formula}')`);
+		return [a, sign * number];
+		function readSign() {
+			switch (formula.charAt(index)) {
+				case "-":
+					index++;
+					return -1;
+				case "+": index++;
+			}
+			return 1;
+		}
+		function readNumber() {
+			const start = index;
+			let value = 0;
+			while (index < formula.length && formula.charCodeAt(index) >= ZERO && formula.charCodeAt(index) <= NINE) {
+				value = value * 10 + (formula.charCodeAt(index) - ZERO);
+				index++;
+			}
+			return index === start ? null : value;
+		}
+		function skipWhitespace() {
+			while (index < formula.length && whitespace.has(formula.charCodeAt(index))) index++;
+		}
+	}
+	// node_modules/nth-check/dist/index.js
+	/**
+	* Parses and compiles a formula to a highly optimized function.
+	* Combination of {@link parse} and {@link compile}.
+	*
+	* If the formula doesn't match any elements,
+	* it returns [`boolbase`](https://github.com/fb55/boolbase)'s `falseFunc`.
+	* Otherwise, a function accepting an _index_ is returned, which returns
+	* whether or not the passed _index_ matches the formula.
+	*
+	* Note: The nth-rule starts counting at `1`, the returned function at `0`.
+	* @param formula The formula to compile.
+	* @example
+	* const check = nthCheck("2n+3");
+	*
+	* check(0); // `false`
+	* check(1); // `false`
+	* check(2); // `true`
+	* check(3); // `false`
+	* check(4); // `true`
+	* check(5); // `false`
+	* check(6); // `true`
+	*/
+	function nthCheck(formula) {
+		return compile$1(parse(formula));
+	}
+	// node_modules/css-select/dist/helpers/cache.js
+	/**
+	* Some selectors such as `:contains` and (non-relative) `:has` will only be
+	* able to match elements if their parents match the selector (as they contain
+	* a subset of the elements that the parent contains).
+	*
+	* This function wraps the given `matches` function in a function that caches
+	* the results of the parent elements, so that the `matches` function only
+	* needs to be called once for each subtree.
+	* @param next Matcher to run after this matcher succeeds.
+	* @param options Configuration object for cache behavior.
+	* @param options.adapter Adapter implementation used for DOM access.
+	* @param options.cacheResults Whether results should be memoized by input root.
+	* @param matches Compiled matcher function to wrap with caching.
+	*/
+	function cacheParentResults(next, { adapter, cacheResults }, matches) {
+		if (cacheResults === false || typeof WeakMap === "undefined") return (element) => next(element) && matches(element);
+		const resultCache = /* @__PURE__ */ new WeakMap();
+		function addResultToCache(element) {
+			const result = matches(element);
+			resultCache.set(element, result);
+			return result;
+		}
+		return function cachedMatcher(element) {
+			if (!next(element)) return false;
+			if (resultCache.has(element)) {
+				var _resultCache$get;
+				return (_resultCache$get = resultCache.get(element)) !== null && _resultCache$get !== void 0 ? _resultCache$get : false;
+			}
+			let node = element;
+			do {
+				const parent = getElementParent(node, adapter);
+				if (parent === null) return addResultToCache(element);
+				node = parent;
+			} while (!resultCache.has(node));
+			return resultCache.get(node) ? addResultToCache(element) : false;
+		};
+	}
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutPropertiesLoose.js
+	function _objectWithoutPropertiesLoose(r, e) {
+		if (null == r) return {};
+		var t = {};
+		for (var n in r) if ({}.hasOwnProperty.call(r, n)) {
+			if (-1 !== e.indexOf(n)) continue;
+			t[n] = r[n];
+		}
+		return t;
+	}
+	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutProperties.js
+	function _objectWithoutProperties(e, t) {
+		if (null == e) return {};
+		var o, r, i = _objectWithoutPropertiesLoose(e, t);
+		if (Object.getOwnPropertySymbols) {
+			var n = Object.getOwnPropertySymbols(e);
+			for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
+		}
+		return i;
+	}
+	// node_modules/css-select/dist/helpers/options.js
+	var _excluded$1 = ["context", "rootFunc"];
+	/**
+	* Create a copy of options, omitting `context` and `rootFunc`.
+	*
+	* This is used when compiling nested selectors (e.g. inside `:is`, `:not`,
+	* `:nth-child(… of S)`) so that the parent compilation state doesn't leak.
+	*/
+	function copyOptions(options) {
+		const { context: _, rootFunc: __ } = options;
+		return _objectWithoutProperties(options, _excluded$1);
+	}
+	// node_modules/css-select/dist/pseudo-selectors/filters.js
+	/**
+	* RFC 4647 extended filtering with pre-split subtags.
+	* @param tag - Lowercased subtags of the element's language value.
+	* @param range - Lowercased subtags of the language range to match against.
+	*/
+	function extendedFilter(tag, range) {
+		if (range[0] !== "*" && range[0] !== tag[0]) return false;
+		let tagIndex = 1;
+		for (let rangeIndex = 1; rangeIndex < range.length; rangeIndex++) {
+			if (range[rangeIndex] === "*") continue;
+			while (tagIndex < tag.length && tag[tagIndex] !== range[rangeIndex]) if (tag[tagIndex++].length <= 1) return false;
+			if (tagIndex >= tag.length) return false;
+			tagIndex++;
+		}
+		return true;
+	}
+	/** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
+	var nthOfRegex = new RegExp("^(.+?)\\s+of\\s+(.+)$", "is");
+	function compileNth(reverse, ofType) {
+		return function nth(next, rule, options, context, compileToken) {
+			const { adapter, equals } = options;
+			const ofMatch = ofType ? null : rule.match(nthOfRegex);
+			const nthCheck$1 = nthCheck(ofMatch ? ofMatch[1].trim() : rule);
+			if (nthCheck$1 === falseFunc) return falseFunc;
+			const ofSelector = ofMatch && compileToken ? compileToken(parse$1(ofMatch[2].trim()), copyOptions(options), context) : void 0;
+			if (ofSelector === falseFunc) return falseFunc;
+			if (nthCheck$1 === trueFunc && !ofSelector) return (element) => getElementParent(element, adapter) !== null && next(element);
+			const shouldCount = ofSelector ? (_element, sibling) => ofSelector(sibling) : ofType ? (element, sibling) => adapter.getName(sibling) === adapter.getName(element) : trueFunc;
+			if (reverse) return function nthLast(element) {
+				if (ofSelector && !ofSelector(element)) return false;
+				const siblings = adapter.getSiblings(element);
+				let pos = 0;
+				for (let index = siblings.length - 1; index >= 0; index--) {
+					const sibling = siblings[index];
+					if (equals(element, sibling)) break;
+					if (adapter.isTag(sibling) && shouldCount(element, sibling)) pos++;
+				}
+				return nthCheck$1(pos) && next(element);
+			};
+			return function nth(element) {
+				if (ofSelector && !ofSelector(element)) return false;
+				const siblings = adapter.getSiblings(element);
+				let pos = 0;
+				for (const sibling of siblings) {
+					if (equals(element, sibling)) break;
+					if (adapter.isTag(sibling) && shouldCount(element, sibling)) pos++;
+				}
+				return nthCheck$1(pos) && next(element);
+			};
+		};
+	}
+	/**
+	* Pre-compiled pseudo filters.
+	*/
+	var filters = {
+		contains(next, text, options) {
+			const { getText } = options.adapter;
+			return cacheParentResults(next, options, (element) => getText(element).includes(text));
+		},
+		icontains(next, text, options) {
+			const itext = text.toLowerCase();
+			const { getText } = options.adapter;
+			return cacheParentResults(next, options, (element) => getText(element).toLowerCase().includes(itext));
+		},
+		"nth-child": compileNth(false, false),
+		"nth-last-child": compileNth(true, false),
+		"nth-of-type": compileNth(false, true),
+		"nth-last-of-type": compileNth(true, true),
+		root(next, _rule, { adapter }) {
+			return (element) => getElementParent(element, adapter) === null && next(element);
+		},
+		scope(next, rule, options, context) {
+			const { equals } = options;
+			if (!context || context.length === 0) return filters["root"](next, rule, options);
+			if (context.length === 1) return (element) => equals(context[0], element) && next(element);
+			return (element) => context.includes(element) && next(element);
+		},
+		lang(next, code, { adapter }) {
+			const ranges = code.split(",").map((r) => r.trim()).filter((r) => r.length > 0).map((r) => r.replace(/^['"]|['"]$/g, "").toLowerCase().split("-"));
+			return function lang(element) {
+				let node = element;
+				while (node != null) {
+					var _adapter$getAttribute;
+					const value = (_adapter$getAttribute = adapter.getAttributeValue(node, "xml:lang")) !== null && _adapter$getAttribute !== void 0 ? _adapter$getAttribute : adapter.getAttributeValue(node, "lang");
+					if (value != null) {
+						if (!value) return ranges.some((r) => r[0] === "") && next(element);
+						const tag = value.toLowerCase().split("-");
+						return ranges.some((r) => extendedFilter(tag, r)) && next(element);
+					}
+					const parent = adapter.getParent(node);
+					node = parent != null && adapter.isTag(parent) ? parent : null;
+				}
+				return ranges.some((r) => r[0] === "") && next(element);
+			};
+		},
+		hover: dynamicStatePseudo("isHovered"),
+		visited: dynamicStatePseudo("isVisited"),
+		active: dynamicStatePseudo("isActive")
+	};
+	/**
+	* Dynamic state pseudos. These depend on optional Adapter methods.
+	* @param name The name of the adapter method to call.
+	* @returns Pseudo for the `filters` object.
+	*/
+	function dynamicStatePseudo(name) {
+		return function dynamicPseudo(next, _rule, { adapter }) {
+			const filterFunction = adapter[name];
+			if (typeof filterFunction !== "function") return falseFunc;
+			return function active(element) {
+				return filterFunction(element) && next(element);
+			};
+		};
+	}
+	// node_modules/css-select/dist/pseudo-selectors/pseudos.js
+	/**
+	* CSS limits the characters considered as whitespace to space, tab & line
+	* feed. We add carriage returns as htmlparser2 doesn't normalize them to
+	* line feeds.
+	* @see {@link https://www.w3.org/TR/css-text-3/#white-space}
+	*/
+	var isDocumentWhiteSpace = /^[ \t\r\n]*$/;
+	/** Runtime pseudo selector implementations. */
+	var pseudos = {
+		empty(element, { adapter }) {
+			const children = adapter.getChildren(element);
+			return children.every((element) => !adapter.isTag(element)) && children.every((element) => isDocumentWhiteSpace.test(adapter.getText(element)));
+		},
+		"first-child"(element, { adapter, equals }) {
+			if (adapter.prevElementSibling) return adapter.prevElementSibling(element) == null;
+			const firstChild = adapter.getSiblings(element).find((sibling) => adapter.isTag(sibling));
+			return firstChild != null && equals(element, firstChild);
+		},
+		"last-child"(element, { adapter, equals }) {
+			const siblings = adapter.getSiblings(element);
+			for (let index = siblings.length - 1; index >= 0; index--) {
+				if (equals(element, siblings[index])) return true;
+				if (adapter.isTag(siblings[index])) break;
+			}
+			return false;
+		},
+		"first-of-type"(element, { adapter, equals }) {
+			const siblings = adapter.getSiblings(element);
+			const elementName = adapter.getName(element);
+			for (const currentSibling of siblings) {
+				if (equals(element, currentSibling)) return true;
+				if (adapter.isTag(currentSibling) && adapter.getName(currentSibling) === elementName) break;
+			}
+			return false;
+		},
+		"last-of-type"(element, { adapter, equals }) {
+			const siblings = adapter.getSiblings(element);
+			const elementName = adapter.getName(element);
+			for (let index = siblings.length - 1; index >= 0; index--) {
+				const currentSibling = siblings[index];
+				if (equals(element, currentSibling)) return true;
+				if (adapter.isTag(currentSibling) && adapter.getName(currentSibling) === elementName) break;
+			}
+			return false;
+		},
+		"only-of-type"(element, { adapter, equals }) {
+			const elementName = adapter.getName(element);
+			return adapter.getSiblings(element).every((sibling) => equals(element, sibling) || !adapter.isTag(sibling) || adapter.getName(sibling) !== elementName);
+		},
+		"only-child"(element, { adapter, equals }) {
+			return adapter.getSiblings(element).every((sibling) => equals(element, sibling) || !adapter.isTag(sibling));
+		}
+	};
+	/**
+	* Validate pseudo selector argument arity.
+	* @param pseudoClassCondition Pseudo-function implementation to wrap.
+	* @param name Name of the pseudo selector.
+	* @param subselect Subselector passed to the pseudo-function.
+	* @param argumentIndex Index of the argument parser to apply.
+	*/
+	function verifyPseudoArguments(pseudoClassCondition, name, subselect, argumentIndex) {
+		if (subselect === null) {
+			if (pseudoClassCondition.length > argumentIndex) throw new Error(`Pseudo-class :${name} requires an argument`);
+		} else if (pseudoClassCondition.length === argumentIndex) throw new Error(`Pseudo-class :${name} doesn't have any arguments`);
+	}
+	// node_modules/css-select/dist/helpers/selectors.js
+	/**
+	* Check whether a selector token performs traversal.
+	* @param token Selector token(s) to compile.
+	*/
+	function isTraversal(token) {
+		return token.type === "_flexibleDescendant" || isTraversal$1(token);
+	}
+	/**
+	* Sort the parts of the passed selector, as there is potential for
+	* optimization (some types of selectors are faster than others).
+	* @param array Selector to sort
+	*/
+	function sortRules(array) {
+		const ratings = array.map(getQuality);
+		for (let index = 1; index < array.length; index++) {
+			const procNew = ratings[index];
+			if (procNew < 0) continue;
+			for (let currentIndex = index; currentIndex > 0 && procNew < ratings[currentIndex - 1]; currentIndex--) {
+				const token = array[currentIndex];
+				array[currentIndex] = array[currentIndex - 1];
+				array[currentIndex - 1] = token;
+				ratings[currentIndex] = ratings[currentIndex - 1];
+				ratings[currentIndex - 1] = procNew;
+			}
+		}
+	}
+	function getAttributeQuality(token) {
+		switch (token.action) {
+			case AttributeAction.Exists: return 10;
+			case AttributeAction.Equals: return token.name === "id" ? 9 : 8;
+			case AttributeAction.Not: return 7;
+			case AttributeAction.Start: return 6;
+			case AttributeAction.End: return 6;
+			case AttributeAction.Any: return 5;
+			case AttributeAction.Hyphen: return 4;
+			case AttributeAction.Element: return 3;
+		}
+	}
+	/**
+	* Determine the quality of the passed token. The higher the number, the
+	* faster the token is to execute.
+	* @param token Token to get the quality of.
+	* @returns The token's quality.
+	*/
+	function getQuality(token) {
+		switch (token.type) {
+			case SelectorType.Universal: return 50;
+			case SelectorType.Tag: return 30;
+			case SelectorType.Attribute: return Math.floor(getAttributeQuality(token) / (token.ignoreCase ? 2 : 1));
+			case SelectorType.Pseudo: return token.data ? token.name === "has" || token.name === "contains" || token.name === "icontains" ? 0 : Array.isArray(token.data) ? Math.max(0, Math.min(...token.data.map((d) => Math.min(...d.map(getQuality))))) : 2 : 3;
+			default: return -1;
+		}
+	}
+	/**
+	* Check whether a token or nested token includes `:scope`.
+	* @param t Selector token under inspection.
+	*/
+	function includesScopePseudo(t) {
+		return t.type === SelectorType.Pseudo && (t.name === "scope" || Array.isArray(t.data) && t.data.some((data) => data.some(includesScopePseudo)));
+	}
+	// node_modules/css-select/dist/pseudo-selectors/subselects.js
+	/** Used as a placeholder for :has. Will be replaced with the actual element. */
+	var PLACEHOLDER_ELEMENT = {};
+	/**
+	* Check if the selector has any properties that rely on the current element.
+	* If not, we can cache the result of the selector.
+	*
+	* We can't cache selectors that start with a traversal (e.g. `>`, `+`, `~`),
+	* or include a `:scope`.
+	* @param selector - The selector to check.
+	* @returns Whether the selector has any properties that rely on the current element.
+	*/
+	function hasDependsOnCurrentElement(selector) {
+		return selector.some((sel) => sel.length > 0 && (isTraversal(sel[0]) || sel.some(includesScopePseudo)));
+	}
+	var is = (next, token, options, context, compileToken) => {
+		const compiledToken = compileToken(token, copyOptions(options), context);
+		return compiledToken === trueFunc ? next : compiledToken === falseFunc ? falseFunc : (element) => compiledToken(element) && next(element);
+	};
+	/** Pseudo selectors that compile nested selectors. */
+	var subselects = {
+		is,
+		/**
+		* `:matches` and `:where` are aliases for `:is`.
+		*/
+		matches: is,
+		where: is,
+		not(next, token, options, context, compileToken) {
+			const compiledToken = compileToken(token, copyOptions(options), context);
+			return compiledToken === falseFunc ? next : compiledToken === trueFunc ? falseFunc : (element) => !compiledToken(element) && next(element);
+		},
+		has(next, subselect, options, _context, compileToken) {
+			const { adapter } = options;
+			const copiedOptions = copyOptions(options);
+			copiedOptions.relativeSelector = true;
+			const context = subselect.some((s) => s.some(isTraversal)) ? [PLACEHOLDER_ELEMENT] : void 0;
+			const skipCache = hasDependsOnCurrentElement(subselect);
+			const compiled = compileToken(subselect, copiedOptions, context);
+			if (compiled === falseFunc) return falseFunc;
+			if (context && compiled !== trueFunc) return skipCache ? (element) => {
+				if (!next(element)) return false;
+				context[0] = element;
+				const childs = adapter.getChildren(element);
+				return findOne(compiled, compiled.shouldTestNextSiblings ? [...childs, ...getNextSiblings(element, adapter)] : childs, options) !== null;
+			} : cacheParentResults(next, options, (element) => {
+				context[0] = element;
+				return findOne(compiled, adapter.getChildren(element), options) !== null;
+			});
+			const hasOne = (element) => findOne(compiled, adapter.getChildren(element), options) !== null;
+			return skipCache ? (element) => next(element) && hasOne(element) : cacheParentResults(next, options, hasOne);
+		}
+	};
+	// node_modules/css-select/dist/pseudo-selectors/index.js
+	/**
+	* Compile a pseudo selector into an executable query function.
+	* @param next Matcher to run after this matcher succeeds.
+	* @param selector Selector used to match elements.
+	* @param options Options that control this operation.
+	* @param context Context nodes used to scope selector matching.
+	* @param compileToken Function used to compile nested selector tokens.
+	*/
+	function compilePseudoSelector(next, selector, options, context, compileToken) {
+		var _options$pseudos;
+		const { name, data } = selector;
+		if (Array.isArray(data)) {
+			if (!(name in subselects)) throw new Error(`Unknown pseudo-class :${name}(${data})`);
+			return subselects[name](next, data, options, context, compileToken);
+		}
+		const userPseudo = (_options$pseudos = options.pseudos) === null || _options$pseudos === void 0 ? void 0 : _options$pseudos[name];
+		const stringPseudo = typeof userPseudo === "string" ? userPseudo : aliases[name];
+		if (typeof stringPseudo === "string") {
+			if (data != null) throw new Error(`Pseudo ${name} doesn't have any arguments`);
+			const alias = parse$1(stringPseudo);
+			return subselects["is"](next, alias, options, context, compileToken);
+		}
+		if (typeof userPseudo === "function") {
+			verifyPseudoArguments(userPseudo, name, data, 1);
+			return (element) => userPseudo(element, data) && next(element);
+		}
+		if (name in filters) return filters[name](next, data, options, context, compileToken);
+		if (name in pseudos) {
+			const pseudo = pseudos[name];
+			verifyPseudoArguments(pseudo, name, data, 2);
+			return (element) => pseudo(element, options, data) && next(element);
+		}
+		throw new Error(`Unknown pseudo-class :${name}`);
+	}
+	// node_modules/css-select/dist/general.js
+	/**
+	* Compile a single selector token.
+	* @param next Matcher to run after this matcher succeeds.
+	* @param selector Selector used to match elements.
+	* @param options Options that control this operation.
+	* @param context Context nodes used to scope selector matching.
+	* @param compileToken Function used to compile nested selector tokens.
+	* @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
+	*/
+	function compileGeneralSelector(next, selector, options, context, compileToken, hasExpensiveSubselector) {
+		const { adapter, equals, cacheResults } = options;
+		switch (selector.type) {
+			case SelectorType.PseudoElement: throw new Error("Pseudo-elements are not supported by css-select");
+			case SelectorType.ColumnCombinator: throw new Error("Column combinators are not yet supported by css-select");
+			case SelectorType.Attribute:
+				if (selector.namespace != null) throw new Error("Namespaced attributes are not yet supported by css-select");
+				if (!options.xmlMode || options.lowerCaseAttributeNames) selector.name = selector.name.toLowerCase();
+				return attributeRules[selector.action](next, selector, options);
+			case SelectorType.Pseudo: return compilePseudoSelector(next, selector, options, context, compileToken);
+			case SelectorType.Tag: {
+				if (selector.namespace != null) throw new Error("Namespaced tag names are not yet supported by css-select");
+				let { name } = selector;
+				if (!options.xmlMode || options.lowerCaseTags) name = name.toLowerCase();
+				return function tag(element) {
+					return adapter.getName(element) === name && next(element);
+				};
+			}
+			case SelectorType.Descendant: {
+				if (!hasExpensiveSubselector || cacheResults === false || typeof WeakMap === "undefined") return function descendant(element) {
+					let current = element;
+					while (current = getElementParent(current, adapter)) if (next(current)) return true;
+					return false;
+				};
+				const resultCache = /* @__PURE__ */ new WeakMap();
+				return function cachedDescendant(element) {
+					let current = element;
+					let result;
+					while (current = getElementParent(current, adapter)) {
+						const cached = resultCache.get(current);
+						if (cached === void 0) {
+							var _result;
+							(_result = result) !== null && _result !== void 0 || (result = { matches: false });
+							result.matches = next(current);
+							resultCache.set(current, result);
+							if (result.matches) return true;
+						} else {
+							if (result) result.matches = cached.matches;
+							return cached.matches;
+						}
+					}
+					return false;
+				};
+			}
+			case "_flexibleDescendant": return function flexibleDescendant(element) {
+				let current = element;
+				do {
+					if (next(current)) return true;
+					current = getElementParent(current, adapter);
+				} while (current);
+				return false;
+			};
+			case SelectorType.Parent: return function parent(element) {
+				return adapter.getChildren(element).some((element) => adapter.isTag(element) && next(element));
+			};
+			case SelectorType.Child: return function child(element) {
+				const parent = getElementParent(element, adapter);
+				return parent !== null && next(parent);
+			};
+			case SelectorType.Sibling: return function sibling(element) {
+				const siblings = adapter.getSiblings(element);
+				for (const currentSibling of siblings) {
+					if (equals(element, currentSibling)) break;
+					if (adapter.isTag(currentSibling) && next(currentSibling)) return true;
+				}
+				return false;
+			};
+			case SelectorType.Adjacent:
+				if (adapter.prevElementSibling) return function adjacent(element) {
+					const previous = adapter.prevElementSibling(element);
+					return previous != null && next(previous);
+				};
+				return function adjacent(element) {
+					const siblings = adapter.getSiblings(element);
+					let lastElement;
+					for (const currentSibling of siblings) {
+						if (equals(element, currentSibling)) break;
+						if (adapter.isTag(currentSibling)) lastElement = currentSibling;
+					}
+					return !!lastElement && next(lastElement);
+				};
+			case SelectorType.Universal:
+				if (selector.namespace != null && selector.namespace !== "*") throw new Error("Namespaced universal selectors are not yet supported by css-select");
+				return next;
+		}
+	}
+	// node_modules/css-select/dist/compile.js
+	var DESCENDANT_TOKEN = { type: SelectorType.Descendant };
+	var FLEXIBLE_DESCENDANT_TOKEN = { type: "_flexibleDescendant" };
+	var SCOPE_TOKEN = {
+		type: SelectorType.Pseudo,
+		name: "scope",
+		data: null
+	};
+	function absolutize(token, { adapter }, context) {
+		const hasContext = !!(context === null || context === void 0 ? void 0 : context.every((element) => element === PLACEHOLDER_ELEMENT || adapter.isTag(element) && getElementParent(element, adapter) !== null));
+		for (const t of token) {
+			if (t.length > 0 && isTraversal(t[0]) && t[0].type !== SelectorType.Descendant) {} else if (hasContext && !t.some(includesScopePseudo)) t.unshift(DESCENDANT_TOKEN);
+			else continue;
+			t.unshift(SCOPE_TOKEN);
+		}
+	}
+	/**
+	* Compile a parsed selector token into an executable query function.
+	* @param token Selector token(s) to compile.
+	* @param options Options that control this operation.
+	* @param compilationContext Compilation context for relative selector handling.
+	*/
+	function compileToken(token, options, compilationContext) {
+		for (const rules of token) sortRules(rules);
+		const { context = compilationContext, rootFunc: rootFunction = trueFunc } = options;
+		const isArrayContext = Array.isArray(context);
+		const finalContext = context && (Array.isArray(context) ? context : [context]);
+		if (options.relativeSelector !== false) absolutize(token, options, finalContext);
+		else if (token.some((t) => t.length > 0 && isTraversal(t[0]))) throw new Error("Relative selectors are not allowed when the `relativeSelector` option is disabled");
+		let shouldTestNextSiblings = false;
+		let query = falseFunc;
+		combineLoop: for (const rules of token) {
+			if (rules.length >= 2) {
+				const [first, second] = rules;
+				if (first.type !== SelectorType.Pseudo || first.name !== "scope") {} else if (isArrayContext && second.type === SelectorType.Descendant) rules[1] = FLEXIBLE_DESCENDANT_TOKEN;
+				else if (second.type === SelectorType.Adjacent || second.type === SelectorType.Sibling) shouldTestNextSiblings = true;
+			}
+			let next = rootFunction;
+			let hasExpensiveSubselector = false;
+			for (const rule of rules) {
+				next = compileGeneralSelector(next, rule, options, finalContext, compileToken, hasExpensiveSubselector);
+				if (getQuality(rule) === 0) hasExpensiveSubselector = true;
+				if (next === falseFunc) continue combineLoop;
+			}
+			if (next === rootFunction) return rootFunction;
+			query = query === falseFunc ? next : or(query, next);
+		}
+		query.shouldTestNextSiblings = shouldTestNextSiblings;
+		return query;
+	}
+	function or(a, b) {
+		return (element) => a(element) || b(element);
+	}
+	// node_modules/css-select/dist/index.js
+	var defaultEquals = (a, b) => a === b;
+	var defaultOptions = {
+		adapter: _objectSpread2(_objectSpread2({}, dist_exports), {}, { isTag }),
+		equals: defaultEquals
+	};
+	function convertOptionFormats(options) {
+		var _finalOptions$adapter, _finalOptions$equals, _finalOptions$adapter2, _finalOptions$adapter3;
+		const finalOptions = options !== null && options !== void 0 ? options : defaultOptions;
+		(_finalOptions$adapter = finalOptions.adapter) !== null && _finalOptions$adapter !== void 0 || (finalOptions.adapter = defaultOptions.adapter);
+		(_finalOptions$equals = finalOptions.equals) !== null && _finalOptions$equals !== void 0 || (finalOptions.equals = (_finalOptions$adapter2 = (_finalOptions$adapter3 = finalOptions.adapter) === null || _finalOptions$adapter3 === void 0 ? void 0 : _finalOptions$adapter3.equals) !== null && _finalOptions$adapter2 !== void 0 ? _finalOptions$adapter2 : defaultEquals);
+		return finalOptions;
+	}
+	/**
+	* Compiles a selector to an executable function.
+	*
+	* The returned function checks if each passed node is an element. Use
+	* `_compileUnsafe` to skip this check.
+	* @param selector Selector to compile.
+	* @param options Compilation options.
+	* @param context Optional context for the selector.
+	*/
+	function compile(selector, options, context) {
+		const convertedOptions = convertOptionFormats(options);
+		const next = _compileUnsafe(selector, convertedOptions, context);
+		return next === falseFunc ? falseFunc : (element) => convertedOptions.adapter.isTag(element) && next(element);
+	}
+	/**
+	* Like `compile`, but does not add a check if elements are tags.
+	* @param selector Selector used to match elements.
+	* @param options Options that control this operation.
+	* @param context Context nodes used to scope selector matching.
+	*/
+	function _compileUnsafe(selector, options, context) {
+		return compileToken(typeof selector === "string" ? parse$1(selector) : selector, convertOptionFormats(options), context);
+	}
+	// src/html/css/css-shorthands.ts
+	/**
+	* Turns CSS's shorthand properties, such as `margin` and `border`, into the properties they set, such as `margin-top`
+	* and `border-left-color`, and its other names for properties, such as `page-break-before`, into the names docx/html
+	* reads.
+	*
+	* @module
+	*/
+	var SIDES$1 = [
+		"top",
+		"right",
+		"bottom",
+		"left"
+	];
+	/** The four sides' values from one to four values, as `margin` and `padding` give them */
+	var sidesOf = (values) => {
+		switch (values.length) {
+			case 1: return [
+				values[0],
+				values[0],
+				values[0],
+				values[0]
+			];
+			case 2: return [
+				values[0],
+				values[1],
+				values[0],
+				values[1]
+			];
+			case 3: return [
+				values[0],
+				values[1],
+				values[2],
+				values[1]
+			];
+			case 4: return values;
+			default: return;
+		}
+	};
+	var BORDER_STYLES = /* @__PURE__ */ new Set([
+		"none",
+		"hidden",
+		"dotted",
+		"dashed",
+		"solid",
+		"double",
+		"groove",
+		"ridge",
+		"inset",
+		"outset"
+	]);
+	var BORDER_WIDTHS = /* @__PURE__ */ new Set([
+		"thin",
+		"medium",
+		"thick"
+	]);
+	/**
+	* Whether a word is a border's width: a keyword, or a length in any unit, such as `1px` or `0.25em`, but not a percentage
+	* or a negative length. A `calc()` that comes to a negative length is one, as CSS takes it as zero rather than leaving
+	* the border out: https://www.w3.org/TR/css-values-4/#calc-range
+	*/
+	var isBorderWidth = (word) => {
+		const length = parseLength(word);
+		return BORDER_WIDTHS.has(word.toLowerCase()) || length !== void 0 && length.unit !== "%" && (length.value >= 0 || /^calc\(/i.test(word));
+	};
+	/** A border's width, style and colour, from a `border` value, such as `1px solid red`, in any order */
+	var borderParts = (value) => {
+		var _width$, _style$, _color$;
+		const words = wordsOf(value);
+		const width = words.filter(isBorderWidth);
+		const style = words.filter((word) => BORDER_STYLES.has(word.toLowerCase()));
+		const color = words.filter((word) => !isBorderWidth(word) && !BORDER_STYLES.has(word.toLowerCase()));
+		return words.length === 0 || width.length > 1 || style.length > 1 || color.length > 1 || color.length === 1 && !parseColor(color[0]) ? void 0 : [
+			(_width$ = width[0]) !== null && _width$ !== void 0 ? _width$ : "medium",
+			(_style$ = style[0]) !== null && _style$ !== void 0 ? _style$ : "none",
+			(_color$ = color[0]) !== null && _color$ !== void 0 ? _color$ : "currentcolor"
+		];
+	};
+	var border = (sides, value) => {
+		const parts = borderParts(value);
+		return parts && sides.flatMap((side) => [
+			[`border-${side}-width`, parts[0]],
+			[`border-${side}-style`, parts[1]],
+			[`border-${side}-color`, parts[2]]
+		]);
+	};
+	var fourSides = (property, value) => {
+		var _sidesOf;
+		return (_sidesOf = sidesOf(wordsOf(value))) === null || _sidesOf === void 0 ? void 0 : _sidesOf.map((sideValue, index) => [property(SIDES$1[index]), sideValue]);
+	};
+	var FONT_STYLES = /* @__PURE__ */ new Set([
+		"italic",
+		"oblique",
+		"normal"
+	]);
+	var FONT_VARIANTS = /* @__PURE__ */ new Set(["small-caps"]);
+	var FONT_WEIGHTS = /* @__PURE__ */ new Set([
+		"bold",
+		"bolder",
+		"lighter"
+	]);
+	var FONT_SIZES$1 = /* @__PURE__ */ new Set([
+		"xx-small",
+		"x-small",
+		"small",
+		"medium",
+		"large",
+		"x-large",
+		"xx-large",
+		"xxx-large",
+		"smaller",
+		"larger"
+	]);
+	/**
+	* The properties `font` sets: its style, variant, weight and stretch, in any order, then its size, with a line height
+	* after a slash, and its families. A system font, such as `caption`, is left out, as its size and family can't be
+	* known.
+	*/
+	var font = (value) => {
+		const words = wordsOf(value.replace(/\s*\/\s*/, "/"));
+		const sizeIndex = words.findIndex((word) => FONT_SIZES$1.has(word.split("/")[0].toLowerCase()) || parseLength(word.split("/")[0]));
+		if (sizeIndex === -1 || sizeIndex === words.length - 1) return;
+		const before = words.slice(0, sizeIndex).map((word) => word.toLowerCase());
+		const [size, lineHeight] = words[sizeIndex].split("/");
+		const style = before.find((word) => FONT_STYLES.has(word) && word !== "normal");
+		const variant = before.find((word) => FONT_VARIANTS.has(word));
+		const weight = before.find((word) => FONT_WEIGHTS.has(word) || /^\d+$/.test(word));
+		return [
+			["font-style", style !== null && style !== void 0 ? style : "normal"],
+			["font-variant-caps", variant !== null && variant !== void 0 ? variant : "normal"],
+			["font-weight", weight !== null && weight !== void 0 ? weight : "normal"],
+			["font-size", size],
+			["line-height", lineHeight !== null && lineHeight !== void 0 ? lineHeight : "normal"],
+			["font-family", words.slice(sizeIndex + 1).join(" ")]
+		];
+	};
+	/** The colour of a `background`, which is the only part of it a paragraph, a run or a cell can have */
+	var background = (value) => {
+		var _wordsOf$find;
+		const layers = listOf(value);
+		return [["background-color", (_wordsOf$find = wordsOf(layers[layers.length - 1]).find((word) => parseColor(word))) !== null && _wordsOf$find !== void 0 ? _wordsOf$find : "transparent"]];
+	};
+	var DECORATION_LINES = /* @__PURE__ */ new Set([
+		"underline",
+		"overline",
+		"line-through",
+		"blink",
+		"none"
+	]);
+	var DECORATION_STYLES = /* @__PURE__ */ new Set([
+		"solid",
+		"double",
+		"dotted",
+		"dashed",
+		"wavy"
+	]);
+	/** The line, style and colour of a `text-decoration`, such as `underline wavy red`, in any order */
+	var textDecoration = (value) => {
+		const words = wordsOf(value);
+		const lines = words.filter((word) => DECORATION_LINES.has(word.toLowerCase()));
+		const style = words.find((word) => DECORATION_STYLES.has(word.toLowerCase()));
+		const color = words.find((word) => !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()));
+		return [
+			["text-decoration-line", lines.length === 0 ? "none" : lines.join(" ")],
+			["text-decoration-style", style !== null && style !== void 0 ? style : "solid"],
+			["text-decoration-color", color !== null && color !== void 0 ? color : "currentcolor"]
+		];
+	};
+	/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out */
+	var listStyle = (value) => {
+		var _ref, _words$find;
+		const words = wordsOf(value).filter((word) => !/^(?:inside|outside|url\(.*\))$/i.test(word));
+		return [["list-style-type", (_ref = (_words$find = words.find((word) => word.toLowerCase() !== "none")) !== null && _words$find !== void 0 ? _words$find : words[0]) !== null && _ref !== void 0 ? _ref : "none"]];
+	};
+	var PAGE_BREAKS = {
+		always: "page",
+		left: "page",
+		right: "page",
+		avoid: "avoid",
+		auto: "auto"
+	};
+	/**
+	* The properties a shorthand sets, or another name for a property sets, a property as it is, and undefined for a
+	* shorthand whose value isn't valid, which is left out, as a browser leaves it out. Logical properties, such as
+	* `margin-inline-start`, are the physical ones of left-to-right text. A CSS-wide keyword, such as `inherit`, is the
+	* value of each property a shorthand sets.
+	*/
+	var expandShorthand = (property, value) => {
+		if (isCssWideKeyword(value)) {
+			const keyword = value.trim();
+			return expandShorthand(property, property === "font" ? "medium serif" : "medium").map(([longhand]) => [longhand, keyword]);
+		}
+		switch (property) {
+			case "margin":
+			case "padding": return fourSides((side) => `${property}-${side}`, value);
+			case "margin-inline":
+			case "padding-inline": {
+				const [start, end = start] = wordsOf(value);
+				return [[`${property.split("-")[0]}-left`, start], [`${property.split("-")[0]}-right`, end]];
+			}
+			case "margin-block":
+			case "padding-block": {
+				const [start, end = start] = wordsOf(value);
+				return [[`${property.split("-")[0]}-top`, start], [`${property.split("-")[0]}-bottom`, end]];
+			}
+			case "border": return border(SIDES$1, value);
+			case "border-top":
+			case "border-right":
+			case "border-bottom":
+			case "border-left": return border([property.slice(7)], value);
+			case "border-inline-start": return border(["left"], value);
+			case "border-inline-end": return border(["right"], value);
+			case "border-block-start": return border(["top"], value);
+			case "border-block-end": return border(["bottom"], value);
+			case "border-width":
+			case "border-style":
+			case "border-color": return fourSides((side) => `border-${side}-${property.slice(7)}`, value);
+			case "font": return font(value);
+			case "font-variant": return [["font-variant-caps", wordsOf(value).some((word) => /^(?:all-)?small-caps$/i.test(word)) ? "small-caps" : "normal"]];
+			case "background": return background(value);
+			case "text-decoration": return textDecoration(value);
+			case "list-style": return listStyle(value);
+			case "page-break-before":
+			case "page-break-after":
+			case "page-break-inside":
+				var _PAGE_BREAKS$value$tr;
+				return [[property.replace("page-", ""), (_PAGE_BREAKS$value$tr = PAGE_BREAKS[value.trim().toLowerCase()]) !== null && _PAGE_BREAKS$value$tr !== void 0 ? _PAGE_BREAKS$value$tr : value]];
+			default: {
+				const logical = /^(margin|padding)-(inline|block)-(start|end)$/.exec(property);
+				if (logical) {
+					const [, box, axis, edge] = logical;
+					return [[`${box}-${axis === "inline" ? edge === "start" ? "left" : "right" : edge === "start" ? "top" : "bottom"}`, value]];
+				}
+				return [[property, value]];
+			}
+		}
+	};
+	// src/html/css/css-cascade.ts
+	/**
+	* CSS's cascade: the values each element's properties are given, by the style sheets' rules that match it, the styles
+	* its attributes stand for, such as `align`, and its `style` attribute, with the most important first.
+	*
+	* Rules are matched with css-select. A rule whose selector it can't match, such as one with `::before` or `:hover`, is
+	* left out, as it styles no element of the document.
+	*
+	* @module
+	*/
+	/**
+	* Where a declaration comes from, from the least important: a browser's own style sheet, the styles an element's
+	* attributes stand for, such as `align` and `bgcolor`, the document's style sheets, and the element's `style`
+	*/
+	var Origin = {
+		UserAgent: 0,
+		Presentational: 1,
+		Author: 2,
+		Inline: 3
+	};
+	var ID = 1e6;
+	var CLASS = 1e3;
+	var TYPE = 1;
+	/** A selector's specificity, as one number: its ids, then its classes, attributes and pseudo-classes, then its types */
+	var specificityOf = (selector) => selector.reduce((total, token) => {
+		switch (token.type) {
+			case "attribute": return total + (token.name === "id" && token.action === "equals" ? ID : CLASS);
+			case "pseudo":
+				if (token.name === "where") return total;
+				return total + (Array.isArray(token.data) ? Math.max(...token.data.map(specificityOf)) : CLASS);
+			case "tag": return total + TYPE;
+			default: return total;
+		}
+	}, 0);
+	/** Compiles the style rules of style sheets, in order, each selector of a rule on its own, as each has a specificity */
+	var compileRules = (styleSheets, firstOrder) => {
+		let order = firstOrder;
+		return styleSheets.flatMap(({ css, origin }) => parseStyleSheet(css).flatMap(({ selectors, declarations }) => {
+			order++;
+			const ruleOrder = order;
+			return splitTopLevel(selectors, ",").flatMap((text) => {
+				try {
+					const [selector] = parse$1(text);
+					if (selector.some((token) => token.type === "pseudo-element")) return [];
+					return [{
+						matches: compile([selector], { xmlMode: false }),
+						origin,
+						specificity: specificityOf(selector),
+						order: ruleOrder,
+						declarations
+					}];
+				} catch (_unused) {
+					return [];
+				}
+			});
+		}));
+	};
+	var DECLARATIONS = 1e5;
+	/** Whether a candidate is more important than another: `!important`, then its origin, its specificity and its order */
+	var compareCandidates = (a, b) => Number(b.declaration.important) - Number(a.declaration.important) || b.origin - a.origin || b.specificity - a.specificity || b.order - a.order;
+	var LONGEST_VALUE = 65536;
+	var DEEPEST_REFERENCE = 256;
+	var DEEPEST_FALLBACK = 32;
+	/**
+	* A value with each `var()` replaced by the custom property's value, or its fallback when the element has no such
+	* property, or undefined when it has neither, as the value is then invalid, as is one longer than browsers allow.
+	*
+	* @param value - The value, such as `1px solid var(--border-color, black)`
+	* @param variableOf - The value of each of the element's custom properties, by its name, with its own `var()`s replaced
+	* @param depth - How many fallbacks the value is in
+	*/
+	var substituteVariables = (value, variableOf, depth = 0) => {
+		const references = /var\(/gi;
+		let substituted = "";
+		let from = 0;
+		for (let match = references.exec(value); match; match = references.exec(value)) {
+			var _variableOf;
+			const start = match.index + match[0].length;
+			const end = indexOfTopLevel(value, start, ")");
+			const inside = value.slice(start, end);
+			const comma = indexOfTopLevel(inside, 0, ",");
+			const replacement = (_variableOf = variableOf(inside.slice(0, comma).trim())) !== null && _variableOf !== void 0 ? _variableOf : comma < inside.length && depth < DEEPEST_FALLBACK ? substituteVariables(inside.slice(comma + 1).trim(), variableOf, depth + 1) : void 0;
+			if (replacement === void 0) return;
+			substituted += value.slice(from, match.index) + replacement;
+			if (substituted.length > LONGEST_VALUE) return;
+			from = end + 1;
+			references.lastIndex = from;
+		}
+		substituted += value.slice(from);
+		return substituted.length > LONGEST_VALUE ? void 0 : substituted;
+	};
+	/**
+	* The custom properties an element has: those it inherits, and its own, whose `var()`s are worked out with each other,
+	* each once. Those that refer to each other in a cycle are invalid, and left out, as are those more than 256 references
+	* deep, those longer than browsers allow, and those that are `initial`. One that is `inherit`, `unset` or `revert` is
+	* the one it inherits.
+	*/
+	var customPropertiesOf = (own, inherited) => {
+		const resolved = /* @__PURE__ */ new Map();
+		const resolving = [];
+		const cyclic = /* @__PURE__ */ new Set();
+		const resolve = (name) => {
+			const value = own.get(name);
+			if (value === void 0) return inherited.get(name);
+			if (isCssWideKeyword(value)) return value.trim().toLowerCase() === "initial" ? void 0 : inherited.get(name);
+			if (resolved.has(name)) return resolved.get(name);
+			const index = resolving.indexOf(name);
+			if (index !== -1) {
+				for (const member of resolving.slice(index)) cyclic.add(member);
+				return;
+			}
+			if (resolving.length >= DEEPEST_REFERENCE) return;
+			resolving.push(name);
+			const substituted = substituteVariables(value, resolve);
+			resolving.pop();
+			const result = cyclic.has(name) ? void 0 : substituted;
+			resolved.set(name, result);
+			return result;
+		};
+		return new Map([.../* @__PURE__ */ new Set([...inherited.keys(), ...own.keys()])].flatMap((name) => {
+			const value = resolve(name);
+			return value === void 0 ? [] : [[name, value]];
+		}));
+	};
+	/**
+	* Creates the cascade of a document: its style sheets' rules, after a browser's own, are compiled once, and matched
+	* against each element it is asked for.
+	*
+	* @param userAgentStyleSheet - The styles a browser gives elements of its own
+	* @param styleSheets - The document's style sheets, in order
+	* @param presentationalHints - The declarations an element's attributes stand for, such as `align="center"`
+	*/
+	var createCascade = (userAgentStyleSheet, styleSheets, presentationalHints) => {
+		const rules = [...userAgentStyleSheet, ...compileRules(styleSheets.map((css) => ({
+			css,
+			origin: Origin.Author
+		})), 1e6)];
+		return (element, inherited) => {
+			var _element$attribs$styl;
+			const candidates = [
+				...rules.filter((rule) => rule.matches(element)).flatMap(({ declarations, origin, specificity, order }) => declarations.map((declaration, index) => ({
+					declaration,
+					origin,
+					specificity,
+					order: order + index / DECLARATIONS
+				}))),
+				...presentationalHints(element).map((declaration, order) => ({
+					declaration,
+					origin: Origin.Presentational,
+					specificity: 0,
+					order
+				})),
+				...parseDeclarations((_element$attribs$styl = element.attribs.style) !== null && _element$attribs$styl !== void 0 ? _element$attribs$styl : "").map((declaration, order) => ({
+					declaration,
+					origin: Origin.Inline,
+					specificity: 0,
+					order
+				}))
+			].sort(compareCandidates);
+			const custom = /* @__PURE__ */ new Map();
+			for (const { declaration } of candidates) if (declaration.property.startsWith("--") && !custom.has(declaration.property)) custom.set(declaration.property, declaration.value);
+			const customProperties = customPropertiesOf(custom, inherited);
+			const values = /* @__PURE__ */ new Map();
+			for (const { declaration } of candidates) {
+				var _ref;
+				const value = declaration.property.startsWith("--") ? void 0 : substituteVariables(declaration.value, (name) => customProperties.get(name));
+				for (const [property, longhandValue] of (_ref = value === void 0 ? void 0 : expandShorthand(declaration.property, value)) !== null && _ref !== void 0 ? _ref : []) {
+					var _values$get;
+					values.set(property, [...(_values$get = values.get(property)) !== null && _values$get !== void 0 ? _values$get : [], longhandValue]);
+				}
+			}
+			return {
+				values,
+				customProperties
+			};
+		};
+	};
+	/** Compiles a browser's own style sheet */
+	var compileUserAgentStyleSheet = (css) => compileRules([{
+		css,
+		origin: Origin.UserAgent
+	}], 0);
+	// src/html/css/presentational-hints.ts
+	/** A dimension attribute's length, such as `width="200"` (pixels) or `width="50%"`, or undefined if it has none */
+	var dimensionOf = (value) => {
+		const match = /^\s*(\d+(?:\.\d+)?)\s*(%?)/.exec(value !== null && value !== void 0 ? value : "");
+		return match ? `${match[1]}${match[2] === "%" ? "%" : "px"}` : void 0;
+	};
+	/**
+	* An attribute's colour, which HTML reads in its own way rather than as CSS does: a colour's name, or hex digits with or
+	* without a `#`, such as `bgcolor="eeeeee"`. It reads anything else as hex digits too, with a 0 for each character that
+	* isn't one, except `transparent` and an empty value, which are no colour.
+	*
+	* @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-a-legacy-colour-value
+	*/
+	var colorOf = (value) => {
+		var _exec$, _exec;
+		const text = (_exec$ = (_exec = /[^\t\n\f\r ](?:[^]*[^\t\n\f\r ])?/.exec(value !== null && value !== void 0 ? value : "")) === null || _exec === void 0 ? void 0 : _exec[0]) !== null && _exec$ !== void 0 ? _exec$ : "";
+		if (!value || /^transparent$/i.test(text)) return;
+		if (/^#[\da-f]{3}$/i.test(text) || /^[a-z]+$/i.test(text) && typeof parseColor(text) === "object") return text;
+		const digits = text.replace(/[\u{10000}-\u{10ffff}]/gu, "00").slice(0, 128).replace(/^#/, "").replace(/[^\da-f]/gi, "0");
+		const third = Math.max(Math.ceil(digits.length / 3), 1);
+		const channels = [
+			0,
+			1,
+			2
+		].map((index) => digits.padEnd(third * 3, "0").slice(index * third, (index + 1) * third).slice(-8));
+		const zeros = Math.min(...channels.map((channel) => channel.search(/[^0]|$/)), Math.max(channels[0].length - 2, 0));
+		return `#${channels.map((channel) => channel.slice(zeros, zeros + 2).padStart(2, "0")).join("")}`;
+	};
+	var FONT_SIZES = [
+		"x-small",
+		"small",
+		"medium",
+		"large",
+		"x-large",
+		"xx-large",
+		"xxx-large"
+	];
+	/** The size of `<font size>`: 1 to 7, or one more or less than 3 with a sign, kept within 1 to 7 */
+	var fontSizeOf = (value) => {
+		const match = /^\s*([+-]?)(\d+)/.exec(value);
+		if (!match) return;
+		const amount = Number(match[2]);
+		const size = match[1] === "+" ? 3 + amount : match[1] === "-" ? 3 - amount : amount;
+		return FONT_SIZES[Math.min(Math.max(size, 1), 7) - 1];
+	};
+	var LIST_TYPES = {
+		"1": "decimal",
+		a: "lower-alpha",
+		A: "upper-alpha",
+		i: "lower-roman",
+		I: "upper-roman",
+		disc: "disc",
+		circle: "circle",
+		square: "square"
+	};
+	var ALIGNED = /* @__PURE__ */ new Set([
+		"p",
+		"div",
+		"h1",
+		"h2",
+		"h3",
+		"h4",
+		"h5",
+		"h6",
+		"caption",
+		"td",
+		"th",
+		"tr",
+		"thead",
+		"tbody",
+		"tfoot",
+		"legend"
+	]);
+	var TABLE_PARTS = /* @__PURE__ */ new Set([
+		"table",
+		"thead",
+		"tbody",
+		"tfoot",
+		"tr",
+		"td",
+		"th"
+	]);
+	var SIZED = /* @__PURE__ */ new Set([
+		"table",
+		"td",
+		"th",
+		"img",
+		"col",
+		"colgroup",
+		"hr",
+		"iframe",
+		"video",
+		"canvas"
+	]);
+	var HEIGHTS = /* @__PURE__ */ new Set([
+		"table",
+		"tr",
+		"td",
+		"th",
+		"img",
+		"iframe",
+		"video",
+		"canvas"
+	]);
+	/** The table a cell is in */
+	var tableOf = (cell) => {
+		var _ancestor;
+		let ancestor = cell.parent;
+		while (ancestor && (ancestor.type !== "tag" || ancestor.name !== "table")) ancestor = ancestor.parent;
+		return (_ancestor = ancestor) !== null && _ancestor !== void 0 ? _ancestor : void 0;
+	};
+	/** Whether a table has a border by its `border` attribute, which is a number of pixels, or 1 if it has no number */
+	var tableBorderOf = (table) => {
+		const { border } = table.attribs;
+		return border === void 0 ? void 0 : Number(/^\s*(\d*)/.exec(border)[1] || "1");
+	};
+	/** A declaration if what it stands for is given, or none */
+	var hint = (property, value) => value ? [{
+		property,
+		value,
+		important: false
+	}] : [];
+	/** A table's or cell's border, from its table's `border` attribute */
+	var borderHint = (border, width) => border === void 0 ? [] : hint("border", border === 0 ? "none" : `${width} solid`);
+	/** The list type of a `type` attribute, whose case matters on an `<ol>`, as `a` and `A` are different */
+	var listTypeOf = (name, type) => {
+		var _type$trim, _LIST_TYPES$trimmed;
+		const trimmed = (_type$trim = type === null || type === void 0 ? void 0 : type.trim()) !== null && _type$trim !== void 0 ? _type$trim : "";
+		return name === "ol" ? LIST_TYPES[trimmed] : (_LIST_TYPES$trimmed = LIST_TYPES[trimmed]) !== null && _LIST_TYPES$trimmed !== void 0 ? _LIST_TYPES$trimmed : LIST_TYPES[trimmed.toLowerCase()];
+	};
+	/**
+	* The declarations an element's presentational attributes stand for.
+	*/
+	var presentationalHints = (element) => {
+		var _attribs$align;
+		const { name, attribs } = element;
+		const align = (_attribs$align = attribs.align) === null || _attribs$align === void 0 ? void 0 : _attribs$align.trim().toLowerCase();
+		const table = name === "td" || name === "th" ? tableOf(element) : void 0;
+		return [
+			...hint("text-align", ALIGNED.has(name) && [
+				"left",
+				"right",
+				"center",
+				"justify"
+			].includes(align !== null && align !== void 0 ? align : "") && align),
+			...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
+			...hint("margin-right", name === "table" && align === "center" && "auto"),
+			...hint("float", name === "img" && (align === "left" || align === "right") && align),
+			...hint("vertical-align", TABLE_PARTS.has(name) && attribs.valign),
+			...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && colorOf(attribs.bgcolor)),
+			...hint("width", SIZED.has(name) && dimensionOf(attribs.width)),
+			...hint("height", HEIGHTS.has(name) && dimensionOf(attribs.height)),
+			...hint("white-space", (name === "td" || name === "th") && attribs.nowrap !== void 0 && "nowrap"),
+			...name === "table" ? borderHint(tableBorderOf(element), `${tableBorderOf(element)}px`) : [],
+			...table ? borderHint(tableBorderOf(table), "1px") : [],
+			...hint("padding", table && dimensionOf(table.attribs.cellpadding)),
+			...hint("color", name === "font" && colorOf(attribs.color)),
+			...hint("font-family", name === "font" && attribs.face),
+			...hint("font-size", name === "font" && attribs.size !== void 0 && fontSizeOf(attribs.size)),
+			...hint("list-style-type", (name === "ol" || name === "ul" || name === "li") && listTypeOf(name, attribs.type))
+		];
+	};
+	// src/html/css/user-agent-styles.ts
+	/**
+	* The styles docx/html gives HTML's elements before the document's own, as a browser's style sheet does.
+	*
+	* It gives elements what they mean, such as `<b>`'s bold and `<p>`'s being a block, but not a browser's sizes and
+	* margins: paragraphs, headings and links are written in the Word document's own styles instead, so they look like the
+	* rest of the document. Elements that are never shown, such as `<script>`, aren't shown.
+	*
+	* It also has the styles of the classes rich-text editors write, which are in their own style sheets rather than in
+	* the HTML they give, so their content looks as it did in the editor: CKEditor 5's markers, pens, text sizes and
+	* image styles, Quill's alignment, sizes, fonts and indents, and the lists of to-dos that TipTap, Lexical and GitHub
+	* write, which have checkboxes rather than bullets. The line break that browsers add to what they copy is left out.
+	*
+	* @module
+	*/
+	var USER_AGENT_STYLES = `
+html, body, address, blockquote, center, dialog, div, figure, figcaption, footer, form, header, hr, legend, listing,
+main, p, plaintext, pre, search, xmp, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section, dir, dd, dl, dt,
+menu, ol, ul, details, summary, fieldset, optgroup {
+    display: block;
+}
+li { display: list-item; }
+table { display: table; }
+caption { display: table-caption; }
+colgroup, col { display: none; }
+thead, tbody, tfoot { display: table-row-group; }
+tr { display: table-row; }
+td, th { display: table-cell; }
+area, base, basefont, datalist, head, link, meta, noembed, noframes, param, script, style, template, title,
+noscript, [hidden], dialog:not([open]) {
+    display: none;
+}
+
+b, strong { font-weight: bold; }
+i, em, cite, dfn, var, address { font-style: italic; }
+u, ins { text-decoration: underline; }
+s, strike, del { text-decoration: line-through; }
+sub { vertical-align: sub; }
+sup { vertical-align: super; }
+small { font-size: smaller; }
+big { font-size: larger; }
+code, kbd, samp, tt, pre, listing, xmp, plaintext { font-family: monospace; }
+pre, listing, xmp, plaintext { white-space: pre; }
+textarea { white-space: pre-wrap; }
+nobr { white-space: nowrap; }
+center { text-align: center; }
+th { font-weight: bold; text-align: center; }
+caption { text-align: center; }
+blockquote { margin-left: 0.5in; margin-right: 0.5in; }
+dd { margin-left: 0.5in; }
+ul { list-style-type: disc; }
+ol { list-style-type: decimal; }
+ul ul, ol ul, menu ul, ul menu, ol menu { list-style-type: circle; }
+ul ul ul, ul ol ul, ol ul ul, ol ol ul, ul ul menu { list-style-type: square; }
+menu, dir { list-style-type: disc; }
+[dir="rtl" i] { direction: rtl; }
+[dir="ltr" i] { direction: ltr; }
+mark { background-color: yellow; }
+
+.marker-yellow { background-color: #fdfd77; }
+.marker-green { background-color: #62f962; }
+.marker-pink { background-color: #fc7899; }
+.marker-blue { background-color: #72ccfd; }
+.pen-red { color: #e71313; background-color: transparent; }
+.pen-green { color: #128a00; background-color: transparent; }
+.text-tiny { font-size: 0.7em; }
+.text-small { font-size: 0.85em; }
+.text-big { font-size: 1.4em; }
+.text-huge { font-size: 1.8em; }
+img.image-style-side, img.image-style-align-right, .image-style-side img, .image-style-align-right img { float: right; }
+img.image-style-align-left, .image-style-align-left img { float: left; }
+figure.image { text-align: center; }
+.image-style-block-align-left { text-align: left; }
+.image-style-block-align-right { text-align: right; }
+figure.table > table { margin-left: auto; margin-right: auto; }
+
+.ql-direction-rtl { direction: rtl; text-align: inherit; }
+.ql-align-center { text-align: center; }
+.ql-align-right { text-align: right; }
+.ql-align-justify { text-align: justify; }
+.ql-size-small { font-size: 0.75em; }
+.ql-size-large { font-size: 1.5em; }
+.ql-size-huge { font-size: 2.5em; }
+.ql-font-serif { font-family: Georgia, "Times New Roman", serif; }
+.ql-font-monospace { font-family: Monaco, "Courier New", monospace; }
+.ql-indent-1:not(li) { padding-left: 3em; }
+.ql-indent-2:not(li) { padding-left: 6em; }
+.ql-indent-3:not(li) { padding-left: 9em; }
+.ql-indent-4:not(li) { padding-left: 12em; }
+.ql-indent-5:not(li) { padding-left: 15em; }
+.ql-indent-6:not(li) { padding-left: 18em; }
+.ql-indent-7:not(li) { padding-left: 21em; }
+.ql-indent-8:not(li) { padding-left: 24em; }
+.ql-ui { display: none; }
+br.Apple-interchange-newline { display: none; }
+.ql-code-block-container { font-family: monospace; white-space: pre-wrap; }
+
+ul[data-type="taskList"], ul.contains-task-list, ul.todo-list, ul:has(> li[role="checkbox"]), ul[data-checked] {
+    list-style-type: none;
+}
+li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="taskItem"] > div > p:first-child {
+    display: inline;
+}
+`;
 	// src/html/formats.ts
 	/**
 	* The formatting of runs, paragraphs and borders, from elements' styles.
@@ -13237,7 +13247,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const quoted = /^(["'])([^]*)\1$/.exec(type);
 		if (quoted) return {
 			format: docx.LevelFormat.BULLET,
-			text: quoted[2],
+			text: readEscapes(quoted[2]),
 			start: 1
 		};
 		const bullet = BULLETS.get(type);

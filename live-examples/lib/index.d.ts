@@ -13821,8 +13821,8 @@ export declare class Styles extends XmlComponent {
      * default styles, and paragraph, character and table styles replace the default and imported ones. docx's TOC 1 to
      * TOC 9 styles are also replaced by a paragraph style with their name, such as a template's in another language, with
      * an id of its own. Of several document defaults, or several latent styles, the last is kept. Normal is marked as the
-     * default paragraph style when no paragraph style is, and Normal Table as the default table style when no table style
-     * is.
+     * default paragraph style when no paragraph style is, Default Paragraph Font as the default character style when no
+     * character style is, and Normal Table as the default table style when no table style is.
      */
     prepForXml(context: IContext): IXmlableObject;
 }
