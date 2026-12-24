@@ -4114,15 +4114,14 @@ var docxShapes = (function(exports, docx) {
 		return values;
 	};
 	var decodedMore = /* @__PURE__ */ new Map();
-	var decodeMore = (encoded) => {
-		const known = decodedMore.get(encoded);
+	var decodeMore = ({ widths, fonts }) => {
+		const known = decodedMore.get(widths + fonts);
 		if (known) return known;
-		const { widths, fonts } = encoded;
 		const face = {
 			widths: decodeTokens(widths, 3, (token) => (DIGITS.indexOf(token[0]) * 4096 + twoDigitsIn(token, 1)) / 10),
 			fonts: decodeTokens(fonts, 1, (token) => token === "-" ? void 0 : DIGITS.indexOf(token))
 		};
-		decodedMore.set(encoded, face);
+		decodedMore.set(widths + fonts, face);
 		return face;
 	};
 	/**
@@ -4346,10 +4345,11 @@ var docxShapes = (function(exports, docx) {
 	];
 	var EAST_ASIAN_NAME = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|hiragino|cjk|source han|pingfang|songti|heiti|kaiti|fangsong|mincho|mingliu|simhei|gungsuh|nanum/i;
 	var EAST_ASIAN_SANS = /gothic|ゴシック|hei|黑|黒|sans|고딕|pingfang/i;
-	var EAST_ASIAN_FONTS_BY_NAME = new Map(EAST_ASIAN_FONTS.flatMap((font) => [font.name, ...font.aliases].map((name) => [name.toLowerCase(), font])));
-	var FONT_WIDTHS_BY_NAME = new Map(FONT_WIDTHS.map((font) => [font.name.toLowerCase(), font]));
 	/** The East Asian font in the table a font is, by any of its names. Undefined for other fonts */
-	var knownEastAsianFontOf = (font) => EAST_ASIAN_FONTS_BY_NAME.get(font.toLowerCase());
+	var knownEastAsianFontOf = (font) => {
+		const name = font.toLowerCase();
+		return EAST_ASIAN_FONTS.find((candidate) => [candidate.name, ...candidate.aliases].some((alias) => alias.toLowerCase() === name));
+	};
 	/**
 	* The East Asian font a font is, or is measured as, by its name. Undefined for other fonts.
 	*/
@@ -4411,7 +4411,7 @@ var docxShapes = (function(exports, docx) {
 			500
 		]])
 	]);
-	var named = (name) => FONT_WIDTHS_BY_NAME.get(name.toLowerCase());
+	var named = (name) => FONT_WIDTHS.find((known) => known.name.toLowerCase() === name.toLowerCase());
 	/** The widths of a font in the table, or of a font with the same widths as one. Undefined for other fonts */
 	var exactWidthsOf = (font) => {
 		const same = SAME_WIDTHS.find(([pattern]) => pattern.test(font));
@@ -4493,19 +4493,12 @@ var docxShapes = (function(exports, docx) {
 	var measuresOf = (font) => {
 		var _font$font, _eastAsian$latin;
 		const eastAsian = eastAsianFontOf((_font$font = font.font) !== null && _font$font !== void 0 ? _font$font : DEFAULT_FONT);
-		const measured = {
-			font: (_eastAsian$latin = eastAsian === null || eastAsian === void 0 ? void 0 : eastAsian.latin) !== null && _eastAsian$latin !== void 0 ? _eastAsian$latin : font.font,
-			bold: font.bold,
-			italic: font.italic
-		};
-		const { widths, fallbacks } = faceOf(measured);
-		return {
-			widths,
-			fallbacks,
+		const measured = _objectSpread2(_objectSpread2({}, font), {}, { font: (_eastAsian$latin = eastAsian === null || eastAsian === void 0 ? void 0 : eastAsian.latin) !== null && _eastAsian$latin !== void 0 ? _eastAsian$latin : font.font });
+		return _objectSpread2(_objectSpread2({}, faceOf(measured)), {}, {
 			more: moreFaceOf(measured),
 			arabic: eastAsian === void 0 ? arabicFaceOf(widthsOf(measured.font).name, font.bold === true, font.italic === true) : void 0,
 			monospaced: (eastAsian === null || eastAsian === void 0 ? void 0 : eastAsian.monospaced) === true
-		};
+		});
 	};
 	/**
 	* The widths of the letters of text Word joins, Arabic's, by the index of each among its characters, in the forms Word
