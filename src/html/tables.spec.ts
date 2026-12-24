@@ -209,6 +209,18 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it("writes Word's borders when the only border styles of a table and its cells aren't valid", () => {
+            const plain = html("<table><tr><td>a</td></tr></table>");
+            for (const property of ["border-left-style", "border-inline-start-style", "border-inline-style"]) {
+                for (const value of ["bogus", "var(--missing,)"]) {
+                    expect(html(`<table><tr><td style="${property}: ${value}">a</td></tr></table>`)).toBe(plain);
+                    expect(html(`<table style="${property}: ${value}"><tr><td>a</td></tr></table>`)).toBe(plain);
+                }
+                expect(html(`<table><tr><td style="${property}: inherit">a</td></tr></table>`)).not.toBe(plain);
+                expect(html(`<table><tr><td style="${property}: solid; ${property}: bogus">a</td></tr></table>`)).not.toBe(plain);
+            }
+        });
+
         it("writes a table's border attribute around it and its cells", () => {
             const outer = { style: BorderStyle.SINGLE, size: 12, color: "000000", space: 0 };
             expect(html('<table border="2"><tr><td>a</td></tr></table>')).toBe(

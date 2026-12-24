@@ -40,9 +40,10 @@ import {
     type TableBlock,
     isBlock,
 } from "./content";
-import { type ComputedStyle, ROOT_STYLE, type Size, WORD_STYLE, computeStyle } from "./css/computed-style";
+import { type ComputedStyle, ROOT_STYLE, type Size, WORD_STYLE, borderStyleOf, computeStyle } from "./css/computed-style";
 import { type CascadedStyle, compileUserAgentStyleSheet, createCascade } from "./css/css-cascade";
 import { isForPrint } from "./css/css-syntax";
+import { isCssWideKeyword } from "./css/css-values";
 import { presentationalHints } from "./css/presentational-hints";
 import { USER_AGENT_STYLES } from "./css/user-agent-styles";
 import { decodeFragment, descendantsOf, elementsOf, hrefOf, isElement, parseHtml, textOf, withoutInvalidCharacters } from "./dom";
@@ -955,8 +956,11 @@ const romanValue = (roman: string): number => {
     return digits.reduce((total, value, index) => total + (value < (digits[index + 1] ?? 0) ? -value : value), 0);
 };
 
-/** Whether a table or its cells say what their borders are, in their CSS or attributes */
-const hasBorders = (cascaded: CascadedStyle): boolean => SIDES.some((side) => cascaded.values.has(`border-${side}-style`));
+/** Whether a table or its cells say what their borders are, in their CSS or attributes. A style that isn't valid says nothing */
+const hasBorders = (cascaded: CascadedStyle): boolean =>
+    SIDES.some((side) =>
+        cascaded.values.get(`border-${side}-style`)?.some((value) => borderStyleOf(value) !== undefined || isCssWideKeyword(value)),
+    );
 
 /**
  * Reads a table, with the cells of its rows placed as HTML places them: each in the first column of its row that a

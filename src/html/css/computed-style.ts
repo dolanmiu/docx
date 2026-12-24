@@ -194,6 +194,9 @@ const keywordOf =
         return keywords.find((candidate) => candidate === keyword);
     };
 
+/** A border's style, or undefined for what isn't one */
+export const borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
+
 /**
  * A colour's hex digits, blended over white when it is partly transparent, "transparent" when it is all transparent,
  * and the text's colour for `currentcolor`, or the fallback when the HTML gives the text no colour
@@ -304,11 +307,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), undefined, "normal");
 
     const borderOf = (side: Side): BorderSide | undefined => {
-        const style = own(
-            `border-${side}-style`,
-            keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset"),
-            parent.border[side]?.style,
-        );
+        const style = own(`border-${side}-style`, borderStyleOf, parent.border[side]?.style);
         if (style === undefined || style === "none" || style === "hidden") {
             return undefined;
         }
