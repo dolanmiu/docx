@@ -498,6 +498,9 @@ describe("CSS", () => {
             // White space that isn't ASCII
             ["\u00a0eeeeee", "#0eeee0"],
             ["eeeeee\u00a0", "#eeee00"],
+            // Only the first 128 characters count
+            [`${"1".repeat(64)}${"2".repeat(64)}${"3".repeat(64)}`, "#112222"],
+            [`#${"1".repeat(64)}${"2".repeat(64)}${"3".repeat(64)}`, "#112222"],
         ])("reads the colour %j as HTML does", (color, expected) => {
             const element = elementsOf(`<table><tr><td id="a" bgcolor="${color}"><font id="b" color="${color}">x</font></td></tr></table>`);
             expect(presentationalHints(element("a"))).toEqual([{ property: "background-color", value: expected, important: false }]);
