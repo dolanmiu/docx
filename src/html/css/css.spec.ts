@@ -342,6 +342,9 @@ describe("CSS", () => {
             for (const thickness of [
                 "1vw",
                 "0",
+                "0.0",
+                ".0",
+                "-0e0",
                 ".5e1Q",
                 "-2rlh",
                 "max(1px, 0.1em)",
@@ -352,7 +355,7 @@ describe("CSS", () => {
                 expect(expandShorthand("text-decoration", `underline red ${thickness}`)?.[2]).toEqual(["text-decoration-color", "red"]);
             }
             // Numbers that aren't lengths
-            for (const word of ["5", "2bogus", "1deg"]) {
+            for (const word of ["5", "0.5", "2bogus", "1deg"]) {
                 expect(expandShorthand("text-decoration", `underline ${word}`)?.[2]).toEqual(["text-decoration-color", word]);
             }
             expect(expandShorthand("text-decoration", "underline bogus red")?.[2]).toEqual(["text-decoration-color", "bogus red"]);
