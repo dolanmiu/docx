@@ -17,8 +17,8 @@
  *      style only the imported document has, based on its Normal of Times New Roman 14 (AC3d), styles of the same name and
  *      different ids (AC3e), of the same id and different names (AC3f), AC3a and AC3c with "keep source formatting"
  *      (`w:matchSrc`, AC3g), text in the theme's body font, Cambria in the imported document's theme (AC3h), a table in
- *      the imported document's Normal Table, of no cell margins (AC3i), and Heading 1 named "heading 1", as Word names it,
- *      against "Heading 1", as docx names it (AC3k)
+ *      the imported document's Normal Table, of no cell margins (AC3i), and Heading 1 named "Heading 1", as docx named it
+ *      up to 9.20.0, against "heading 1", as Word and docx name it (AC3k)
  * AC4: the sections of an imported document: one section, landscape with 2880 margins and a header of its own, in a
  *      section with a header (AC4a), and two sections, with margins and headers of their own (AC4b)
  * AC5: a numbered list in an imported document, between items of a numbered list of the main document, both numbered by
@@ -317,14 +317,14 @@ const importedDocuments = async (): Promise<void> => {
             { sections: [{ children: [cellTable(line("AC3i imported cell"))] }] },
             { "word/styles.xml": (xml) => xml.replace(/(w:styleId="TableNormal".*?)w:w="108"(.*?)w:w="108"/, '$1w:w="0"$2w:w="0"') },
         ),
-        // AC3k: Heading 1 named as Word names it, 24 points in Times New Roman, and as docx names it in the main
+        // AC3k: Heading 1 named with a capital, 24 points in Times New Roman, and as Word and docx name it in the main
         importedDocx(
             "AC3k",
             {
                 styles: { ...STYLES, default: { ...STYLES!.default, heading1: { run: { font: "Times New Roman", size: 48 } } } },
                 sections: [{ children: [line(`AC3k imported ${RULER}`, { style: "Heading1" })] }],
             },
-            { "word/styles.xml": (xml) => xml.replace('<w:name w:val="Heading 1"/>', '<w:name w:val="heading 1"/>') },
+            { "word/styles.xml": (xml) => xml.replace('<w:name w:val="heading 1"/>', '<w:name w:val="Heading 1"/>') },
         ),
         // AC4a: one section, landscape with 2880 margins, with a header of its own
         importedDocx("AC4a", {
