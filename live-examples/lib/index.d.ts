@@ -12849,7 +12849,7 @@ export declare class Run extends XmlComponent {
  * u, effect, bdr, shd, vertAlign, rtl, em, lang, and more.
  */
 export declare class RunProperties extends IgnoreIfEmptyXmlComponent {
-    constructor(options?: IRunPropertiesOptions);
+    constructor(options?: IRunPropertiesOptions, includeIfEmpty?: boolean);
     push(item: XmlComponent): void;
 }
 

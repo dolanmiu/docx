@@ -4301,9 +4301,9 @@ DOT: "dot" };
 	* u, effect, bdr, shd, vertAlign, rtl, em, lang, and more.
 	*/
 	var RunProperties = class extends IgnoreIfEmptyXmlComponent {
-		constructor(options) {
+		constructor(options, includeIfEmpty) {
 			var _options$boldComplexS, _options$italicsCompl;
-			super("w:rPr");
+			super("w:rPr", includeIfEmpty);
 			if (!options) return;
 			if (options.style) this.push(new StringValueElement("w:rStyle", options.style));
 			if (options.font) {
@@ -4392,7 +4392,7 @@ DOT: "dot" };
 				author: options.author,
 				date: options.date
 			}));
-			this.addChildElement(new RunProperties(options));
+			this.addChildElement(new RunProperties(options, true));
 		}
 	};
 	// src/file/paragraph/run/run-components/text.ts
