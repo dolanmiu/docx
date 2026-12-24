@@ -586,6 +586,10 @@ describe("htmlToContent: text", () => {
             );
         });
 
+        it("writes the colours of attributes without a #, as old HTML and emails often have them", () => {
+            expect(html('<p><font color="ff0000">a</font></p>')).toBe(paragraphs(paragraph(text("a", { color: "FF0000" }))));
+        });
+
         it("writes <center> centred", () => {
             expect(html("<center>a</center>")).toBe(paragraphs(new Paragraph({ alignment: "center", children: [text("a")] })));
         });
