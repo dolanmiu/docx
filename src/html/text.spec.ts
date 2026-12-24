@@ -367,6 +367,12 @@ describe("htmlToContent: text", () => {
             ).toBe(paragraphs(paragraph(text("a", { italics: true }), text("b"), text("cd", { italics: true }))));
         });
 
+        it("writes font-style: oblique with an angle as italics", () => {
+            expect(html('<p><span style="font-style: oblique 14deg">a</span></p>')).toBe(
+                paragraphs(paragraph(text("a", { italics: true }))),
+            );
+        });
+
         it("writes the first font of font-family, without its quotes", () => {
             expect(
                 html(
@@ -401,6 +407,12 @@ describe("htmlToContent: text", () => {
                         text("b", { underline: { type: UnderlineType.DOUBLE } }),
                     ),
                 ),
+            );
+        });
+
+        it("writes text-decoration's colour when it has a thickness before it", () => {
+            expect(html('<p><span style="text-decoration: underline 2px red">a</span></p>')).toBe(
+                paragraphs(paragraph(text("a", { underline: { type: UnderlineType.SINGLE, color: "FF0000" } }))),
             );
         });
 

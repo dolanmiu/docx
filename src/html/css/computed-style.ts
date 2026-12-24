@@ -300,7 +300,13 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const currentColor = color === "transparent" ? undefined : color;
     const fontWeight = inheritedFrom("font-weight", (value) => fontWeightOf(value, parent.fontWeight), parent.fontWeight, 400);
     const ownWeight = cascaded.values.has("font-weight") ? fontWeight >= 600 : undefined;
-    const italic = inheritedFrom("font-style", keywordOf("italic", "oblique", "normal"), undefined, "normal");
+    const italic = inheritedFrom(
+        "font-style",
+        // `oblique` can have an angle after it, which Word's italics can't
+        (value) => keywordOf("italic", "oblique", "normal")(value.trim().replace(/^(oblique)\s+\S+$/i, "$1")),
+        undefined,
+        "normal",
+    );
     const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), undefined, "normal");
 
     const borderOf = (side: Side): BorderSide | undefined => {
