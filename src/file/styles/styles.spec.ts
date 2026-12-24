@@ -279,8 +279,8 @@ describe("Styles", () => {
                         { "w:qFormat": EMPTY_OBJECT },
                     ],
                 });
-                // And Normal Table, the default table style
-                expect(defaults(styles)).to.deep.equal(["Normal", "TableNormal"]);
+                // And the default character and table styles
+                expect(defaults(styles)).to.deep.equal(["Normal", "DefaultParagraphFont", "TableNormal"]);
             });
 
             it("is a Normal from paragraphStyles, which takes the place of docx's", () => {
@@ -288,7 +288,7 @@ describe("Styles", () => {
                     ...new DefaultStylesFactory().newInstance(),
                     paragraphStyles: [{ id: "Normal", name: "Normal", run: { size: 24 } }],
                 });
-                expect(defaults(styles)).to.deep.equal(["TableNormal", "Normal"]);
+                expect(defaults(styles)).to.deep.equal(["DefaultParagraphFont", "TableNormal", "Normal"]);
                 expect(stylesOf(styles).filter(({ id }) => id === "Normal")).to.have.length(1);
             });
 
@@ -336,13 +336,52 @@ describe("Styles", () => {
             });
         });
 
+        describe("the default character style", () => {
+            it("is docx's own Default Paragraph Font, as Word writes it", () => {
+                const tree = new Formatter().format(new Styles(new DefaultStylesFactory().newInstance()))["w:styles"];
+                expect(tree[3]).to.deep.equal({
+                    "w:style": [
+                        { _attr: { "w:type": "character", "w:styleId": "DefaultParagraphFont", "w:default": "1" } },
+                        { "w:name": { _attr: { "w:val": "Default Paragraph Font" } } },
+                        { "w:uiPriority": { _attr: { "w:val": 1 } } },
+                        { "w:semiHidden": EMPTY_OBJECT },
+                        { "w:unhideWhenUsed": EMPTY_OBJECT },
+                    ],
+                });
+            });
+
+            it("is left to another character style marked as the default, such as a template's in another language", () => {
+                const styles = new Styles({
+                    ...new DefaultStylesFactory().newInstance(),
+                    importedStyles: [
+                        ...new DefaultStylesFactory().newInstance().importedStyles!,
+                        ...new ExternalStylesFactory().newInstance(
+                            '<w:styles xmlns:w="main"><w:style w:type="character" w:default="1" w:styleId="Domylnaczcionkaakapitu"/></w:styles>',
+                        ).importedStyles!,
+                    ],
+                });
+                expect(defaults(styles)).to.deep.equal(["Normal", "TableNormal", "Domylnaczcionkaakapitu"]);
+            });
+
+            it("is defined, as every style that a default style is based on", () => {
+                const children: readonly object[] = new Formatter().format(new Styles(new DefaultStylesFactory().newInstance()))[
+                    "w:styles"
+                ];
+                const xml = JSON.stringify(children);
+                const ids = new Set(Array.from(xml.matchAll(/"w:styleId":"([^"]+)"/g), ([, id]) => id));
+                const parents = Array.from(xml.matchAll(/"w:basedOn":\{"_attr":\{"w:val":"([^"]+)"/g), ([, id]) => id);
+                expect(parents).to.include("DefaultParagraphFont");
+                expect(parents.filter((id) => !ids.has(id))).to.deep.equal([]);
+            });
+        });
+
         describe("the default table style", () => {
             it("is a Normal Table from tableStyles, which takes the place of docx's", () => {
                 const styles = new Styles({
                     ...new DefaultStylesFactory().newInstance(),
                     tableStyles: [{ id: "TableNormal", name: "Normal Table" }],
                 });
-                expect(defaults(styles)).to.deep.equal(["Normal", "TableNormal"]);
+                expect(defaults(styles)).to.deep.equal(["Normal", "DefaultParagraphFont", "TableNormal"]);
                 expect(stylesOf(styles).filter(({ id }) => id === "TableNormal")).to.have.length(1);
             });
 

@@ -546,8 +546,11 @@ export const readTextStyles = (xml: XmlObject, themeFonts: ThemeFonts = OFFICE_T
     const styles = root
         .filter((child) => "w:style" in child)
         .map((child) => {
-            const children = childrenOf(child["w:style"]);
             const attributes = attributesOf(child["w:style"]);
+            const id = stringOf(attributes["w:styleId"]);
+            // Word ignores what is in the style with this id, such as its formatting and the style it is based on
+            // (MS-OI29500, 17.7.4.17)
+            const children = id === "DefaultParagraphFont" ? [] : childrenOf(child["w:style"]);
             const paragraphProperties = childrenOf(find(children, "w:pPr"));
             const numbering = childrenOf(find(paragraphProperties, "w:numPr"));
             const frame = find(paragraphProperties, "w:framePr");
@@ -555,7 +558,7 @@ export const readTextStyles = (xml: XmlObject, themeFonts: ThemeFonts = OFFICE_T
             const level = numberOf(attributesOf(find(numbering, "w:ilvl"))["w:val"]);
             const name = valueOf(children, "w:name");
             return {
-                id: stringOf(attributes["w:styleId"]),
+                id,
                 isDefault: attributes["w:default"] !== undefined && !isOff(attributes["w:default"]),
                 definition: {
                     // A style without a type is a paragraph style, as Styles takes it

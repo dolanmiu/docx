@@ -16,6 +16,7 @@ import {
     readCellMargins,
     readParagraphFormat,
     readRunFormat,
+    readTextStyles,
     singleFontOf,
     spansOf,
     styleChain,
@@ -79,6 +80,29 @@ describe("getTextStyles", () => {
         );
         expect(imported.defaultParagraphStyle).to.equal("Body");
         expect(imported.defaultCharacterStyle).to.equal("DefaultParagraphFont");
+    });
+
+    it("should leave out the formatting of Default Paragraph Font, as Word ignores it, but not that of another default", () => {
+        const styles = stylesOf({
+            characterStyles: [
+                { id: "Large", name: "Large", run: { size: 48 } },
+                { id: "DefaultParagraphFont", name: "Default Paragraph Font", basedOn: "Large", run: { bold: true } },
+            ],
+        });
+        expect(styles.defaultCharacterStyle).to.equal("DefaultParagraphFont");
+        expect(styleChain(styles, "DefaultParagraphFont", "character").map(({ run }) => run)).to.deep.equal([{}]);
+
+        const other = readTextStyles({
+            "w:styles": [
+                {
+                    "w:style": [
+                        { _attr: { "w:type": "character", "w:default": "1", "w:styleId": "Other" } },
+                        { "w:rPr": [{ "w:sz": { _attr: { "w:val": 48 } } }] },
+                    ],
+                },
+            ],
+        });
+        expect(styleChain(other, other.defaultCharacterStyle, "character").map(({ run }) => run)).to.deep.equal([{ size: 24 }]);
     });
 
     it("should take a style without a type as a paragraph style, as the schema does and as Styles writes it", () => {

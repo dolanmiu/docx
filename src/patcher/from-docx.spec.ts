@@ -2466,7 +2466,23 @@ describe("from-docx", () => {
                     patches: content(new Paragraph({ text: "Note", style: "FootnoteText" })),
                 });
 
-                expect(styleIdsIn(await read("word/styles.xml"))).to.deep.equal(["FootnoteText", "Normal", "FootnoteTextChar"]);
+                expect(styleIdsIn(await read("word/styles.xml"))).to.deep.equal([
+                    "FootnoteText",
+                    "Normal",
+                    "FootnoteTextChar",
+                    "DefaultParagraphFont",
+                ]);
+            });
+
+            it("should base the character styles it adds on the template's Default Paragraph Font, whatever its id", async () => {
+                const read = await patchTemplate(
+                    '<w:style w:type="character" w:default="1" w:styleId="Domylnaczcionkaakapitu"><w:name w:val="Default Paragraph Font"/></w:style>',
+                    { patches: content(new Paragraph({ children: [new TextRun({ text: "Link", style: "Hyperlink" })] })) },
+                );
+
+                const styles = await read("word/styles.xml");
+                expect(styleIdsIn(styles)).to.deep.equal(["Domylnaczcionkaakapitu", "Hyperlink"]);
+                expect(styles).to.include('<w:basedOn w:val="Domylnaczcionkaakapitu"/>');
             });
 
             it("should add the styles of runs in a paragraph patch, and of paragraphs in tables and footnotes", async () => {
