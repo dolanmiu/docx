@@ -156,6 +156,27 @@ describe("Compiler", () => {
             );
         });
 
+        it("should write the numbering id of a list whose reference has characters that XML escapes, in paragraphs and styles", () => {
+            const numbering = { reference: "Q&A", level: 0 };
+            const zipFile = compile(
+                new File({
+                    numbering: { config: [{ reference: "Q&A", levels: [{ level: 0, format: LevelFormat.DECIMAL, text: "%1." }] }] },
+                    styles: { paragraphStyles: [{ id: "Question", name: "Question", paragraph: { numbering } }] },
+                    sections: [{ children: [new Paragraph({ text: "{Q&A-0}", numbering })] }],
+                }),
+            );
+
+            expect(textOf(zipFile, "word/document.xml")).to.contain('<w:numId w:val="2"/>');
+            expect(textOf(zipFile, "word/document.xml")).to.contain("{Q&amp;A-0}");
+            expect(textOf(zipFile, "word/styles.xml")).to.contain('<w:numId w:val="2"/>');
+        });
+
+        it("should throw for a paragraph in a list that isn't in the numbering option", () => {
+            const file = new File({ sections: [{ children: [new Paragraph({ numbering: { reference: "steps", level: 0 } })] }] });
+
+            expect(() => compiler.compile(file)).to.throw('A paragraph or style uses the numbering "steps"');
+        });
+
         it("should write the numbering id of a list in an endnote, and define the list", () => {
             const zipFile = compile(
                 new File({
