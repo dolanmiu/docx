@@ -396,6 +396,13 @@ describe("htmlToContent: text", () => {
             expect(html(`<p style="font-family: ${fontFamily}">a</p>`)).toBe(paragraphs(paragraph(text("a", { font }))));
         });
 
+        it("reads a generic family that is written with escapes, but not one in quotes", () => {
+            const fontOf = (fontFamily: string): string => html(`<p style="font-family: ${fontFamily}">a</p>`);
+            expect(fontOf("\\73 erif")).toBe(fontOf("serif"));
+            expect(fontOf("\\73 ystem-ui, Arial")).toBe(paragraphs(paragraph(text("a", { font: "Arial" }))));
+            expect(fontOf("'\\73 erif'")).toBe(paragraphs(paragraph(text("a", { font: "serif" }))));
+        });
+
         it("reads &quot; in a style attribute's font-family", () => {
             expect(html('<p><span style="font-family:&quot;Calibri&quot;,sans-serif">a</span></p>')).toBe(
                 paragraphs(paragraph(text("a", { font: "Calibri" }))),
