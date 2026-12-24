@@ -12,6 +12,7 @@
 import { AlignmentType, LevelFormat, type NumberingDefinition } from "docx";
 
 import type { Block, ListItem, ListLevel, ParagraphBlock } from "./content";
+import { readEscapes } from "./css/css-values";
 
 /** How far each level of a list is indented, in twips: half an inch, as in Word */
 export const LIST_INDENT = 720;
@@ -75,7 +76,7 @@ export const listLevelOf = (listStyleType: string | undefined, depth: number, st
     const type = listStyleType ?? "disc";
     const quoted = /^(["'])([^]*)\1$/.exec(type);
     if (quoted) {
-        return { format: LevelFormat.BULLET, text: quoted[2], start: 1 };
+        return { format: LevelFormat.BULLET, text: readEscapes(quoted[2]), start: 1 };
     }
     const bullet = BULLETS.get(type);
     return bullet !== undefined
