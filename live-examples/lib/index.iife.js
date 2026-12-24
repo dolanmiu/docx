@@ -22130,7 +22130,7 @@ MAX: 9026 };
 		constructor(options) {
 			super(_objectSpread2({
 				id: "Heading1",
-				name: "Heading 1"
+				name: "heading 1"
 			}, options));
 		}
 	};
@@ -22143,7 +22143,7 @@ MAX: 9026 };
 		constructor(options) {
 			super(_objectSpread2({
 				id: "Heading2",
-				name: "Heading 2"
+				name: "heading 2"
 			}, options));
 		}
 	};
@@ -22156,7 +22156,7 @@ MAX: 9026 };
 		constructor(options) {
 			super(_objectSpread2({
 				id: "Heading3",
-				name: "Heading 3"
+				name: "heading 3"
 			}, options));
 		}
 	};
@@ -22169,7 +22169,7 @@ MAX: 9026 };
 		constructor(options) {
 			super(_objectSpread2({
 				id: "Heading4",
-				name: "Heading 4"
+				name: "heading 4"
 			}, options));
 		}
 	};
@@ -22182,7 +22182,7 @@ MAX: 9026 };
 		constructor(options) {
 			super(_objectSpread2({
 				id: "Heading5",
-				name: "Heading 5"
+				name: "heading 5"
 			}, options));
 		}
 	};
@@ -22195,7 +22195,7 @@ MAX: 9026 };
 		constructor(options) {
 			super(_objectSpread2({
 				id: "Heading6",
-				name: "Heading 6"
+				name: "heading 6"
 			}, options));
 		}
 	};
