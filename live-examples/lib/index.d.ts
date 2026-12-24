@@ -8011,6 +8011,8 @@ declare type ISettingsOptions = {
     readonly protection?: IDocumentProtectionOptions;
     /** How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet */
     readonly multiplePages?: IMultiplePagesOptions;
+    /** The languages whose fonts of the theme are used */
+    readonly themeFontLanguage?: ILanguageOptions;
 };
 
 /**
@@ -8915,6 +8917,11 @@ export declare type IThemeOptions = {
     readonly colors?: IThemeColorsOptions;
     /** The theme's fonts for headings and body text */
     readonly fonts?: IThemeFontsOptions;
+    /**
+     * The languages whose fonts of the theme Word uses. By default Word picks them by the language it is installed in and
+     * the computer's keyboards
+     */
+    readonly fontLanguage?: ILanguageOptions;
 };
 
 /**
@@ -13233,6 +13240,7 @@ export declare class SequentialIdentifier extends Run {
  *     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="updateFields" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="compat" type="CT_Compat" minOccurs="0"/>
+ *     <xsd:element name="themeFontLang" type="CT_Language" minOccurs="0" maxOccurs="1"/>
  *     <!-- Additional elements omitted for brevity -->
  *   </xsd:sequence>
  * </xsd:complexType>

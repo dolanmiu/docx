@@ -3817,6 +3817,7 @@ DOT: "dot" };
 	* Reference: http://officeopenxml.com/WPrun.php
 	*
 	* @param options - Language options for different text types
+	* @param name - The element's name, when it isn't a run's `w:lang` but another `CT_Language`
 	* @returns XmlComponent representing the language element
 	*
 	* @example
@@ -3832,8 +3833,8 @@ DOT: "dot" };
 	* });
 	* ```
 	*/
-	var createLanguageComponent = (options) => new BuilderElement({
-		name: "w:lang",
+	var createLanguageComponent = (options, name = "w:lang") => new BuilderElement({
+		name,
 		attributes: {
 			value: {
 				key: "w:val",
@@ -21631,6 +21632,7 @@ MAX: 9026 };
 	*     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="updateFields" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="compat" type="CT_Compat" minOccurs="0"/>
+	*     <xsd:element name="themeFontLang" type="CT_Language" minOccurs="0" maxOccurs="1"/>
 	*     <!-- Additional elements omitted for brevity -->
 	*   </xsd:sequence>
 	* </xsd:complexType>
@@ -21694,6 +21696,7 @@ MAX: 9026 };
 			this.root.push(...multiplePages.bookFold, ...multiplePages.twoPagesPerSheet);
 			if (options.updateFields !== void 0) this.root.push(new OnOffElement("w:updateFields", options.updateFields));
 			this.root.push(new Compatibility(_objectSpread2(_objectSpread2({}, (_options$compatibilit = options.compatibility) !== null && _options$compatibilit !== void 0 ? _options$compatibilit : {}), {}, { version: (_ref = (_options$compatibilit2 = (_options$compatibilit3 = options.compatibility) === null || _options$compatibilit3 === void 0 ? void 0 : _options$compatibilit3.version) !== null && _options$compatibilit2 !== void 0 ? _options$compatibilit2 : options.compatibilityModeVersion) !== null && _ref !== void 0 ? _ref : 15 })));
+			if (options.themeFontLanguage !== void 0) this.root.push(createLanguageComponent(options.themeFontLanguage, "w:themeFontLang"));
 		}
 	};
 	// src/file/styles/style/components.ts
@@ -23340,17 +23343,6 @@ MAX: 9026 };
 	});
 	// src/file/theme/theme.ts
 	/**
-	* Theme module for WordprocessingML documents.
-	*
-	* A document's theme (`word/theme/theme1.xml`) gives it a set of colors, a font for headings and one for body text,
-	* and the fills, lines and effects of shapes styled by the theme. Text, tables and shapes that use the theme's colors
-	* and fonts change when the theme changes, as they do in Word's Design tab.
-	*
-	* Reference: http://officeopenxml.com/drwTheme.php
-	*
-	* @module
-	*/
-	/**
 	* Represents the theme of a document, written to `word/theme/theme1.xml`.
 	*
 	* Every document has one: Office's theme, from Office 2016 to 2021, with the colors and fonts the options give.
@@ -24773,7 +24765,7 @@ MAX: 9026 };
 	*/
 	var File = class {
 		constructor(options) {
-			var _options$creator, _options$revision, _options$lastModified, _options$comments, _options$customProper, _this$macros, _options$features, _options$features2, _options$fonts, _options$hyphenation, _options$hyphenation2, _options$hyphenation3, _options$hyphenation4, _options$fonts2;
+			var _options$creator, _options$revision, _options$lastModified, _options$comments, _options$customProper, _this$macros, _options$features, _options$features2, _options$fonts, _options$theme, _options$hyphenation, _options$hyphenation2, _options$hyphenation3, _options$hyphenation4, _options$fonts2;
 			_defineProperty(this, "currentRelationshipId", 1);
 			_defineProperty(this, "documentWrapper", void 0);
 			_defineProperty(this, "headers", []);
@@ -24860,6 +24852,7 @@ MAX: 9026 };
 				defaultTabStop: options.defaultTabStop,
 				protection: options.protection,
 				multiplePages: options.multiplePages,
+				themeFontLanguage: (_options$theme = options.theme) === null || _options$theme === void 0 ? void 0 : _options$theme.fontLanguage,
 				hyphenation: {
 					autoHyphenation: (_options$hyphenation = options.hyphenation) === null || _options$hyphenation === void 0 ? void 0 : _options$hyphenation.autoHyphenation,
 					hyphenationZone: (_options$hyphenation2 = options.hyphenation) === null || _options$hyphenation2 === void 0 ? void 0 : _options$hyphenation2.hyphenationZone,
