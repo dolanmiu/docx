@@ -33,7 +33,7 @@ export type StylesPatcher = {
 
 const idOf = (style: Element): string => String(style.attributes?.["w:styleId"]);
 
-// Word's names of its styles, such as "heading 1", are in lower case, and docx's, such as "Heading 1", aren't
+// Word ignores the case of its styles' names, such as "Heading 1" for "heading 1"
 const nameOf = (style: Element): string | undefined => {
     const name = style.elements?.find((element) => element.name === "w:name")?.attributes?.["w:val"];
     return name === undefined ? undefined : String(name).toLowerCase();

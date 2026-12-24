@@ -83,7 +83,7 @@ export class Heading1Style extends HeadingStyle {
     public constructor(options: IBaseParagraphStyleOptions) {
         super({
             id: "Heading1",
-            name: "Heading 1",
+            name: "heading 1",
             ...options,
         });
     }
@@ -98,7 +98,7 @@ export class Heading2Style extends HeadingStyle {
     public constructor(options: IBaseParagraphStyleOptions) {
         super({
             id: "Heading2",
-            name: "Heading 2",
+            name: "heading 2",
             ...options,
         });
     }
@@ -113,7 +113,7 @@ export class Heading3Style extends HeadingStyle {
     public constructor(options: IBaseParagraphStyleOptions) {
         super({
             id: "Heading3",
-            name: "Heading 3",
+            name: "heading 3",
             ...options,
         });
     }
@@ -128,7 +128,7 @@ export class Heading4Style extends HeadingStyle {
     public constructor(options: IBaseParagraphStyleOptions) {
         super({
             id: "Heading4",
-            name: "Heading 4",
+            name: "heading 4",
             ...options,
         });
     }
@@ -143,7 +143,7 @@ export class Heading5Style extends HeadingStyle {
     public constructor(options: IBaseParagraphStyleOptions) {
         super({
             id: "Heading5",
-            name: "Heading 5",
+            name: "heading 5",
             ...options,
         });
     }
@@ -158,7 +158,7 @@ export class Heading6Style extends HeadingStyle {
     public constructor(options: IBaseParagraphStyleOptions) {
         super({
             id: "Heading6",
-            name: "Heading 6",
+            name: "heading 6",
             ...options,
         });
     }

@@ -2396,7 +2396,7 @@ describe("from-docx", () => {
                 expect(styleReferencesIn(await read("word/document.xml"))).to.deep.equal(["Heading1", "Heading2", "Heading1"]);
                 expect(styleIdsIn(await read("word/styles.xml"))).to.deep.equal(["Normal", "Heading1", "Heading2"]);
                 expect(await read("word/styles.xml")).to.contain(
-                    `<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="Heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>`,
+                    `<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>`,
                 );
             });
 
