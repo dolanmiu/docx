@@ -173,6 +173,8 @@ const NAMED_COLORS: ReadonlyMap<string, string> = new Map(
         yellow: "ffff00",
         yellowgreen: "9acd32",
         transparent: "00000000",
+        // The system colour that Word writes its automatic colour as in HTML, which is black on paper
+        windowtext: "000000",
     }),
 );
 /* cspell:enable */
@@ -448,13 +450,15 @@ const parseFunction = (name: string, body: string): CssColor | undefined => {
 /**
  * Reads a CSS colour value, as CSS Color 4 writes it: hex such as `#f80` or `#ff880080`, `rgb()`, `rgba()`, `hsl()`,
  * `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()` in sRGB, linear sRGB, Display P3 or XYZ, the
- * 148 named colours, and `transparent`. Case and the whitespace around it don't matter.
+ * 148 named colours, `transparent`, and `windowtext`, which is black, as Word's HTML has it for its automatic colour.
+ * Case and the whitespace around it don't matter.
  *
  * Colours outside sRGB are clipped to it.
  *
  * @param value - The value, such as `"rgb(255 128 0 / 50%)"`
  * @returns The colour, `"currentcolor"` for the `currentcolor` keyword in any case, or undefined for anything it
- * doesn't read as a colour, including `inherit`, `initial`, `unset`, `var(...)`, `color-mix(...)` and system colours
+ * doesn't read as a colour, including `inherit`, `initial`, `unset`, `var(...)`, `color-mix(...)` and the other system
+ * colours
  *
  * @example
  * ```typescript

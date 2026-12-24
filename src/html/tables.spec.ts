@@ -279,6 +279,22 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it("writes the rule under the head of a table from Word, whose HTML gives it to the cells in windowtext", () => {
+            const rule = { ...SINGLE, size: 8 };
+            expect(
+                html(
+                    `<table class=MsoNormalTable border=0><tr><td style='border:none;border-bottom:solid windowtext 1.0pt'>a</td></tr></table>`,
+                ),
+            ).toBe(
+                formatted([
+                    new Table({
+                        borders: { top: NONE, right: NONE, bottom: NONE, left: NONE, insideHorizontal: NONE, insideVertical: NONE },
+                        rows: [row(cell("a", { borders: { top: NONE, right: NONE, bottom: rule, left: NONE } }))],
+                    }),
+                ]),
+            );
+        });
+
         it("keeps a merged cell's borders on the rows it spans", () => {
             const written = html('<table border="1"><tr><td rowspan="2">a</td><td>b</td></tr><tr><td>c</td></tr></table>');
             const continuation = /<w:tc><w:tcPr><w:vMerge w:val="continue"\/><w:tcBorders><w:top w:val="single"/.exec(written);
