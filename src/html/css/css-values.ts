@@ -30,8 +30,11 @@ const POINTS: Readonly<Record<string, number>> = {
 /** The size of these units, relative to the font size: an `ex` and a `ch` are about half a letter's height and width */
 const FONT_RELATIVE: Readonly<Record<string, number>> = { em: 1, ex: 0.5, ch: 0.5, cap: 0.7, ic: 1, lh: 1.2 };
 
-// The largest number read, about browsers' longest length in pixels. A larger one, such as `1e999px`, is no length that Word can have
+// The largest number read, about browsers' longest length in pixels
 const LARGEST = 2 ** 25;
+
+/** A number no larger than the largest one, as browsers read larger ones, or undefined for one too big for JavaScript, such as `1e999` */
+const clamped = (value: number): number | undefined => (Number.isFinite(value) ? Math.min(Math.max(value, -LARGEST), LARGEST) : undefined);
 
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 
@@ -46,7 +49,7 @@ export const listOf = (value: string): readonly string[] => splitTopLevel(value,
  */
 export const parseNumber = (value: string): number | undefined => {
     const amount = readNumber(value);
-    return amount !== undefined && Math.abs(amount) <= LARGEST ? amount : undefined;
+    return amount === undefined ? undefined : clamped(amount);
 };
 
 /** A number of any size, as the numbers in a `calc()` can be larger than what it comes to */
@@ -61,7 +64,8 @@ const readNumber = (value: string): number | undefined => {
  */
 export const parseLength = (value: string): Length | undefined => {
     const length = readLength(value);
-    return length && Math.abs(length.value) <= LARGEST ? length : undefined;
+    const amount = length && clamped(length.value);
+    return length && amount !== undefined ? { unit: length.unit, value: amount } : undefined;
 };
 
 /** A length of any size, as the lengths in a `calc()` can be larger than what it comes to */
@@ -144,9 +148,9 @@ export const toPoints = (length: Length, fontSize: number, rootFontSize: number,
         case "pt":
             return length.value;
         case "em":
-            return length.value * fontSize;
+            return clamped(length.value * fontSize);
         case "rem":
-            return length.value * rootFontSize;
+            return clamped(length.value * rootFontSize);
         default:
             // A percentage
             return percentOf === undefined ? undefined : (length.value * percentOf) / 100;

@@ -131,7 +131,7 @@ describe("CSS", () => {
             expect(parseLength(value)).toEqual(length);
         });
 
-        it.each(["1", "500000in", "10vw", "5vh", "x", "", "1 px", "calc()"])("doesn't read %j as a length", (value) => {
+        it.each(["1", "1e999px", "10vw", "5vh", "x", "", "1 px", "calc()"])("doesn't read %j as a length", (value) => {
             expect(parseLength(value)).toBeUndefined();
         });
 
@@ -145,6 +145,10 @@ describe("CSS", () => {
             ["calc(1pt * 40000000 / 10000000)", { unit: "pt", value: 4 }],
             ["calc(calc(20000000pt + 20000000pt) / 1000000)", { unit: "pt", value: 40 }],
             ["calc(-2pt + 3pt)", { unit: "pt", value: 1 }],
+            // As long as a length can be
+            ["500000in", { unit: "pt", value: 2 ** 25 }],
+            ["-99999999em", { unit: "em", value: -(2 ** 25) }],
+            ["calc(8192pt * 8192)", { unit: "pt", value: 2 ** 25 }],
             ["calc(50% - 10%)", { unit: "%", value: 40 }],
         ])("works out %s", (value, length) => {
             expect(parseLength(value)).toEqual(length);
@@ -153,7 +157,6 @@ describe("CSS", () => {
         it.each([
             "calc(100% - 2em)",
             "calc(1pt / 0)",
-            "calc(8192pt * 8192)",
             "calc(2 / 1pt)",
             "calc(1pt * 2pt)",
             "calc(x)",
