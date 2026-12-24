@@ -339,6 +339,8 @@ describe("CSS", () => {
             expect(expandShorthand("text-decoration", "from-font #00f underline")?.[2]).toEqual(["text-decoration-color", "#00f"]);
             expect(expandShorthand("text-decoration", "underline 10%")?.[2]).toEqual(["text-decoration-color", "currentcolor"]);
             expect(expandShorthand("text-decoration", "underline auto")?.[2]).toEqual(["text-decoration-color", "currentcolor"]);
+            expect(expandShorthand("text-decoration", "underline 1vw red")?.[2]).toEqual(["text-decoration-color", "red"]);
+            expect(expandShorthand("text-decoration", "underline bogus red")?.[2]).toEqual(["text-decoration-color", "bogus red"]);
         });
 
         it("expands list-style into its type", () => {

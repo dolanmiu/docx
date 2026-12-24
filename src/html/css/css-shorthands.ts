@@ -136,20 +136,23 @@ const background = (value: string): readonly PropertyValue[] => {
 const DECORATION_LINES: ReadonlySet<string> = new Set(["underline", "overline", "line-through", "blink", "none"]);
 const DECORATION_STYLES: ReadonlySet<string> = new Set(["solid", "double", "dotted", "dashed", "wavy"]);
 
-const isDecorationThickness = (word: string): boolean => /^(?:auto|from-font)$/i.test(word) || parseLength(word) !== undefined;
+// The thickness of a `text-decoration`: a keyword, or a length or a percentage in any unit, such as `1vw`
+const DECORATION_THICKNESS = /^(?:auto|from-font|[+-]?\.?\d.*|calc\(.*\))$/i;
 
 /** The line, style and colour of a `text-decoration`, such as `underline wavy 2px red`, in any order, without its thickness */
 const textDecoration = (value: string): readonly PropertyValue[] => {
     const words = wordsOf(value);
     const lines = words.filter((word) => DECORATION_LINES.has(word.toLowerCase()));
     const style = words.find((word) => DECORATION_STYLES.has(word.toLowerCase()));
-    const others = words.filter((word) => !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()));
-    // A colour that docx/html doesn't read stays, so that an earlier declaration's is used instead
-    const color = others.find((word) => parseColor(word)) ?? others.find((word) => !isDecorationThickness(word));
+    const colors = words.filter(
+        (word) =>
+            !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()) && !DECORATION_THICKNESS.test(word),
+    );
     return [
         ["text-decoration-line", lines.length === 0 ? "none" : lines.join(" ")],
         ["text-decoration-style", style ?? "solid"],
-        ["text-decoration-color", color ?? "currentcolor"],
+        // What docx/html can't read stays, so that an earlier declaration's colour is used instead
+        ["text-decoration-color", colors.length === 0 ? "currentcolor" : colors.join(" ")],
     ];
 };
 

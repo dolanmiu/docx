@@ -367,16 +367,15 @@ describe("htmlToContent: text", () => {
             ).toBe(paragraphs(paragraph(text("a", { italics: true }), text("b"), text("cd", { italics: true }))));
         });
 
-        it("writes font-style: oblique with an angle as italics", () => {
-            expect(html('<p><span style="font-style: oblique 14deg">a</span></p>')).toBe(
-                paragraphs(paragraph(text("a", { italics: true }))),
-            );
+        it.each(["oblique 14deg", "oblique calc(7deg * 2)"])("writes font-style: %s as italics", (value) => {
+            expect(html(`<p><span style="font-style: ${value}">a</span></p>`)).toBe(paragraphs(paragraph(text("a", { italics: true }))));
         });
 
-        it("leaves out font-style: oblique with something else than an angle", () => {
-            expect(html('<p><span style="font-style: normal; font-style: oblique 12px">a</span></p>')).toBe(
-                paragraphs(paragraph(text("a"))),
+        it.each(["oblique 12px", "oblique calc(12px)"])("uses the declaration before font-style: %s, which has no angle", (value) => {
+            expect(html(`<p><span style="font-style: italic; font-style: ${value}">a</span></p>`)).toBe(
+                paragraphs(paragraph(text("a", { italics: true }))),
             );
+            expect(html(`<p><i style="font-style: normal; font-style: ${value}">a</i></p>`)).toBe(paragraphs(paragraph(text("a"))));
         });
 
         it("writes the first font of font-family, without its quotes", () => {
