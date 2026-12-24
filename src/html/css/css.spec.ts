@@ -302,6 +302,12 @@ describe("CSS", () => {
                 ["border-top-color", "red"],
                 ["border-bottom-color", "red"],
             ]);
+            expect(expandShorthand("border-inline-style", "")).toBeUndefined();
+            expect(expandShorthand("border-inline-color", "red blue green")).toBeUndefined();
+            expect(expandShorthand("border-inline-style", "inherit")).toEqual([
+                ["border-left-style", "inherit"],
+                ["border-right-style", "inherit"],
+            ]);
             expect(expandShorthand("border-block", "inherit")?.[0]).toEqual(["border-top-width", "inherit"]);
             expect(expandShorthand("border-color", "red blue")).toEqual([
                 ["border-top-color", "red"],

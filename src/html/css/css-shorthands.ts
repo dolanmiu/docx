@@ -241,7 +241,11 @@ export const expandShorthand = (property: string, value: string): readonly Prope
             const borders = /^border-(inline|block)-(width|style|color)$/.exec(property);
             if (borders) {
                 const [, axis, part] = borders;
-                const [start, end = start] = wordsOf(value);
+                const words = wordsOf(value);
+                const [start, end = start] = words;
+                if (words.length === 0 || words.length > 2) {
+                    return undefined;
+                }
                 return [
                     [`border-${axis === "inline" ? "left" : "top"}-${part}`, start],
                     [`border-${axis === "inline" ? "right" : "bottom"}-${part}`, end],

@@ -246,6 +246,12 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("leaves out a logical border's longhand that is empty once its var() is replaced", () => {
+            expect(html('<p style="border-inline: 1px solid red; border-inline-style: var(--missing,)">a</p>')).toBe(
+                html('<p style="border-inline: 1px solid red">a</p>'),
+            );
+        });
+
         it("writes a border whose width is in ems or rems, such as a blockquote's in GitHub's style sheet", () => {
             const css =
                 "blockquote { margin: 0; border-left: .25em solid #ddd } .large { font-size: 24pt } .rem { border-left: .375rem solid #ddd }";
