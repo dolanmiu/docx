@@ -9066,6 +9066,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 		ic: 1,
 		lh: 1.2
 	};
+	var LARGEST = Math.pow(2, 25);
+	/** A number no larger than the largest one, as browsers read larger ones, or undefined for one too big for JavaScript, such as `1e999` */
+	var clamped = (value) => Number.isFinite(value) ? Math.min(Math.max(value, -LARGEST), LARGEST) : void 0;
 	var NUMBER$1 = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 	/** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
 	var wordsOf = (value) => splitTopLevel(value.trim(), " 	\n\r\f").filter((word) => word !== "");
@@ -9075,6 +9078,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* Reads a number, such as `1.5` or `-2e3`, or undefined for anything else.
 	*/
 	var parseNumber = (value) => {
+		const amount = readNumber(value);
+		return amount === void 0 ? void 0 : clamped(amount);
+	};
+	/** A number of any size, as the numbers in a `calc()` can be larger than what it comes to */
+	var readNumber = (value) => {
 		const match = NUMBER$1.exec(value.trim());
 		return match && match[2] === "" ? Number(match[1]) : void 0;
 	};
@@ -9083,6 +9091,15 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* unit. Viewport units are undefined, as a document has no viewport.
 	*/
 	var parseLength = (value) => {
+		const length = readLength(value);
+		const amount = length && clamped(length.value);
+		return length && amount !== void 0 ? {
+			unit: length.unit,
+			value: amount
+		} : void 0;
+	};
+	/** A length of any size, as the lengths in a `calc()` can be larger than what it comes to */
+	var readLength = (value) => {
 		const text = value.trim().toLowerCase();
 		const calc = /^calc\(([^]*)\)$/.exec(text);
 		if (calc) return calculate(calc[1]);
@@ -9130,7 +9147,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				value: ((_total$value = total === null || total === void 0 ? void 0 : total.value) !== null && _total$value !== void 0 ? _total$value : 0) + value
 			};
 		}
-		return Number.isFinite(total === null || total === void 0 ? void 0 : total.value) ? total : void 0;
+		return total;
 	};
 	/** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */
 	var product = (term) => {
@@ -9140,13 +9157,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 		for (const factor of factors) {
 			const divide = factor.startsWith("/");
 			const text = factor.replace(/^[*/]/, "").trim();
-			const scalar = parseNumber(text);
+			const scalar = readNumber(text);
 			if (scalar !== void 0) {
 				multiplier = divide ? multiplier / scalar : multiplier * scalar;
 				continue;
 			}
 			const bracketed = /^\(([^]*)\)$/.exec(text);
-			const factorLength = bracketed ? calculate(bracketed[1]) : parseLength(text);
+			const factorLength = bracketed ? calculate(bracketed[1]) : readLength(text);
 			if (factorLength === void 0 || divide || length !== void 0) return;
 			length = factorLength;
 		}
@@ -9162,8 +9179,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var toPoints = (length, fontSize, rootFontSize, percentOf) => {
 		switch (length.unit) {
 			case "pt": return length.value;
-			case "em": return length.value * fontSize;
-			case "rem": return length.value * rootFontSize;
+			case "em": return clamped(length.value * fontSize);
+			case "rem": return clamped(length.value * rootFontSize);
 			default: return percentOf === void 0 ? void 0 : length.value * percentOf / 100;
 		}
 	};
@@ -9191,6 +9208,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* can't be a property of CSS's, or a custom property, which is inherited
 	*/
 	var WORD_STYLE = "-docx-word-style";
+	/** The largest font size, 10,000 pixels, as in browsers, so `em`s in elements in each other can't grow without end */
+	var LARGEST_FONT_SIZE = 7500;
 	/** The style of the root of a document, which every element's is worked out from */
 	var ROOT_STYLE = {
 		baseFontSize: 12,
@@ -9242,6 +9261,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 		medium: 2.25,
 		thick: 3.75
 	};
+	var OBLIQUE_ANGLE = /^oblique\s+([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i;
+	var DEGREES = {
+		deg: 1,
+		grad: .9,
+		rad: 180 / Math.PI,
+		turn: 360
+	};
 	/** The value a property has in its first cascaded value that `read` reads, `inherit` for the parent's, or the default */
 	var valueOf = (cascaded, property, read, { inherited, initial, inherits }) => {
 		var _cascaded$values$get;
@@ -9258,6 +9284,18 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var keywordOf = (...keywords) => (value) => {
 		const keyword = value.trim().toLowerCase();
 		return keywords.find((candidate) => candidate === keyword);
+	};
+	/** A border's style, or undefined for what isn't one */
+	var borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
+	/**
+	* A `font-style`. `oblique` can have an angle after it, from -90 to 90 degrees, which Word's italics can't: text at any
+	* angle but 0 is italic
+	*/
+	var fontStyleOf = (value) => {
+		const angle = OBLIQUE_ANGLE.exec(value.trim());
+		if (!angle) return keywordOf("italic", "oblique", "normal")(value);
+		const degrees = Number(angle[1]) * DEGREES[angle[2].toLowerCase()];
+		return Math.abs(degrees) > 90 ? void 0 : degrees === 0 ? "normal" : "oblique";
 	};
 	/**
 	* A colour's hex digits, blended over white when it is partly transparent, "transparent" when it is all transparent,
@@ -9333,17 +9371,17 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const length = parseLength(value);
 			return length && length.value >= 0 ? toPoints(length, parent.baseFontSize, parent.rootFontSize, parent.baseFontSize) : void 0;
 		}, parent.fontSize);
-		const baseFontSize = fontSize !== null && fontSize !== void 0 ? fontSize : parent.baseFontSize;
+		const baseFontSize = Math.min(fontSize !== null && fontSize !== void 0 ? fontSize : parent.baseFontSize, LARGEST_FONT_SIZE);
 		const rootFontSize = parent === ROOT_STYLE ? baseFontSize : parent.rootFontSize;
 		const color = inheritedFrom("color", (value) => colorOf$1(value, parent.color), parent.color);
 		const currentColor = color === "transparent" ? void 0 : color;
 		const fontWeight = inheritedFrom("font-weight", (value) => fontWeightOf(value, parent.fontWeight), parent.fontWeight, 400);
 		const ownWeight = cascaded.values.has("font-weight") ? fontWeight >= 600 : void 0;
-		const italic = inheritedFrom("font-style", keywordOf("italic", "oblique", "normal"), void 0, "normal");
+		const italic = inheritedFrom("font-style", fontStyleOf, void 0, "normal");
 		const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), void 0, "normal");
 		const borderOf = (side) => {
 			var _parent$border$side, _own, _parent$border$side2, _parent$border$side3, _ref;
-			const style = own(`border-${side}-style`, keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset"), (_parent$border$side = parent.border[side]) === null || _parent$border$side === void 0 ? void 0 : _parent$border$side.style);
+			const style = own(`border-${side}-style`, borderStyleOf, (_parent$border$side = parent.border[side]) === null || _parent$border$side === void 0 ? void 0 : _parent$border$side.style);
 			if (style === void 0 || style === "none" || style === "hidden") return;
 			const width = (_own = own(`border-${side}-width`, (value) => {
 				var _BORDER_WIDTHS$value$;
@@ -12076,16 +12114,17 @@ var docxHtml = (function(exports, docx, docx_math) {
 		"dashed",
 		"wavy"
 	]);
-	/** The line, style and colour of a `text-decoration`, such as `underline wavy red`, in any order */
+	var DECORATION_THICKNESS = /^(?:auto|from-font|[+-]?(?:0*\.0+|0+)(?:e[+-]?\d+)?|[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:%|r?(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max)|px|cm|mm|q|in|pt|pc)|(?:calc|min|max|clamp)\([^]*\))$/i;
+	/** The line, style and colour of a `text-decoration`, such as `underline wavy 2px red`, in any order, without its thickness */
 	var textDecoration = (value) => {
 		const words = wordsOf(value);
 		const lines = words.filter((word) => DECORATION_LINES.has(word.toLowerCase()));
 		const style = words.find((word) => DECORATION_STYLES.has(word.toLowerCase()));
-		const color = words.find((word) => !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()));
+		const colors = words.filter((word) => !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()) && !DECORATION_THICKNESS.test(word));
 		return [
 			["text-decoration-line", lines.length === 0 ? "none" : lines.join(" ")],
 			["text-decoration-style", style !== null && style !== void 0 ? style : "solid"],
-			["text-decoration-color", color !== null && color !== void 0 ? color : "currentcolor"]
+			["text-decoration-color", colors.length === 0 ? "currentcolor" : colors.join(" ")]
 		];
 	};
 	/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out */
@@ -12130,6 +12169,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 			case "border-right":
 			case "border-bottom":
 			case "border-left": return border([property.slice(7)], value);
+			case "border-inline": return border(["left", "right"], value);
+			case "border-block": return border(["top", "bottom"], value);
 			case "border-inline-start": return border(["left"], value);
 			case "border-inline-end": return border(["right"], value);
 			case "border-block-start": return border(["top"], value);
@@ -12148,10 +12189,18 @@ var docxHtml = (function(exports, docx, docx_math) {
 				var _PAGE_BREAKS$value$tr;
 				return [[property.replace("page-", ""), (_PAGE_BREAKS$value$tr = PAGE_BREAKS[value.trim().toLowerCase()]) !== null && _PAGE_BREAKS$value$tr !== void 0 ? _PAGE_BREAKS$value$tr : value]];
 			default: {
-				const logical = /^(margin|padding)-(inline|block)-(start|end)$/.exec(property);
+				const logical = /^(margin|padding|border)-(inline|block)-(start|end)(-width|-style|-color)?$/.exec(property);
 				if (logical) {
-					const [, box, axis, edge] = logical;
-					return [[`${box}-${axis === "inline" ? edge === "start" ? "left" : "right" : edge === "start" ? "top" : "bottom"}`, value]];
+					const [, box, axis, edge, part = ""] = logical;
+					return [[`${box}-${axis === "inline" ? edge === "start" ? "left" : "right" : edge === "start" ? "top" : "bottom"}${part}`, value]];
+				}
+				const borders = /^border-(inline|block)-(width|style|color)$/.exec(property);
+				if (borders) {
+					const [, axis, part] = borders;
+					const words = wordsOf(value);
+					const [start, end = start] = words;
+					if (words.length === 0 || words.length > 2) return;
+					return [[`border-${axis === "inline" ? "left" : "top"}-${part}`, start], [`border-${axis === "inline" ? "right" : "bottom"}-${part}`, end]];
 				}
 				return [[property, value]];
 			}
@@ -12323,7 +12372,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			for (const { declaration } of candidates) {
 				var _ref;
 				const value = declaration.property.startsWith("--") ? void 0 : substituteVariables(declaration.value, (name) => customProperties.get(name));
-				for (const [property, longhandValue] of (_ref = value === void 0 ? void 0 : expandShorthand(declaration.property, value)) !== null && _ref !== void 0 ? _ref : []) {
+				for (const [property, longhandValue] of (_ref = (value === null || value === void 0 ? void 0 : value.trim()) ? expandShorthand(declaration.property, value) : void 0) !== null && _ref !== void 0 ? _ref : []) {
 					var _values$get;
 					values.set(property, [...(_values$get = values.get(property)) !== null && _values$get !== void 0 ? _values$get : [], longhandValue]);
 				}
@@ -13955,7 +14004,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			type: "block-break",
 			kind: "page"
 		}] : [];
-		return readElement(node, state, conversion);
+		return isElement(node) ? readElement(node, state, conversion) : [];
 	};
 	var textItem = (text, state) => _objectSpread2(_objectSpread2(_objectSpread2({
 		type: "text",
@@ -14491,8 +14540,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			return total + (value < ((_digits = digits[index + 1]) !== null && _digits !== void 0 ? _digits : 0) ? -value : value);
 		}, 0);
 	};
-	/** Whether a table or its cells say what their borders are, in their CSS or attributes */
-	var hasBorders = (cascaded) => SIDES.some((side) => cascaded.values.has(`border-${side}-style`));
+	/** Whether a table or its cells say what their borders are, in their CSS or attributes. A style that isn't valid says nothing */
+	var hasBorders = (cascaded) => SIDES.some((side) => {
+		var _cascaded$values$get2;
+		return (_cascaded$values$get2 = cascaded.values.get(`border-${side}-style`)) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.some((value) => borderStyleOf(value) !== void 0 || isCssWideKeyword(value));
+	});
 	/**
 	* Reads a table, with the cells of its rows placed as HTML places them: each in the first column of its row that a
 	* cell above doesn't span, spanning the columns and rows it says, within its rows' group. Rows with fewer cells are
