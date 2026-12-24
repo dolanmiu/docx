@@ -44,8 +44,14 @@ export const listOf = (value: string): readonly string[] => splitTopLevel(value,
  * Reads a number, such as `1.5` or `-2e3`, or undefined for anything else.
  */
 export const parseNumber = (value: string): number | undefined => {
+    const amount = readNumber(value);
+    return amount !== undefined && Math.abs(amount) <= LARGEST ? amount : undefined;
+};
+
+/** A number of any size, as the numbers in a `calc()` can be larger than what it comes to */
+const readNumber = (value: string): number | undefined => {
     const match = NUMBER.exec(value.trim());
-    return match && match[2] === "" && Math.abs(Number(match[1])) <= LARGEST ? Number(match[1]) : undefined;
+    return match && match[2] === "" ? Number(match[1]) : undefined;
 };
 
 /**
@@ -53,19 +59,23 @@ export const parseNumber = (value: string): number | undefined => {
  * unit. Viewport units are undefined, as a document has no viewport.
  */
 export const parseLength = (value: string): Length | undefined => {
+    const length = readLength(value);
+    return length && Math.abs(length.value) <= LARGEST ? length : undefined;
+};
+
+/** A length of any size, as the lengths in a `calc()` can be larger than what it comes to */
+const readLength = (value: string): Length | undefined => {
     const text = value.trim().toLowerCase();
     const calc = /^calc\(([^]*)\)$/.exec(text);
     if (calc) {
-        const length = calculate(calc[1]);
-        // Only the result has to be a length that Word can have, not the steps to it
-        return length && Math.abs(length.value) <= LARGEST ? length : undefined;
+        return calculate(calc[1]);
     }
     const match = NUMBER.exec(text);
-    const amount = Number(match?.[1]);
-    if (!match || Math.abs(amount) > LARGEST) {
+    if (!match) {
         return undefined;
     }
-    const [, , unit] = match;
+    const [, written, unit] = match;
+    const amount = Number(written);
     if (unit === "") {
         return amount === 0 ? { unit: "pt", value: 0 } : undefined;
     }
@@ -109,13 +119,13 @@ const product = (term: string): Length | undefined => {
     for (const factor of factors) {
         const divide = factor.startsWith("/");
         const text = factor.replace(/^[*/]/, "").trim();
-        const scalar = parseNumber(text);
+        const scalar = readNumber(text);
         if (scalar !== undefined) {
             multiplier = divide ? multiplier / scalar : multiplier * scalar;
             continue;
         }
         const bracketed = /^\(([^]*)\)$/.exec(text);
-        const factorLength = bracketed ? calculate(bracketed[1]) : parseLength(text);
+        const factorLength = bracketed ? calculate(bracketed[1]) : readLength(text);
         if (factorLength === undefined || divide || length !== undefined) {
             return undefined;
         }
