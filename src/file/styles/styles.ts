@@ -79,10 +79,10 @@ const isDefaultStyleOfType = (child: unknown, type: string): boolean => {
 };
 
 /**
- * The id of the style marked as the default for each type when no style of the type is: Normal for paragraphs, and
- * Normal Table for tables
+ * The id of the style marked as the default for each type when no style of the type is: Normal for paragraphs, Default
+ * Paragraph Font for text, and Normal Table for tables
  */
-const DEFAULT_STYLE_IDS = { paragraph: "Normal", table: "TableNormal" } as const;
+const DEFAULT_STYLE_IDS = { paragraph: "Normal", character: "DefaultParagraphFont", table: "TableNormal" } as const;
 
 /** A formatted `w:style`, marked as the default for its type */
 const markedAsDefault = (style: IXmlableObject): IXmlableObject => ({
@@ -166,8 +166,8 @@ export class Styles extends XmlComponent {
      * default styles, and paragraph, character and table styles replace the default and imported ones. docx's TOC 1 to
      * TOC 9 styles are also replaced by a paragraph style with their name, such as a template's in another language, with
      * an id of its own. Of several document defaults, or several latent styles, the last is kept. Normal is marked as the
-     * default paragraph style when no paragraph style is, and Normal Table as the default table style when no table style
-     * is.
+     * default paragraph style when no paragraph style is, Default Paragraph Font as the default character style when no
+     * character style is, and Normal Table as the default table style when no table style is.
      */
     public prepForXml(context: IContext): IXmlableObject {
         const xml = super.prepForXml(context) as IXmlableObject;

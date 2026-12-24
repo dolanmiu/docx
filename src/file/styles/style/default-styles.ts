@@ -479,6 +479,17 @@ export class LineNumberStyle extends StyleForCharacter {
 }
 
 /**
+ * Represents the Default Paragraph Font style, the default style of text, which the other character styles are based on.
+ *
+ * It has no formatting: Word ignores any in the style with its id.
+ */
+export class DefaultParagraphFontStyle extends StyleForCharacter {
+    public constructor() {
+        super({ id: "DefaultParagraphFont", name: "Default Paragraph Font", uiPriority: 1, semiHidden: true });
+    }
+}
+
+/**
  * Represents the Normal Table style, the default style of tables.
  *
  * It gives cells the margins Word gives the tables it makes: 108 twips (0.075 inches) on the left and right. Without a

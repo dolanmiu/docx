@@ -15,6 +15,7 @@ import { DocumentDefaults, type IDocumentDefaultsOptions } from "./defaults";
 import {
     BibliographyStyle,
     CaptionStyle,
+    DefaultParagraphFontStyle,
     EndnoteReferenceStyle,
     EndnoteText,
     EndnoteTextChar,
@@ -139,20 +140,27 @@ const createTableOfContentsStyles = (levelIndent: number): TableOfContentsStyles
 });
 
 /**
- * docx's default styles, each under the option of `styles.default` that configures it, and Normal, the default table
- * style and the TOC 1 to TOC 9 styles.
+ * docx's default styles, each under the option of `styles.default` that configures it, and Normal, the default
+ * character and table styles and the TOC 1 to TOC 9 styles.
  *
  * @internal
  */
 export const createDefaultStyles = (
     options: IDefaultStylesOptions = {},
-): { readonly normal: XmlComponent; readonly normalTable: XmlComponent } & TableOfContentsStyles & {
+): {
+    readonly normal: XmlComponent;
+    readonly defaultParagraphFont: XmlComponent;
+    readonly normalTable: XmlComponent;
+} & TableOfContentsStyles & {
         readonly [Key in keyof IDefaultStylesOptions]-?: XmlComponent;
     } => ({
     // The style of paragraphs that don't name one, which the headings and others are based on. It has no formatting, so
     // it changes nothing in Word, which takes Normal as the default paragraph style anyway. A style with its id, such as
     // one in paragraphStyles or externalStyles, takes its place
     normal: new StyleForParagraph({ id: "Normal", name: "Normal", quickFormat: true }),
+    // The default style of text, which the character styles are based on. A style with its id, such as one in
+    // externalStyles, takes its place
+    defaultParagraphFont: new DefaultParagraphFontStyle(),
     // The default style of tables, with the cell margins Word gives the tables it makes. A style with its id, such as
     // one in externalStyles, takes its place
     normalTable: new NormalTableStyle(),
