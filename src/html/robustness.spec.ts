@@ -233,6 +233,45 @@ describe("htmlToContent: robustness", () => {
         expect(formatted(htmlToContent(html))).toBe(formatted(htmlToContent(html)));
     });
 
+    it.each([
+        ["a value that is empty once its var() is replaced", '<p style="text-indent: var(--a,); margin-inline: var(--a,)">a</p>'],
+        ["the content of a <template> that CSS shows", "<style>template { display: block }</style><p>a</p><template><p>b</p></template>"],
+        ["a length too big for a number", '<p style="text-indent: 1e999px; margin: 1e999em; letter-spacing: 1e999pt">a</p>'],
+        ["a calc() that comes to a length too big for a number", '<p style="text-indent: calc(1e200px * 1e200)">a</p>'],
+        ["a line height too big for a number", '<p style="line-height: 1e999">a</p>'],
+    ])("leaves out %s, without an error", (_, source) => {
+        expect(formatted(htmlToContent(source))).toBe(formatted(htmlToContent("<p>a</p>")));
+    });
+
+    it.each(["font-size: 99999999px", "font-size: 10px; font-size: 1e20em", "border: 99999999px solid red"])(
+        "writes a length longer than a browser's longest as that, such as in %s",
+        (css) => {
+            expect(formatted(htmlToContent(`<p style="${css}">a</p>`))).toBe(
+                formatted(htmlToContent(`<p style="${css.replace(/[\de]+(?:px|em)(?= solid|$)/, "33554432px")}">a</p>`)),
+            );
+        },
+    );
+
+    it("writes no number that is too big for Word, for the longest lengths", () => {
+        const css = ["text-indent", "margin", "letter-spacing", "line-height", "padding", "font-size", "vertical-align", "width"]
+            .map((property) => `${property}: 1e20em`)
+            .join("; ");
+        const xml = formatted(
+            htmlToContent(`<p style="${css}">a<span style="${css}">b</span></p><table style="${css}"><tr><td>c</td></tr></table>`),
+        );
+        const numbers = Array.from(xml.matchAll(/="(-?[\d.e+]+)"/g), ([, written]) => Math.abs(Number(written)));
+        expect(Math.max(...numbers)).toBeLessThan(2 ** 31);
+        expect(xml).not.toMatch(/="-?[\d.]+e\+/);
+    });
+
+    it("reads ems of a font size that grows in each of many elements in each other", async () => {
+        const depth = 200;
+        const html = `${'<div style="font-size: 100em; text-indent: 1em">'.repeat(depth)}a${"</div>".repeat(depth)}`;
+        const parts = await packed(htmlToContent(html));
+        expect(parts["word/document.xml"]).toContain("w:firstLine");
+        expect(parts["word/document.xml"]).not.toMatch(/Infinity|NaN/);
+    });
+
     it("writes a document that every part of is well formed, for random HTML", async () => {
         const next = random(2026);
         for (let index = 0; index < 150; index++) {

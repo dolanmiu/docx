@@ -30,6 +30,12 @@ const POINTS: Readonly<Record<string, number>> = {
 /** The size of these units, relative to the font size: an `ex` and a `ch` are about half a letter's height and width */
 const FONT_RELATIVE: Readonly<Record<string, number>> = { em: 1, ex: 0.5, ch: 0.5, cap: 0.7, ic: 1, lh: 1.2 };
 
+// The largest number read, about browsers' longest length in pixels
+const LARGEST = 2 ** 25;
+
+/** A number no larger than the largest one, as browsers read larger ones, or undefined for one too big for JavaScript, such as `1e999` */
+const clamped = (value: number): number | undefined => (Number.isFinite(value) ? Math.min(Math.max(value, -LARGEST), LARGEST) : undefined);
+
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 
 /** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
@@ -42,6 +48,12 @@ export const listOf = (value: string): readonly string[] => splitTopLevel(value,
  * Reads a number, such as `1.5` or `-2e3`, or undefined for anything else.
  */
 export const parseNumber = (value: string): number | undefined => {
+    const amount = readNumber(value);
+    return amount === undefined ? undefined : clamped(amount);
+};
+
+/** A number of any size, as the numbers in a `calc()` can be larger than what it comes to */
+const readNumber = (value: string): number | undefined => {
     const match = NUMBER.exec(value.trim());
     return match && match[2] === "" ? Number(match[1]) : undefined;
 };
@@ -51,6 +63,13 @@ export const parseNumber = (value: string): number | undefined => {
  * unit. Viewport units are undefined, as a document has no viewport.
  */
 export const parseLength = (value: string): Length | undefined => {
+    const length = readLength(value);
+    const amount = length && clamped(length.value);
+    return length && amount !== undefined ? { unit: length.unit, value: amount } : undefined;
+};
+
+/** A length of any size, as the lengths in a `calc()` can be larger than what it comes to */
+const readLength = (value: string): Length | undefined => {
     const text = value.trim().toLowerCase();
     const calc = /^calc\(([^]*)\)$/.exec(text);
     if (calc) {
@@ -94,8 +113,7 @@ const calculate = (expression: string): Length | undefined => {
         const value = sign === "-" ? -length.value : length.value;
         total = { unit: length.unit, value: (total?.value ?? 0) + value };
     }
-    // Numbers too big for JavaScript, such as `1e999em - 1e999em`, come to no length that Word can have
-    return Number.isFinite(total?.value) ? total : undefined;
+    return total;
 };
 
 /** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */
@@ -106,13 +124,13 @@ const product = (term: string): Length | undefined => {
     for (const factor of factors) {
         const divide = factor.startsWith("/");
         const text = factor.replace(/^[*/]/, "").trim();
-        const scalar = parseNumber(text);
+        const scalar = readNumber(text);
         if (scalar !== undefined) {
             multiplier = divide ? multiplier / scalar : multiplier * scalar;
             continue;
         }
         const bracketed = /^\(([^]*)\)$/.exec(text);
-        const factorLength = bracketed ? calculate(bracketed[1]) : parseLength(text);
+        const factorLength = bracketed ? calculate(bracketed[1]) : readLength(text);
         if (factorLength === undefined || divide || length !== undefined) {
             return undefined;
         }
@@ -130,9 +148,9 @@ export const toPoints = (length: Length, fontSize: number, rootFontSize: number,
         case "pt":
             return length.value;
         case "em":
-            return length.value * fontSize;
+            return clamped(length.value * fontSize);
         case "rem":
-            return length.value * rootFontSize;
+            return clamped(length.value * rootFontSize);
         default:
             // A percentage
             return percentOf === undefined ? undefined : (length.value * percentOf) / 100;
