@@ -29,6 +29,9 @@ const POINTS: Readonly<Record<string, number>> = {
 /** The size of these units, relative to the font size: an `ex` and a `ch` are about half a letter's height and width */
 const FONT_RELATIVE: Readonly<Record<string, number>> = { em: 1, ex: 0.5, ch: 0.5, cap: 0.7, ic: 1, lh: 1.2 };
 
+// The largest number read, about browsers' longest length in pixels. A larger one, such as `1e999px`, is no length that Word can have
+const LARGEST = 2 ** 25;
+
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 
 /** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
@@ -42,7 +45,7 @@ export const listOf = (value: string): readonly string[] => splitTopLevel(value,
  */
 export const parseNumber = (value: string): number | undefined => {
     const match = NUMBER.exec(value.trim());
-    return match && match[2] === "" ? Number(match[1]) : undefined;
+    return match && match[2] === "" && Math.abs(Number(match[1])) <= LARGEST ? Number(match[1]) : undefined;
 };
 
 /**
@@ -56,11 +59,11 @@ export const parseLength = (value: string): Length | undefined => {
         return calculate(calc[1]);
     }
     const match = NUMBER.exec(text);
-    if (!match) {
+    const amount = Number(match?.[1]);
+    if (!match || Math.abs(amount) > LARGEST) {
         return undefined;
     }
-    const [, written, unit] = match;
-    const amount = Number(written);
+    const [, , unit] = match;
     if (unit === "") {
         return amount === 0 ? { unit: "pt", value: 0 } : undefined;
     }
@@ -93,8 +96,7 @@ const calculate = (expression: string): Length | undefined => {
         const value = sign === "-" ? -length.value : length.value;
         total = { unit: length.unit, value: (total?.value ?? 0) + value };
     }
-    // Numbers too big for JavaScript, such as `1e999em - 1e999em`, come to no length that Word can have
-    return Number.isFinite(total?.value) ? total : undefined;
+    return total && Math.abs(total.value) <= LARGEST ? total : undefined;
 };
 
 /** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */

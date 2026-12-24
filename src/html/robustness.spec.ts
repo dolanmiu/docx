@@ -233,6 +233,24 @@ describe("htmlToContent: robustness", () => {
         expect(formatted(htmlToContent(html))).toBe(formatted(htmlToContent(html)));
     });
 
+    it.each([
+        ["a value that is empty once its var() is replaced", '<p style="text-indent: var(--a,); margin-inline: var(--a,)">a</p>'],
+        ["the content of a <template> that CSS shows", "<style>template { display: block }</style><p>a</p><template><p>b</p></template>"],
+        ["a length too big for a number", '<p style="text-indent: 1e999px; margin: 1e999em; letter-spacing: 1e999pt">a</p>'],
+        ["a calc() that comes to a length too big for a number", '<p style="text-indent: calc(1e7px * 1e7 * 1e7)">a</p>'],
+        ["a line height too big for a number", '<p style="line-height: 1e999">a</p>'],
+    ])("leaves out %s, without an error", (_, source) => {
+        expect(formatted(htmlToContent(source))).toBe(formatted(htmlToContent("<p>a</p>")));
+    });
+
+    it("reads ems of a font size that grows in each of many elements in each other", async () => {
+        const depth = 200;
+        const html = `${'<div style="font-size: 100em; text-indent: 1em">'.repeat(depth)}a${"</div>".repeat(depth)}`;
+        const parts = await packed(htmlToContent(html));
+        expect(parts["word/document.xml"]).toContain("w:firstLine");
+        expect(parts["word/document.xml"]).not.toMatch(/Infinity|NaN/);
+    });
+
     it("writes a document that every part of is well formed, for random HTML", async () => {
         const next = random(2026);
         for (let index = 0; index < 150; index++) {

@@ -114,6 +114,9 @@ export const WORD_STYLE = "-docx-word-style";
 /** The default font size, 16 pixels, which is what relative sizes in HTML are relative to unless the HTML says */
 export const DEFAULT_FONT_SIZE = 12;
 
+/** The largest font size, 10,000 pixels, as in browsers, so `em`s in elements in each other can't grow without end */
+const LARGEST_FONT_SIZE = 7500;
+
 /** The style of the root of a document, which every element's is worked out from */
 export const ROOT_STYLE: ComputedStyle = {
     baseFontSize: DEFAULT_FONT_SIZE,
@@ -293,7 +296,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         },
         parent.fontSize,
     );
-    const baseFontSize = fontSize ?? parent.baseFontSize;
+    const baseFontSize = Math.min(fontSize ?? parent.baseFontSize, LARGEST_FONT_SIZE);
     // The root's own `rem`s are of its font size too, except in its `font-size`, where they are of the default one
     const rootFontSize = parent === ROOT_STYLE ? baseFontSize : parent.rootFontSize;
     const color = inheritedFrom("color", (value) => colorOf(value, parent.color), parent.color);

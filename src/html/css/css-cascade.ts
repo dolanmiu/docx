@@ -274,8 +274,8 @@ export const createCascade = (
             const value = declaration.property.startsWith("--")
                 ? undefined
                 : substituteVariables(declaration.value, (name) => customProperties.get(name));
-            for (const [property, longhandValue] of (value === undefined ? undefined : expandShorthand(declaration.property, value)) ??
-                []) {
+            // A value that is empty once its var()s are replaced, such as `var(--x,)`, is invalid
+            for (const [property, longhandValue] of (value?.trim() ? expandShorthand(declaration.property, value) : undefined) ?? []) {
                 // eslint-disable-next-line functional/immutable-data
                 values.set(property, [...(values.get(property) ?? []), longhandValue]);
             }

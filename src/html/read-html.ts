@@ -260,8 +260,9 @@ const readNode = (node: ChildNode, state: State, conversion: Conversion): readon
         // TinyMCE's page breaks
         return /^\s*pagebreak\s*$/i.test(node.data) ? [{ type: "block-break", kind: "page" }] : [];
     }
-    // The rest are elements: the parser puts no doctypes or processing instructions in the body
-    return readElement(node as Element, state, conversion);
+    // The rest are elements, or a <template>'s content, which is a document that a browser doesn't show even if CSS shows
+    // the template: the parser puts no doctypes or processing instructions in the body
+    return isElement(node) ? readElement(node, state, conversion) : [];
 };
 
 const textItem = (text: string, state: State): Inline => ({
