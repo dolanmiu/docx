@@ -26448,7 +26448,7 @@ MAX: 9026 };
 	};
 	// src/export/packer/placeholders.ts
 	/**
-	* Placeholder module for the `{key}` tokens docx writes before it knows an image's or a list's id.
+	* Placeholder module for the `{key}` tokens docx writes before it knows an image's id.
 	*
 	* @module
 	*/
@@ -26517,6 +26517,11 @@ MAX: 9026 };
 	};
 	// src/export/packer/numbering-replacer.ts
 	/**
+	* A list's id as a paragraph writes it, with the list's key, which is escaped as it is in an attribute. It is only looked
+	* for where a list's id is, so the same text in a paragraph is left as it is.
+	*/
+	var LIST_ID = /(<w:numId w:val=")\{([^"]*)\}"/g;
+	/**
 	* Replaces numbering instance placeholders with actual numbering IDs in XML content.
 	*
 	* Numbering instances (for bullets and numbered lists) use placeholder tokens during
@@ -26539,9 +26544,19 @@ MAX: 9026 };
 		* @param xmlData - The XML string containing numbering placeholders
 		* @param concreteNumberings - Array of concrete numbering instances to replace
 		* @returns XML string with placeholders replaced by numbering IDs
+		* @throws If a placeholder's list isn't in the numbering, as Word can't open a document with an id it can't read
 		*/
 		replace(xmlData, concreteNumberings) {
-			return replacePlaceholders(xmlData, new Map(concreteNumberings.map(({ reference, instance, restartedListId, numId }) => [listKey(reference, instance, restartedListId), numId.toString()])));
+			const numIds = new Map(concreteNumberings.map(({ reference, instance, restartedListId, numId }) => [listKey(reference, instance, restartedListId), numId]));
+			return xmlData.replace(LIST_ID, (_, start, escapedKey) => {
+				const key = decodeEntities(escapedKey);
+				const numId = numIds.get(key);
+				if (numId === void 0) {
+					const reference = key.replace(/-(restart )?\d+$/, "");
+					throw new Error(`A paragraph or style uses the numbering "${reference}", which isn't in the numbering option. Add it there with its levels`);
+				}
+				return `${start}${numId}"`;
+			});
 		}
 	};
 	// src/export/packer/package-part-writer.ts
