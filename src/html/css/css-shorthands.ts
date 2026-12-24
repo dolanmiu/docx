@@ -136,16 +136,25 @@ const background = (value: string): readonly PropertyValue[] => {
 const DECORATION_LINES: ReadonlySet<string> = new Set(["underline", "overline", "line-through", "blink", "none"]);
 const DECORATION_STYLES: ReadonlySet<string> = new Set(["solid", "double", "dotted", "dashed", "wavy"]);
 
-/** The line, style and colour of a `text-decoration`, such as `underline wavy red`, in any order */
+// The thickness of a `text-decoration`: a keyword, 0, a length or a percentage in any of CSS's units, such as `1vw`, or a
+// function that works one out
+const DECORATION_THICKNESS =
+    /^(?:auto|from-font|[+-]?(?:0*\.0+|0+)(?:e[+-]?\d+)?|[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:%|r?(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max)|px|cm|mm|q|in|pt|pc)|(?:calc|min|max|clamp)\([^]*\))$/i;
+
+/** The line, style and colour of a `text-decoration`, such as `underline wavy 2px red`, in any order, without its thickness */
 const textDecoration = (value: string): readonly PropertyValue[] => {
     const words = wordsOf(value);
     const lines = words.filter((word) => DECORATION_LINES.has(word.toLowerCase()));
     const style = words.find((word) => DECORATION_STYLES.has(word.toLowerCase()));
-    const color = words.find((word) => !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()));
+    const colors = words.filter(
+        (word) =>
+            !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()) && !DECORATION_THICKNESS.test(word),
+    );
     return [
         ["text-decoration-line", lines.length === 0 ? "none" : lines.join(" ")],
         ["text-decoration-style", style ?? "solid"],
-        ["text-decoration-color", color ?? "currentcolor"],
+        // What docx/html can't read stays, so that an earlier declaration's colour is used instead
+        ["text-decoration-color", colors.length === 0 ? "currentcolor" : colors.join(" ")],
     ];
 };
 
