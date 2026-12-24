@@ -43,7 +43,7 @@ describe("Default Styles", () => {
         expect(tree).to.deep.equal({
             "w:style": [
                 { _attr: { "w:type": "paragraph", "w:styleId": "Heading1" } },
-                { "w:name": { _attr: { "w:val": "Heading 1" } } },
+                { "w:name": { _attr: { "w:val": "heading 1" } } },
                 { "w:basedOn": { _attr: { "w:val": "Normal" } } },
                 { "w:next": { _attr: { "w:val": "Normal" } } },
                 { "w:qFormat": EMPTY_OBJECT },
@@ -57,7 +57,7 @@ describe("Default Styles", () => {
         expect(tree).to.deep.equal({
             "w:style": [
                 { _attr: { "w:type": "paragraph", "w:styleId": "Heading2" } },
-                { "w:name": { _attr: { "w:val": "Heading 2" } } },
+                { "w:name": { _attr: { "w:val": "heading 2" } } },
                 { "w:basedOn": { _attr: { "w:val": "Normal" } } },
                 { "w:next": { _attr: { "w:val": "Normal" } } },
                 { "w:qFormat": EMPTY_OBJECT },
@@ -71,7 +71,7 @@ describe("Default Styles", () => {
         expect(tree).to.deep.equal({
             "w:style": [
                 { _attr: { "w:type": "paragraph", "w:styleId": "Heading3" } },
-                { "w:name": { _attr: { "w:val": "Heading 3" } } },
+                { "w:name": { _attr: { "w:val": "heading 3" } } },
                 { "w:basedOn": { _attr: { "w:val": "Normal" } } },
                 { "w:next": { _attr: { "w:val": "Normal" } } },
                 { "w:qFormat": EMPTY_OBJECT },
@@ -85,7 +85,7 @@ describe("Default Styles", () => {
         expect(tree).to.deep.equal({
             "w:style": [
                 { _attr: { "w:type": "paragraph", "w:styleId": "Heading4" } },
-                { "w:name": { _attr: { "w:val": "Heading 4" } } },
+                { "w:name": { _attr: { "w:val": "heading 4" } } },
                 { "w:basedOn": { _attr: { "w:val": "Normal" } } },
                 { "w:next": { _attr: { "w:val": "Normal" } } },
                 { "w:qFormat": EMPTY_OBJECT },
@@ -99,7 +99,7 @@ describe("Default Styles", () => {
         expect(tree).to.deep.equal({
             "w:style": [
                 { _attr: { "w:type": "paragraph", "w:styleId": "Heading5" } },
-                { "w:name": { _attr: { "w:val": "Heading 5" } } },
+                { "w:name": { _attr: { "w:val": "heading 5" } } },
                 { "w:basedOn": { _attr: { "w:val": "Normal" } } },
                 { "w:next": { _attr: { "w:val": "Normal" } } },
                 { "w:qFormat": EMPTY_OBJECT },
@@ -113,7 +113,7 @@ describe("Default Styles", () => {
         expect(tree).to.deep.equal({
             "w:style": [
                 { _attr: { "w:type": "paragraph", "w:styleId": "Heading6" } },
-                { "w:name": { _attr: { "w:val": "Heading 6" } } },
+                { "w:name": { _attr: { "w:val": "heading 6" } } },
                 { "w:basedOn": { _attr: { "w:val": "Normal" } } },
                 { "w:next": { _attr: { "w:val": "Normal" } } },
                 { "w:qFormat": EMPTY_OBJECT },
