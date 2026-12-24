@@ -475,7 +475,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			ONE
 		])]
 	]);
-	var colorOf$1 = ([red, green, blue], alpha) => ({
+	var colorOf$2 = ([red, green, blue], alpha) => ({
 		red: clamp(red, 255),
 		green: clamp(green, 255),
 		blue: clamp(blue, 255),
@@ -485,7 +485,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		if (!HEX_DIGITS.test(digits)) return;
 		const long = digits.length < 6 ? [...digits].map((digit) => digit.repeat(2)).join("") : digits;
 		const [red, green, blue, alpha = 255] = Array.from({ length: long.length / 2 }, (_, index) => parseInt(long.slice(index * 2, index * 2 + 2), 16));
-		return colorOf$1([
+		return colorOf$2([
 			red,
 			green,
 			blue
@@ -515,7 +515,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const [space, ...spaceChannels] = channels;
 		const rgb = name === "color" ? (_COLOR_SPACES$get = COLOR_SPACES.get(space)) === null || _COLOR_SPACES$get === void 0 ? void 0 : _COLOR_SPACES$get(spaceChannels, legacy) : (_FUNCTIONS$get = FUNCTIONS.get(name)) === null || _FUNCTIONS$get === void 0 ? void 0 : _FUNCTIONS$get(channels, legacy);
 		const opacity = readValue(alpha, ONE, legacy);
-		return rgb && opacity !== void 0 ? colorOf$1(rgb, opacity) : void 0;
+		return rgb && opacity !== void 0 ? colorOf$2(rgb, opacity) : void 0;
 	};
 	/**
 	* Reads a CSS colour value, as CSS Color 4 writes it: hex such as `#f80` or `#ff880080`, `rgb()`, `rgba()`, `hsl()`,
@@ -971,7 +971,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* A colour's hex digits, blended over white when it is partly transparent, "transparent" when it is all transparent,
 	* and the text's colour for `currentcolor`, or the fallback when the HTML gives the text no colour
 	*/
-	var colorOf = (value, currentColor, fallback) => {
+	var colorOf$1 = (value, currentColor, fallback) => {
 		var _toHex;
 		const color = parseColor(value);
 		return color === "currentcolor" ? currentColor !== null && currentColor !== void 0 ? currentColor : fallback : color && ((_toHex = toHex(color)) !== null && _toHex !== void 0 ? _toHex : "transparent");
@@ -1043,7 +1043,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}, parent.fontSize);
 		const baseFontSize = fontSize !== null && fontSize !== void 0 ? fontSize : parent.baseFontSize;
 		const rootFontSize = parent === ROOT_STYLE ? baseFontSize : parent.rootFontSize;
-		const color = inheritedFrom("color", (value) => colorOf(value, parent.color), parent.color);
+		const color = inheritedFrom("color", (value) => colorOf$1(value, parent.color), parent.color);
 		const currentColor = color === "transparent" ? void 0 : color;
 		const fontWeight = inheritedFrom("font-weight", (value) => fontWeightOf(value, parent.fontWeight), parent.fontWeight, 400);
 		const ownWeight = cascaded.values.has("font-weight") ? fontWeight >= 600 : void 0;
@@ -1057,7 +1057,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				var _BORDER_WIDTHS$value$;
 				return (_BORDER_WIDTHS$value$ = BORDER_WIDTHS$1[value.trim().toLowerCase()]) !== null && _BORDER_WIDTHS$value$ !== void 0 ? _BORDER_WIDTHS$value$ : pointsOf(value, baseFontSize, rootFontSize);
 			}, (_parent$border$side2 = parent.border[side]) === null || _parent$border$side2 === void 0 ? void 0 : _parent$border$side2.width)) !== null && _own !== void 0 ? _own : BORDER_WIDTHS$1.medium;
-			const sideColor = own(`border-${side}-color`, (value) => colorOf(value, currentColor, "000000"), (_parent$border$side3 = parent.border[side]) === null || _parent$border$side3 === void 0 ? void 0 : _parent$border$side3.color);
+			const sideColor = own(`border-${side}-color`, (value) => colorOf$1(value, currentColor, "000000"), (_parent$border$side3 = parent.border[side]) === null || _parent$border$side3 === void 0 ? void 0 : _parent$border$side3.color);
 			return width <= 0 || sideColor === "transparent" ? void 0 : {
 				style,
 				width,
@@ -1080,7 +1080,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			].includes(word)) ? words : void 0;
 		}, void 0);
 		const decorationStyle = (_own2 = own("text-decoration-style", keywordOf("solid", "double", "dotted", "dashed", "wavy"), void 0)) !== null && _own2 !== void 0 ? _own2 : "solid";
-		const decorationColor = own("text-decoration-color", (value) => colorOf(value, currentColor), void 0);
+		const decorationColor = own("text-decoration-color", (value) => colorOf$1(value, currentColor), void 0);
 		const decoration = _objectSpread2({ style: decorationStyle }, decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {});
 		const decorations = _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, parent.decorations), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("underline")) ? { underline: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("line-through")) ? { lineThrough: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("overline")) ? { overline: decoration } : {});
 		const display = (_own3 = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display)) !== null && _own3 !== void 0 ? _own3 : "inline";
@@ -1123,7 +1123,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const keyword = value.trim().toLowerCase().replace(/^-(?:webkit|moz)-/, "");
 			return keyword === "match-parent" ? parent.textAlign : keywordOf("left", "right", "center", "justify", "start", "end")(keyword);
 		}, parent.textAlign);
-		const backgroundColor = own("background-color", (value) => colorOf(value, currentColor, "000000"), parent.backgroundColor);
+		const backgroundColor = own("background-color", (value) => colorOf$1(value, currentColor, "000000"), parent.backgroundColor);
 		return {
 			color: currentColor,
 			fontFamily: inheritedFrom("font-family", fontFamilyOf, parent.fontFamily),
@@ -4487,6 +4487,28 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const match = /^\s*(\d+(?:\.\d+)?)\s*(%?)/.exec(value !== null && value !== void 0 ? value : "");
 		return match ? `${match[1]}${match[2] === "%" ? "%" : "px"}` : void 0;
 	};
+	/**
+	* An attribute's colour, which HTML reads in its own way rather than as CSS does: a colour's name, or hex digits with or
+	* without a `#`, such as `bgcolor="eeeeee"`. It reads anything else as hex digits too, with a 0 for each character that
+	* isn't one, except `transparent` and an empty value, which are no colour.
+	*
+	* @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-a-legacy-colour-value
+	*/
+	var colorOf = (value) => {
+		var _exec$, _exec;
+		const text = (_exec$ = (_exec = /[^\t\n\f\r ](?:[^]*[^\t\n\f\r ])?/.exec(value !== null && value !== void 0 ? value : "")) === null || _exec === void 0 ? void 0 : _exec[0]) !== null && _exec$ !== void 0 ? _exec$ : "";
+		if (!value || /^transparent$/i.test(text)) return;
+		if (/^#[\da-f]{3}$/i.test(text) || /^[a-z]+$/i.test(text) && typeof parseColor(text) === "object") return text;
+		const digits = text.replace(/[\u{10000}-\u{10ffff}]/gu, "00").slice(0, 128).replace(/^#/, "").replace(/[^\da-f]/gi, "0");
+		const third = Math.max(Math.ceil(digits.length / 3), 1);
+		const channels = [
+			0,
+			1,
+			2
+		].map((index) => digits.padEnd(third * 3, "0").slice(index * third, (index + 1) * third).slice(-8));
+		const zeros = Math.min(...channels.map((channel) => channel.search(/[^0]|$/)), Math.max(channels[0].length - 2, 0));
+		return `#${channels.map((channel) => channel.slice(zeros, zeros + 2).padStart(2, "0")).join("")}`;
+	};
 	var FONT_SIZES = [
 		"x-small",
 		"small",
@@ -4608,14 +4630,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 			...hint("margin-right", name === "table" && align === "center" && "auto"),
 			...hint("float", name === "img" && (align === "left" || align === "right") && align),
 			...hint("vertical-align", TABLE_PARTS.has(name) && attribs.valign),
-			...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && attribs.bgcolor),
+			...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && colorOf(attribs.bgcolor)),
 			...hint("width", SIZED.has(name) && dimensionOf(attribs.width)),
 			...hint("height", HEIGHTS.has(name) && dimensionOf(attribs.height)),
 			...hint("white-space", (name === "td" || name === "th") && attribs.nowrap !== void 0 && "nowrap"),
 			...name === "table" ? borderHint(tableBorderOf(element), `${tableBorderOf(element)}px`) : [],
 			...table ? borderHint(tableBorderOf(table), "1px") : [],
 			...hint("padding", table && dimensionOf(table.attribs.cellpadding)),
-			...hint("color", name === "font" && attribs.color),
+			...hint("color", name === "font" && colorOf(attribs.color)),
 			...hint("font-family", name === "font" && attribs.face),
 			...hint("font-size", name === "font" && attribs.size !== void 0 && fontSizeOf(attribs.size)),
 			...hint("list-style-type", (name === "ol" || name === "ul" || name === "li") && listTypeOf(name, attribs.type))
