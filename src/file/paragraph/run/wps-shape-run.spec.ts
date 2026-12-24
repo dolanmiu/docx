@@ -115,5 +115,29 @@ describe("WpsShapeRun", () => {
             expect(findChild(shapeProperties, "a:xfrm")[0]).to.deep.equal({ _attr: { rot: 2700000 } });
             expect(shapeProperties.slice(3)).to.deep.equal([{ "a:solidFill": [{ "a:srgbClr": { _attr: { val: "FF0000" } } }] }]);
         });
+
+        it("should round the rotation to a whole number of 60,000ths of a degree", () => {
+            const tree = new Formatter().format(
+                new WpsShapeRun({
+                    type: "wps",
+                    children: [new Paragraph("Test Paragraph")],
+                    transformation: { width: 200, height: 200, rotation: 100 / 7 },
+                }),
+            );
+
+            const shapeProperties = findChild(getShape(tree), "wps:spPr");
+            expect(findChild(shapeProperties, "a:xfrm")[0]).to.deep.equal({ _attr: { rot: 857143 } });
+        });
+
+        it("should throw for a rotation that isn't finite", () => {
+            const shape = (): WpsShapeRun =>
+                new WpsShapeRun({
+                    type: "wps",
+                    children: [new Paragraph("Test Paragraph")],
+                    transformation: { width: 200, height: 200, rotation: Infinity },
+                });
+
+            expect(shape).to.throw("Invalid value 'Infinity' specified. Must be an integer.");
+        });
     });
 });

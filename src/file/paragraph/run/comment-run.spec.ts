@@ -64,7 +64,7 @@ describe("Comment", () => {
             const tree = new Formatter().format(component);
             expect(tree).to.deep.equal({
                 "w:comment": [
-                    { _attr: { "w:id": 0, "w:date": "1999-01-01T00:00:00.000Z" } },
+                    { _attr: { "w:id": 0, "w:author": "", "w:date": "1999-01-01T00:00:00.000Z" } },
                     {
                         "w:p": [
                             {
@@ -92,7 +92,7 @@ describe("Comment", () => {
             const tree = new Formatter().format(component);
             // Comment with no paragraphs should serialize without crashing, paraId has nowhere to go
             expect(tree).to.deep.equal({
-                "w:comment": { _attr: { "w:id": 0, "w:date": "1999-01-01T00:00:00.000Z" } },
+                "w:comment": { _attr: { "w:id": 0, "w:author": "", "w:date": "1999-01-01T00:00:00.000Z" } },
             });
         });
 
@@ -121,7 +121,7 @@ describe("Comment", () => {
             const tree = new Formatter().format(component);
             expect(tree).to.deep.equal({
                 "w:comment": [
-                    { _attr: { "w:id": 0, "w:date": "1999-01-01T00:00:00.000Z" } },
+                    { _attr: { "w:id": 0, "w:author": "", "w:date": "1999-01-01T00:00:00.000Z" } },
                     {
                         "w:p": [
                             {
@@ -206,13 +206,13 @@ describe("Comments", () => {
                     },
                     {
                         "w:comment": [
-                            { _attr: { "w:id": 0, "w:date": "1999-01-01T00:00:00.000Z" } },
+                            { _attr: { "w:id": 0, "w:author": "", "w:date": "1999-01-01T00:00:00.000Z" } },
                             { "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "test-comment"] }] }] },
                         ],
                     },
                     {
                         "w:comment": [
-                            { _attr: { "w:id": 1, "w:date": "1999-01-01T00:00:00.000Z" } },
+                            { _attr: { "w:id": 1, "w:author": "", "w:date": "1999-01-01T00:00:00.000Z" } },
                             { "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "test-comment-2"] }] }] },
                         ],
                     },

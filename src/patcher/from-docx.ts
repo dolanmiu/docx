@@ -32,6 +32,7 @@ import { type TemplatePageNumberEstimator, fillTemplatePageNumbers } from "./pag
 import { PatchType } from "./patch-type";
 import { replacer } from "./replacer";
 import { patchTableRows } from "./table-rows";
+import type { ParagraphTexts } from "./traverser";
 import { trimPlaceholders as trimPlaceholdersIn } from "./trim-placeholders";
 import { checkPlaceholderDelimiters } from "./util";
 
@@ -427,6 +428,8 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
         }
         const context = helpers.createContext(key);
         const renumberIds = prepareContentFor(key);
+        // Kept from one placeholder to the next, so the whole part isn't searched for each
+        const texts: ParagraphTexts = new Map();
 
         // Patches a placeholder in an element of the part: its root, or a copy of the rows of a table that a patch repeats
         const patchPlaceholder = (element: Element, patchKey: string, patchValue: IPatch | TableRowsPatch | SectionsPatch): void => {
@@ -439,12 +442,15 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                     patchPlaceholder,
                     renumberDrawings: helpers.renumberDrawings,
                 });
+                // The rows are repeated wherever they are in the element, so none of its texts are known any more
+                // eslint-disable-next-line functional/immutable-data
+                texts.clear();
                 return;
             }
 
             if (patchValue.type === PatchType.SECTIONS) {
                 // A section's content is paragraphs and tables, which write their own links and bookmarks
-                replacer({ json: element, patch: patchValue, patchText: `${start}${patchKey}${end}`, context, renumberIds });
+                replacer({ json: element, patch: patchValue, patchText: `${start}${patchKey}${end}`, context, renumberIds, texts });
                 return;
             }
 
@@ -495,6 +501,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                 keepOriginalStyles,
                 recursive,
                 renumberIds,
+                texts,
             });
 
             if (didFindOccurrence) {

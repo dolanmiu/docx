@@ -57,4 +57,17 @@ describe("Inline", () => {
             ]),
         });
     });
+
+    it("should write whole numbers for the effect extent of an outline whose width isn't one", () => {
+        const transform = { pixels: { x: 100, y: 100 }, emus: { x: 952500, y: 952500 } };
+        const tree = new Formatter().format(
+            createInline({
+                mediaData: { type: "png", fileName: "test.png", data: Buffer.from(""), transformation: transform },
+                transform,
+                outline: { type: "noFill", width: 12700.7 },
+            }),
+        );
+
+        expect(tree["wp:inline"][2]).to.deep.equal({ "wp:effectExtent": { _attr: { t: 25401, r: 25401, b: 25401, l: 25401 } } });
+    });
 });
