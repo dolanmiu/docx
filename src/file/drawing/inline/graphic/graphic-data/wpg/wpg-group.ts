@@ -1,5 +1,6 @@
 import type { IMediaDataTransformation } from "@file/media";
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 import { Extents } from "../pic/shape-properties/form/extents/extents";
 import { Offset } from "../pic/shape-properties/form/offset/off";
@@ -36,7 +37,7 @@ const createGroupTransform = (transformation: IMediaDataTransformation): XmlComp
         attributes: {
             flipVertical: { key: "flipV", value: transformation.flip?.vertical },
             flipHorizontal: { key: "flipH", value: transformation.flip?.horizontal },
-            rotation: { key: "rot", value: transformation.rotation },
+            rotation: { key: "rot", value: wholeNumber(transformation.rotation) },
         },
         children: [
             new Offset(transformation.offset?.emus?.x, transformation.offset?.emus?.y),

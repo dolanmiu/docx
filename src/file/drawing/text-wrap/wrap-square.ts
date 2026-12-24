@@ -9,6 +9,7 @@
  * @module
  */
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 import type { IDistance } from "../drawing";
 import type { IMargins } from "../floating";
@@ -53,9 +54,9 @@ export const createWrapSquare = (
         name: "wp:wrapSquare",
         attributes: {
             wrapText: { key: "wrapText", value: textWrapping.side || TextWrappingSide.BOTH_SIDES },
-            distT: { key: "distT", value: margins.top },
-            distB: { key: "distB", value: margins.bottom },
-            distL: { key: "distL", value: margins.left },
-            distR: { key: "distR", value: margins.right },
+            distT: { key: "distT", value: wholeNumber(margins.top) },
+            distB: { key: "distB", value: wholeNumber(margins.bottom) },
+            distL: { key: "distL", value: wholeNumber(margins.left) },
+            distR: { key: "distR", value: wholeNumber(margins.right) },
         },
     });
