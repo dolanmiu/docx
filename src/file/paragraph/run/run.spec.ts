@@ -672,6 +672,40 @@ describe("Run", () => {
                 ],
             });
         });
+
+        it("should write an empty w:rPr when the run had no formatting before", () => {
+            const run = new Run({
+                bold: true,
+                revision: {
+                    id: 0,
+                    author: "Firstname Lastname",
+                    date: "123",
+                },
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [
+                    {
+                        "w:rPr": [
+                            { "w:b": {} },
+                            { "w:bCs": {} },
+                            {
+                                "w:rPrChange": [
+                                    {
+                                        _attr: {
+                                            "w:author": "Firstname Lastname",
+                                            "w:date": "123",
+                                            "w:id": 0,
+                                        },
+                                    },
+                                    { "w:rPr": {} },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            });
+        });
     });
 
     describe("#border", () => {
