@@ -126,10 +126,11 @@ describe("Default Styles", () => {
         const tree = new Formatter().format(style);
         expect(tree).to.deep.equal({
             "w:style": [
-                { _attr: { "w:type": "paragraph", "w:styleId": "Strong" } },
+                { _attr: { "w:type": "character", "w:styleId": "Strong" } },
                 { "w:name": { _attr: { "w:val": "Strong" } } },
-                { "w:basedOn": { _attr: { "w:val": "Normal" } } },
-                { "w:next": { _attr: { "w:val": "Normal" } } },
+                { "w:basedOn": { _attr: { "w:val": "DefaultParagraphFont" } } },
+                { "w:uiPriority": { _attr: { "w:val": 22 } } },
+                { "w:unhideWhenUsed": EMPTY_OBJECT },
                 { "w:qFormat": EMPTY_OBJECT },
             ],
         });

@@ -2790,16 +2790,16 @@ describe("from-docx", () => {
             });
 
             it("should only use a template's style of the same name that is of the same type", async () => {
-                // Word's Strong is a character style, which a paragraph can't have, and docx's is a paragraph style
+                // A paragraph can't have a character style
                 const read = await patchTemplate(
-                    `${WORD_STYLES}<w:style w:type="character" w:styleId="Fett"><w:name w:val="Strong"/></w:style>`,
+                    `${WORD_STYLES}<w:style w:type="character" w:styleId="Beschriftung"><w:name w:val="caption"/></w:style>`,
                     {
-                        patches: content(new Paragraph({ text: "Important", style: "Strong" })),
+                        patches: content(new Paragraph({ text: "Figure 1", style: "Caption" })),
                     },
                 );
 
-                expect(styleReferencesIn(await read("word/document.xml"))).to.deep.equal(["Strong"]);
-                expect(styleIdsIn(await read("word/styles.xml"))).to.deep.equal(["Normal", "Fett", "Strong"]);
+                expect(styleReferencesIn(await read("word/document.xml"))).to.deep.equal(["Caption"]);
+                expect(styleIdsIn(await read("word/styles.xml"))).to.deep.equal(["Normal", "Beschriftung", "Caption"]);
             });
 
             it("should indent the levels of the TOC styles it adds by the size of the template's Normal font, as Word does", async () => {
