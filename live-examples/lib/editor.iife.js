@@ -237,13 +237,16 @@ var docxEditor = (function(exports, docx) {
 			text
 		}]
 	});
-	/** Text as a run has it: with its tabs and line breaks as elements between its text */
-	var textElements = (text) => text.split(/(\t|\r\n|\r|\n)/).filter((part) => part !== "").map((part) => {
+	/**
+	* Text as a run has it: with its tabs and line breaks as elements between its text. The line endings are those a `TextRun`
+	* writes a break for. One is \v, Word's character for a manual line break, which would be dropped, as XML can't have it
+	*/
+	var textElements = (text) => text.split(/(\t|\r\n|[\r\n\v])/).filter((part) => part !== "").map((part) => {
 		if (part === "	") return {
 			type: "element",
 			name: "w:tab"
 		};
-		return /^[\r\n]/.test(part) ? {
+		return /^[\r\n\v]/.test(part) ? {
 			type: "element",
 			name: "w:br"
 		} : textElement(part);

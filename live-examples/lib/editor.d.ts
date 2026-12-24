@@ -202,7 +202,7 @@ export declare type ReplaceTextEdit = {
      * all of the text of the paragraph at `at` is replaced, which can be a paragraph without text, such as an empty cell's
      */
     readonly find?: string;
-    /** The text to put in its place, or "" to take it out. "\t" is a tab, and "\n" a line break */
+    /** The text to put in its place, or "" to take it out. "\t" is a tab, and "\n", "\r\n", "\r" or "\v" a line break */
     readonly replacement: string;
 };
 
