@@ -554,8 +554,9 @@ export const readTextStyles = (xml: XmlObject, themeFonts: ThemeFonts = OFFICE_T
             const list = attributesOf(find(numbering, "w:numId"))["w:val"];
             const level = numberOf(attributesOf(find(numbering, "w:ilvl"))["w:val"]);
             const name = valueOf(children, "w:name");
+            const id = stringOf(attributes["w:styleId"]);
             return {
-                id: stringOf(attributes["w:styleId"]),
+                id,
                 isDefault: attributes["w:default"] !== undefined && !isOff(attributes["w:default"]),
                 definition: {
                     // A style without a type is a paragraph style, as Styles takes it
@@ -565,7 +566,8 @@ export const readTextStyles = (xml: XmlObject, themeFonts: ThemeFonts = OFFICE_T
                     ...(list === undefined && level === undefined
                         ? {}
                         : { numbering: withoutUndefined({ id: list === undefined ? undefined : String(list), level }) }),
-                    run: readRunFormat(find(children, "w:rPr"), themeFonts),
+                    // Word ignores what is in the style with this id (MS-OI29500, 17.7.4.17)
+                    run: id === "DefaultParagraphFont" ? {} : readRunFormat(find(children, "w:rPr"), themeFonts),
                     paragraph: readParagraphFormat(find(children, "w:pPr")),
                     ...(frame === undefined ? {} : { frame }),
                     ...(attributes["w:type"] === "table" ? readTableStyle(children, themeFonts) : {}),
