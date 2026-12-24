@@ -387,6 +387,47 @@ describe("Anchor", () => {
             });
         });
 
+        describe("whole numbers", () => {
+            const position = { verticalPosition: { offset: 0 }, horizontalPosition: { offset: 0 } };
+            const margins = { top: 114300.1, bottom: 114300.2, left: 114300.3, right: 114300.4 };
+
+            it("should write whole numbers for margins and z-index, as the schema's are integers", () => {
+                const tree = new Formatter().format(createAnchor({ floating: { ...position, margins, zIndex: 10.5 } }));
+
+                expect(tree["wp:anchor"][0]._attr).to.include({
+                    distT: 114300,
+                    distB: 114300,
+                    distL: 114300,
+                    distR: 114300,
+                    relativeHeight: 10,
+                });
+            });
+
+            it("should write strings for margins and z-index as given, as JavaScript callers can pass them", () => {
+                const tree = new Formatter().format(
+                    createAnchor({ floating: { ...position, margins: { top: "114300" }, zIndex: "10" } } as never),
+                );
+
+                expect(tree["wp:anchor"][0]._attr).to.include({ distT: "114300", distB: 0, relativeHeight: "10" });
+            });
+
+            it.each([
+                [
+                    TextWrappingType.SQUARE,
+                    "wp:wrapSquare",
+                    { wrapText: "bothSides", distT: 114300, distB: 114300, distL: 114300, distR: 114300 },
+                ],
+                [TextWrappingType.TIGHT, "wp:wrapTight", { wrapText: "bothSides", distL: 114300, distR: 114300 }],
+                [TextWrappingType.THROUGH, "wp:wrapThrough", { wrapText: "bothSides", distL: 114300, distR: 114300 }],
+                [TextWrappingType.TOP_AND_BOTTOM, "wp:wrapTopAndBottom", { distT: 114300, distB: 114300 }],
+            ])("should write whole numbers for the margins of text wrapping %s", (type, name, attributes) => {
+                const tree = new Formatter().format(createAnchor({ floating: { ...position, margins, wrap: { type } } }));
+                const wrap = tree["wp:anchor"][6][name];
+
+                expect((wrap[0] ?? wrap)._attr).to.deep.equal(attributes);
+            });
+        });
+
         it("should create a Drawing with doc properties", () => {
             anchor = createAnchor({
                 floating: {

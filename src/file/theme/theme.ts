@@ -9,6 +9,7 @@
  *
  * @module
  */
+import type { ILanguageOptions } from "@file/paragraph/run/language";
 import { BuilderElement, NextAttributeComponent, XmlComponent } from "@file/xml-components";
 
 import { type IThemeColorsOptions, createColorScheme, themeColorValues } from "./color-scheme";
@@ -31,6 +32,11 @@ export type IThemeOptions = {
     readonly colors?: IThemeColorsOptions;
     /** The theme's fonts for headings and body text */
     readonly fonts?: IThemeFontsOptions;
+    /**
+     * The languages whose fonts of the theme Word uses. By default Word picks them by the language it is installed in and
+     * the computer's keyboards
+     */
+    readonly fontLanguage?: ILanguageOptions;
 };
 
 /**

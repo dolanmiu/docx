@@ -45,4 +45,15 @@ describe("createWpgGroup", () => {
 
         expect(tree["wpg:wgp"][1]["wpg:grpSpPr"][0]["a:xfrm"][0]).to.deep.equal({ _attr: { flipH: true, rot: 5400000 } });
     });
+
+    it("should write a whole number for the rotation, as the schema's angles are integers", () => {
+        const tree = new Formatter().format(
+            createWpgGroup({
+                children: [],
+                transformation: { pixels: { x: 100, y: 50 }, emus: { x: 952500, y: 476250 }, rotation: 3085714.3 },
+            }),
+        );
+
+        expect(tree["wpg:wgp"][1]["wpg:grpSpPr"][0]["a:xfrm"][0]).to.deep.equal({ _attr: { rot: 3085714 } });
+    });
 });

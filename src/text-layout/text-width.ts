@@ -13,7 +13,7 @@
 import { type ArabicFace, arabicFaceOf, isJoinedLetter, joinedWidthsOf } from "./arabic-shaping";
 import { FALLBACK_FACES, FONT_WIDTHS, FONT_WIDTH_RANGES, type FontWidths } from "./font-widths";
 import { type FaceShaping, type Glyph, hasLigatures, joinLetters, kerningBetween, rulesOf, shapingOf } from "./kerning";
-import { FALLBACK_FONTS, MORE_WIDTHS, MORE_WIDTH_RANGES } from "./more-widths";
+import { FALLBACK_FONTS, MORE_WIDTHS, MORE_WIDTH_RANGES, type MoreWidths } from "./more-widths";
 
 /**
  * The font text is measured in.
@@ -324,19 +324,20 @@ const decodeTokens = <T>(encoded: string, size: number, read: (token: string) =>
 
 /** The widths and fonts of a face of {@link MORE_WIDTHS}: each character's width, and the font it is drawn in, if not its own */
 type MoreFace = { readonly widths: readonly (number | undefined)[]; readonly fonts: readonly (number | undefined)[] };
-const decodedMore = new Map<string, MoreFace>();
-const decodeMore = ({ widths, fonts }: { readonly widths: string; readonly fonts: string }): MoreFace => {
-    const known = decodedMore.get(widths + fonts);
+const decodedMore = new Map<MoreWidths["regular"], MoreFace>();
+const decodeMore = (encoded: MoreWidths["regular"]): MoreFace => {
+    const known = decodedMore.get(encoded);
     if (known) {
         return known;
     }
+    const { widths, fonts } = encoded;
     const face = {
         // In tenths of a thousandth of an em, three digits each
         widths: decodeTokens(widths, 3, (token) => (DIGITS.indexOf(token[0]) * 4096 + twoDigitsIn(token, 1)) / 10),
         fonts: decodeTokens(fonts, 1, (token) => (token === "-" ? undefined : DIGITS.indexOf(token))),
     };
     // eslint-disable-next-line functional/immutable-data
-    decodedMore.set(widths + fonts, face);
+    decodedMore.set(encoded, face);
     return face;
 };
 
@@ -470,11 +471,14 @@ const EAST_ASIAN_NAME =
 const EAST_ASIAN_SANS = /gothic|ゴシック|hei|黑|黒|sans|고딕|pingfang/i;
 /* cspell:enable */
 
+// Every word of a layout looks its font up, several times, so the fonts of the tables are found by their names in small letters
+const EAST_ASIAN_FONTS_BY_NAME: ReadonlyMap<string, EastAsianFont> = new Map(
+    EAST_ASIAN_FONTS.flatMap((font) => [font.name, ...font.aliases].map((name) => [name.toLowerCase(), font])),
+);
+const FONT_WIDTHS_BY_NAME: ReadonlyMap<string, FontWidths> = new Map(FONT_WIDTHS.map((font) => [font.name.toLowerCase(), font]));
+
 /** The East Asian font in the table a font is, by any of its names. Undefined for other fonts */
-const knownEastAsianFontOf = (font: string): EastAsianFont | undefined => {
-    const name = font.toLowerCase();
-    return EAST_ASIAN_FONTS.find((candidate) => [candidate.name, ...candidate.aliases].some((alias) => alias.toLowerCase() === name));
-};
+const knownEastAsianFontOf = (font: string): EastAsianFont | undefined => EAST_ASIAN_FONTS_BY_NAME.get(font.toLowerCase());
 
 /** Whether a font is one of the East Asian fonts in the table whose characters are all an em, or half an em, wide */
 export const isMonospacedEastAsianFont = (font: string | undefined): boolean =>
@@ -544,7 +548,7 @@ export const averageCharacterWidth = ({ font = DEFAULT_FONT, size = DEFAULT_FONT
         : (face * size) / 1000;
 };
 
-const named = (name: string): FontWidths | undefined => FONT_WIDTHS.find((known) => known.name.toLowerCase() === name.toLowerCase());
+const named = (name: string): FontWidths | undefined => FONT_WIDTHS_BY_NAME.get(name.toLowerCase());
 
 /** The widths of a font in the table, or of a font with the same widths as one. Undefined for other fonts */
 const exactWidthsOf = (font: string): FontWidths | undefined => {
@@ -670,9 +674,11 @@ const measuresOf = (
     font: TextFont,
 ): FaceWidths & { readonly more: MoreFace | undefined; readonly arabic: ArabicFace | undefined; readonly monospaced: boolean } => {
     const eastAsian = eastAsianFontOf(font.font ?? DEFAULT_FONT);
-    const measured = { ...font, font: eastAsian?.latin ?? font.font };
+    const measured = { font: eastAsian?.latin ?? font.font, bold: font.bold, italic: font.italic };
+    const { widths, fallbacks } = faceOf(measured);
     return {
-        ...faceOf(measured),
+        widths,
+        fallbacks,
         more: moreFaceOf(measured),
         arabic: eastAsian === undefined ? arabicFaceOf(widthsOf(measured.font).name, font.bold === true, font.italic === true) : undefined,
         monospaced: eastAsian?.monospaced === true,

@@ -1,6 +1,7 @@
 // http://officeopenxml.com/drwPicFloating.php
 import type { IExtendedMediaData, IMediaDataTransformation } from "@file/media";
 import { XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 import type { IDrawingOptions } from "../drawing";
 import { type IFloating, createHorizontalPosition, createSimplePos, createVerticalPosition } from "../floating";
@@ -104,16 +105,16 @@ export class Anchor extends XmlComponent {
 
         this.root.push(
             new AnchorAttributes({
-                distT: floating.margins ? floating.margins.top || 0 : 0,
-                distB: floating.margins ? floating.margins.bottom || 0 : 0,
-                distL: floating.margins ? floating.margins.left || 0 : 0,
-                distR: floating.margins ? floating.margins.right || 0 : 0,
+                distT: wholeNumber(floating.margins ? floating.margins.top || 0 : 0),
+                distB: wholeNumber(floating.margins ? floating.margins.bottom || 0 : 0),
+                distL: wholeNumber(floating.margins ? floating.margins.left || 0 : 0),
+                distR: wholeNumber(floating.margins ? floating.margins.right || 0 : 0),
                 simplePos: "0", // note: word doesn't fully support - so we use 0
                 allowOverlap: floating.allowOverlap === true ? "1" : "0",
                 behindDoc: floating.behindDocument === true ? "1" : "0",
                 locked: floating.lockAnchor === true ? "1" : "0",
                 layoutInCell: floating.layoutInCell === true ? "1" : "0",
-                relativeHeight: floating.zIndex ? floating.zIndex : transform.emus.y,
+                relativeHeight: floating.zIndex ? wholeNumber(floating.zIndex) : transform.emus.y,
             }),
         );
 

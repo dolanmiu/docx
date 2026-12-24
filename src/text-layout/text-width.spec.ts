@@ -1,5 +1,5 @@
 // cspell:ignore Caladea Aptos Carlito Yvonne Ωmega hhea AVANT GPOS Façade Hiii
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
     averageCharacterWidth,
@@ -216,6 +216,26 @@ describe("measureTextWidth", () => {
         expect(measureTextWidth("\t")).to.equal(36);
         expect(measureTextWidth("\t", {}, 10)).to.equal(26);
         expect(measureTextWidth("a\tb", { font: "Courier New" })).to.be.closeTo(36 + 6.001, 0.01);
+    });
+});
+
+describe("finding a font by its name", () => {
+    it("should not go through the names of all the fonts of the tables, as a layout does it several times for every word", () => {
+        const measure = (): readonly unknown[] => [
+            measureTextWidth("Yes", { font: "IMPACT" }),
+            measureTextHeight("Yes", { font: "GULIM" }),
+            measureLineHeight({ font: "Roboto" }),
+        ];
+        // The first time, the widths of the fonts are read
+        const measured = measure();
+        const toLowerCase = vi.spyOn(String.prototype, "toLowerCase");
+        try {
+            expect(measure()).to.deep.equal(measured);
+            // The tables have more than 60 names
+            expect(toLowerCase.mock.calls.length).to.be.lessThan(60);
+        } finally {
+            toLowerCase.mockRestore();
+        }
     });
 });
 
