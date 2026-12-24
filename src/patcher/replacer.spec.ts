@@ -1524,6 +1524,34 @@ describe("replacer", () => {
                         expect(formattingOf(control, "C")).to.equal(undefined);
                     });
 
+                    it("should keep the style of a placeholder that another patch put in it, but not that of the control's own", () => {
+                        const control = contentControl([bold, showing], createParagraph(runOf("{{a}} {{b}}", placeholderStyle)));
+                        const json = { elements: [control] };
+
+                        patchText(json, "a", inline(new TextRun({ text: "1 {{b}} 2 {{b}}", style: "Emphasis" })));
+                        patchText(json, "b", inline(new TextRun("B")));
+
+                        const formatting = control.elements![1].elements![0].elements!.filter(
+                            (run) => formattingOf(run, "B") !== undefined,
+                        );
+                        expect(formatting.map((run) => formattingOf(run, "B"))).to.deep.equal([
+                            ["w:rStyle", "w:b"],
+                            ["w:rStyle", "w:b"],
+                            ["w:b"],
+                        ]);
+                    });
+
+                    it("should be the placeholder's when the control says it isn't showing its placeholder text", () => {
+                        const control = contentControl(
+                            [bold, property("w:showingPlcHdr", "false")],
+                            createParagraph(runOf("{{a}}", property("w:rStyle", "Emphasis"))),
+                        );
+
+                        patchText({ elements: [control] }, "a", inline(new TextRun("A")));
+
+                        expect(formattingOf(control, "A")).to.deep.equal(["w:rStyle"]);
+                    });
+
                     it("should not be the control's for a placeholder in what a document patch put in it", () => {
                         const control = contentControl([bold, showing], createParagraph(runOf("{{a}}", placeholderStyle)));
                         const json = { elements: [control] };

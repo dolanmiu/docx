@@ -240,12 +240,15 @@ const replaceOccurrenceInParagraph = ({
     // replaces it takes the control's run properties instead, as text typed in it does
     const contentRunProperties = controlShowingPlaceholder
         ? runPropertiesOfContentControl(controlShowingPlaceholder)
-        : outerControlOfPlaceholderText
+        : outerControlOfPlaceholderText && !insertedRunProperties.has(runProperties!)
           ? withoutPlaceholderStyle(runProperties, runPropertiesOfContentControl(outerControlOfPlaceholderText))
           : runProperties;
 
     const newRunElements =
         keepOriginalStyles && contentRunProperties ? children.map((e) => withRunPropertiesOnRuns(e, contentRunProperties)) : children;
+    if (outerControlOfPlaceholderText) {
+        newRunElements.flatMap(runPropertiesIn).forEach((properties) => insertedRunProperties.add(properties));
+    }
     // The text after the placeholder is the document's own, so it keeps its formatting either way
     const patchedRightElement = runProperties ? { ...right, elements: [runProperties, ...right.elements!] } : right;
 
@@ -263,7 +266,9 @@ const propertiesOfContentControl = (contentControl: Element): Element | undefine
     contentControl.elements?.find((e) => e.name === "w:sdtPr");
 
 const isShowingPlaceholder = (contentControl: Element): boolean =>
-    !!propertiesOfContentControl(contentControl)?.elements?.some((e) => e.name === "w:showingPlcHdr");
+    !!propertiesOfContentControl(contentControl)?.elements?.some(
+        (e) => e.name === "w:showingPlcHdr" && !/^(?:0|false|off)$/.test(String(e.attributes?.["w:val"])),
+    );
 
 const runPropertiesOfContentControl = (contentControl: Element): Element | undefined =>
     propertiesOfContentControl(contentControl)?.elements?.find((e) => e.name === "w:rPr");
@@ -273,6 +278,12 @@ const runPropertiesOfContentControl = (contentControl: Element): Element | undef
 const filledContentControls = new WeakSet<Element>();
 // What document patches put in, which isn't the placeholder text of a content control around it
 const insertedBlocks = new WeakSet<Element>();
+// The run properties of what paragraph patches put in a content control's placeholder text, which isn't placeholder text
+// either. A run that is split keeps its properties, so they tell its pieces from the control's own text
+const insertedRunProperties = new WeakSet<Element>();
+
+const runPropertiesIn = (element: Element): readonly Element[] =>
+    element.name === "w:rPr" ? [element] : childElementsOf(element).flatMap(runPropertiesIn);
 
 /**
  * The innermost content control whose placeholder text a paragraph is, if any.
