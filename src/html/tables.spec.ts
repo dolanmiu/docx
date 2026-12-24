@@ -211,13 +211,28 @@ describe("htmlToContent: tables", () => {
 
         it("writes Word's borders when the only border styles of a table and its cells aren't valid", () => {
             const plain = html("<table><tr><td>a</td></tr></table>");
-            for (const property of ["border-left-style", "border-inline-start-style", "border-inline-style"]) {
+            // A border as wide as CSS's `medium`, on the cell only
+            const solid = { style: BorderStyle.SINGLE, size: 18, color: "000000", space: 0 };
+            const withCell = (tableCell: TableCell): string =>
+                formatted([
+                    new Table({
+                        borders: { top: NONE, right: NONE, bottom: NONE, left: NONE, insideHorizontal: NONE, insideVertical: NONE },
+                        rows: [row(tableCell)],
+                    }),
+                ]);
+            for (const [property, right] of [
+                ["border-left-style", NONE],
+                ["border-inline-start-style", NONE],
+                ["border-inline-style", solid],
+            ] as const) {
                 for (const value of ["bogus", "var(--missing,)"]) {
                     expect(html(`<table><tr><td style="${property}: ${value}">a</td></tr></table>`)).toBe(plain);
                     expect(html(`<table style="${property}: ${value}"><tr><td>a</td></tr></table>`)).toBe(plain);
                 }
-                expect(html(`<table><tr><td style="${property}: inherit">a</td></tr></table>`)).not.toBe(plain);
-                expect(html(`<table><tr><td style="${property}: solid; ${property}: bogus">a</td></tr></table>`)).not.toBe(plain);
+                expect(html(`<table><tr><td style="${property}: inherit">a</td></tr></table>`)).toBe(withCell(cell("a")));
+                expect(html(`<table><tr><td style="${property}: solid; ${property}: bogus">a</td></tr></table>`)).toBe(
+                    withCell(cell("a", { borders: { top: NONE, right, bottom: NONE, left: solid } })),
+                );
             }
         });
 
