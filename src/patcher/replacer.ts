@@ -103,6 +103,9 @@ export const replacer = ({
 
     for (const renderedParagraph of paragraphsToPatch) {
         forgetTextsOnPath(texts, json, renderedParagraph.pathToParagraph);
+        const elementsAround = elementsOnPath(json, renderedParagraph.pathToParagraph);
+        const outerContentControls = elementsAround.filter((e) => e.name === "w:sdt");
+        const outerControlOfPlaceholderText = controlOfPlaceholderText(elementsAround);
 
         switch (patch.type) {
             case PatchType.DOCUMENT: {
@@ -118,6 +121,8 @@ export const replacer = ({
                 const endParagraph = endsCell && children[children.length - 1]?.name !== "w:p" ? [{ type: "element", name: "w:p" }] : [];
                 // eslint-disable-next-line functional/immutable-data
                 parentElement.elements!.splice(elementIndex, 1, ...children, ...endParagraph);
+                outerContentControls.forEach((contentControl) => fillContentControl(contentControl, children));
+                children.forEach((child) => insertedBlocks.add(child));
                 break;
             }
             case PatchType.SECTIONS: {
@@ -148,6 +153,8 @@ export const replacer = ({
                         children: formatChildren(patch.children, context, renumberIds),
                         keepOriginalStyles,
                         newTrackedChangeId,
+                        outerContentControls,
+                        outerControlOfPlaceholderText,
                     });
 
                     paragraph = renderParagraphNode({ element: paragraphElement, index: renderedParagraph.index, parent: undefined });
@@ -193,6 +200,8 @@ const replaceOccurrenceInParagraph = ({
     children,
     keepOriginalStyles,
     newTrackedChangeId,
+    outerContentControls,
+    outerControlOfPlaceholderText,
 }: {
     readonly paragraphElement: Element;
     readonly renderedParagraph: IRenderedParagraphNode;
@@ -201,6 +210,8 @@ const replaceOccurrenceInParagraph = ({
     readonly children: readonly Element[];
     readonly keepOriginalStyles: boolean;
     readonly newTrackedChangeId: () => string;
+    readonly outerContentControls: readonly Element[];
+    readonly outerControlOfPlaceholderText: Element | undefined;
 }): number => {
     const start = renderedParagraph.text.indexOf(patchText, fromIndex);
 
@@ -216,27 +227,34 @@ const replaceOccurrenceInParagraph = ({
     const containerPath = runPath.slice(0, -1);
     const container = elementAtPath(paragraphElement, containerPath);
     const index = runPath[runPath.length - 1];
-    // The content controls the placeholder is in, the innermost last
-    const contentControls = containerPath
+    // The content controls in the paragraph that the placeholder is in, the innermost last
+    const innerContentControls = containerPath
         .map((_, depth) => elementAtPath(paragraphElement, containerPath.slice(0, depth + 1)))
         .filter((e) => e.name === "w:sdt");
-    const controlShowingPlaceholder = [...contentControls].reverse().find(isShowingPlaceholder);
+    const controlShowingPlaceholder = [...innerContentControls].reverse().find(isShowingPlaceholder);
 
     const runElementToBeReplaced = container.elements![index];
     const { left, right } = splitRunElement(runElementToBeReplaced, SPLIT_TOKEN);
     const runProperties = runElementToBeReplaced.elements!.find((e) => e.type === "element" && e.name === "w:rPr");
     // A content control's placeholder text has a look of its own, such as Word's grey Placeholder Text, and what
     // replaces it takes the control's run properties instead, as text typed in it does
-    const contentRunProperties = controlShowingPlaceholder ? runPropertiesOfContentControl(controlShowingPlaceholder) : runProperties;
+    const contentRunProperties = controlShowingPlaceholder
+        ? runPropertiesOfContentControl(controlShowingPlaceholder)
+        : outerControlOfPlaceholderText && !insertedRunProperties.has(runProperties!)
+          ? withoutPlaceholderStyle(runProperties, runPropertiesOfContentControl(outerControlOfPlaceholderText))
+          : runProperties;
 
     const newRunElements =
         keepOriginalStyles && contentRunProperties ? children.map((e) => withRunPropertiesOnRuns(e, contentRunProperties)) : children;
+    if (outerControlOfPlaceholderText) {
+        newRunElements.flatMap(runPropertiesIn).forEach((properties) => insertedRunProperties.add(properties));
+    }
     // The text after the placeholder is the document's own, so it keeps its formatting either way
     const patchedRightElement = runProperties ? { ...right, elements: [runProperties, ...right.elements!] } : right;
 
     // eslint-disable-next-line functional/immutable-data
     container.elements!.splice(index, 1, left, ...newRunElements, patchedRightElement);
-    contentControls.forEach((contentControl) => fillContentControl(contentControl, newRunElements));
+    [...outerContentControls, ...innerContentControls].forEach((contentControl) => fillContentControl(contentControl, newRunElements));
     liftOutOfContainers(paragraphElement, containerPath, newTrackedChangeId);
 
     return (
@@ -248,10 +266,48 @@ const propertiesOfContentControl = (contentControl: Element): Element | undefine
     contentControl.elements?.find((e) => e.name === "w:sdtPr");
 
 const isShowingPlaceholder = (contentControl: Element): boolean =>
-    !!propertiesOfContentControl(contentControl)?.elements?.some((e) => e.name === "w:showingPlcHdr");
+    !!propertiesOfContentControl(contentControl)?.elements?.some(
+        (e) => e.name === "w:showingPlcHdr" && !/^(?:0|false|off)$/.test(String(e.attributes?.["w:val"])),
+    );
 
 const runPropertiesOfContentControl = (contentControl: Element): Element | undefined =>
     propertiesOfContentControl(contentControl)?.elements?.find((e) => e.name === "w:rPr");
+
+// The content controls that showed their placeholder text until a patch filled them. One around paragraphs can hold several
+// placeholders, and the text of those patched after the first is still its placeholder text
+const filledContentControls = new WeakSet<Element>();
+// What document patches put in, which isn't the placeholder text of a content control around it
+const insertedBlocks = new WeakSet<Element>();
+// The run properties of what paragraph patches put in a content control's placeholder text, which isn't placeholder text
+// either. A run that is split keeps its properties, so they tell its pieces from the control's own text
+const insertedRunProperties = new WeakSet<Element>();
+
+const runPropertiesIn = (element: Element): readonly Element[] =>
+    element.name === "w:rPr" ? [element] : childElementsOf(element).flatMap(runPropertiesIn);
+
+/**
+ * The innermost content control whose placeholder text a paragraph is, if any.
+ *
+ * @param elementsAround - The elements the paragraph is in, the outermost first, and the paragraph
+ */
+const controlOfPlaceholderText = (elementsAround: readonly Element[]): Element | undefined => {
+    const innermostFirst = [...elementsAround].reverse();
+    const inserted = innermostFirst.findIndex((e) => insertedBlocks.has(e));
+    return innermostFirst
+        .slice(0, inserted === -1 ? undefined : inserted)
+        .find((e) => e.name === "w:sdt" && (isShowingPlaceholder(e) || filledContentControls.has(e)));
+};
+
+/**
+ * The run properties of what replaces a placeholder in the placeholder text of a content control around its paragraph:
+ * the placeholder's own, without its character style, which is Word's Placeholder Text under an id that depends on the
+ * language, and the control's for the rest. Such a control can hold a lot, so formatting given to the placeholder is kept.
+ */
+const withoutPlaceholderStyle = (runProperties: Element | undefined, controlProperties: Element | undefined): Element | undefined => {
+    const own = childElementsOf(runProperties ?? {}).filter((e) => e.name !== "w:rStyle");
+    const elements = mergeRunProperties(own, childElementsOf(controlProperties ?? {}));
+    return elements.length === 0 ? undefined : { type: "element", name: "w:rPr", elements };
+};
 
 // What Word opens in a plain text content control: runs of text, tabs and breaks, and bookmarks. A link, a picture, a
 // field or a symbol in one makes Word find the document unreadable
@@ -261,6 +317,9 @@ const isPlainText = (element: Element): boolean =>
     element.name === "w:bookmarkStart" ||
     element.name === "w:bookmarkEnd" ||
     (element.name === "w:r" && childElementsOf(element).every((e) => PLAIN_TEXT_RUN_CONTENT.has(e.name)));
+
+const isParagraphOfPlainText = (element: Element): boolean =>
+    element.name === "w:p" && childElementsOf(element).every((e) => e.name === "w:pPr" || isPlainText(e));
 
 /**
  * Makes a content control show the content a patch put in it as its own. It no longer shows its placeholder text, as
@@ -275,10 +334,17 @@ const fillContentControl = (contentControl: Element, insertedElements: readonly 
         return;
     }
 
+    if (isShowingPlaceholder(contentControl)) {
+        filledContentControls.add(contentControl);
+    }
+
     const isPlainTextControl = properties.elements.some((e) => e.name === "w:text");
-    const needsRichText = isPlainTextControl && !insertedElements.every(isPlainText);
+    // A plain text control around a paragraph stays one only with a single paragraph of text in it
+    const isText = insertedElements.every(isPlainText) || (insertedElements.length === 1 && isParagraphOfPlainText(insertedElements[0]));
+    const needsRichText = isPlainTextControl && !isText;
+    // A rich text control's binding is Word 2013's, w15:dataBinding
     properties.elements = properties.elements.filter(
-        (e) => e.name !== "w:showingPlcHdr" && e.name !== "w:dataBinding" && !(needsRichText && e.name === "w:text"),
+        (e) => !/^(w:showingPlcHdr|w\d*:dataBinding)$/.test(String(e.name)) && !(needsRichText && e.name === "w:text"),
     );
 };
 
@@ -349,6 +415,12 @@ const withRunPropertiesOnRuns = (element: Element, originalRunProperties: Elemen
         : element;
 };
 
+/** Run properties, and others for what they don't set, in the schema's order */
+const mergeRunProperties = (own: readonly Element[], others: readonly Element[]): Element[] => {
+    const ownNames = new Set(own.map((e) => e.name));
+    return [...others.filter((e) => !ownNames.has(e.name)), ...own].sort((a, b) => runPropertyRank(a) - runPropertyRank(b));
+};
+
 /**
  * Gives a run the placeholder's run properties. A run can only have one w:rPr, so properties the run
  * sets itself are kept, and the placeholder's fill in the rest.
@@ -360,14 +432,9 @@ const withRunProperties = (runElement: Element, originalRunProperties: Element):
         return { ...runElement, elements: [originalRunProperties, ...childElementsOf(runElement)] };
     }
 
-    const ownPropertyNames = new Set(childElementsOf(ownRunProperties).map((e) => e.name));
-    const properties = [
-        ...childElementsOf(originalRunProperties).filter((e) => !ownPropertyNames.has(e.name)),
-        ...childElementsOf(ownRunProperties),
-    ];
     const mergedRunProperties = {
         ...ownRunProperties,
-        elements: [...properties].sort((a, b) => runPropertyRank(a) - runPropertyRank(b)),
+        elements: mergeRunProperties(childElementsOf(ownRunProperties), childElementsOf(originalRunProperties)),
     };
 
     return { ...runElement, elements: childElementsOf(runElement).map((e) => (e === ownRunProperties ? mergedRunProperties : e)) };
@@ -470,6 +537,10 @@ const goToElementFromPath = (json: Element, path: readonly number[]): Element =>
 
     return element;
 };
+
+/** The elements on a path, from the root's child to the element at its end, such as those a paragraph is in and itself */
+const elementsOnPath = (json: Element, path: readonly number[]): readonly Element[] =>
+    path.map((_, depth) => goToElementFromPath(json, path.slice(0, depth + 1)));
 
 const goToParentElementFromPath = (json: Element, path: readonly number[]): Element =>
     goToElementFromPath(json, path.slice(0, path.length - 1));

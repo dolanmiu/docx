@@ -9,7 +9,7 @@ import { WpsShapeRun } from "@file/paragraph/run/wps-shape-run";
 import { Table, TableCell, TableRow } from "@file/table";
 import type { XmlElement as Element } from "@util/xml";
 
-import { PatchType } from "./from-docx";
+import { type IPatch, PatchType } from "./from-docx";
 import { replacer } from "./replacer";
 import { traverse } from "./traverser";
 
@@ -1448,6 +1448,159 @@ describe("replacer", () => {
                     const runs = control.elements![1].elements!;
                     expect(namesOf(control.elements![0].elements)).to.deep.equal(["w:rPr", "w:text"]);
                     expect(runs.map((run) => namesOf(run.elements![0].elements))).to.deep.equal([["w:i"], ["w:b"], ["w:i"]]);
+                });
+
+                it("should fill a content control around whole paragraphs as it does one in a paragraph", () => {
+                    const bold: Element = { type: "element", name: "w:rPr", elements: [{ type: "element", name: "w:b" }] };
+                    const paragraph = createParagraph(createRun(italic, createText("{{ph}}")));
+                    const inner = contentControl(
+                        [bold, createElement("w:showingPlcHdr", undefined), createElement("w:dataBinding", undefined), plainText],
+                        paragraph,
+                    );
+                    const outer = contentControl([createElement("w:dataBinding", undefined)], inner);
+
+                    replaceWith({ elements: [outer] }, [new TextRun("X")]);
+
+                    expect(namesOf(outer.elements![0].elements)).to.deep.equal([]);
+                    expect(namesOf(inner.elements![0].elements)).to.deep.equal(["w:rPr", "w:text"]);
+                    // The placeholder's own formatting is kept, with the control's
+                    expect(namesOf(paragraph.elements![1].elements![0].elements)).to.deep.equal(["w:b", "w:i"]);
+                });
+
+                describe("the formatting of what replaces the placeholder text of a control around paragraphs", () => {
+                    const property = (name: string, value?: string): Element =>
+                        createElement(name, value === undefined ? undefined : { "w:val": value });
+                    const runOf = (text: string, ...properties: readonly Element[]): Element =>
+                        createRun(...(properties.length > 0 ? [createElement("w:rPr", undefined, ...properties)] : []), createText(text));
+                    const placeholderStyle = property("w:rStyle", "Platzhaltertext");
+                    const showing = property("w:showingPlcHdr");
+                    const bold = createElement("w:rPr", undefined, property("w:b"));
+                    const patchText = (json: Element, text: string, patch: IPatch): void => {
+                        replacer({ json, patch, patchText: `{{${text}}}`, context });
+                    };
+                    const inline = (...children: readonly ParagraphChild[]): IPatch => ({ type: PatchType.PARAGRAPH, children });
+                    // The names of the run properties of the run with a text, or undefined when it has none
+                    const formattingOf = (element: Element, text: string): readonly (string | undefined)[] | undefined => {
+                        if (element.name === "w:r") {
+                            const isRun = element.elements!.some((e) => e.name === "w:t" && e.elements?.[0]?.text === text);
+                            const properties = element.elements!.find((e) => e.name === "w:rPr");
+                            return isRun && properties ? namesOf(properties.elements) : undefined;
+                        }
+                        return element.elements?.map((e) => formattingOf(e, text)).find((names) => names !== undefined);
+                    };
+
+                    it("should be the control's for each of its placeholders, in one paragraph or several, and of one patch or several", () => {
+                        const control = contentControl(
+                            [bold, showing],
+                            createParagraph(runOf("{{first}} {{last}}", placeholderStyle)),
+                            createParagraph(runOf("{{last}}", placeholderStyle)),
+                        );
+                        const json = { elements: [control] };
+
+                        patchText(json, "first", inline(new TextRun("John")));
+                        patchText(json, "last", inline(new TextRun("Smith")));
+
+                        expect(formattingOf(control, "John")).to.deep.equal(["w:b"]);
+                        for (const paragraph of control.elements![1].elements!) {
+                            expect(formattingOf(paragraph, "Smith")).to.deep.equal(["w:b"]);
+                        }
+                    });
+
+                    it("should keep the placeholder's own formatting, without its style", () => {
+                        const control = contentControl(
+                            [showing],
+                            createParagraph(runOf("{{a}}", placeholderStyle, property("w:b"), property("w:color", "FF0000"))),
+                            createParagraph(runOf("{{b}}", placeholderStyle)),
+                            createParagraph(runOf("{{c}}")),
+                        );
+                        const json = { elements: [control] };
+
+                        for (const text of ["a", "b", "c"]) {
+                            patchText(json, text, inline(new TextRun(text.toUpperCase())));
+                        }
+
+                        expect(formattingOf(control, "A")).to.deep.equal(["w:b", "w:color"]);
+                        expect(formattingOf(control, "B")).to.equal(undefined);
+                        expect(formattingOf(control, "C")).to.equal(undefined);
+                    });
+
+                    it("should keep the style of a placeholder that another patch put in it, but not that of the control's own", () => {
+                        const control = contentControl([bold, showing], createParagraph(runOf("{{a}} {{b}}", placeholderStyle)));
+                        const json = { elements: [control] };
+
+                        patchText(json, "a", inline(new TextRun({ text: "1 {{b}} 2 {{b}}", style: "Emphasis" })));
+                        patchText(json, "b", inline(new TextRun("B")));
+
+                        const formatting = control.elements![1].elements![0].elements!.filter(
+                            (run) => formattingOf(run, "B") !== undefined,
+                        );
+                        expect(formatting.map((run) => formattingOf(run, "B"))).to.deep.equal([
+                            ["w:rStyle", "w:b"],
+                            ["w:rStyle", "w:b"],
+                            ["w:b"],
+                        ]);
+                    });
+
+                    it("should be the placeholder's when the control says it isn't showing its placeholder text", () => {
+                        const control = contentControl(
+                            [bold, property("w:showingPlcHdr", "false")],
+                            createParagraph(runOf("{{a}}", property("w:rStyle", "Emphasis"))),
+                        );
+
+                        patchText({ elements: [control] }, "a", inline(new TextRun("A")));
+
+                        expect(formattingOf(control, "A")).to.deep.equal(["w:rStyle"]);
+                    });
+
+                    it("should not be the control's for a placeholder in what a document patch put in it", () => {
+                        const control = contentControl([bold, showing], createParagraph(runOf("{{a}}", placeholderStyle)));
+                        const json = { elements: [control] };
+
+                        patchText(json, "a", {
+                            type: PatchType.DOCUMENT,
+                            children: [new Paragraph({ children: [new TextRun({ text: "{{b}}", italics: true })] })],
+                        });
+                        patchText(json, "b", inline(new TextRun("B")));
+
+                        expect(formattingOf(control, "B")).to.deep.equal(["w:i", "w:iCs"]);
+                    });
+                });
+
+                it("should make a plain text content control around a paragraph a rich text one when a link is put in it", () => {
+                    const control = contentControl([plainText], createParagraph(createRun(createText("{{ph}}"))));
+
+                    replaceWith({ elements: [control] }, [link]);
+
+                    expect(namesOf(control.elements![0].elements)).to.deep.equal([]);
+                });
+
+                it("should fill the content control around a paragraph that a document patch replaces", () => {
+                    const propertiesAfter = (...children: readonly FileChild[]): readonly (string | undefined)[] => {
+                        const control = contentControl(
+                            [createElement("w:showingPlcHdr", undefined), createElement("w:dataBinding", undefined), plainText],
+                            createParagraph(createRun(createText("{{ph}}"))),
+                        );
+                        replacer({
+                            json: { elements: [control] },
+                            patch: { type: PatchType.DOCUMENT, children },
+                            patchText: "{{ph}}",
+                            context,
+                        });
+                        return namesOf(control.elements![0].elements);
+                    };
+
+                    // One paragraph of text keeps it a plain text control, and anything else makes it a rich text one
+                    expect(propertiesAfter(new Paragraph({ text: "X", alignment: "center" }))).to.deep.equal(["w:text"]);
+                    expect(propertiesAfter(new Paragraph("X"), new Paragraph("Y"))).to.deep.equal([]);
+                    expect(propertiesAfter(new Paragraph({ children: [link] }))).to.deep.equal([]);
+                });
+
+                it("should unbind a rich text content control, whose binding is Word 2013's", () => {
+                    const control = contentControl([createElement("w15:dataBinding", undefined)], createRun(createText("{{ph}}")));
+
+                    replaceWith({ elements: [createParagraph(control)] }, [new TextRun("X")]);
+
+                    expect(namesOf(control.elements![0].elements)).to.deep.equal([]);
                 });
             });
         });
