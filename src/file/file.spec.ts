@@ -9,6 +9,7 @@ import { Footer, Header } from "./header";
 import { Paragraph, TextRun } from "./paragraph";
 import { createDefaultStyles } from "./styles/factory";
 import { StyleForCharacter, StyleForParagraph, StyleForTable } from "./styles/style";
+import type { IThemeOptions } from "./theme";
 
 const PAGE_SIZE_DEFAULTS = {
     "w:h": sectionPageSizeDefaults.HEIGHT,
@@ -906,6 +907,14 @@ describe("File", () => {
     });
 
     describe("#theme", () => {
+        it("should write the languages of the theme's fonts in the settings, only when given", () => {
+            const settingsOf = (theme?: IThemeOptions): string =>
+                JSON.stringify(new Formatter().format(new File({ theme, sections: [] }).Settings));
+            expect(settingsOf({ fontLanguage: { eastAsia: "ja-JP" } })).to.include('{"w:themeFontLang":{"_attr":{"w:eastAsia":"ja-JP"}}}');
+            expect(settingsOf()).to.not.include("w:themeFontLang");
+            expect(settingsOf({ fonts: { body: "Georgia" } })).to.not.include("w:themeFontLang");
+        });
+
         it("should write a theme with the given colors and fonts, and a relationship to it after the headers' and footers'", () => {
             const doc = new File({
                 theme: { name: "Forest", colors: { accent1: "2E7D32" }, fonts: { headings: "Georgia" } },

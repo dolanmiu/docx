@@ -40,6 +40,20 @@ describe("BodyProperties", () => {
             });
         });
 
+        it("should write whole numbers for margins, as the schema's coordinates are integers", () => {
+            const tree = new Formatter().format(createBodyProperties({ margins: { top: 100.5, bottom: 200.9, left: 300.1, right: -0.5 } }));
+
+            expect(tree).to.deep.equal({
+                "wps:bodyPr": { _attr: { tIns: 100, bIns: 200, lIns: 300, rIns: -1 } },
+            });
+        });
+
+        it("should write strings for margins as given, as JavaScript callers can pass lengths", () => {
+            const tree = new Formatter().format(createBodyProperties({ margins: { top: "1cm", left: "91440" } } as never));
+
+            expect(tree).to.deep.equal({ "wps:bodyPr": { _attr: { tIns: "1cm", lIns: "91440" } } });
+        });
+
         it("should create with vertical anchor", () => {
             const tree = new Formatter().format(
                 createBodyProperties({
