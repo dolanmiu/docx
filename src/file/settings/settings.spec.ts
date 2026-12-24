@@ -384,6 +384,19 @@ describe("Settings", () => {
             ]);
         });
 
+        it("should write the languages of the theme's fonts after the compatibility settings, in the schema's order", () => {
+            const tree = new Formatter().format(
+                new Settings({ themeFontLanguage: { value: "en-US", eastAsia: "ja-JP", bidirectional: "ar-SA" } }),
+            );
+            expect(tree["w:settings"].slice(-2).map((child: object) => Object.keys(child)[0])).to.deep.equal([
+                "w:compat",
+                "w:themeFontLang",
+            ]);
+            expect(tree["w:settings"].at(-1)).to.deep.equal({
+                "w:themeFontLang": { _attr: { "w:val": "en-US", "w:eastAsia": "ja-JP", "w:bidi": "ar-SA" } },
+            });
+        });
+
         // TODO: Remove when deprecating compatibilityModeVersion
         it("should add compatibility setting with legacy version", () => {
             const settings = new Settings({
