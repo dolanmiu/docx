@@ -367,7 +367,7 @@ describe("htmlToContent: text", () => {
             ).toBe(paragraphs(paragraph(text("a", { italics: true }), text("b"), text("cd", { italics: true }))));
         });
 
-        it.each(["oblique 14deg", "oblique calc(7deg * 2)"])("writes font-style: %s as italics", (value) => {
+        it.each(["oblique 14deg", "oblique -0.25turn"])("writes font-style: %s as italics", (value) => {
             expect(html(`<p><span style="font-style: ${value}">a</span></p>`)).toBe(paragraphs(paragraph(text("a", { italics: true }))));
         });
 

@@ -165,7 +165,7 @@ const GENERIC_FAMILIES: ReadonlyMap<string, string | undefined> = new Map([
 const BORDER_WIDTHS: Readonly<Record<string, number>> = { thin: 0.75, medium: 2.25, thick: 3.75 };
 
 // `oblique` and its angle, such as `oblique 14deg`
-const OBLIQUE_ANGLE = /^(oblique)\s+(?:[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:deg|grad|rad|turn)|calc\(.*\d(?:deg|grad|rad|turn)\b.*\))$/i;
+const OBLIQUE_ANGLE = /^(oblique)\s+[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:deg|grad|rad|turn)$/i;
 
 /** A side of a box */
 type Side = "top" | "right" | "bottom" | "left";
