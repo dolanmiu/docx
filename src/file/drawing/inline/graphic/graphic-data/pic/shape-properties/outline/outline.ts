@@ -9,6 +9,7 @@
  * @module
  */
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 import { createNoFill } from "./no-fill";
 import type { SchemeColor } from "./scheme-color";
@@ -212,7 +213,7 @@ export const createOutline = (options: OutlineOptions): XmlComponent =>
         attributes: {
             width: {
                 key: "w",
-                value: options.width,
+                value: wholeNumber(options.width),
             },
             // The options take the constant names (e.g. "ROUND"), but the XML needs their values (e.g. "rnd")
             cap: {

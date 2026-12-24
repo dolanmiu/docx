@@ -1,4 +1,5 @@
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 /**
  * # Absolute Position Offset
@@ -13,5 +14,5 @@ export const createPositionOffset = (offsetValue: number): XmlComponent =>
     new BuilderElement({
         name: "wp:posOffset",
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        children: [offsetValue.toString() as any],
+        children: [wholeNumber(offsetValue).toString() as any],
     });
