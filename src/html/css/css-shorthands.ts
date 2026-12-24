@@ -136,12 +136,16 @@ const background = (value: string): readonly PropertyValue[] => {
 const DECORATION_LINES: ReadonlySet<string> = new Set(["underline", "overline", "line-through", "blink", "none"]);
 const DECORATION_STYLES: ReadonlySet<string> = new Set(["solid", "double", "dotted", "dashed", "wavy"]);
 
+const isDecorationThickness = (word: string): boolean => /^(?:auto|from-font)$/i.test(word) || parseLength(word) !== undefined;
+
 /** The line, style and colour of a `text-decoration`, such as `underline wavy 2px red`, in any order, without its thickness */
 const textDecoration = (value: string): readonly PropertyValue[] => {
     const words = wordsOf(value);
     const lines = words.filter((word) => DECORATION_LINES.has(word.toLowerCase()));
     const style = words.find((word) => DECORATION_STYLES.has(word.toLowerCase()));
-    const color = words.find((word) => parseColor(word));
+    const others = words.filter((word) => !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()));
+    // A colour that docx/html doesn't read stays, so that an earlier declaration's is used instead
+    const color = others.find((word) => parseColor(word)) ?? others.find((word) => !isDecorationThickness(word));
     return [
         ["text-decoration-line", lines.length === 0 ? "none" : lines.join(" ")],
         ["text-decoration-style", style ?? "solid"],

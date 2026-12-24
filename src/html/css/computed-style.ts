@@ -164,6 +164,9 @@ const GENERIC_FAMILIES: ReadonlyMap<string, string | undefined> = new Map([
 // Border widths' keywords, in points
 const BORDER_WIDTHS: Readonly<Record<string, number>> = { thin: 0.75, medium: 2.25, thick: 3.75 };
 
+// `oblique` and its angle, such as `oblique 14deg`
+const OBLIQUE_ANGLE = /^(oblique)\s+(?:[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:deg|grad|rad|turn)|calc\(.*\))$/i;
+
 /** A side of a box */
 type Side = "top" | "right" | "bottom" | "left";
 
@@ -303,7 +306,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const italic = inheritedFrom(
         "font-style",
         // `oblique` can have an angle after it, which Word's italics can't
-        (value) => keywordOf("italic", "oblique", "normal")(value.trim().replace(/^(oblique)\s+\S+$/i, "$1")),
+        (value) => keywordOf("italic", "oblique", "normal")(value.trim().replace(OBLIQUE_ANGLE, "$1")),
         undefined,
         "normal",
     );

@@ -373,6 +373,12 @@ describe("htmlToContent: text", () => {
             );
         });
 
+        it("leaves out font-style: oblique with something else than an angle", () => {
+            expect(html('<p><span style="font-style: normal; font-style: oblique 12px">a</span></p>')).toBe(
+                paragraphs(paragraph(text("a"))),
+            );
+        });
+
         it("writes the first font of font-family, without its quotes", () => {
             expect(
                 html(
@@ -412,6 +418,12 @@ describe("htmlToContent: text", () => {
 
         it("writes text-decoration's colour when it has a thickness before it", () => {
             expect(html('<p><span style="text-decoration: underline 2px red">a</span></p>')).toBe(
+                paragraphs(paragraph(text("a", { underline: { type: UnderlineType.SINGLE, color: "FF0000" } }))),
+            );
+        });
+
+        it("writes the colour of an earlier text-decoration when it can't read the last one's", () => {
+            expect(html('<p><span style="text-decoration: underline red; text-decoration: underline 2px bogus">a</span></p>')).toBe(
                 paragraphs(paragraph(text("a", { underline: { type: UnderlineType.SINGLE, color: "FF0000" } }))),
             );
         });
