@@ -1449,6 +1449,59 @@ describe("replacer", () => {
                     expect(namesOf(control.elements![0].elements)).to.deep.equal(["w:rPr", "w:text"]);
                     expect(runs.map((run) => namesOf(run.elements![0].elements))).to.deep.equal([["w:i"], ["w:b"], ["w:i"]]);
                 });
+
+                it("should fill a content control around whole paragraphs as it does one in a paragraph", () => {
+                    const bold: Element = { type: "element", name: "w:rPr", elements: [{ type: "element", name: "w:b" }] };
+                    const paragraph = createParagraph(createRun(italic, createText("{{ph}}")));
+                    const inner = contentControl(
+                        [bold, createElement("w:showingPlcHdr", undefined), createElement("w:dataBinding", undefined), plainText],
+                        paragraph,
+                    );
+                    const outer = contentControl([createElement("w:dataBinding", undefined)], inner);
+
+                    replaceWith({ elements: [outer] }, [new TextRun("X")]);
+
+                    expect(namesOf(outer.elements![0].elements)).to.deep.equal([]);
+                    expect(namesOf(inner.elements![0].elements)).to.deep.equal(["w:rPr", "w:text"]);
+                    expect(namesOf(paragraph.elements![1].elements![0].elements)).to.deep.equal(["w:b"]);
+                });
+
+                it("should make a plain text content control around a paragraph a rich text one when a link is put in it", () => {
+                    const control = contentControl([plainText], createParagraph(createRun(createText("{{ph}}"))));
+
+                    replaceWith({ elements: [control] }, [link]);
+
+                    expect(namesOf(control.elements![0].elements)).to.deep.equal([]);
+                });
+
+                it("should fill the content control around a paragraph that a document patch replaces", () => {
+                    const propertiesAfter = (...children: readonly FileChild[]): readonly (string | undefined)[] => {
+                        const control = contentControl(
+                            [createElement("w:showingPlcHdr", undefined), createElement("w:dataBinding", undefined), plainText],
+                            createParagraph(createRun(createText("{{ph}}"))),
+                        );
+                        replacer({
+                            json: { elements: [control] },
+                            patch: { type: PatchType.DOCUMENT, children },
+                            patchText: "{{ph}}",
+                            context,
+                        });
+                        return namesOf(control.elements![0].elements);
+                    };
+
+                    // One paragraph of text keeps it a plain text control, and anything else makes it a rich text one
+                    expect(propertiesAfter(new Paragraph({ text: "X", alignment: "center" }))).to.deep.equal(["w:text"]);
+                    expect(propertiesAfter(new Paragraph("X"), new Paragraph("Y"))).to.deep.equal([]);
+                    expect(propertiesAfter(new Paragraph({ children: [link] }))).to.deep.equal([]);
+                });
+
+                it("should unbind a rich text content control, whose binding is Word 2013's", () => {
+                    const control = contentControl([createElement("w15:dataBinding", undefined)], createRun(createText("{{ph}}")));
+
+                    replaceWith({ elements: [createParagraph(control)] }, [new TextRun("X")]);
+
+                    expect(namesOf(control.elements![0].elements)).to.deep.equal([]);
+                });
             });
         });
     });

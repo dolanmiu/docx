@@ -99,6 +99,8 @@ export const replacer = ({
     };
 
     for (const renderedParagraph of paragraphsToPatch) {
+        const outerContentControls = contentControlsAround(json, renderedParagraph.pathToParagraph);
+
         switch (patch.type) {
             case PatchType.DOCUMENT: {
                 const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
@@ -113,6 +115,7 @@ export const replacer = ({
                 const endParagraph = endsCell && children[children.length - 1]?.name !== "w:p" ? [{ type: "element", name: "w:p" }] : [];
                 // eslint-disable-next-line functional/immutable-data
                 parentElement.elements!.splice(elementIndex, 1, ...children, ...endParagraph);
+                outerContentControls.forEach((contentControl) => fillContentControl(contentControl, children));
                 break;
             }
             case PatchType.SECTIONS: {
@@ -143,6 +146,7 @@ export const replacer = ({
                         children: formatChildren(patch.children, context, renumberIds),
                         keepOriginalStyles,
                         newTrackedChangeId,
+                        outerContentControls,
                     });
 
                     paragraph = renderParagraphNode({ element: paragraphElement, index: renderedParagraph.index, parent: undefined });
@@ -188,6 +192,7 @@ const replaceOccurrenceInParagraph = ({
     children,
     keepOriginalStyles,
     newTrackedChangeId,
+    outerContentControls,
 }: {
     readonly paragraphElement: Element;
     readonly renderedParagraph: IRenderedParagraphNode;
@@ -196,6 +201,7 @@ const replaceOccurrenceInParagraph = ({
     readonly children: readonly Element[];
     readonly keepOriginalStyles: boolean;
     readonly newTrackedChangeId: () => string;
+    readonly outerContentControls: readonly Element[];
 }): number => {
     const start = renderedParagraph.text.indexOf(patchText, fromIndex);
 
@@ -212,9 +218,12 @@ const replaceOccurrenceInParagraph = ({
     const container = elementAtPath(paragraphElement, containerPath);
     const index = runPath[runPath.length - 1];
     // The content controls the placeholder is in, the innermost last
-    const contentControls = containerPath
-        .map((_, depth) => elementAtPath(paragraphElement, containerPath.slice(0, depth + 1)))
-        .filter((e) => e.name === "w:sdt");
+    const contentControls = [
+        ...outerContentControls,
+        ...containerPath
+            .map((_, depth) => elementAtPath(paragraphElement, containerPath.slice(0, depth + 1)))
+            .filter((e) => e.name === "w:sdt"),
+    ];
     const controlShowingPlaceholder = [...contentControls].reverse().find(isShowingPlaceholder);
 
     const runElementToBeReplaced = container.elements![index];
@@ -257,6 +266,9 @@ const isPlainText = (element: Element): boolean =>
     element.name === "w:bookmarkEnd" ||
     (element.name === "w:r" && childElementsOf(element).every((e) => PLAIN_TEXT_RUN_CONTENT.has(e.name)));
 
+const isParagraphOfPlainText = (element: Element): boolean =>
+    element.name === "w:p" && childElementsOf(element).every((e) => e.name === "w:pPr" || isPlainText(e));
+
 /**
  * Makes a content control show the content a patch put in it as its own. It no longer shows its placeholder text, as
  * when text is typed in it, and a plain text control given more than text, such as a link or a picture, becomes a rich
@@ -271,9 +283,12 @@ const fillContentControl = (contentControl: Element, insertedElements: readonly 
     }
 
     const isPlainTextControl = properties.elements.some((e) => e.name === "w:text");
-    const needsRichText = isPlainTextControl && !insertedElements.every(isPlainText);
+    // A plain text control around a paragraph stays one only with a single paragraph of text in it
+    const isText = insertedElements.every(isPlainText) || (insertedElements.length === 1 && isParagraphOfPlainText(insertedElements[0]));
+    const needsRichText = isPlainTextControl && !isText;
+    // A rich text control's binding is Word 2013's, w15:dataBinding
     properties.elements = properties.elements.filter(
-        (e) => e.name !== "w:showingPlcHdr" && e.name !== "w:dataBinding" && !(needsRichText && e.name === "w:text"),
+        (e) => !/^(w:showingPlcHdr|w\d*:dataBinding)$/.test(String(e.name)) && !(needsRichText && e.name === "w:text"),
     );
 };
 
@@ -465,6 +480,12 @@ const goToElementFromPath = (json: Element, path: readonly number[]): Element =>
 
     return element;
 };
+
+/**
+ * The content controls around a paragraph, such as the title's on a cover page in Word, the innermost last.
+ */
+const contentControlsAround = (json: Element, pathToParagraph: readonly number[]): readonly Element[] =>
+    pathToParagraph.map((_, depth) => goToElementFromPath(json, pathToParagraph.slice(0, depth + 1))).filter((e) => e.name === "w:sdt");
 
 const goToParentElementFromPath = (json: Element, path: readonly number[]): Element =>
     goToElementFromPath(json, path.slice(0, path.length - 1));
