@@ -9725,7 +9725,7 @@ var docxShapes = (function(exports, docx) {
 				y: height
 			},
 			flip: child.flip,
-			rotation: child.rotation ? child.rotation * 6e4 : void 0
+			rotation: child.rotation ? Math.round(child.rotation * 6e4) : void 0
 		};
 		const withDrawingId = (properties) => _objectSpread2(_objectSpread2({}, properties), {}, { id: drawingIds[properties.id - 1] });
 		switch (child.type) {

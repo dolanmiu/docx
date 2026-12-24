@@ -4890,7 +4890,7 @@ DOT: "dot" };
 	*/
 	var createPositionOffset = (offsetValue) => new BuilderElement({
 		name: "wp:posOffset",
-		children: [offsetValue.toString()]
+		children: [wholeNumber(offsetValue).toString()]
 	});
 	// src/file/drawing/floating/horizontal-position.ts
 	/**
@@ -5210,7 +5210,7 @@ DOT: "dot" };
 			this.root.push(new FormAttributes({
 				flipVertical: (_options$flip = options.flip) === null || _options$flip === void 0 ? void 0 : _options$flip.vertical,
 				flipHorizontal: (_options$flip2 = options.flip) === null || _options$flip2 === void 0 ? void 0 : _options$flip2.horizontal,
-				rotation: options.rotation
+				rotation: wholeNumber(options.rotation)
 			}));
 			this.offset = new Offset((_options$offset = options.offset) === null || _options$offset === void 0 || (_options$offset = _options$offset.emus) === null || _options$offset === void 0 ? void 0 : _options$offset.x, (_options$offset2 = options.offset) === null || _options$offset2 === void 0 || (_options$offset2 = _options$offset2.emus) === null || _options$offset2 === void 0 ? void 0 : _options$offset2.y);
 			this.extents = new Extents(options.emus.x, options.emus.y);
@@ -5491,7 +5491,7 @@ DOT: "dot" };
 		attributes: {
 			width: {
 				key: "w",
-				value: options.width
+				value: wholeNumber(options.width)
 			},
 			cap: {
 				key: "cap",
@@ -5720,19 +5720,19 @@ DOT: "dot" };
 			attributes: {
 				lIns: {
 					key: "lIns",
-					value: (_options$margins = options.margins) === null || _options$margins === void 0 ? void 0 : _options$margins.left
+					value: wholeNumber((_options$margins = options.margins) === null || _options$margins === void 0 ? void 0 : _options$margins.left)
 				},
 				rIns: {
 					key: "rIns",
-					value: (_options$margins2 = options.margins) === null || _options$margins2 === void 0 ? void 0 : _options$margins2.right
+					value: wholeNumber((_options$margins2 = options.margins) === null || _options$margins2 === void 0 ? void 0 : _options$margins2.right)
 				},
 				tIns: {
 					key: "tIns",
-					value: (_options$margins3 = options.margins) === null || _options$margins3 === void 0 ? void 0 : _options$margins3.top
+					value: wholeNumber((_options$margins3 = options.margins) === null || _options$margins3 === void 0 ? void 0 : _options$margins3.top)
 				},
 				bIns: {
 					key: "bIns",
-					value: (_options$margins4 = options.margins) === null || _options$margins4 === void 0 ? void 0 : _options$margins4.bottom
+					value: wholeNumber((_options$margins4 = options.margins) === null || _options$margins4 === void 0 ? void 0 : _options$margins4.bottom)
 				},
 				anchor: {
 					key: "anchor",
@@ -6399,7 +6399,7 @@ DOT: "dot" };
 				},
 				rotation: {
 					key: "rot",
-					value: transformation.rotation
+					value: wholeNumber(transformation.rotation)
 				}
 			},
 			children: [
@@ -6681,19 +6681,19 @@ DOT: "dot" };
 			},
 			distT: {
 				key: "distT",
-				value: margins.top
+				value: wholeNumber(margins.top)
 			},
 			distB: {
 				key: "distB",
-				value: margins.bottom
+				value: wholeNumber(margins.bottom)
 			},
 			distL: {
 				key: "distL",
-				value: margins.left
+				value: wholeNumber(margins.left)
 			},
 			distR: {
 				key: "distR",
-				value: margins.right
+				value: wholeNumber(margins.right)
 			}
 		}
 	});
@@ -6779,11 +6779,11 @@ DOT: "dot" };
 				},
 				distL: {
 					key: "distL",
-					value: margins.left
+					value: wholeNumber(margins.left)
 				},
 				distR: {
 					key: "distR",
-					value: margins.right
+					value: wholeNumber(margins.right)
 				}
 			},
 			children: [createWrapPolygon()]
@@ -6875,11 +6875,11 @@ DOT: "dot" };
 		attributes: {
 			distT: {
 				key: "distT",
-				value: margins.top
+				value: wholeNumber(margins.top)
 			},
 			distB: {
 				key: "distB",
-				value: margins.bottom
+				value: wholeNumber(margins.bottom)
 			}
 		}
 	});
@@ -7217,19 +7217,19 @@ EXTERNAL: "External" };
 		attributes: {
 			top: {
 				key: "t",
-				value: top
+				value: wholeNumber(top)
 			},
 			right: {
 				key: "r",
-				value: right
+				value: wholeNumber(right)
 			},
 			bottom: {
 				key: "b",
-				value: bottom
+				value: wholeNumber(bottom)
 			},
 			left: {
 				key: "l",
-				value: left
+				value: wholeNumber(left)
 			}
 		}
 	});
@@ -7471,16 +7471,16 @@ EXTERNAL: "External" };
 				horizontalPosition: {}
 			}, drawingOptions.floating);
 			this.root.push(new AnchorAttributes({
-				distT: floating.margins ? floating.margins.top || 0 : 0,
-				distB: floating.margins ? floating.margins.bottom || 0 : 0,
-				distL: floating.margins ? floating.margins.left || 0 : 0,
-				distR: floating.margins ? floating.margins.right || 0 : 0,
+				distT: wholeNumber(floating.margins ? floating.margins.top || 0 : 0),
+				distB: wholeNumber(floating.margins ? floating.margins.bottom || 0 : 0),
+				distL: wholeNumber(floating.margins ? floating.margins.left || 0 : 0),
+				distR: wholeNumber(floating.margins ? floating.margins.right || 0 : 0),
 				simplePos: "0",
 				allowOverlap: floating.allowOverlap === true ? "1" : "0",
 				behindDoc: floating.behindDocument === true ? "1" : "0",
 				locked: floating.lockAnchor === true ? "1" : "0",
 				layoutInCell: floating.layoutInCell === true ? "1" : "0",
-				relativeHeight: floating.zIndex ? floating.zIndex : transform.emus.y
+				relativeHeight: floating.zIndex ? wholeNumber(floating.zIndex) : transform.emus.y
 			}));
 			this.root.push(createSimplePos());
 			this.root.push(createHorizontalPosition(floating.horizontalPosition));
@@ -7690,7 +7690,7 @@ EXTERNAL: "External" };
 				y: Math.round(options.transformation.height * 9525)
 			},
 			flip: options.transformation.flip,
-			rotation: options.transformation.rotation ? options.transformation.rotation * 6e4 : void 0
+			rotation: options.transformation.rotation ? Math.round(options.transformation.rotation * 6e4) : void 0
 		}
 	});
 	/** The media data of a PNG, JPEG, GIF or BMP image, as an image of its own or as an SVG image's fallback */
@@ -7804,7 +7804,7 @@ EXTERNAL: "External" };
 				y: Math.round(options.height * 9525)
 			},
 			flip: options.flip,
-			rotation: options.rotation ? options.rotation * 6e4 : void 0
+			rotation: options.rotation ? Math.round(options.rotation * 6e4) : void 0
 		};
 	};
 	/**
