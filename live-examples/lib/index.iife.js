@@ -9404,7 +9404,7 @@ EXTERNAL: "External" };
 	* ```
 	*/
 	var Comment = class extends XmlComponent {
-		constructor({ id, initials, author, date = /* @__PURE__ */ new Date(), children }, paraId) {
+		constructor({ id, initials, author = "", date = /* @__PURE__ */ new Date(), children }, paraId) {
 			super("w:comment");
 			_defineProperty(this, "paraId", void 0);
 			this.paraId = paraId;
