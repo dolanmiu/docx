@@ -367,16 +367,28 @@ describe("htmlToContent: text", () => {
             ).toBe(paragraphs(paragraph(text("a", { italics: true }), text("b"), text("cd", { italics: true }))));
         });
 
-        it.each(["oblique 14deg", "oblique -0.25turn"])("writes font-style: %s as italics", (value) => {
-            expect(html(`<p><span style="font-style: ${value}">a</span></p>`)).toBe(paragraphs(paragraph(text("a", { italics: true }))));
+        it.each(["oblique 14deg", "oblique -0.25turn", "oblique 100grad", "oblique 1.5rad"])(
+            "writes font-style: %s as italics",
+            (value) => {
+                expect(html(`<p><span style="font-style: ${value}">a</span></p>`)).toBe(
+                    paragraphs(paragraph(text("a", { italics: true }))),
+                );
+            },
+        );
+
+        it.each(["oblique 0deg", "oblique -0turn"])("writes font-style: %s as upright", (value) => {
+            expect(html(`<p><span style="font-style: ${value}">a</span></p>`)).toBe(paragraphs(paragraph(text("a"))));
         });
 
-        it.each(["oblique 12px", "oblique calc(12px)"])("uses the declaration before font-style: %s, which has no angle", (value) => {
-            expect(html(`<p><span style="font-style: italic; font-style: ${value}">a</span></p>`)).toBe(
-                paragraphs(paragraph(text("a", { italics: true }))),
-            );
-            expect(html(`<p><i style="font-style: normal; font-style: ${value}">a</i></p>`)).toBe(paragraphs(paragraph(text("a"))));
-        });
+        it.each(["oblique 12px", "oblique calc(12px)", "oblique 91deg", "oblique 1turn"])(
+            "uses the declaration before font-style: %s, which has no angle, or none from -90 to 90 degrees",
+            (value) => {
+                expect(html(`<p><span style="font-style: italic; font-style: ${value}">a</span></p>`)).toBe(
+                    paragraphs(paragraph(text("a", { italics: true }))),
+                );
+                expect(html(`<p><i style="font-style: normal; font-style: ${value}">a</i></p>`)).toBe(paragraphs(paragraph(text("a"))));
+            },
+        );
 
         it("writes the first font of font-family, without its quotes", () => {
             expect(

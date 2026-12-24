@@ -339,7 +339,22 @@ describe("CSS", () => {
             expect(expandShorthand("text-decoration", "from-font #00f underline")?.[2]).toEqual(["text-decoration-color", "#00f"]);
             expect(expandShorthand("text-decoration", "underline 10%")?.[2]).toEqual(["text-decoration-color", "currentcolor"]);
             expect(expandShorthand("text-decoration", "underline auto")?.[2]).toEqual(["text-decoration-color", "currentcolor"]);
-            expect(expandShorthand("text-decoration", "underline 1vw red")?.[2]).toEqual(["text-decoration-color", "red"]);
+            for (const thickness of [
+                "1vw",
+                "0",
+                ".5e1Q",
+                "-2rlh",
+                "max(1px, 0.1em)",
+                "min(1px,\n1em)",
+                "clamp(1px, 1em, 3px)",
+                "calc(1px +\n1px)",
+            ]) {
+                expect(expandShorthand("text-decoration", `underline red ${thickness}`)?.[2]).toEqual(["text-decoration-color", "red"]);
+            }
+            // Numbers that aren't lengths
+            for (const word of ["5", "2bogus", "1deg"]) {
+                expect(expandShorthand("text-decoration", `underline ${word}`)?.[2]).toEqual(["text-decoration-color", word]);
+            }
             expect(expandShorthand("text-decoration", "underline bogus red")?.[2]).toEqual(["text-decoration-color", "bogus red"]);
         });
 

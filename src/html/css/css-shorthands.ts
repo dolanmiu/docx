@@ -136,8 +136,10 @@ const background = (value: string): readonly PropertyValue[] => {
 const DECORATION_LINES: ReadonlySet<string> = new Set(["underline", "overline", "line-through", "blink", "none"]);
 const DECORATION_STYLES: ReadonlySet<string> = new Set(["solid", "double", "dotted", "dashed", "wavy"]);
 
-// The thickness of a `text-decoration`: a keyword, or a length or a percentage in any unit, such as `1vw`
-const DECORATION_THICKNESS = /^(?:auto|from-font|[+-]?\.?\d.*|calc\(.*\))$/i;
+// The thickness of a `text-decoration`: a keyword, 0, a length or a percentage in any of CSS's units, such as `1vw`, or a
+// function that works one out
+const DECORATION_THICKNESS =
+    /^(?:auto|from-font|[+-]?0+|[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:%|r?(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max)|px|cm|mm|q|in|pt|pc)|(?:calc|min|max|clamp)\([^]*\))$/i;
 
 /** The line, style and colour of a `text-decoration`, such as `underline wavy 2px red`, in any order, without its thickness */
 const textDecoration = (value: string): readonly PropertyValue[] => {

@@ -165,7 +165,8 @@ const GENERIC_FAMILIES: ReadonlyMap<string, string | undefined> = new Map([
 const BORDER_WIDTHS: Readonly<Record<string, number>> = { thin: 0.75, medium: 2.25, thick: 3.75 };
 
 // `oblique` and its angle, such as `oblique 14deg`
-const OBLIQUE_ANGLE = /^(oblique)\s+[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:deg|grad|rad|turn)$/i;
+const OBLIQUE_ANGLE = /^oblique\s+([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i;
+const DEGREES: Readonly<Record<string, number>> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 
 /** A side of a box */
 type Side = "top" | "right" | "bottom" | "left";
@@ -196,6 +197,19 @@ const keywordOf =
         const keyword = value.trim().toLowerCase();
         return keywords.find((candidate) => candidate === keyword);
     };
+
+/**
+ * A `font-style`. `oblique` can have an angle after it, from -90 to 90 degrees, which Word's italics can't: text at any
+ * angle but 0 is italic
+ */
+const fontStyleOf = (value: string): "italic" | "oblique" | "normal" | undefined => {
+    const angle = OBLIQUE_ANGLE.exec(value.trim());
+    if (!angle) {
+        return keywordOf("italic", "oblique", "normal")(value);
+    }
+    const degrees = Number(angle[1]) * DEGREES[angle[2].toLowerCase()];
+    return Math.abs(degrees) > 90 ? undefined : degrees === 0 ? "normal" : "oblique";
+};
 
 /**
  * A colour's hex digits, blended over white when it is partly transparent, "transparent" when it is all transparent,
@@ -303,13 +317,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const currentColor = color === "transparent" ? undefined : color;
     const fontWeight = inheritedFrom("font-weight", (value) => fontWeightOf(value, parent.fontWeight), parent.fontWeight, 400);
     const ownWeight = cascaded.values.has("font-weight") ? fontWeight >= 600 : undefined;
-    const italic = inheritedFrom(
-        "font-style",
-        // `oblique` can have an angle after it, which Word's italics can't
-        (value) => keywordOf("italic", "oblique", "normal")(value.trim().replace(OBLIQUE_ANGLE, "$1")),
-        undefined,
-        "normal",
-    );
+    const italic = inheritedFrom("font-style", fontStyleOf, undefined, "normal");
     const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), undefined, "normal");
 
     const borderOf = (side: Side): BorderSide | undefined => {
