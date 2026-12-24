@@ -31,7 +31,7 @@ const ATTRIBUTE_ESCAPES: ReadonlyMap<string, string> = new Map([...ESCAPES, ["\t
 // An XML parser reads a tab, line feed or carriage return written as itself in an attribute's value as a space (XML 1.0
 // §3.3.3, attribute-value normalization), so in an attribute each is written as a character reference, which it keeps.
 // The xml package wrote them as they were. Text keeps them as they are, so they are escaped only in attributes
-const escapeAttribute = (value: string): string =>
+export const escapeAttribute = (value: string): string =>
     // eslint-disable-next-line no-control-regex
     value.replace(/[&"'<>\x00-\x1F\uFFFE\uFFFF]/g, (char) => ATTRIBUTE_ESCAPES.get(char) ?? "");
 
