@@ -10,7 +10,7 @@ import { BULLET_LIST_REFERENCE } from "@file/numbering/list-key";
 import type { IContext, XmlComponent } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
 import { pathIn, relationshipsPathOf, relativeTarget, resolveTarget } from "@util/package-paths";
-import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
+import { type XmlElement as Element, escapeAttribute, stringifyXmlable } from "@util/xml";
 
 import { relationshipsOf } from "./relationship-manager";
 import { getFirstLevelElements, toJson } from "./util";
@@ -102,7 +102,11 @@ export const patchNumbering = (
             return undefined;
         }
 
-        const list = numbering.ConcreteNumbering.find(({ reference, instance }) => numId === `{${reference}-${instance}}`);
+        // Compared as XML has them, as the placeholder was written without the characters XML can't have
+        const placeholder = escapeAttribute(numId);
+        const list = numbering.ConcreteNumbering.find(
+            ({ reference, instance }) => placeholder === escapeAttribute(`{${reference}-${instance}}`),
+        );
         if (!list) {
             const reference = numId.slice(1, -1).replace(/-\d+$/, "");
             throw new Error(

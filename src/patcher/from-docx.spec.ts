@@ -2321,6 +2321,25 @@ describe("from-docx", () => {
                 expect(await read("word/numbering.xml")).to.equal(undefined);
             });
 
+            it("should put the paragraphs in a list whose reference has characters XML escapes or can't have", async () => {
+                const reference = "Q&A\u0001 {1}";
+                const read = await patchTemplate(
+                    { body: placeholder("list") },
+                    {
+                        numbering: { config: [{ ...STEPS.config[0], reference }] },
+                        patches: {
+                            list: {
+                                type: PatchType.DOCUMENT,
+                                children: [new Paragraph({ text: "First", numbering: { reference, level: 0 } })],
+                            },
+                        },
+                    },
+                );
+
+                expect(numIdsIn(await read("word/document.xml"))).to.deep.equal(["1"]);
+                expect(listsIn(await read("word/numbering.xml"))).to.deep.equal(["abstractNum 1", "num 1 of 1"]);
+            });
+
             it("should throw for a paragraph whose list isn't in the numbering option, rather than write an id Word can't read", async () => {
                 await expect(
                     patchTemplate(
