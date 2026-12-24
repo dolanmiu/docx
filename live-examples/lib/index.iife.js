@@ -26547,12 +26547,11 @@ MAX: 9026 };
 		* @throws If a placeholder's list isn't in the numbering, as Word can't open a document with an id it can't read
 		*/
 		replace(xmlData, concreteNumberings) {
-			const numIds = new Map(concreteNumberings.map(({ reference, instance, restartedListId, numId }) => [listKey(reference, instance, restartedListId), numId]));
+			const numIds = new Map(concreteNumberings.map(({ reference, instance, restartedListId, numId }) => [escapeAttribute(listKey(reference, instance, restartedListId)), numId]));
 			return xmlData.replace(LIST_ID, (_, start, escapedKey) => {
-				const key = decodeEntities(escapedKey);
-				const numId = numIds.get(key);
+				const numId = numIds.get(escapedKey);
 				if (numId === void 0) {
-					const reference = key.replace(/-(restart )?\d+$/, "");
+					const reference = decodeEntities(escapedKey).replace(/-(restart )?\d+$/, "");
 					throw new Error(`A paragraph or style uses the numbering "${reference}", which isn't in the numbering option. Add it there with its levels`);
 				}
 				return `${start}${numId}"`;
@@ -29096,7 +29095,8 @@ MAX: 9026 };
 		const listOf = (numId) => {
 			if (numId === OLDER_BULLET_NUM_ID) return numbering.ConcreteNumbering.find(({ reference }) => reference === BULLET_LIST_REFERENCE);
 			if (!numId.startsWith("{")) return;
-			const list = numbering.ConcreteNumbering.find(({ reference, instance }) => numId === `{${reference}-${instance}}`);
+			const placeholder = escapeAttribute(numId);
+			const list = numbering.ConcreteNumbering.find(({ reference, instance }) => placeholder === escapeAttribute(`{${reference}-${instance}}`));
 			if (!list) {
 				const reference = numId.slice(1, -1).replace(/-\d+$/, "");
 				throw new Error(`A paragraph uses the numbering "${reference}", which isn't in the numbering option. Add it there with its levels, as in a Document`);
