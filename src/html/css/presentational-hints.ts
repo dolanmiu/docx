@@ -25,7 +25,8 @@ const dimensionOf = (value: string | undefined): string | undefined => {
  * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-a-legacy-colour-value
  */
 const colorOf = (value: string | undefined): string | undefined => {
-    const text = value?.trim() ?? "";
+    // Only ASCII white space is left out, so a non-breaking space counts as a character
+    const text = value?.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "") ?? "";
     if (!value || /^transparent$/i.test(text)) {
         return undefined;
     }

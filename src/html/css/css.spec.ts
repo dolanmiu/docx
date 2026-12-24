@@ -495,6 +495,9 @@ describe("CSS", () => {
             ["😀", "#000000"],
             ["#", "#000000"],
             [" ", "#000000"],
+            // White space that isn't ASCII
+            ["\u00a0eeeeee", "#0eeee0"],
+            ["eeeeee\u00a0", "#eeee00"],
         ])("reads the colour %j as HTML does", (color, expected) => {
             const element = elementsOf(`<table><tr><td id="a" bgcolor="${color}"><font id="b" color="${color}">x</font></td></tr></table>`);
             expect(presentationalHints(element("a"))).toEqual([{ property: "background-color", value: expected, important: false }]);
