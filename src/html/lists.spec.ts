@@ -243,6 +243,7 @@ describe("htmlToContent: lists", () => {
             ["disclosure-open", "bullet", "▾"],
             ["none", "bullet", ""],
             ["'→ '", "bullet", "→ "],
+            ["'\\2013  '", "bullet", "– "],
             ['"*"', "bullet", "*"],
         ])("writes list-style-type: %s as %s with %j", async (type, format, text) => {
             const { levels } = await lists(`<ol style="list-style-type: ${type.replace(/"/g, "&quot;")}"><li>a</li></ol>`);

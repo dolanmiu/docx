@@ -285,8 +285,8 @@ export type IParagraphRunPropertiesOptions = {
  * u, effect, bdr, shd, vertAlign, rtl, em, lang, and more.
  */
 export class RunProperties extends IgnoreIfEmptyXmlComponent {
-    public constructor(options?: IRunPropertiesOptions) {
-        super("w:rPr");
+    public constructor(options?: IRunPropertiesOptions, includeIfEmpty?: boolean) {
+        super("w:rPr", includeIfEmpty);
 
         if (!options) {
             return;
@@ -504,6 +504,7 @@ export class RunPropertiesChange extends XmlComponent {
                 date: options.date,
             }),
         );
-        this.addChildElement(new RunProperties(options as IRunPropertiesOptions));
+        // the schema requires w:rPr here, even when the run had no formatting before
+        this.addChildElement(new RunProperties(options as IRunPropertiesOptions, true));
     }
 }

@@ -9,6 +9,7 @@
  * @module
  */
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 /**
  * Attributes for effect extent.
@@ -79,19 +80,19 @@ export const createEffectExtent = ({ top, right, bottom, left }: EffectExtentAtt
         attributes: {
             top: {
                 key: "t",
-                value: top,
+                value: wholeNumber(top),
             },
             right: {
                 key: "r",
-                value: right,
+                value: wholeNumber(right),
             },
             bottom: {
                 key: "b",
-                value: bottom,
+                value: wholeNumber(bottom),
             },
             left: {
                 key: "l",
-                value: left,
+                value: wholeNumber(left),
             },
         },
     });

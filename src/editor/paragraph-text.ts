@@ -134,16 +134,19 @@ const textElement = (text: string, attributes: XmlElement["attributes"] = {}): X
     elements: [{ type: "text", text }],
 });
 
-/** Text as a run has it: with its tabs and line breaks as elements between its text */
+/**
+ * Text as a run has it: with its tabs and line breaks as elements between its text. The line endings are those a `TextRun`
+ * writes a break for. One is \v, Word's character for a manual line break, which would be dropped, as XML can't have it
+ */
 const textElements = (text: string): readonly XmlElement[] =>
     text
-        .split(/(\t|\r\n|\r|\n)/)
+        .split(/(\t|\r\n|[\r\n\v])/)
         .filter((part) => part !== "")
         .map((part) => {
             if (part === "\t") {
                 return { type: "element", name: "w:tab" };
             }
-            return /^[\r\n]/.test(part) ? { type: "element", name: "w:br" } : textElement(part);
+            return /^[\r\n\v]/.test(part) ? { type: "element", name: "w:br" } : textElement(part);
         });
 
 const replaceIn = (holder: XmlElement, element: XmlElement, replacements: readonly XmlElement[]): void => {

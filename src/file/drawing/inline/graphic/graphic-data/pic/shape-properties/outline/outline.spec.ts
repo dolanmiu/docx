@@ -84,4 +84,14 @@ describe("createOutline", () => {
             ],
         });
     });
+
+    it("should write a whole number for the width, as the schema's line widths are integers", () => {
+        const tree = new Formatter().format(createOutline({ type: "noFill", width: 12700 * 1.1 }));
+        expect(tree["a:ln"][0]).to.deep.equal({ _attr: { w: 13970 } });
+    });
+
+    it("should write a string for the width as given, as JavaScript callers can pass one", () => {
+        const tree = new Formatter().format(createOutline({ type: "noFill", width: "12700" as never }));
+        expect(tree["a:ln"][0]).to.deep.equal({ _attr: { w: "12700" } });
+    });
 });

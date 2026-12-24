@@ -1,6 +1,7 @@
 import type { TextWrappingType } from "@file/drawing/text-wrap";
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
 import { OnOffElement } from "@file/xml-components/simple-elements";
+import { wholeNumber } from "@util/values";
 
 /**
  * @publicApi
@@ -33,10 +34,10 @@ export const createBodyProperties = (options: IBodyPropertiesOptions = {}): XmlC
     }>({
         name: "wps:bodyPr",
         attributes: {
-            lIns: { key: "lIns", value: options.margins?.left },
-            rIns: { key: "rIns", value: options.margins?.right },
-            tIns: { key: "tIns", value: options.margins?.top },
-            bIns: { key: "bIns", value: options.margins?.bottom },
+            lIns: { key: "lIns", value: wholeNumber(options.margins?.left) },
+            rIns: { key: "rIns", value: wholeNumber(options.margins?.right) },
+            tIns: { key: "tIns", value: wholeNumber(options.margins?.top) },
+            bIns: { key: "bIns", value: wholeNumber(options.margins?.bottom) },
             anchor: { key: "anchor", value: options.verticalAnchor },
         },
         children: [...(options.noAutoFit ? [new OnOffElement("a:noAutofit", options.noAutoFit)] : [])],
