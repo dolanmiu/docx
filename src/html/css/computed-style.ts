@@ -210,7 +210,7 @@ const colorOf = (value: string, currentColor: string | undefined, fallback?: str
 const fontFamilyOf = (value: string): string | undefined => {
     for (const family of listOf(value)) {
         const name = unquote(family);
-        const generic = name === family.trim() ? name.toLowerCase() : "";
+        const generic = /^["']/.test(family.trim()) ? "" : name.toLowerCase();
         if (GENERIC_FAMILIES.has(generic)) {
             const font = GENERIC_FAMILIES.get(generic);
             if (font) {

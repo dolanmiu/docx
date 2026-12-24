@@ -269,7 +269,7 @@ describe("patchDocument's comments", () => {
         const [first, second] = read("word/comments.xml")!.match(/<w:comment .*?<\/w:comment>/g)!;
         expect(first).to.contain('<w:bookmarkStart w:name="anchor" w:id="1"/>').and.to.contain('<w:bookmarkEnd w:id="1"/>');
         expect(second).to.equal(
-            `<w:comment w:id="1" w:date="2026-12-17T10:00:00.000Z"><w:p><w:r>${text("Marked")}</w:r></w:p></w:comment>`,
+            `<w:comment w:id="1" w:author="" w:date="2026-12-17T10:00:00.000Z"><w:p><w:r>${text("Marked")}</w:r></w:p></w:comment>`,
         );
     });
 
@@ -304,7 +304,7 @@ describe("patchDocument's comments", () => {
             comments: [{ text: "Empty", date: DATE, children: [] }],
         });
 
-        expect(read("word/comments.xml")).to.contain(`<w:comment w:id="0" w:date="2026-12-17T10:00:00.000Z"/></w:comments>`);
+        expect(read("word/comments.xml")).to.contain(`<w:comment w:id="0" w:author="" w:date="2026-12-17T10:00:00.000Z"/></w:comments>`);
     });
 
     it("should add the relationships of a comment's links and pictures to the comments' part, and give each copy's drawings ids of their own", async () => {

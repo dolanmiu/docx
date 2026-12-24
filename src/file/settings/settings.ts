@@ -8,6 +8,7 @@
  *
  * @module
  */
+import { type ILanguageOptions, createLanguageComponent } from "@file/paragraph/run/language";
 import { NumberValueElement, OnOffElement, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 import { wholeNumber } from "@util/values";
 
@@ -194,6 +195,8 @@ export type ISettingsOptions = {
     readonly protection?: IDocumentProtectionOptions;
     /** How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet */
     readonly multiplePages?: IMultiplePagesOptions;
+    /** The languages whose fonts of the theme are used */
+    readonly themeFontLanguage?: ILanguageOptions;
 };
 
 /**
@@ -240,6 +243,7 @@ export type IHyphenationOptions = {
  *     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="updateFields" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="compat" type="CT_Compat" minOccurs="0"/>
+ *     <xsd:element name="themeFontLang" type="CT_Language" minOccurs="0" maxOccurs="1"/>
  *     <!-- Additional elements omitted for brevity -->
  *   </xsd:sequence>
  * </xsd:complexType>
@@ -356,5 +360,9 @@ export class Settings extends XmlComponent {
                 version: options.compatibility?.version ?? options.compatibilityModeVersion ?? 15,
             }),
         );
+
+        if (options.themeFontLanguage !== undefined) {
+            this.root.push(createLanguageComponent(options.themeFontLanguage, "w:themeFontLang"));
+        }
     }
 }

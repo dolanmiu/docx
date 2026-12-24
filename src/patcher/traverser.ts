@@ -21,6 +21,13 @@ export type ElementWrapper = {
     readonly parent: ElementWrapper | undefined;
 };
 
+/**
+ * The text of the paragraphs in each element that has been searched, so an element without a placeholder isn't searched
+ * for it again. It has every element down to the outermost paragraphs, but none of those in a paragraph. An element's
+ * text must be taken out when anything in the element changes. See {@link forgetTextsOnPath}.
+ */
+export type ParagraphTexts = Map<Element, string>;
+
 const elementsToWrapper = (wrapper: ElementWrapper): readonly ElementWrapper[] =>
     wrapper.element.elements?.map((e, i) => ({
         element: e,
@@ -37,6 +44,7 @@ const elementsToWrapper = (wrapper: ElementWrapper): readonly ElementWrapper[] =
  * paragraphs come first, and at the same depth, earlier ones come first.
  *
  * @param node - The root XML element to traverse
+ * @param isSearched - Whether to look in an element, and for paragraphs in it (default: every element)
  * @returns Array of rendered paragraph nodes with text content and positions
  *
  * @example
@@ -45,7 +53,7 @@ const elementsToWrapper = (wrapper: ElementWrapper): readonly ElementWrapper[] =
  * paragraphs.forEach(p => console.log(p.text));
  * ```
  */
-export const traverse = (node: Element): readonly IRenderedParagraphNode[] => {
+export const traverse = (node: Element, isSearched: (element: Element) => boolean = () => true): readonly IRenderedParagraphNode[] => {
     const renderedParagraphs: IRenderedParagraphNode[] = [];
 
     const queue: ElementWrapper[] = [
@@ -65,12 +73,51 @@ export const traverse = (node: Element): readonly IRenderedParagraphNode[] => {
         }
         // One at a time: queue.push(...children) throws on a body with more children than a call can take as arguments
         for (const child of elementsToWrapper(currentNode)) {
-            // eslint-disable-next-line functional/immutable-data
-            queue.push(child);
+            if (isSearched(child.element)) {
+                // eslint-disable-next-line functional/immutable-data
+                queue.push(child);
+            }
         }
     }
 
     return renderedParagraphs;
+};
+
+/**
+ * The text of every paragraph in an element, and of the element itself if it is a paragraph, as they are rendered.
+ */
+const textIn = (element: Element, texts: ParagraphTexts): string => {
+    const known = texts.get(element);
+    if (known !== undefined) {
+        return known;
+    }
+    const text = (
+        element.name === "w:p"
+            ? traverse({ elements: [element] }).map((paragraph) => paragraph.text)
+            : (element.elements ?? []).map((child) => textIn(child, texts))
+    ).join("\n");
+    // eslint-disable-next-line functional/immutable-data
+    texts.set(element, text);
+    return text;
+};
+
+/**
+ * Takes the texts of the elements on a path out of the known texts, as what is at the end of the path is about to
+ * change. Those are the only known texts that change with it, as only they are of elements that hold it.
+ *
+ * @param texts - The known texts
+ * @param node - The root XML element, which the path starts with
+ * @param path - Position indices from the root, such as a rendered paragraph's `pathToParagraph`
+ */
+export const forgetTextsOnPath = (texts: ParagraphTexts, node: Element, path: readonly number[]): void => {
+    let element = node;
+    // eslint-disable-next-line functional/immutable-data
+    texts.delete(element);
+    for (const index of path.slice(1)) {
+        element = element.elements![index];
+        // eslint-disable-next-line functional/immutable-data
+        texts.delete(element);
+    }
 };
 
 /**
@@ -82,6 +129,8 @@ export const traverse = (node: Element): readonly IRenderedParagraphNode[] => {
  *
  * @param node - The root XML element to search
  * @param text - The text to search for
+ * @param texts - The texts known from earlier searches, which are added to. With them, only the elements that hold the
+ * text are searched, and the same paragraphs are found
  * @returns Array of paragraph nodes containing the text
  *
  * @example
@@ -90,5 +139,10 @@ export const traverse = (node: Element): readonly IRenderedParagraphNode[] => {
  * // Returns all paragraphs containing "{{name}}"
  * ```
  */
-export const findLocationOfText = (node: Element, text: string): readonly IRenderedParagraphNode[] =>
-    traverse(node).filter((p) => p.text.includes(text));
+export const findLocationOfText = (node: Element, text: string, texts?: ParagraphTexts): readonly IRenderedParagraphNode[] => {
+    if (texts) {
+        // Makes the texts of the elements outside paragraphs known again, so one that isn't known is in a paragraph
+        textIn(node, texts);
+    }
+    return traverse(node, (element) => texts?.get(element)?.includes(text) ?? true).filter((p) => p.text.includes(text));
+};

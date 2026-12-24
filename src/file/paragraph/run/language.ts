@@ -47,6 +47,7 @@ export type ILanguageOptions = {
  * Reference: http://officeopenxml.com/WPrun.php
  *
  * @param options - Language options for different text types
+ * @param name - The element's name, when it isn't a run's `w:lang` but another `CT_Language`
  * @returns XmlComponent representing the language element
  *
  * @example
@@ -62,13 +63,13 @@ export type ILanguageOptions = {
  * });
  * ```
  */
-export const createLanguageComponent = (options: ILanguageOptions): XmlComponent =>
+export const createLanguageComponent = (options: ILanguageOptions, name: string = "w:lang"): XmlComponent =>
     new BuilderElement<{
         readonly value?: string;
         readonly eastAsia?: string;
         readonly bidirectional?: string;
     }>({
-        name: "w:lang",
+        name,
         attributes: {
             value: {
                 key: "w:val",

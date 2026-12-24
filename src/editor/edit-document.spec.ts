@@ -130,6 +130,19 @@ describe("editDocument", () => {
             );
         });
 
+        it("should write a line break for each kind of line ending, as a TextRun does", async () => {
+            for (const lineEnding of ["\n", "\r\n", "\r", "\v"]) {
+                const address = `<w:t xml:space="preserve">Address</w:t>`;
+
+                expect(await edited(paragraph("Details"), replace("Details", `Name${lineEnding}Address`))).toBe(
+                    paragraph(`<w:r><w:t xml:space="preserve">Name</w:t><w:br/>${address}</w:r>`),
+                );
+                expect(await edited(paragraph("Name"), replace("Name", `Name${lineEnding}Address`))).toBe(
+                    paragraph(`${run("Name")}<w:r><w:br/>${address}</w:r>`),
+                );
+            }
+        });
+
         it("should remove text replaced with nothing, and the runs and links that leaves empty", async () => {
             const link = `<w:hyperlink w:anchor="a">${run("terms")}</w:hyperlink>`;
 
