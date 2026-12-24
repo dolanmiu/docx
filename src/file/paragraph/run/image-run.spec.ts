@@ -1034,6 +1034,19 @@ describe("ImageRun", () => {
             });
         });
 
+        it("should round the rotation to a whole number of 60,000ths of a degree", () => {
+            const tree = new Formatter().format(
+                new ImageRun({ type: "png", data: Buffer.from(""), transformation: { width: 100, height: 100, rotation: 100 / 7 } }),
+                {
+                    file: { Media: { addImage: vi.fn() } } as unknown as File,
+                    viewWrapper: {} as unknown as IViewWrapper,
+                    stack: [],
+                },
+            );
+
+            expect(JSON.stringify(tree)).to.contain('"a:xfrm":[{"_attr":{"rot":857143}}');
+        });
+
         it("should add crop attributes to the source rectangle", () => {
             const currentImageRun = new ImageRun({
                 type: "png",

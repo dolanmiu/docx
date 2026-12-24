@@ -284,7 +284,7 @@ export class Comment extends XmlComponent {
     declare private readonly brand: "Comment";
     private readonly paraId?: string;
 
-    public constructor({ id, initials, author, date = new Date(), children }: ICommentOptions, paraId?: string) {
+    public constructor({ id, initials, author = "", date = new Date(), children }: ICommentOptions, paraId?: string) {
         super("w:comment");
 
         this.paraId = paraId;

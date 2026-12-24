@@ -13,6 +13,7 @@
 // http://officeopenxml.com/drwSp-rotate.php
 import type { IMediaDataTransformation } from "@file/media";
 import { XmlAttributeComponent, XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 import { Extents } from "./extents/extents";
 import { Offset } from "./offset/off";
@@ -78,7 +79,7 @@ export class Form extends XmlComponent {
             new FormAttributes({
                 flipVertical: options.flip?.vertical,
                 flipHorizontal: options.flip?.horizontal,
-                rotation: options.rotation,
+                rotation: wholeNumber(options.rotation),
             }),
         );
 

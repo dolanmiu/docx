@@ -9,6 +9,7 @@
  * @module
  */
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 import type { IMargins } from "../floating";
 
@@ -45,7 +46,7 @@ export const createWrapTopAndBottom = (
     new BuilderElement<IWrapTopAndBottomAttributes>({
         name: "wp:wrapTopAndBottom",
         attributes: {
-            distT: { key: "distT", value: margins.top },
-            distB: { key: "distB", value: margins.bottom },
+            distT: { key: "distT", value: wholeNumber(margins.top) },
+            distB: { key: "distB", value: wholeNumber(margins.bottom) },
         },
     });

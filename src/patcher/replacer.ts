@@ -15,7 +15,7 @@ import { findRunElementPathWithToken, splitRunElement } from "./paragraph-split-
 import { replaceTokenInParagraphElement } from "./paragraph-token-replacer";
 import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode } from "./run-renderer";
 import { assertSectionsCanStartIn, keepingSectionBreakOf, patchSections } from "./sections";
-import { findLocationOfText } from "./traverser";
+import { type ParagraphTexts, findLocationOfText, forgetTextsOnPath } from "./traverser";
 import { toJson } from "./util";
 
 /**
@@ -54,6 +54,7 @@ type IReplacerResult = {
  * @param recursive - Whether to replace every occurrence in a paragraph, rather than only the first
  * @param renumberIds - Renumbers the bookmarks and note references the patch inserts, so they don't take an id the
  * document uses, and records the styles it uses
+ * @param texts - The texts known from patching other placeholders in the same element, so it isn't all searched for each
  * @returns Result containing the modified element and whether a replacement occurred
  */
 export const replacer = ({
@@ -64,6 +65,7 @@ export const replacer = ({
     keepOriginalStyles = true,
     recursive = true,
     renumberIds = (elements) => elements,
+    texts = new Map(),
 }: {
     readonly json: Element;
     readonly patch: IPatch | SectionsPatch;
@@ -72,8 +74,9 @@ export const replacer = ({
     readonly keepOriginalStyles?: boolean;
     readonly recursive?: boolean;
     readonly renumberIds?: RenumberIds;
+    readonly texts?: ParagraphTexts;
 }): IReplacerResult => {
-    const renderedParagraphs = findLocationOfText(json, patchText);
+    const renderedParagraphs = findLocationOfText(json, patchText, texts);
 
     if (renderedParagraphs.length === 0) {
         return { element: json, didFindOccurrence: false };
@@ -99,6 +102,7 @@ export const replacer = ({
     };
 
     for (const renderedParagraph of paragraphsToPatch) {
+        forgetTextsOnPath(texts, json, renderedParagraph.pathToParagraph);
         const outerContentControls = contentControlsAround(json, renderedParagraph.pathToParagraph);
 
         switch (patch.type) {

@@ -9,6 +9,7 @@
  * @module
  */
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { wholeNumber } from "@util/values";
 
 import type { IMargins } from "../floating";
 import { type ITextWrapping, TextWrappingSide } from "./text-wrapping";
@@ -77,8 +78,8 @@ const createPolygonWrap = (
         name,
         attributes: {
             wrapText: { key: "wrapText", value: textWrapping?.side ?? TextWrappingSide.BOTH_SIDES },
-            distL: { key: "distL", value: margins.left },
-            distR: { key: "distR", value: margins.right },
+            distL: { key: "distL", value: wholeNumber(margins.left) },
+            distR: { key: "distR", value: wholeNumber(margins.right) },
         },
         children: [createWrapPolygon()],
     });

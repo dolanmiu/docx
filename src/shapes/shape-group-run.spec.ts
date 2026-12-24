@@ -152,6 +152,19 @@ describe("ShapeGroupRun", () => {
         ]);
     });
 
+    it("should round rotations to whole numbers of 60,000ths of a degree", () => {
+        const tree = new Formatter().format(
+            new ShapeGroupRun({
+                children: [{ type: "rectangle", transformation: { width: 100, height: 50, rotation: 100 / 7 } }],
+                transformation: { width: 200, height: 100, rotation: 200 / 7 },
+            }),
+        );
+
+        const [, groupProperties, shape] = getGroup(tree);
+        expect(groupProperties["wpg:grpSpPr"][0]["a:xfrm"][0]).to.deep.equal({ _attr: { rot: 1714286 } });
+        expect(JSON.stringify(shape)).to.contain('"a:xfrm":[{"_attr":{"rot":857143}}');
+    });
+
     it("should scale, rotate and float the group with its own transformation", () => {
         const tree = new Formatter().format(
             new ShapeGroupRun({
