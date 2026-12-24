@@ -3,6 +3,7 @@
  *
  * @module
  */
+import { withoutInvalidCharacters } from "../dom";
 import { splitTopLevel } from "./css-syntax";
 
 /**
@@ -141,9 +142,27 @@ export const toPoints = (length: Length, fontSize: number, rootFontSize: number,
 /** Whether a value is one of CSS's keywords that every property takes */
 export const isCssWideKeyword = (value: string): boolean => /^(?:inherit|initial|unset|revert|revert-layer)$/i.test(value.trim());
 
-/** A string's text without its quotes and with its escapes read, or the value as it is when it isn't a string */
+// An escape: a character's code in hex, with a space that ends it, a new line, which a string goes on after, or a character
+const ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([^]))/gi;
+
+/**
+ * Text with its CSS escapes read, such as `\5B8B\4F53` for the font 宋体 and `Segoe\ UI`, without the characters XML
+ * doesn't allow that they stand for. The code of no character is U+FFFD: https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point
+ */
+export const readEscapes = (text: string): string =>
+    withoutInvalidCharacters(
+        text.replace(ESCAPE, (_, hex: string | undefined, newLine: string | undefined, character: string) => {
+            if (hex === undefined) {
+                return newLine === undefined ? character : "";
+            }
+            const code = Number.parseInt(hex, 16);
+            return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? "\uFFFD" : String.fromCodePoint(code);
+        }),
+    );
+
+/** A string's text without its quotes, or the value as it is when it isn't a string, with its escapes read */
 export const unquote = (value: string): string => {
     const text = value.trim();
     const quoted = /^(["'])([^]*?)\1?$/.exec(text);
-    return quoted ? quoted[2].replace(/\\(.)/g, "$1") : text;
+    return readEscapes(quoted ? quoted[2] : text);
 };

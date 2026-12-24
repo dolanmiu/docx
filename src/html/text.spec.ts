@@ -383,6 +383,26 @@ describe("htmlToContent: text", () => {
             ).toBe(paragraphs(paragraph(text("a", { font: "Arial" }), text("b", { font: "Courier New" }))));
         });
 
+        it.each([
+            ["a string", "'\\5FAE\\8F6F\\96C5\\9ED1', Arial", "微软雅黑"],
+            ["a name without quotes", "\\5B8B\\4F53, SimSun", "宋体"],
+            ["codes that spaces end", "'\\5B8B \\4F53 '", "宋体"],
+            ["a space in a name", "Segoe\\ UI", "Segoe UI"],
+            ["a character that isn't a code", "'Q\\'s font'", "Q's font"],
+            ["a new line in a string", "'Segoe \\\nUI'", "Segoe UI"],
+            ["codes of no character", "'a\\0 b\\D800 c\\110000 d'", "a\uFFFDb\uFFFDc\uFFFDd"],
+            ["a character XML doesn't allow", "'a\\1 b\\FFFE c'", "abc"],
+        ])("reads the CSS escapes of a font's name: %s", (_, fontFamily, font) => {
+            expect(html(`<p style="font-family: ${fontFamily}">a</p>`)).toBe(paragraphs(paragraph(text("a", { font }))));
+        });
+
+        it("reads a generic family that is written with escapes, but not one in quotes", () => {
+            const fontOf = (fontFamily: string): string => html(`<p style="font-family: ${fontFamily}">a</p>`);
+            expect(fontOf("\\73 erif")).toBe(paragraphs(paragraph(text("a", { font: "Times New Roman" }))));
+            expect(fontOf("\\73 ystem-ui, Arial")).toBe(paragraphs(paragraph(text("a", { font: "Arial" }))));
+            expect(fontOf("'\\73 erif'")).toBe(paragraphs(paragraph(text("a", { font: "serif" }))));
+        });
+
         it("reads &quot; in a style attribute's font-family", () => {
             expect(html('<p><span style="font-family:&quot;Calibri&quot;,sans-serif">a</span></p>')).toBe(
                 paragraphs(paragraph(text("a", { font: "Calibri" }))),
