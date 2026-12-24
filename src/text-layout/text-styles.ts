@@ -546,15 +546,17 @@ export const readTextStyles = (xml: XmlObject, themeFonts: ThemeFonts = OFFICE_T
     const styles = root
         .filter((child) => "w:style" in child)
         .map((child) => {
-            const children = childrenOf(child["w:style"]);
             const attributes = attributesOf(child["w:style"]);
+            const id = stringOf(attributes["w:styleId"]);
+            // Word ignores what is in the style with this id, such as its formatting and the style it is based on
+            // (MS-OI29500, 17.7.4.17)
+            const children = id === "DefaultParagraphFont" ? [] : childrenOf(child["w:style"]);
             const paragraphProperties = childrenOf(find(children, "w:pPr"));
             const numbering = childrenOf(find(paragraphProperties, "w:numPr"));
             const frame = find(paragraphProperties, "w:framePr");
             const list = attributesOf(find(numbering, "w:numId"))["w:val"];
             const level = numberOf(attributesOf(find(numbering, "w:ilvl"))["w:val"]);
             const name = valueOf(children, "w:name");
-            const id = stringOf(attributes["w:styleId"]);
             return {
                 id,
                 isDefault: attributes["w:default"] !== undefined && !isOff(attributes["w:default"]),
@@ -566,8 +568,7 @@ export const readTextStyles = (xml: XmlObject, themeFonts: ThemeFonts = OFFICE_T
                     ...(list === undefined && level === undefined
                         ? {}
                         : { numbering: withoutUndefined({ id: list === undefined ? undefined : String(list), level }) }),
-                    // Word ignores what is in the style with this id (MS-OI29500, 17.7.4.17)
-                    run: id === "DefaultParagraphFont" ? {} : readRunFormat(find(children, "w:rPr"), themeFonts),
+                    run: readRunFormat(find(children, "w:rPr"), themeFonts),
                     paragraph: readParagraphFormat(find(children, "w:pPr")),
                     ...(frame === undefined ? {} : { frame }),
                     ...(attributes["w:type"] === "table" ? readTableStyle(children, themeFonts) : {}),

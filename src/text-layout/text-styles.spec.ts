@@ -83,7 +83,12 @@ describe("getTextStyles", () => {
     });
 
     it("should leave out the formatting of Default Paragraph Font, as Word ignores it, but not that of another default", () => {
-        const styles = stylesOf({ characterStyles: [{ id: "DefaultParagraphFont", name: "Default Paragraph Font", run: { size: 48 } }] });
+        const styles = stylesOf({
+            characterStyles: [
+                { id: "Large", name: "Large", run: { size: 48 } },
+                { id: "DefaultParagraphFont", name: "Default Paragraph Font", basedOn: "Large", run: { bold: true } },
+            ],
+        });
         expect(styles.defaultCharacterStyle).to.equal("DefaultParagraphFont");
         expect(styleChain(styles, "DefaultParagraphFont", "character").map(({ run }) => run)).to.deep.equal([{}]);
 
