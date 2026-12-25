@@ -110,6 +110,8 @@ export type ISectionPropertiesOptionsBase = {
     readonly verticalAlign?: SectionVerticalAlign;
     /** Column layout settings (count, spacing, equal width) */
     readonly column?: IColumnsAttributes;
+    /** Whether the section is right-to-left, so its columns are filled from the right */
+    readonly bidirectional?: boolean;
     /** Section break type (next page, continuous, even page, odd page) */
     readonly type?: (typeof SectionType)[keyof typeof SectionType];
     /** Where the footnotes of the section are placed and how they are numbered */
@@ -134,6 +136,7 @@ export type ISectionPropertiesChangeOptions = IChangedAttributesProperties & ISe
  * @property titlePage - Whether first page has different header/footer
  * @property verticalAlign - Vertical alignment of text on page
  * @property column - Column layout settings
+ * @property bidirectional - Whether the section is right-to-left
  * @property type - Section break type (next page, continuous, etc.)
  * @property footnoteProperties - Footnote placement and numbering
  * @property endnoteProperties - Endnote placement and numbering
@@ -280,6 +283,7 @@ export class SectionProperties extends XmlComponent {
         titlePage,
         verticalAlign,
         column,
+        bidirectional,
         type,
         footnoteProperties,
         endnoteProperties,
@@ -337,6 +341,10 @@ export class SectionProperties extends XmlComponent {
 
         if (textDirection) {
             this.root.push(new PageTextDirection(textDirection));
+        }
+
+        if (bidirectional !== undefined) {
+            this.root.push(new OnOffElement("w:bidi", bidirectional));
         }
 
         this.root.push(createDocumentGrid({ linePitch, charSpace, type: gridType }));
