@@ -254,6 +254,7 @@ const doc = new Document({
 | lineNumbers        | `ILineNumberAttributes`        | Line numbering configuration                                                                                    |
 | verticalAlign      | `VerticalAlign`                | Vertical alignment of content                                                                                   |
 | grid               | `IDocGridAttributesProperties` | Lines per page and characters per line, see [Document Grid](#document-grid)                                     |
+| bidirectional      | `boolean`                      | Right-to-left section, whose columns are filled from the right                                                  |
 | footnoteProperties | `IFootnotePropertiesOptions`   | Where footnotes go and how they're numbered, see [Footnotes](usage/footnotes.md#position-and-numbering)         |
 | endnoteProperties  | `IEndnotePropertiesOptions`    | Where endnotes go and how they're numbered, with the same options as `footnoteProperties` and `EndnotePosition` |
 

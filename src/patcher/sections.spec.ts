@@ -258,7 +258,7 @@ describe("sections", () => {
                 '<w:bottom w:val="single" w:sz="4" w:space="24" w:color="auto"/></w:pgBorders>' +
                 '<w:lnNumType w:countBy="5" w:restart="newSection"/>' +
                 '<w:cols w:num="2" w:space="720" w:equalWidth="0"><w:col w:w="3000" w:space="720"/><w:col w:w="5000"/></w:cols>' +
-                '<w:titlePg w:val="0"/></w:sectPr>';
+                '<w:titlePg w:val="0"/><w:bidi w:val="0"/></w:sectPr>';
             const body = await patchBody(`${paragraph("{{body}}")}${template}`, {
                 body: {
                     type: PatchType.SECTIONS,
@@ -275,6 +275,7 @@ describe("sections", () => {
                                 lineNumbers: { countBy: 1 },
                                 column: { space: 1000 },
                                 titlePage: true,
+                                bidirectional: true,
                             },
                             children: [new Paragraph("Changed")],
                         },
@@ -283,14 +284,14 @@ describe("sections", () => {
             });
 
             // Each element keeps the template's attributes and elements that the options don't write, in CT_SectPr's order, and
-            // titlePage turns the template's first page on, rather than keeping its w:val
+            // titlePage and bidirectional turn the template's on, rather than keeping their w:val
             expect(sectionsOf(body)[0].properties).to.equal(
                 '<w:sectPr><w:footnotePr><w:pos w:val="beneathText"/><w:numFmt w:val="lowerRoman"/><w:numStart w:val="3"/></w:footnotePr>' +
                     '<w:pgBorders w:offsetFrom="page"><w:top w:val="double" w:color="FF0000" w:sz="6"/>' +
                     '<w:left w:val="double" w:color="FF0000" w:sz="6"/><w:bottom w:val="single" w:sz="4" w:space="24" w:color="auto"/></w:pgBorders>' +
                     '<w:lnNumType w:countBy="1" w:restart="newSection"/>' +
                     '<w:cols w:num="2" w:space="1000" w:equalWidth="0"><w:col w:w="3000" w:space="720"/><w:col w:w="5000"/></w:cols>' +
-                    "<w:titlePg/></w:sectPr>",
+                    "<w:titlePg/><w:bidi/></w:sectPr>",
             );
         });
 
