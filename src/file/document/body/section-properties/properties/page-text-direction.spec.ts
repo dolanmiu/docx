@@ -19,5 +19,11 @@ describe("PageTextDirection", () => {
                 },
             });
         });
+
+        it("should write the direction of vertical Mongolian text as Word does", () => {
+            const tree = new Formatter().format(new PageTextDirection(PageTextDirectionType.TOP_TO_BOTTOM_LEFT_TO_RIGHT));
+
+            expect(tree).to.deep.equal({ "w:textDirection": { _attr: { "w:val": "tbRlV" } } });
+        });
     });
 });
