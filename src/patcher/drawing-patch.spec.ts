@@ -894,6 +894,46 @@ describe("drawing-patch", () => {
                 expect(output.has("word/charts/chart1.xml")).to.equal(true);
             });
 
+            it("should keep the part when another part refers to it in other capitals, or with escapes", async () => {
+                for (const target of ["Charts/CHART1.xml", "/word/charts/chart%31.xml"]) {
+                    const output = await patch(
+                        templateWith({ "word/_rels/header1.xml.rels": relationshipsOf(relationship("rId5", CHART_RELATIONSHIP, target)) }),
+                        { chart: repoint() },
+                    );
+
+                    expect(output.has("word/charts/chart1.xml"), target).to.equal(true);
+                }
+            });
+
+            it("should remove what each of many drawings referred to, though not what a drawing patched later still does", async () => {
+                const count = 20;
+                const indices = Array.from({ length: count }, (_, index) => index);
+                // Each drawing has a chart of its own, but the last has the first's too
+                const idOf = (index: number): string => `rId${100 + (index === count - 1 ? 0 : index)}`;
+                const chartsLeft: number[] = [];
+                const counting = new RecordingPatch((drawing, template) => {
+                    // eslint-disable-next-line functional/immutable-data
+                    chartsLeft.push(indices.filter((index) => template.getRelatedPart(drawing.part, `rId${100 + index}`)).length);
+                    repoint().patch(drawing, template);
+                });
+                const output = await patch(
+                    templateWith({
+                        "word/document.xml": documentOf(
+                            indices.map((index) => chartDrawing({ descr: "{{chart}}", id: idOf(index) })).join(""),
+                        ),
+                        "word/_rels/document.xml.rels": relationshipsOf(
+                            ...indices.map((index) => relationship(`rId${100 + index}`, CHART_RELATIONSHIP, `charts/many${index}.xml`)),
+                        ),
+                        ...Object.fromEntries(indices.map((index) => [`word/charts/many${index}.xml`, CHART])),
+                    }),
+                    { chart: counting },
+                );
+
+                // The first chart is only removed after the last drawing, and the last chart, which no drawing has, stays
+                expect(chartsLeft).to.deep.equal(indices.map((index) => (index === 0 ? count : count - index + 1)));
+                expect(indices.filter((index) => output.has(`word/charts/many${index}.xml`))).to.deep.equal([count - 1]);
+            });
+
             it("should keep the relationships the drawing never referred to, such as those to the styles", async () => {
                 const styles = relationship(
                     "rId1",
