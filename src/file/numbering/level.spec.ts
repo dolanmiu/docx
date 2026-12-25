@@ -7,11 +7,11 @@ import { Level, LevelFormat, LevelSuffix } from "./level";
 
 describe("Level", () => {
     describe("#constructor", () => {
-        it("should throw an error if level exceeds 9", () => {
+        it("should throw an error if level exceeds 8, as Word can't open a tenth level", () => {
             expect(
                 () =>
                     new Level({
-                        level: 10,
+                        level: 9,
                         format: LevelFormat.BULLET,
                         text: "test",
                         alignment: AlignmentType.BOTH,
@@ -19,7 +19,13 @@ describe("Level", () => {
                         style: { run: {}, paragraph: {} },
                         suffix: LevelSuffix.SPACE,
                     }),
-            ).to.throw();
+            ).to.throw("Level cannot be greater than 8");
+        });
+
+        it("should write level 8, the last of Word's nine levels", () => {
+            const tree = new Formatter().format(new Level({ level: 8 }));
+
+            expect(tree["w:lvl"]).to.deep.include({ _attr: { "w:ilvl": 8, "w:tentative": 1 } });
         });
     });
 
@@ -105,7 +111,7 @@ describe("Level", () => {
     describe("isLegalNumberingStyle", () => {
         it("should work", () => {
             const concreteNumbering = new Level({
-                level: 9,
+                level: 8,
                 isLegalNumberingStyle: true,
             });
             const tree = new Formatter().format(concreteNumbering);
@@ -131,7 +137,7 @@ describe("Level", () => {
                     {
                         _attr: {
                             "w:tentative": 1,
-                            "w:ilvl": 9,
+                            "w:ilvl": 8,
                         },
                     },
                 ],
