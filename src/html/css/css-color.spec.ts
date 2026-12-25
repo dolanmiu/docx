@@ -65,6 +65,11 @@ describe("parseColor", () => {
             expect(parseColor(value)).toBeUndefined();
         });
 
+        it("reads windowtext, as Word's HTML writes its automatic colour, as black", () => {
+            expect(parseColor("windowtext")).toEqual(rgba(0, 0, 0));
+            expect(parseColor("WindowText")).toEqual(rgba(0, 0, 0));
+        });
+
         it.each(["Canvas", "CanvasText", "ButtonText", "Highlight", "LinkText"])(
             "doesn't read the system colour %s, which only a browser knows",
             (value) => {

@@ -227,6 +227,20 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("writes the borders of Word's paragraphs, which its HTML gives a <div> around them, in windowtext", () => {
+            const side = (space: number) => ({ style: BorderStyle.SINGLE, size: 8, color: "000000", space });
+            expect(
+                html(
+                    `<div style='border:none;border-bottom:solid windowtext 1.0pt;padding:0in 0in 1.0pt 0in'><p class=MsoNormal style='border:none;padding:0in'>a</p></div>`,
+                ),
+            ).toBe(paragraphs(paragraph("a", { border: { bottom: side(1) } })));
+            expect(
+                html(
+                    `<div style='border:solid windowtext 1.0pt;padding:1.0pt 4.0pt 1.0pt 4.0pt'><p class=MsoNormal style='border:none;padding:0in'>a</p></div>`,
+                ),
+            ).toBe(paragraphs(paragraph("a", { border: { top: side(1), right: side(4), bottom: side(1), left: side(4) } })));
+        });
+
         it("writes a blockquote's left border, as many editors' style sheets give it", () => {
             expect(
                 html('<blockquote style="border-left: 4px solid #ddd; padding-left: 1em; margin-left: 0; margin-right: 0">a</blockquote>'),
