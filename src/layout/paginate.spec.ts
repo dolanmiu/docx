@@ -153,6 +153,17 @@ describe("paginate", () => {
         expect(paginate(content, { measurer: MEASURER }).pageCount).to.equal(2);
     });
 
+    it("should fill page after page with the lines of one long paragraph", () => {
+        const content = document([paragraph("long", 1000), paragraph("after", 1)]);
+        const { pages, pageCount } = paginate(content, { measurer: MEASURER });
+        // 7 lines to a page: 142 pages of them and 6 more lines, which leave room for one after
+        expect(pageCount).to.equal(143);
+        expect(pages.map(({ body }) => body.map((block) => (block as ParagraphLayout).lines.length))).to.deep.equal([
+            ...Array.from({ length: 142 }, () => [7]),
+            [6, 1],
+        ]);
+    });
+
     it("should keep lines as tall as Word has them, unrounded, so that a line that only just fits stays on the page", () => {
         const calibri = { font: "Calibri", size: 11 };
         const line = (name: string): ParagraphBlock => ({
