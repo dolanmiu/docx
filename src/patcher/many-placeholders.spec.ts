@@ -62,13 +62,20 @@ describe("patchDocument with many placeholders or comments", () => {
         const texts = Array.from({ length: 20 }, (_, i) => `text ${i};`);
         const rendersWith = async (otherParagraphs: number): Promise<number> => {
             vi.mocked(renderParagraphNode).mockClear();
-            await patchDocument({
+            const patched = await patchDocument({
                 outputType: "uint8array",
                 data: templateWith(texts.map(paragraph).join("") + paragraph("Other").repeat(otherParagraphs)),
                 patches: {},
                 comments: texts.map((value) => ({ text: value, children: [] })),
             });
-            return vi.mocked(renderParagraphNode).mock.calls.length;
+            const { length } = vi.mocked(renderParagraphNode).mock.calls;
+            const xml = textOf(unzip(patched), "word/document.xml")!;
+            for (const [id, value] of texts.entries()) {
+                expect(xml).to.contain(
+                    `<w:commentRangeStart w:id="${id}"/><w:r><w:t xml:space="preserve">${value}</w:t></w:r><w:commentRangeEnd w:id="${id}"/>`,
+                );
+            }
+            return length;
         };
 
         expect((await rendersWith(100)) - (await rendersWith(0))).to.equal(100);
