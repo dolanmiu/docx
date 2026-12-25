@@ -20,12 +20,16 @@ import { createExtent } from "./../extent/extent";
 import { createGraphicFrameProperties } from "./../graphic-frame/graphic-frame-properties";
 import { AnchorAttributes } from "./anchor-attributes";
 
+/** The highest `xsd:unsignedInt` */
+const MAX_RELATIVE_HEIGHT = 4294967295;
+
 /**
- * The `relativeHeight` of a drawing with a z-index, which is 2 more. Word draws a `relativeHeight` of 0 or 1 in front of
- * all the others, so 2 is the one behind them all. A negative z-index, and a string, is written as given.
+ * The `relativeHeight` of a drawing with a z-index, which is 2 more, up to the highest one allowed. Word draws a
+ * `relativeHeight` of 0 or 1 in front of all the others, so 2 is the one behind them all. A negative z-index, and a string,
+ * is written as given.
  */
 const relativeHeightOf = (zIndex: number): number =>
-    typeof zIndex === "number" && zIndex >= 0 ? wholeNumber(zIndex) + 2 : wholeNumber(zIndex);
+    typeof zIndex === "number" && zIndex >= 0 ? Math.min(wholeNumber(zIndex) + 2, MAX_RELATIVE_HEIGHT) : wholeNumber(zIndex);
 
 // <xsd:complexType name="CT_Anchor">
 //     <xsd:sequence>

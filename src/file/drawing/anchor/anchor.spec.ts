@@ -403,6 +403,13 @@ describe("Anchor", () => {
                 },
             );
 
+            it.each([4294967293, 4294967294, 4294967295, 4294967296])(
+                "should write z-index %i as 4294967295, as a relativeHeight is an unsigned 32-bit integer",
+                (zIndex) => {
+                    expect(relativeHeightOf(zIndex)).to.equal(4294967295);
+                },
+            );
+
             it("should write a negative z-index as given, as 2 more than -1 or -2 is 1 or 0", () => {
                 expect(relativeHeightOf(-1)).to.equal(-1);
             });
