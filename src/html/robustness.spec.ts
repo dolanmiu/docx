@@ -252,6 +252,14 @@ describe("htmlToContent: robustness", () => {
         },
     );
 
+    it.each(["constructor", "toString", "__proto__"])("reads a list with the type %s as one without a type", (type) => {
+        for (const list of ["ol", "ul"]) {
+            expect(formatted(htmlToContent(`<${list} type="${type}"><li type="${type}">a</li></${list}>`))).toBe(
+                formatted(htmlToContent(`<${list}><li>a</li></${list}>`)),
+            );
+        }
+    });
+
     it("writes no number that is too big for Word, for the longest lengths", () => {
         const css = ["text-indent", "margin", "letter-spacing", "line-height", "padding", "font-size", "vertical-align", "width"]
             .map((property) => `${property}: 1e20em`)
