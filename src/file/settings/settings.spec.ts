@@ -229,6 +229,16 @@ describe("Settings", () => {
             expect(tree["w:settings"]).to.deep.include({ "w:consecutiveHyphenLimit": { _attr: { "w:val": "2" } } });
         });
 
+        it.each(["doNotCompress", "compressPunctuation", "compressPunctuationAndJapaneseKana"] as const)(
+            "should write characterSpacingControl %s",
+            (characterSpacingControl) => {
+                const tree = new Formatter().format(new Settings({ characterSpacingControl }));
+                expect(tree["w:settings"]).to.deep.include({
+                    "w:characterSpacingControl": { _attr: { "w:val": characterSpacingControl } },
+                });
+            },
+        );
+
         it("should add autoHyphenation setting", () => {
             const options = {
                 hyphenation: {
@@ -300,6 +310,8 @@ describe("Settings", () => {
         it("should write every setting in the schema's order, whatever order the options are given in", () => {
             const settings = new Settings({
                 updateFields: true,
+                multiplePages: { type: "twoPagesPerSheet" },
+                characterSpacingControl: "compressPunctuation",
                 evenAndOddHeaders: true,
                 hyphenation: {
                     doNotHyphenateCaps: true,
@@ -327,6 +339,8 @@ describe("Settings", () => {
                 "w:hyphenationZone",
                 "w:doNotHyphenateCaps",
                 "w:evenAndOddHeaders",
+                "w:characterSpacingControl",
+                "w:printTwoOnOne",
                 "w:updateFields",
                 "w:compat",
             ]);

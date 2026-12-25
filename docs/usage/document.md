@@ -83,6 +83,7 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | hyphenation                | `IHyphenationOptions`                                  | Hyphenation settings                                                                                                                                          |
 | protection                 | `IDocumentProtectionOptions`                           | What people can change in Word, and the password that turns that [protection](usage/document-protection.md) off                                               |
 | multiplePages              | `IMultiplePagesOptions`                                | How the pages are printed: with [mirrored margins, two to a sheet, or folded as a booklet](usage/page-layout.md#multiple-pages)                               |
+| characterSpacingControl    | `CharacterSpacingControlType`                          | Word's Character spacing control: `DO_NOT_COMPRESS`, the default, `COMPRESS_PUNCTUATION` or `COMPRESS_PUNCTUATION_AND_JAPANESE_KANA`                          |
 | pageNumbers                | `PageNumberEstimator`                                  | Writes the page numbers of tables of contents and page references, and the numbers of pages, with `estimatePageNumbers` from [`docx/layout`](usage/layout.md) |
 
 ### Compatibility
@@ -123,6 +124,7 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | pageNumbers                | `PageNumberEstimator`                                    | Optional |
 | protection                 | `IDocumentProtectionOptions`                             | Optional |
 | multiplePages              | `IMultiplePagesOptions`                                  | Optional |
+| characterSpacingControl    | `CharacterSpacingControlType`                            | Optional |
 
 ### Change background color of Document
 

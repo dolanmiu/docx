@@ -9,9 +9,10 @@
  * @module
  */
 import { type ILanguageOptions, createLanguageComponent } from "@file/paragraph/run/language";
-import { NumberValueElement, OnOffElement, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
+import { NumberValueElement, OnOffElement, StringValueElement, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 import { wholeNumber } from "@util/values";
 
+import type { CharacterSpacingControlType } from "./character-spacing-control";
 import { Compatibility, type ICompatibilityOptions } from "./compatibility";
 import { DocumentProtection, type IDocumentProtectionOptions } from "./document-protection";
 import { type IMultiplePagesOptions, createMultiplePages } from "./multiple-pages";
@@ -197,6 +198,8 @@ export type ISettingsOptions = {
     readonly multiplePages?: IMultiplePagesOptions;
     /** The languages whose fonts of the theme are used */
     readonly themeFontLanguage?: ILanguageOptions;
+    /** Whether the blank space of full-width punctuation is compressed to fit more on a line. Not compressed when not given */
+    readonly characterSpacingControl?: (typeof CharacterSpacingControlType)[keyof typeof CharacterSpacingControlType];
 };
 
 /**
@@ -240,6 +243,7 @@ export type IHyphenationOptions = {
  *     <xsd:element name="bookFoldRevPrinting" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="bookFoldPrinting" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="bookFoldPrintingSheets" type="CT_DecimalNumber" minOccurs="0"/>
+ *     <xsd:element name="characterSpacingControl" type="CT_CharacterSpacing" minOccurs="0"/>
  *     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="updateFields" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="compat" type="CT_Compat" minOccurs="0"/>
@@ -348,7 +352,13 @@ export class Settings extends XmlComponent {
             this.root.push(new OnOffElement("w:evenAndOddHeaders", options.evenAndOddHeaders));
         }
 
-        this.root.push(...multiplePages.bookFold, ...multiplePages.twoPagesPerSheet);
+        this.root.push(...multiplePages.bookFold);
+
+        if (options.characterSpacingControl !== undefined) {
+            this.root.push(new StringValueElement("w:characterSpacingControl", options.characterSpacingControl));
+        }
+
+        this.root.push(...multiplePages.twoPagesPerSheet);
 
         if (options.updateFields !== undefined) {
             this.root.push(new OnOffElement("w:updateFields", options.updateFields));

@@ -43,5 +43,6 @@ export { type OleObjectRelationshipType, type RelationshipType } from "./relatio
 // The VML shape that text boxes are drawn with, which docx/watermarks uses too
 export { type IVmlShapeOptions, type LengthUnit, type VmlShapeStyle, createVmlShape } from "./vml";
 export { type IPropertiesOptions } from "./core-properties";
+export { CharacterSpacingControlType } from "./settings/character-spacing-control";
 export { DocumentProtectionType, type IDocumentProtectionOptions } from "./settings/document-protection";
 export { type IMultiplePagesOptions, MultiplePagesType } from "./settings/multiple-pages";
