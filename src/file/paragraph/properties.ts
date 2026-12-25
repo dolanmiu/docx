@@ -99,7 +99,7 @@ export type IParagraphStylePropertiesOptions = {
     readonly border?: IBordersOptions;
     /** Background shading/fill color for the paragraph */
     readonly shading?: IShadingAttributesProperties;
-    /** Numbering configuration for lists, or false to remove numbering */
+    /** Numbering configuration for lists, or false to remove numbering. A paragraph is in one list, so this takes the place of `bullet` */
     readonly numbering?:
         | {
               /**
@@ -173,7 +173,8 @@ export type IParagraphPropertiesOptionsBase = {
     readonly style?: string;
     /**
      * Bullet list configuration. The paragraph is given Word's built-in `ListParagraph` style, unless it has a `style` or a
-     * `heading` of its own, which it keeps, as a paragraph in a numbered list does
+     * `heading` of its own, which it keeps, as a paragraph in a numbered list does. A paragraph is in one list, so with
+     * `numbering` too, the paragraph has that numbering, and none with `numbering: false`
      */
     readonly bullet?: {
         /** Indentation level for the bullet (0-8) */
@@ -435,7 +436,10 @@ export class ParagraphProperties extends IgnoreIfEmptyXmlComponent {
             this.push(new OnOffElement("w:widowControl", options.widowControl));
         }
 
-        if (options.bullet) {
+        // A paragraph is in one list: CT_PPrBase has one w:numPr. With both `bullet` and `numbering`, Word applied the last of
+        // the two docx wrote, `numbering`, so `numbering` takes the place of `bullet`, and `false` leaves the paragraph out
+        // of any list
+        if (options.bullet && options.numbering === undefined) {
             // The bullet list's id is written as a placeholder, as it comes after those of the document's external numbering
             this.push(new NumberProperties(listKey(BULLET_LIST_REFERENCE, 0), options.bullet.level));
         }
