@@ -761,10 +761,14 @@ const linesThatFit = (
     roomBelow: (count: number) => number = () => 0,
     hangs?: (count: number) => boolean,
 ): { readonly fits: number; readonly count: number } => {
-    const ends = lines.map((_, line) => sum(lines.slice(0, line + 1).map(({ height }) => height)));
-    const past = ends.findIndex((end, line) => end + roomBelow(line + 1) > room + TOLERANCE);
+    // The height of the lines up to the first that goes past the room, with it
+    let end = 0;
+    const past = lines.findIndex(({ height }, line) => {
+        end += height;
+        return end + roomBelow(line + 1) > room + TOLERANCE;
+    });
     const hung =
-        past !== -1 && ends[past] - (lines[past].spacingBelow ?? 0) + roomBelow(past + 1) <= room + TOLERANCE && hangs?.(past + 1) === true;
+        past !== -1 && end - (lines[past].spacingBelow ?? 0) + roomBelow(past + 1) <= room + TOLERANCE && hangs?.(past + 1) === true;
     const fits = hung && past + 1 < lines.length ? past + 1 : hung ? -1 : past;
     return fits === -1
         ? { fits: lines.length, count: lines.length }

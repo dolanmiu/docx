@@ -2008,7 +2008,7 @@ export const layoutLines = (
         };
         const finish = (state: LineState, breakAfter?: LaidOutLine["breakAfter"]): void => {
             // The paragraph's line spacing, or that of the last paragraph joined to it whose marker is on this line or one before
-            const seen = [...lines.flatMap(({ markers }) => markers), ...state.markers, ...state.pending];
+            const seen = lineSpacingFrom ? [...lines.flatMap(({ markers }) => markers), ...state.markers, ...state.pending] : [];
             const joined = lineSpacingFrom?.findLast(({ marker }) => seen.includes(marker));
             const spacing = joined === undefined ? lineSpacing : joined.lineSpacing;
             // Spaces add nothing to the height of a line with no text on it, which is as tall as its mark, as Word and
