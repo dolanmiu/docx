@@ -66,13 +66,18 @@ describe("patchDocument with many placeholders or comments", () => {
                 outputType: "uint8array",
                 data: templateWith(texts.map(paragraph).join("") + paragraph("Other").repeat(otherParagraphs)),
                 patches: {},
-                comments: texts.map((value) => ({ text: value, children: [] })),
+                comments: texts.map((value) => ({ text: value, children: [new Paragraph(`About ${value}`)] })),
             });
             const { length } = vi.mocked(renderParagraphNode).mock.calls;
-            const xml = textOf(unzip(patched), "word/document.xml")!;
+            const parts = unzip(patched);
+            const xml = textOf(parts, "word/document.xml")!;
+            const comments = textOf(parts, "word/comments.xml")!;
             for (const [id, value] of texts.entries()) {
                 expect(xml).to.contain(
-                    `<w:commentRangeStart w:id="${id}"/><w:r><w:t xml:space="preserve">${value}</w:t></w:r><w:commentRangeEnd w:id="${id}"/>`,
+                    `<w:commentRangeStart w:id="${id}"/><w:r><w:t xml:space="preserve">${value}</w:t></w:r><w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`,
+                );
+                expect(comments).to.match(
+                    new RegExp(`<w:comment w:id="${id}"[^>]*><w:p><w:r><w:t [^>]*>About ${value}</w:t></w:r></w:p></w:comment>`),
                 );
             }
             return length;
