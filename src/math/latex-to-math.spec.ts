@@ -782,6 +782,12 @@ describe("latexToMath", () => {
             );
         });
 
+        it("skips the star and the space of \\\\ after a comment", () => {
+            expect(read("\\begin{matrix} a \\\\% note\n  [2pt] b \\\\% note\n*% note\n[2pt] c \\\\ % note\n[d] \\end{matrix}")).toBe(
+                written(new MathMatrix({ rows: cells(["a"], ["b"], ["c"], ["[d]"]) })),
+            );
+        });
+
         it("lines up the columns of mathtools' starred matrices", () => {
             expect(read("\\begin{pmatrix*}[r] 1 & 20 \\end{pmatrix*}")).toBe(
                 written(new MathMatrix({ brackets: "round", columnAlignment: "right", rows: cells(["1", "20"]) })),

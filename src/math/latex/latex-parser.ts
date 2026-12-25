@@ -291,9 +291,15 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
      * They are only read right after it. After a space or a new line, a [ is the start of the next row, as in amsmath.
      */
     const readRowEnd = (): void => {
+        // A comment takes the end of its line and the indent of the next one with it, so it doesn't count as a space
+        const skipComments = (): void => {
+            index += /^(?:%[^\n]*\n[ \t]*)*/.exec(source.slice(index, to))![0].length;
+        };
         next();
+        skipComments();
         if (source[index] === "*") {
             index++;
+            skipComments();
         }
         if (source[index] === "[") {
             readRawOption();
