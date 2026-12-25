@@ -538,6 +538,23 @@ describe("Run", () => {
         });
     });
 
+    describe("#complexScript", () => {
+        it("should write w:cs between w:rtl and w:em", () => {
+            const run = new Run({ rightToLeft: false, complexScript: true, emphasisMark: {} });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [
+                    { "w:rPr": [{ "w:rtl": { _attr: { "w:val": false } } }, { "w:cs": {} }, { "w:em": { _attr: { "w:val": "dot" } } }] },
+                ],
+            });
+        });
+
+        it("should turn off what a style turns on", () => {
+            const tree = new Formatter().format(new Run({ complexScript: false }));
+            expect(tree).to.deep.equal({ "w:r": [{ "w:rPr": [{ "w:cs": { _attr: { "w:val": false } } }] }] });
+        });
+    });
+
     describe("#page numbers", () => {
         const text = (value: string) => ({ "w:t": [{ _attr: { "xml:space": "preserve" } }, value] });
         const fieldChar = (type: string) => ({ "w:fldChar": { _attr: { "w:fldCharType": type } } });
