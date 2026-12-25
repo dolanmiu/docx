@@ -424,6 +424,25 @@ describe("ParagraphProperties", () => {
             });
         });
 
+        it.each(["moveFrom", "moveTo"] as const)("should write the run property %s before the paragraph mark's formatting", (name) => {
+            const properties = new ParagraphProperties({
+                run: { bold: true, [name]: { id: 1, author: "Firstname Lastname", date: "123" } },
+            });
+            const tree = new Formatter().format(properties);
+
+            expect(tree).to.deep.equal({
+                "w:pPr": [
+                    {
+                        "w:rPr": [
+                            { [`w:${name}`]: { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 1 } } },
+                            { "w:b": {} },
+                            { "w:bCs": {} },
+                        ],
+                    },
+                ],
+            });
+        });
+
         it("should not add the ListParagraph style to numbered paragraphs when implicitListParagraphStyle is false", () => {
             const properties = new ParagraphProperties(
                 {

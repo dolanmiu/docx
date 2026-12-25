@@ -15,6 +15,7 @@ import type { ThemeColor } from "@file/theme/theme-color";
 import { ChangeAttributes, type IChangedAttributesProperties } from "@file/track-revision/track-revision";
 import { DeletionTrackChange } from "@file/track-revision/track-revision-components/deletion-track-change";
 import { InsertionTrackChange } from "@file/track-revision/track-revision-components/insertion-track-change";
+import { MoveTrackChange } from "@file/track-revision/track-revision-components/move-track-change";
 import {
     HpsMeasureElement,
     IgnoreIfEmptyXmlComponent,
@@ -247,7 +248,7 @@ export type IRunPropertiesOptions = {
 export type IRunPropertiesChangeOptions = {} & IRunPropertiesOptions & IChangedAttributesProperties;
 
 /**
- * Options for the run properties of a paragraph mark: its formatting, and whether it was inserted or deleted.
+ * Options for the run properties of a paragraph mark: its formatting, and whether it was inserted, deleted or moved.
  */
 export type IParagraphRunPropertiesOptions = {
     /**
@@ -260,6 +261,10 @@ export type IParagraphRunPropertiesOptions = {
      * in the mark's `w:rPr`, after any `w:ins` and before the formatting
      */
     readonly deletion?: IChangedAttributesProperties;
+    /** Marks the paragraph mark as moved elsewhere, for a whole paragraph that was moved. Writes `w:moveFrom` */
+    readonly moveFrom?: IChangedAttributesProperties;
+    /** Marks the paragraph mark as moved here, for a whole paragraph that was moved. Writes `w:moveTo` */
+    readonly moveTo?: IChangedAttributesProperties;
 } & IRunPropertiesOptions;
 
 /**
@@ -461,7 +466,7 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
 /**
  * Represents the run properties of a paragraph mark (rPr inside pPr).
  *
- * They format the paragraph mark, and can mark it as inserted or deleted.
+ * They format the paragraph mark, and can mark it as inserted, deleted or moved.
  *
  * ## XSD Schema
  * ```xml
@@ -480,10 +485,12 @@ export class ParagraphRunProperties extends RunProperties {
     public constructor(options?: IParagraphRunPropertiesOptions) {
         super(options);
 
-        // w:ins and w:del come before the formatting and w:rPrChange that RunProperties has written
+        // The tracked changes come before the formatting and w:rPrChange that RunProperties has written
         this.root.unshift(
             ...(options?.insertion ? [new InsertionTrackChange(options.insertion)] : []),
             ...(options?.deletion ? [new DeletionTrackChange(options.deletion)] : []),
+            ...(options?.moveFrom ? [new MoveTrackChange("w:moveFrom", options.moveFrom)] : []),
+            ...(options?.moveTo ? [new MoveTrackChange("w:moveTo", options.moveTo)] : []),
         );
     }
 }
