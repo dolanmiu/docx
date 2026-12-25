@@ -181,6 +181,8 @@ export type IRunStylePropertiesOptions = {
     readonly size?: number | PositiveUniversalMeasure;
     readonly sizeComplexScript?: boolean | number | PositiveUniversalMeasure;
     readonly rightToLeft?: boolean;
+    /** Uses the formatting for complex scripts, such as Thai and Hindi, for all the text (`w:cs`) */
+    readonly complexScript?: boolean;
     readonly smallCaps?: boolean;
     readonly allCaps?: boolean;
     readonly strike?: boolean;
@@ -425,6 +427,10 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
 
         if (options.rightToLeft !== undefined) {
             this.push(new OnOffElement("w:rtl", options.rightToLeft));
+        }
+
+        if (options.complexScript !== undefined) {
+            this.push(new OnOffElement("w:cs", options.complexScript));
         }
 
         if (options.emphasisMark) {
