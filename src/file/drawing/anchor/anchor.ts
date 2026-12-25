@@ -20,6 +20,13 @@ import { createExtent } from "./../extent/extent";
 import { createGraphicFrameProperties } from "./../graphic-frame/graphic-frame-properties";
 import { AnchorAttributes } from "./anchor-attributes";
 
+/**
+ * The `relativeHeight` of a drawing with a z-index, which is 2 more. Word draws a `relativeHeight` of 0 or 1 in front of
+ * all the others, so 2 is the one behind them all. A negative z-index, and a string, is written as given.
+ */
+const relativeHeightOf = (zIndex: number): number =>
+    typeof zIndex === "number" && zIndex >= 0 ? wholeNumber(zIndex) + 2 : wholeNumber(zIndex);
+
 // <xsd:complexType name="CT_Anchor">
 //     <xsd:sequence>
 //         <xsd:element name="simplePos" type="a:CT_Point2D"/>
@@ -114,7 +121,7 @@ export class Anchor extends XmlComponent {
                 behindDoc: floating.behindDocument === true ? "1" : "0",
                 locked: floating.lockAnchor === true ? "1" : "0",
                 layoutInCell: floating.layoutInCell === true ? "1" : "0",
-                relativeHeight: floating.zIndex ? wholeNumber(floating.zIndex) : transform.emus.y,
+                relativeHeight: floating.zIndex || floating.zIndex === 0 ? relativeHeightOf(floating.zIndex) : transform.emus.y,
             }),
         );
 

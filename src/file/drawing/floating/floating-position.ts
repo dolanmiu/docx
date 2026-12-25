@@ -212,5 +212,6 @@ export type IFloating = {
     readonly layoutInCell?: boolean;
     readonly margins?: IMargins;
     readonly wrap?: ITextWrapping;
+    /** Where drawings overlap, the one with the higher number is in front. The lowest is 0 */
     readonly zIndex?: number;
 };

@@ -383,7 +383,28 @@ describe("Anchor", () => {
             const anchorAttributes = newJson.root[0].root;
 
             assert.include(anchorAttributes, {
-                relativeHeight: 120,
+                relativeHeight: 122,
+            });
+        });
+
+        describe("z-index", () => {
+            const position = { verticalPosition: { offset: 0 }, horizontalPosition: { offset: 0 } };
+            const relativeHeightOf = (zIndex: number): unknown =>
+                new Formatter().format(createAnchor({ floating: { ...position, zIndex } }))["wp:anchor"][0]._attr.relativeHeight;
+
+            it.each([
+                [0, 2],
+                [1, 3],
+                [2, 4],
+            ])(
+                "should write z-index %i as %i, as Word draws a relativeHeight of 0 or 1 in front of the others",
+                (zIndex, relativeHeight) => {
+                    expect(relativeHeightOf(zIndex)).to.equal(relativeHeight);
+                },
+            );
+
+            it("should write a negative z-index as given, as 2 more than -1 or -2 is 1 or 0", () => {
+                expect(relativeHeightOf(-1)).to.equal(-1);
             });
         });
 
@@ -399,7 +420,7 @@ describe("Anchor", () => {
                     distB: 114300,
                     distL: 114300,
                     distR: 114300,
-                    relativeHeight: 10,
+                    relativeHeight: 12,
                 });
             });
 
@@ -458,7 +479,7 @@ describe("Anchor", () => {
                             distT: 0,
                             layoutInCell: "1",
                             locked: "0",
-                            relativeHeight: 120,
+                            relativeHeight: 122,
                             simplePos: "0",
                         },
                     },
