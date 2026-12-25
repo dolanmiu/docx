@@ -999,7 +999,7 @@ describe("layoutDocument", () => {
         });
 
         it("should lay out lines across from the left for tbRlV and tbLrV (V10, V11)", () => {
-            const { pages, stoppedAt } = laidOut("tbRlV" as (typeof PageTextDirectionType)[keyof typeof PageTextDirectionType], {}, "V10");
+            const { pages, stoppedAt } = laidOut(PageTextDirectionType.TOP_TO_BOTTOM_LEFT_TO_RIGHT, {}, "V10");
             expect(stoppedAt).to.equal(undefined);
             expect(pages[0].textRunsDown).to.equal("fromLeft");
             const lines = linesOf(pages[0].body);
