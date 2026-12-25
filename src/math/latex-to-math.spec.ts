@@ -760,6 +760,34 @@ describe("latexToMath", () => {
             );
         });
 
+        it("keeps a bracket that starts the row after a \\\\, which isn't the \\\\'s space", () => {
+            expect(read("\\begin{matrix} [a,b] \\\\ [c,d] \\end{matrix}")).toBe(
+                written(new MathMatrix({ rows: cells(["[a,b]"], ["[c,d]"]) })),
+            );
+            expect(read("\\begin{matrix} a \\\\\n[c] & d \\end{matrix}")).toBe(
+                written(new MathMatrix({ rows: cells(["a"], ["[c]", "d"]) })),
+            );
+            expect(read("[a] &= b \\\\ [c] &= d")).toBe(
+                written(
+                    new MathEquationArray({
+                        rows: [{ parts: [[run("[a]")], [run("=b")]] }, { parts: [[run("[c]")], [run("=d")]] }],
+                    }),
+                ),
+            );
+        });
+
+        it("skips the star of \\\\*", () => {
+            expect(read("\\begin{matrix} a \\\\* b \\\\*[2pt] c \\end{matrix}")).toBe(
+                written(new MathMatrix({ rows: cells(["a"], ["b"], ["c"]) })),
+            );
+        });
+
+        it("skips the star and the space of \\\\ after a comment", () => {
+            expect(read("\\begin{matrix} a \\\\% note\n  [2pt] b \\\\% note\n*% note\n[2pt] c \\\\ % note\n[d] \\end{matrix}")).toBe(
+                written(new MathMatrix({ rows: cells(["a"], ["b"], ["c"], ["[d]"]) })),
+            );
+        });
+
         it("lines up the columns of mathtools' starred matrices", () => {
             expect(read("\\begin{pmatrix*}[r] 1 & 20 \\end{pmatrix*}")).toBe(
                 written(new MathMatrix({ brackets: "round", columnAlignment: "right", rows: cells(["1", "20"]) })),
@@ -799,6 +827,7 @@ describe("latexToMath", () => {
                     }),
                 ),
             );
+            expect(read("\\substack{a \\\\[2pt] b \\\\ [c]}")).toBe(written(new MathMatrix({ rows: cells(["a"], ["b"], ["[c]"]) })));
             expect(() => latexToMath("\\substack x")).toThrow("\\substack needs an argument in braces");
             expect(() => latexToMath("\\substack{a")).toThrow("\\substack's argument has no closing }");
         });
