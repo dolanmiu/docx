@@ -13,7 +13,7 @@ import type { XmlElement as Element } from "@util/xml";
 import { type NotesHelpers, findIds, findOrAddPart, formatElement } from "./notes";
 import { splitRunElement } from "./paragraph-split-inject";
 import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode } from "./run-renderer";
-import { traverse } from "./traverser";
+import { type ParagraphTexts, findLocationOfText } from "./traverser";
 import { createTextElementContents, getFirstLevelElements } from "./util";
 import { removeShapeTypesIn } from "./vml-shape-types";
 
@@ -86,10 +86,11 @@ const isPlainTextControl = (element: Element): boolean =>
  * leaves out a comment on text in one when it opens the document. So are those in a plain text content control around
  * whole paragraphs, as a comment's reference can't be outside a paragraph, and Word finds the document unreadable with
  * it inside the control. Word itself moves such a control into its paragraph when it opens the document.
+ *
+ * @param texts - The texts known from earlier searches, which are added to
  */
-const paragraphsWith = (body: Element, text: string): readonly Element[] =>
-    traverse(body)
-        .filter((paragraph) => paragraph.text.includes(text))
+const paragraphsWith = (body: Element, text: string, texts: ParagraphTexts): readonly Element[] =>
+    findLocationOfText(body, text, texts)
         // The path starts at the body's part itself
         .map(({ pathToParagraph }) =>
             pathToParagraph.slice(1).reduce((chain, index) => [...chain, chain[chain.length - 1].elements![index]], [body]),
@@ -253,8 +254,11 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
     // The comment each new id is for, in the order the ids were given
     const commentOfId = new Map<number, PatchDocumentComment>();
 
+    // Kept between comments, as putting one on text leaves the text of every paragraph as it was
+    const texts: ParagraphTexts = new Map();
+
     for (const comment of comments) {
-        for (const paragraph of paragraphsWith(body, comment.text)) {
+        for (const paragraph of paragraphsWith(body, comment.text, texts)) {
             // Putting comments on text leaves the paragraph's text, and where its tabs and breaks are in it, as they were,
             // so where the text is can be found first
             const rendered = renderParagraph(paragraph);
