@@ -120,6 +120,26 @@ describe("editDocument", () => {
             expect(await edited(paragraph("one"), replace("one", "two"), replace("two", "three"))).toBe(paragraph("three"));
         });
 
+        it("should find the text that edits of any kind before it left in each paragraph, without an address", async () => {
+            const everywhere = (find: string, replacement: string): DocumentEdit => ({ type: "replaceText", find, replacement });
+            const body = paragraph("one") + paragraph("one two") + table(row(cell(paragraph("two"))));
+
+            expect(
+                await edited(
+                    body,
+                    everywhere("one", "three"),
+                    replace(undefined, "one", "t1.r1.c1.p1"),
+                    everywhere("three", "four"),
+                    everywhere("one", "five"),
+                ),
+            ).toBe(paragraph("four") + paragraph(run("four") + run(" two")) + table(row(cell(paragraph("five")))));
+            await expect(edit(body, everywhere("one", "three"), everywhere("one", "four"))).rejects.toThrow(
+                'no paragraph has the text "one"',
+            );
+            const commented = await edited(body, comment("one", undefined), everywhere("one", "three"));
+            expect(commented.split("three")).toHaveLength(3);
+        });
+
         it("should find and write tabs and line breaks", async () => {
             const body = paragraph(`<w:r><w:t>1.</w:t><w:tab/><w:t>Fees</w:t></w:r>`);
 
