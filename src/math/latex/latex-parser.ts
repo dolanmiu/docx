@@ -286,6 +286,20 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         return option;
     };
 
+    /**
+     * Reads the end of a row, `\\`, and what can come with it: a star, and the space to add below the row, as in `\\[2pt]`.
+     * They are only read right after it. After a space or a new line, a [ is the start of the next row, as in amsmath.
+     */
+    const readRowEnd = (): void => {
+        next();
+        if (source[index] === "*") {
+            index++;
+        }
+        if (source[index] === "[") {
+            readRawOption();
+        }
+    };
+
     const text = (value: string, font: Font, role: SymbolRole = "ordinary"): Atom => ({ kind: "text", text: value, font, role });
 
     const isPlainFont = (font: Font): boolean => font.style === undefined && font.script === undefined && !font.normalText;
@@ -674,8 +688,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             if (isCharacter(end, "&")) {
                 next();
             } else if (isCommand(end, "\\")) {
-                next();
-                readRawOption();
+                readRowEnd();
                 endRow();
             } else {
                 endRow();
@@ -1018,7 +1031,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                     const { atoms, end } = parseList(font);
                     rows = [...rows, atoms];
                     if (isCommand(end, "\\")) {
-                        next();
+                        readRowEnd();
                     } else {
                         readClosing(end, "}", "\\substack's argument", open);
                         break;
