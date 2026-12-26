@@ -16,8 +16,12 @@ export type Declaration = {
     readonly important: boolean;
 };
 
-/** A style rule: its selectors, as written, and its declarations */
+/** The cascade layer a rule is in: its name, after those of the layers it is in. One without a name is a symbol of its own */
+export type LayerPath = readonly (string | symbol)[];
+
+/** A style rule: its selectors, as written, its declarations, and its layer, which is empty when it is in none */
 export type StyleRule = {
+    readonly layer: LayerPath;
     readonly selectors: string;
     readonly declarations: readonly Declaration[];
 };
@@ -154,23 +158,34 @@ export const isForPrint = (media: string): boolean =>
     });
 
 // The rules in these at-rules' blocks are used: @media's when it is for print (see isForPrint), and @supports' and
-// @layer's, as the features docx/html reads are supported, and layers only change the order of the rules
+// @layer's, as the features docx/html reads are supported
 const GROUPING_RULES: ReadonlySet<string> = new Set(["media", "supports", "layer"]);
 
 /**
  * Reads the style rules of a style sheet, in order, with those in `@media` blocks for print, and in `@supports` and
  * `@layer` blocks. Other at-rules, such as `@import`, `@font-face` and `@page`, are left out, as are rules whose
  * selectors are empty and the HTML comment marks a style sheet in a `<style>` can have.
+ *
+ * Where a layer is named first decides its importance, even without rules in it, so each `@layer` also gives a rule
+ * without selectors for each of its layers.
  */
-export const parseStyleSheet = (css: string): readonly StyleRule[] => rulesOf(withoutComments(css));
+export const parseStyleSheet = (css: string): readonly StyleRule[] => rulesOf(withoutComments(css), []);
 
-const rulesOf = (css: string): readonly StyleRule[] => {
+/** The layers an `@layer` names, such as `base, components.buttons`, in the layer it is in */
+const layersOf = (names: string, parent: LayerPath): readonly LayerPath[] =>
+    names.split(",").map((name) => [...parent, ...(name.trim() === "" ? [Symbol("layer")] : name.trim().split("."))]);
+
+const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
     const rules: StyleRule[] = [];
     let index = 0;
     while (index < css.length) {
         const blockStart = indexOfTopLevel(css, index, "{;");
         // CSS's CDO and CDC tokens, which a style sheet in an old <style> has around it, separate what is either side
         const prelude = css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" ").trim();
+        const atRule = /^@([a-z-]+)\s*([^]*)$/i.exec(prelude);
+        const layers = atRule?.[1].toLowerCase() === "layer" ? layersOf(atRule[2], layer) : [];
+        // eslint-disable-next-line functional/immutable-data
+        rules.push(...layers.map((named) => ({ layer: named, selectors: "", declarations: [] })));
         if (css[blockStart] !== "{") {
             // A statement at-rule, such as @import, or what is left at the end
             index = blockStart + 1;
@@ -180,16 +195,16 @@ const rulesOf = (css: string): readonly StyleRule[] => {
         const block = css.slice(blockStart + 1, blockEnd);
         index = blockEnd + 1;
 
-        const atRule = /^@([a-z-]+)\s*([^]*)$/i.exec(prelude);
         if (atRule) {
             const [, name, condition] = atRule;
-            if (GROUPING_RULES.has(name.toLowerCase()) && (name.toLowerCase() !== "media" || isForPrint(condition))) {
+            // An @layer with a block has one name at most
+            if (GROUPING_RULES.has(name.toLowerCase()) && (name.toLowerCase() !== "media" || isForPrint(condition)) && layers.length < 2) {
                 // eslint-disable-next-line functional/immutable-data
-                rules.push(...rulesOf(block));
+                rules.push(...rulesOf(block, layers[0] ?? layer));
             }
         } else if (prelude !== "") {
             // eslint-disable-next-line functional/immutable-data
-            rules.push({ selectors: prelude, declarations: parseDeclarations(block) });
+            rules.push({ layer, selectors: prelude, declarations: parseDeclarations(block) });
         }
     }
     return rules;

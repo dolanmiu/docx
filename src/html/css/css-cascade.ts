@@ -13,7 +13,7 @@ import { type Selector, parse as parseSelectors } from "css-what";
 import type { Element } from "domhandler";
 
 import { expandShorthand } from "./css-shorthands";
-import { type Declaration, indexOfTopLevel, parseDeclarations, parseStyleSheet, splitTopLevel } from "./css-syntax";
+import { type Declaration, type LayerPath, indexOfTopLevel, parseDeclarations, parseStyleSheet, splitTopLevel } from "./css-syntax";
 import { isCssWideKeyword } from "./css-values";
 
 /**
@@ -38,8 +38,15 @@ export type CascadedStyle = {
     readonly customProperties: ReadonlyMap<string, string>;
 };
 
+/**
+ * How important a cascade layer is: its place among the layers beside it, after those of the layers it is in, from the
+ * least important. It is empty for what is in no layer
+ */
+type LayerRank = readonly number[];
+
 type CompiledRule = {
     readonly origin: OriginRank;
+    readonly layer: LayerRank;
     readonly specificity: number;
     readonly order: number;
     readonly declarations: readonly Declaration[];
@@ -52,6 +59,7 @@ type CompiledRule = {
 type Candidate = {
     readonly declaration: Declaration;
     readonly origin: OriginRank;
+    readonly layer: LayerRank;
     readonly specificity: number;
     readonly order: number;
 };
@@ -79,15 +87,32 @@ const specificityOf = (selector: readonly Selector[]): number =>
         }
     }, 0);
 
+/** The layers in a layer, or in none, by their names, in the order they are first named */
+type Layers = Map<string | symbol, { readonly index: number; readonly layers: Layers }>;
+
+/** A layer's rank, which adds the layer, and those it is in, after the ones named before it */
+const rankOf = (path: LayerPath, siblings: Layers): LayerRank => {
+    if (path.length === 0) {
+        return [];
+    }
+    const [name, ...rest] = path;
+    const layer = siblings.get(name) ?? { index: siblings.size, layers: new Map() };
+    // eslint-disable-next-line functional/immutable-data
+    siblings.set(name, layer);
+    return [layer.index, ...rankOf(rest, layer.layers)];
+};
+
 /** Compiles the style rules of style sheets, in order, each selector of a rule on its own, as each has a specificity */
 const compileRules = (
     styleSheets: readonly { readonly css: string; readonly origin: OriginRank }[],
     firstOrder: number,
 ): readonly CompiledRule[] => {
     let order = firstOrder;
+    const layers: Layers = new Map();
     return styleSheets.flatMap(({ css, origin }) =>
-        parseStyleSheet(css).flatMap(({ selectors, declarations }) => {
+        parseStyleSheet(css).flatMap(({ layer: path, selectors, declarations }) => {
             order++;
+            const layer = rankOf(path, layers);
             const ruleOrder = order;
             return splitTopLevel(selectors, ",").flatMap((text): readonly CompiledRule[] => {
                 try {
@@ -96,7 +121,7 @@ const compileRules = (
                         return [];
                     }
                     const matches = compile<Element, Element>([selector], { xmlMode: false });
-                    return [{ matches, origin, specificity: specificityOf(selector), order: ruleOrder, declarations }];
+                    return [{ matches, origin, layer, specificity: specificityOf(selector), order: ruleOrder, declarations }];
                 } catch {
                     return [];
                 }
@@ -108,11 +133,22 @@ const compileRules = (
 // More declarations than a rule has, so a rule's declarations' orders are between its order and the next rule's
 const DECLARATIONS = 100_000;
 
-/** Whether a candidate is more important than another: `!important`, then its origin, its specificity and its order */
+/**
+ * Whether a layer is more important than another: a later layer is, and what is in no layer, or not in one of the
+ * layers inside a layer, is more important than what is
+ */
+const compareLayers = (a: LayerRank, b: LayerRank): number => {
+    const depth = Array.from({ length: Math.max(a.length, b.length) }).findIndex((_, index) => a[index] !== b[index]);
+    return depth === -1 ? 0 : (b[depth] ?? Infinity) - (a[depth] ?? Infinity);
+};
+
+/** Whether a candidate is more important than another: `!important`, then its origin, layer, specificity and order */
 const compareCandidates = (a: Candidate, b: Candidate): number =>
     Number(b.declaration.important) - Number(a.declaration.important) ||
     // Of important declarations, those of a browser's own style sheet are the most important, but it has none
     b.origin - a.origin ||
+    // Of important declarations, those of the least important layer are the most important
+    (a.declaration.important ? compareLayers(b.layer, a.layer) : compareLayers(a.layer, b.layer)) ||
     b.specificity - a.specificity ||
     b.order - a.order;
 
@@ -242,19 +278,27 @@ export const createCascade = (
         const candidates = [
             ...rules
                 .filter((rule) => rule.matches(element))
-                .flatMap(({ declarations, origin, specificity, order }) =>
+                .flatMap(({ declarations, origin, layer, specificity, order }) =>
                     // A rule's later declarations come after its earlier ones
-                    declarations.map((declaration, index) => ({ declaration, origin, specificity, order: order + index / DECLARATIONS })),
+                    declarations.map((declaration, index) => ({
+                        declaration,
+                        origin,
+                        layer,
+                        specificity,
+                        order: order + index / DECLARATIONS,
+                    })),
                 ),
             ...presentationalHints(element).map((declaration, order) => ({
                 declaration,
                 origin: Origin.Presentational,
+                layer: [],
                 specificity: 0,
                 order,
             })),
             ...parseDeclarations(element.attribs.style ?? "").map((declaration, order) => ({
                 declaration,
                 origin: Origin.Inline,
+                layer: [],
                 specificity: 0,
                 order,
             })),

@@ -494,6 +494,34 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it.each([
+            ["a rule in no layer over one in a layer", "p { color: red } @layer a { p.x { color: blue } }"],
+            ["a rule in no layer after one in a layer", "@layer a { p.x { color: blue } } p { color: red }"],
+            ["the layer named last, whatever its selectors", "@layer a { #t { color: blue } } @layer b { p { color: red } }"],
+            ["the order an @layer names them in", "@layer b, a; @layer a { p { color: red } } @layer b { p { color: blue } }"],
+            ["a layer's own rules over those of the layers in it", "@layer a { p { color: red } @layer b { p { color: blue } } }"],
+            [
+                "a layer named with a dot as one in the other",
+                "@layer a.b, a.c; @layer a { @layer c { p { color: red } } @layer b { p { color: blue } } }",
+            ],
+            ["each layer without a name as one of its own", "@layer { p.x { color: blue } } @layer { p { color: red } }"],
+            ["the most specific rule in the same layer", "@layer a { p.x { color: red } } @layer a { p { color: blue } }"],
+            ["the first layer for !important", "@layer a { p { color: red !important } } @layer b { p { color: blue !important } }"],
+            ["a layer for !important over what is in none", "@layer a { p { color: red !important } } p { color: blue !important }"],
+            ["a layer in @media print", "@layer b, a; @media print { @layer a { p { color: red } } } @layer b { p { color: blue } }"],
+            ["the layers of an earlier <style>", "@layer b, a;</style><style>@layer a { p { color: red } } @layer b { p { color: blue } }"],
+        ])("uses %s", (_, css) => {
+            expect(html(`<style>${css}</style><p id=t class=x>a</p>`)).toBe(
+                paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })),
+            );
+        });
+
+        it("leaves out an @layer with a block and more than one name", () => {
+            expect(html("<style>p { color: red } @layer a, b { p { font-weight: bold } }</style><p>a</p>")).toBe(
+                paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })),
+            );
+        });
+
         it("uses a <style> for print, and not one for the screen", () => {
             expect(html('<style media="screen">p { color: red }</style><style media="print">p { color: blue }</style><p>a</p>')).toBe(
                 paragraphs(new Paragraph({ children: [text("a", { color: "0000FF" })] })),
