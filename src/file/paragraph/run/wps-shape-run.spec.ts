@@ -109,7 +109,7 @@ describe("WpsShapeRun", () => {
             );
 
             const anchor = tree["w:r"][0]["w:drawing"][0]["wp:anchor"];
-            expect(anchor[0]._attr).to.include({ relativeHeight: 10 });
+            expect(anchor[0]._attr).to.include({ relativeHeight: 12 });
 
             const shapeProperties = findChild(getShape(tree), "wps:spPr");
             expect(findChild(shapeProperties, "a:xfrm")[0]).to.deep.equal({ _attr: { rot: 2700000 } });

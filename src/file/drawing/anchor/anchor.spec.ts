@@ -383,7 +383,50 @@ describe("Anchor", () => {
             const anchorAttributes = newJson.root[0].root;
 
             assert.include(anchorAttributes, {
-                relativeHeight: 120,
+                relativeHeight: 122,
+            });
+        });
+
+        describe("z-index", () => {
+            const position = { verticalPosition: { offset: 0 }, horizontalPosition: { offset: 0 } };
+            const relativeHeightOf = (zIndex: number): unknown =>
+                new Formatter().format(createAnchor({ floating: { ...position, zIndex } }))["wp:anchor"][0]._attr.relativeHeight;
+
+            it.each([
+                [0, 2],
+                [1, 3],
+                [2, 4],
+            ])(
+                "should write z-index %i as %i, as Word draws a relativeHeight of 0 or 1 in front of the others",
+                (zIndex, relativeHeight) => {
+                    expect(relativeHeightOf(zIndex)).to.equal(relativeHeight);
+                },
+            );
+
+            it.each([4294967293, 4294967294, 4294967295, 4294967296])(
+                "should write z-index %i as 4294967295, as a relativeHeight is an unsigned 32-bit integer",
+                (zIndex) => {
+                    expect(relativeHeightOf(zIndex)).to.equal(4294967295);
+                },
+            );
+
+            it.each([
+                ["0", 2],
+                ["1", 3],
+                ["11", 13],
+            ])(
+                'should write a z-index given as "%s" as %i, as the number would be, so strings and numbers keep their order',
+                (zIndex, relativeHeight) => {
+                    expect(relativeHeightOf(zIndex as never)).to.equal(relativeHeight);
+                },
+            );
+
+            it("should write a z-index which is not a number as given", () => {
+                expect(relativeHeightOf("front" as never)).to.equal("front");
+            });
+
+            it("should write a negative z-index as given, as 2 more than -1 or -2 is 1 or 0", () => {
+                expect(relativeHeightOf(-1)).to.equal(-1);
             });
         });
 
@@ -399,16 +442,16 @@ describe("Anchor", () => {
                     distB: 114300,
                     distL: 114300,
                     distR: 114300,
-                    relativeHeight: 10,
+                    relativeHeight: 12,
                 });
             });
 
-            it("should write strings for margins and z-index as given, as JavaScript callers can pass them", () => {
+            it("should write a margin given as a string as given, and read a z-index given as one as the number", () => {
                 const tree = new Formatter().format(
                     createAnchor({ floating: { ...position, margins: { top: "114300" }, zIndex: "10" } } as never),
                 );
 
-                expect(tree["wp:anchor"][0]._attr).to.include({ distT: "114300", distB: 0, relativeHeight: "10" });
+                expect(tree["wp:anchor"][0]._attr).to.include({ distT: "114300", distB: 0, relativeHeight: 12 });
             });
 
             it.each([
@@ -458,7 +501,7 @@ describe("Anchor", () => {
                             distT: 0,
                             layoutInCell: "1",
                             locked: "0",
-                            relativeHeight: 120,
+                            relativeHeight: 122,
                             simplePos: "0",
                         },
                     },
