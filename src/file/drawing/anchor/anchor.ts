@@ -1,7 +1,7 @@
 // http://officeopenxml.com/drwPicFloating.php
 import type { IExtendedMediaData, IMediaDataTransformation } from "@file/media";
 import { XmlComponent } from "@file/xml-components";
-import { wholeNumber } from "@util/values";
+import { readNumberString, wholeNumber } from "@util/values";
 
 import type { IDrawingOptions } from "../drawing";
 import { type IFloating, createHorizontalPosition, createSimplePos, createVerticalPosition } from "../floating";
@@ -25,11 +25,13 @@ const MAX_RELATIVE_HEIGHT = 4294967295;
 
 /**
  * The `relativeHeight` of a drawing with a z-index, which is 2 more, up to the highest one allowed. Word draws a
- * `relativeHeight` of 0 or 1 in front of all the others, so 2 is the one behind them all. A negative z-index, and a string,
- * is written as given.
+ * `relativeHeight` of 0 or 1 in front of all the others, so 2 is the one behind them all. A number given as a string is read
+ * as the number, so the two keep their order. A negative z-index, and any other string, is written as given.
  */
-const relativeHeightOf = (zIndex: number): number =>
-    typeof zIndex === "number" && zIndex >= 0 ? Math.min(wholeNumber(zIndex) + 2, MAX_RELATIVE_HEIGHT) : wholeNumber(zIndex);
+const relativeHeightOf = (zIndex: number): number => {
+    const value = wholeNumber(readNumberString(zIndex));
+    return typeof value === "number" && value >= 0 ? Math.min(value + 2, MAX_RELATIVE_HEIGHT) : value;
+};
 
 // <xsd:complexType name="CT_Anchor">
 //     <xsd:sequence>

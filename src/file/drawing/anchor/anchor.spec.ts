@@ -410,6 +410,21 @@ describe("Anchor", () => {
                 },
             );
 
+            it.each([
+                ["0", 2],
+                ["1", 3],
+                ["11", 13],
+            ])(
+                'should write a z-index given as "%s" as %i, as the number would be, so strings and numbers keep their order',
+                (zIndex, relativeHeight) => {
+                    expect(relativeHeightOf(zIndex as never)).to.equal(relativeHeight);
+                },
+            );
+
+            it("should write a z-index which is not a number as given", () => {
+                expect(relativeHeightOf("front" as never)).to.equal("front");
+            });
+
             it("should write a negative z-index as given, as 2 more than -1 or -2 is 1 or 0", () => {
                 expect(relativeHeightOf(-1)).to.equal(-1);
             });
@@ -431,12 +446,12 @@ describe("Anchor", () => {
                 });
             });
 
-            it("should write strings for margins and z-index as given, as JavaScript callers can pass them", () => {
+            it("should write a margin given as a string as given, and read a z-index given as one as the number", () => {
                 const tree = new Formatter().format(
                     createAnchor({ floating: { ...position, margins: { top: "114300" }, zIndex: "10" } } as never),
                 );
 
-                expect(tree["wp:anchor"][0]._attr).to.include({ distT: "114300", distB: 0, relativeHeight: "10" });
+                expect(tree["wp:anchor"][0]._attr).to.include({ distT: "114300", distB: 0, relativeHeight: 12 });
             });
 
             it.each([
