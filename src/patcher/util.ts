@@ -4,6 +4,7 @@
  * @module
  */
 
+import { DocumentAttributeNamespaces } from "@file/document";
 import { type XmlElement as Element, parseXml } from "@util/xml";
 
 /**
@@ -145,3 +146,13 @@ export const checkPlaceholderDelimiters = (delimiters: { readonly start: string;
         throw new Error("Both start and end delimiters must be non-empty strings.");
     }
 };
+
+/**
+ * The name a part's root gives `mc:Ignorable`, which can only be there once. The prefix isn't always "mc", such as in
+ * documents from Word 2008 for Mac, whose is "ve".
+ */
+export const ignorableNameIn = (attributes: Element["attributes"] = {}): string =>
+    Object.keys(attributes).find(
+        (name) =>
+            name.endsWith(":Ignorable") && attributes[`xmlns:${name.slice(0, -":Ignorable".length)}`] === DocumentAttributeNamespaces.mc,
+    ) ?? "mc:Ignorable";

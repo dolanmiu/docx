@@ -13,7 +13,7 @@ import { pathIn, relationshipsPathOf, relativeTarget, resolveTarget } from "@uti
 import { type XmlElement as Element, escapeAttribute, stringifyXmlable } from "@util/xml";
 
 import { relationshipsOf } from "./relationship-manager";
-import { getFirstLevelElements, toJson } from "./util";
+import { getFirstLevelElements, ignorableNameIn, toJson } from "./util";
 
 const formatter = new Formatter();
 
@@ -187,12 +187,13 @@ export const patchNumbering = (
         const path = findOrAddPart(written);
         const root = parts.get(path)!.elements!.find((element) => element.name === "w:numbering")!;
         // The abstract lists are written with the namespaces of a Document's numbering part, such as w15's
+        const ignorable = ignorableNameIn(root.attributes);
         root.attributes = {
             ...Object.fromEntries(Object.entries(written.attributes!).filter(([name]) => name.startsWith("xmlns:"))),
             ...root.attributes,
-            "mc:Ignorable": [
+            [ignorable]: [
                 ...new Set([
-                    ...String(root.attributes?.["mc:Ignorable"] ?? "").split(" "),
+                    ...String(root.attributes?.[ignorable] ?? "").split(" "),
                     ...String(written.attributes!["mc:Ignorable"]).split(" "),
                 ]),
             ]

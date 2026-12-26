@@ -62,6 +62,20 @@ describe("patchDocument with parts that nothing changes", () => {
         expect(textOf(output, "word/document.xml")).toContain(">New<");
     });
 
+    it("should write mc:Ignorable once in a part that has another prefix for its namespace, as Word 2008 for Mac writes", async () => {
+        const VE = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+        const template = {
+            ...files(textRun("Title")),
+            "word/document.xml": `<w:document xmlns:mv="urn:schemas-microsoft-com:mac:vml" xmlns:ve="${VE}" xmlns:w="${W}" ve:Ignorable="mv" ve:PreserveAttributes="mv:*"><w:body><w:p>${textRun("{{name}}")}</w:p></w:body></w:document>`,
+        };
+
+        const output = await patch(template, { patches: { name: { type: PatchType.PARAGRAPH, children: [new TextRun("New")] } } });
+
+        const document = textOf(output, "word/document.xml")!;
+        expect(document.match(/\w+:Ignorable="[^"]*"/g)).toEqual(['ve:Ignorable="mv w15"']);
+        expect(document).toContain(">New<");
+    });
+
     it("should only write the document and the comments' parts when a comment is put on its text", async () => {
         const template = files(textRun("Title"));
 
