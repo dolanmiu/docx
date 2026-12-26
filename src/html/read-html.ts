@@ -410,7 +410,9 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         return withBookmark(element, readStrayItem(element, style, state, conversion), conversion);
     }
     if (isBlockDisplay(style.display)) {
-        return withBookmark(element, readBlock(element, style, parentState, conversion), conversion);
+        // A link or a tracked change that is a block itself is still one. Its Word style is its paragraphs', not its text's
+        const inline = inlineOf(element, { ...style, wordStyle: undefined }, parentState, conversion, cascaded);
+        return withBookmark(element, readBlock(element, style, { ...parentState, inline }, conversion), conversion);
     }
     const inner = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
     return withBookmark(element, readNodes(element.children, inner, conversion), conversion);
@@ -727,8 +729,8 @@ const readBlock = (
         borders: borders ?? state.flow.borders,
     };
     // A link and a tracked change go on into the blocks in them, as does the link's character style
-    const { link, revision, characterStyle } = state.inline;
-    const inner = stateIn(style, state, { link, revision, ...(link ? { characterStyle } : {}) }, flow);
+    const { link, revision, characterStyle, removeUnderline } = state.inline;
+    const inner = stateIn(style, state, { link, revision, ...(link ? { characterStyle, removeUnderline } : {}) }, flow);
     const contents = readChildren(element.children, inner, conversion);
 
     const heading =
