@@ -14,7 +14,7 @@ import type { Element } from "domhandler";
 
 import { expandShorthand } from "./css-shorthands";
 import { type Declaration, type LayerPath, indexOfTopLevel, parseDeclarations, parseStyleSheet, splitTopLevel } from "./css-syntax";
-import { isCssWideKeyword } from "./css-values";
+import { isCssWideKeyword, readEscapes } from "./css-values";
 
 /**
  * Where a declaration comes from, from the least important: a browser's own style sheet, the styles an element's
@@ -91,15 +91,16 @@ const specificityOf = (selector: readonly Selector[]): number =>
 type Layers = Map<string | symbol, { readonly index: number; readonly layers: Layers }>;
 
 /** A layer's rank, which adds the layer, and those it is in, after the ones named before it */
-const rankOf = (path: LayerPath, siblings: Layers): LayerRank => {
-    if (path.length === 0) {
-        return [];
-    }
-    const [name, ...rest] = path;
-    const layer = siblings.get(name) ?? { index: siblings.size, layers: new Map() };
-    // eslint-disable-next-line functional/immutable-data
-    siblings.set(name, layer);
-    return [layer.index, ...rankOf(rest, layer.layers)];
+const rankOf = (path: LayerPath, outermost: Layers): LayerRank => {
+    let siblings = outermost;
+    return path.map((written) => {
+        const name = typeof written === "string" ? readEscapes(written) : written;
+        const layer = siblings.get(name) ?? { index: siblings.size, layers: new Map() };
+        // eslint-disable-next-line functional/immutable-data
+        siblings.set(name, layer);
+        siblings = layer.layers;
+        return layer.index;
+    });
 };
 
 /** Compiles the style rules of style sheets, in order, each selector of a rule on its own, as each has a specificity */

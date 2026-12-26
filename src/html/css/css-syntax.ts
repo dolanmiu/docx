@@ -16,7 +16,10 @@ export type Declaration = {
     readonly important: boolean;
 };
 
-/** The cascade layer a rule is in: its name, after those of the layers it is in. One without a name is a symbol of its own */
+/**
+ * The cascade layer a rule is in: its name, as written, after those of the layers it is in. One without a name is a
+ * symbol of its own
+ */
 export type LayerPath = readonly (string | symbol)[];
 
 /** A style rule: its selectors, as written, its declarations, and its layer, which is empty when it is in none */
@@ -171,9 +174,21 @@ const GROUPING_RULES: ReadonlySet<string> = new Set(["media", "supports", "layer
  */
 export const parseStyleSheet = (css: string): readonly StyleRule[] => rulesOf(withoutComments(css), []);
 
-/** The layers an `@layer` names, such as `base, components.buttons`, in the layer it is in */
-const layersOf = (names: string, parent: LayerPath): readonly LayerPath[] =>
-    names.split(",").map((name) => [...parent, ...(name.trim() === "" ? [Symbol("layer")] : name.trim().split("."))]);
+/** Whether a layer's name is an identifier, as CSS needs. An escape in it stands for a character of it */
+const isLayerName = (name: string): boolean =>
+    /^(?:--|-?[a-z_\u0080-\uffff])[\w\u0080-\uffff-]*$/i.test(name.replace(/\\(?:[0-9a-f]{1,6}\s?|[^])/gi, "x"));
+
+/**
+ * The layers an `@layer` names, such as `base, components.buttons`, in the layer it is in. There are none when it
+ * isn't valid: one with a block has one name at most, and one without a block has at least one
+ */
+const layersOf = (names: string, parent: LayerPath, hasBlock: boolean): readonly LayerPath[] => {
+    if (hasBlock && names === "") {
+        return [[...parent, Symbol("layer")]];
+    }
+    const paths = splitTopLevel(names, ",").map((path) => splitTopLevel(path.trim(), "."));
+    return paths.flat().every(isLayerName) && !(hasBlock && paths.length > 1) ? paths.map((path) => [...parent, ...path]) : [];
+};
 
 const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
     const rules: StyleRule[] = [];
@@ -183,7 +198,8 @@ const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
         // CSS's CDO and CDC tokens, which a style sheet in an old <style> has around it, separate what is either side
         const prelude = css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" ").trim();
         const atRule = /^@([a-z-]+)\s*([^]*)$/i.exec(prelude);
-        const layers = atRule?.[1].toLowerCase() === "layer" ? layersOf(atRule[2], layer) : [];
+        const isLayer = atRule?.[1].toLowerCase() === "layer";
+        const layers = isLayer ? layersOf(atRule[2], layer, css[blockStart] === "{") : [];
         // eslint-disable-next-line functional/immutable-data
         rules.push(...layers.map((named) => ({ layer: named, selectors: "", declarations: [] })));
         if (css[blockStart] !== "{") {
@@ -197,8 +213,8 @@ const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
 
         if (atRule) {
             const [, name, condition] = atRule;
-            // An @layer with a block has one name at most
-            if (GROUPING_RULES.has(name.toLowerCase()) && (name.toLowerCase() !== "media" || isForPrint(condition)) && layers.length < 2) {
+            const isUsed = isLayer ? layers.length > 0 : name.toLowerCase() !== "media" || isForPrint(condition);
+            if (GROUPING_RULES.has(name.toLowerCase()) && isUsed) {
                 // eslint-disable-next-line functional/immutable-data
                 rules.push(...rulesOf(block, layers[0] ?? layer));
             }

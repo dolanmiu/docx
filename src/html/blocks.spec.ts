@@ -510,16 +510,32 @@ describe("htmlToContent: blocks", () => {
             ["a layer for !important over what is in none", "@layer a { p { color: red !important } } p { color: blue !important }"],
             ["a layer in @media print", "@layer b, a; @media print { @layer a { p { color: red } } } @layer b { p { color: blue } }"],
             ["the layers of an earlier <style>", "@layer b, a;</style><style>@layer a { p { color: red } } @layer b { p { color: blue } }"],
+            ["a layer's name with its escapes read", "@layer a, b; @layer b { p { color: red } } @layer \\61 { p { color: blue } }"],
+            ["an escaped dot as part of a name", "@layer a\\.b, c; @layer c { p { color: blue } } @layer a.b { p { color: red } }"],
         ])("uses %s", (_, css) => {
             expect(html(`<style>${css}</style><p id=t class=x>a</p>`)).toBe(
                 paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })),
             );
         });
 
-        it("leaves out an @layer with a block and more than one name", () => {
-            expect(html("<style>p { color: red } @layer a, b { p { font-weight: bold } }</style><p>a</p>")).toBe(
-                paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })),
-            );
+        it.each(["b, a,;", ", b, a;", "b., a;", "b c, b, a;", "1, b, a;", "b, a {}"])(
+            "leaves out @layer %s, which isn't valid",
+            (names) => {
+                const css = `@layer ${names} @layer a { p { color: blue } } @layer b { p { color: red } }`;
+                expect(html(`<style>${css}</style><p>a</p>`)).toBe(
+                    paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })),
+                );
+            },
+        );
+
+        it("leaves out the rules of an @layer that isn't valid", () => {
+            const css = "p { color: red } @layer; @layer a, b { p { font-weight: bold } } @layer a. { p { font-style: italic } }";
+            expect(html(`<style>${css}</style><p>a</p>`)).toBe(paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })));
+        });
+
+        it("reads a layer in thousands of others", () => {
+            const css = `@layer ${"a.".repeat(20000)}a { p { color: red } }`;
+            expect(html(`<style>${css}</style><p>a</p>`)).toBe(paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })));
         });
 
         it("uses a <style> for print, and not one for the screen", () => {
