@@ -176,7 +176,14 @@ export const parseStyleSheet = (css: string): readonly StyleRule[] => rulesOf(wi
 
 /** Whether a layer's name is an identifier, as CSS needs. An escape in it stands for a character of it */
 const isLayerName = (name: string): boolean =>
-    /^(?:--|-?[a-z_\u0080-\uffff])[\w\u0080-\uffff-]*$/i.test(name.replace(/\\(?:[0-9a-f]{1,6}\s?|[^])/gi, "x"));
+    /^(?:--|-?[a-z_\u0080-\uffff])[\w\u0080-\uffff-]*$/i.test(name.replace(/\\(?:[0-9a-f]{1,6}(?:\r\n|\s)?|[^\r\n\f])/gi, "x"));
+
+/** Text without the white space around it, but with a space at its end that a backslash escapes */
+const trimUnescaped = (text: string): string => {
+    const trimmed = text.trim();
+    const isEscaped = /(?<!\\)(?:\\\\)*\\$/.test(trimmed);
+    return isEscaped ? text.trimStart().slice(0, trimmed.length + 1) : trimmed;
+};
 
 /**
  * The layers an `@layer` names, such as `base, components.buttons`, in the layer it is in. There are none when it
@@ -186,7 +193,7 @@ const layersOf = (names: string, parent: LayerPath, hasBlock: boolean): readonly
     if (hasBlock && names === "") {
         return [[...parent, Symbol("layer")]];
     }
-    const paths = splitTopLevel(names, ",").map((path) => splitTopLevel(path.trim(), "."));
+    const paths = splitTopLevel(names, ",").map((path) => splitTopLevel(trimUnescaped(path), "."));
     return paths.flat().every(isLayerName) && !(hasBlock && paths.length > 1) ? paths.map((path) => [...parent, ...path]) : [];
 };
 
@@ -196,7 +203,7 @@ const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
     while (index < css.length) {
         const blockStart = indexOfTopLevel(css, index, "{;");
         // CSS's CDO and CDC tokens, which a style sheet in an old <style> has around it, separate what is either side
-        const prelude = css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" ").trim();
+        const prelude = trimUnescaped(css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" "));
         const atRule = /^@([a-z-]+)\s*([^]*)$/i.exec(prelude);
         const isLayer = atRule?.[1].toLowerCase() === "layer";
         const layers = isLayer ? layersOf(atRule[2], layer, css[blockStart] === "{") : [];

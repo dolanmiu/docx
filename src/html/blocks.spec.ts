@@ -512,6 +512,9 @@ describe("htmlToContent: blocks", () => {
             ["the layers of an earlier <style>", "@layer b, a;</style><style>@layer a { p { color: red } } @layer b { p { color: blue } }"],
             ["a layer's name with its escapes read", "@layer a, b; @layer b { p { color: red } } @layer \\61 { p { color: blue } }"],
             ["an escaped dot as part of a name", "@layer a\\.b, c; @layer c { p { color: blue } } @layer a.b { p { color: red } }"],
+            ["a control character in a name", "@layer a, b; @layer b { p { color: blue } } @layer a\\1 { p { color: red } }"],
+            ["an escaped space at the end of a name", "@layer b { p { color: blue } } @layer a\\  { p { color: red } }"],
+            ["an escaped backslash at the end of a name", "@layer a, b; @layer b { p { color: blue } } @layer a\\\\ { p { color: red } }"],
         ])("uses %s", (_, css) => {
             expect(html(`<style>${css}</style><p id=t class=x>a</p>`)).toBe(
                 paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })),
@@ -531,6 +534,11 @@ describe("htmlToContent: blocks", () => {
         it("leaves out the rules of an @layer that isn't valid", () => {
             const css = "p { color: red } @layer; @layer a, b { p { font-weight: bold } } @layer a. { p { font-style: italic } }";
             expect(html(`<style>${css}</style><p>a</p>`)).toBe(paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })));
+        });
+
+        it("reads a Windows line ending after an escape in a layer's name", () => {
+            const stylesheet = "@layer \\61\r\nb { p { color: red } }";
+            expect(html("<p>a</p>", { stylesheet })).toBe(paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })));
         });
 
         it("reads a layer in thousands of others", () => {
