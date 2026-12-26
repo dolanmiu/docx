@@ -424,9 +424,26 @@ describe("ParagraphProperties", () => {
             });
         });
 
-        it.each(["moveFrom", "moveTo"] as const)("should write the run property %s before the paragraph mark's formatting", (name) => {
+        it.each(["moveFrom", "moveTo"] as const)("should create with the run property %s", (name) => {
             const properties = new ParagraphProperties({
-                run: { bold: true, [name]: { id: 1, author: "Firstname Lastname", date: "123" } },
+                run: { [name]: { id: 1, author: "Firstname Lastname", date: "123" } },
+            });
+            const tree = new Formatter().format(properties);
+
+            expect(tree).to.deep.equal({
+                "w:pPr": [{ "w:rPr": [{ [`w:${name}`]: { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 1 } } }] }],
+            });
+        });
+
+        it("should write the run property insertion, deletion, moveFrom and moveTo in the schema's order, before the formatting", () => {
+            const properties = new ParagraphProperties({
+                run: {
+                    bold: true,
+                    moveTo: { id: 4, author: "Firstname Lastname", date: "123" },
+                    moveFrom: { id: 3, author: "Firstname Lastname", date: "123" },
+                    deletion: { id: 2, author: "Firstname Lastname", date: "123" },
+                    insertion: { id: 1, author: "Firstname Lastname", date: "123" },
+                },
             });
             const tree = new Formatter().format(properties);
 
@@ -434,7 +451,10 @@ describe("ParagraphProperties", () => {
                 "w:pPr": [
                     {
                         "w:rPr": [
-                            { [`w:${name}`]: { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 1 } } },
+                            { "w:ins": { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 1 } } },
+                            { "w:del": { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 2 } } },
+                            { "w:moveFrom": { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 3 } } },
+                            { "w:moveTo": { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 4 } } },
                             { "w:b": {} },
                             { "w:bCs": {} },
                         ],
