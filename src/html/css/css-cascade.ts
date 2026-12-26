@@ -13,8 +13,16 @@ import { type Selector, parse as parseSelectors } from "css-what";
 import type { Element } from "domhandler";
 
 import { expandShorthand } from "./css-shorthands";
-import { type Declaration, type LayerPath, indexOfTopLevel, parseDeclarations, parseStyleSheet, splitTopLevel } from "./css-syntax";
-import { isCssWideKeyword, readAllEscapes } from "./css-values";
+import {
+    type Declaration,
+    type LayerPath,
+    indexOfTopLevel,
+    parseDeclarations,
+    parseStyleSheet,
+    readAllEscapes,
+    splitTopLevel,
+} from "./css-syntax";
+import { isCssWideKeyword } from "./css-values";
 
 /**
  * Where a declaration comes from, from the least important: a browser's own style sheet, the styles an element's

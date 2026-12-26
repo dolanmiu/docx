@@ -174,15 +174,36 @@ const GROUPING_RULES: ReadonlySet<string> = new Set(["media", "supports", "layer
  */
 export const parseStyleSheet = (css: string): readonly StyleRule[] => rulesOf(withoutComments(css), []);
 
-/** Whether a layer's name is an identifier, as CSS needs. An escape in it stands for a character of it */
-const isLayerName = (name: string): boolean =>
-    /^(?:--|-?[a-z_\u0080-\uffff])[\w\u0080-\uffff-]*$/i.test(name.replace(/\\(?:[0-9a-f]{1,6}(?:\r\n|\s)?|[^\r\n\f])/gi, "x"));
+/** CSS's keywords that every property takes, and that can't be names */
+export const CSS_WIDE_KEYWORD = /^(?:inherit|initial|unset|revert|revert-layer)$/i;
 
-/** Text without the white space around it, but with a space at its end that a backslash escapes */
+// An escape: a character's code in hex, with a space that ends it, a new line, which a string goes on after, or a character
+const ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([^]))/gi;
+
+/**
+ * Text with its CSS escapes read, such as `\5B8B\4F53` for the font 宋体 and `Segoe\ UI`. The code of no character is
+ * U+FFFD: https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point
+ */
+export const readAllEscapes = (text: string): string =>
+    text.replace(ESCAPE, (_, hex: string | undefined, newLine: string | undefined, character: string) => {
+        if (hex === undefined) {
+            return newLine === undefined ? character : "";
+        }
+        const code = Number.parseInt(hex, 16);
+        return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? "\uFFFD" : String.fromCodePoint(code);
+    });
+
+/** Whether a layer's name is an identifier other than CSS's keywords. An escape in it stands for a character of it */
+const isLayerName = (name: string): boolean =>
+    /^(?:--|-?[a-z_\u0080-\uffff])[\w\u0080-\uffff-]*$/i.test(name.replace(/\\(?:[0-9a-f]{1,6}(?:\r\n|[ \t\r\n\f])?|[^\r\n\f])/gi, "x")) &&
+    !CSS_WIDE_KEYWORD.test(readAllEscapes(name));
+
+/** Text without CSS's white space around it, but with a space at its end that a backslash escapes */
 const trimUnescaped = (text: string): string => {
-    const trimmed = text.trim();
+    const started = text.replace(/^[ \t\r\n\f]+/, "");
+    const trimmed = started.replace(/(?<![ \t\r\n\f])[ \t\r\n\f]+$/, "");
     const isEscaped = /(?<!\\)(?:\\\\)*\\$/.test(trimmed);
-    return isEscaped ? text.trimStart().slice(0, trimmed.length + 1) : trimmed;
+    return isEscaped ? started.slice(0, trimmed.length + 1) : trimmed;
 };
 
 /**
@@ -204,7 +225,7 @@ const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
         const blockStart = indexOfTopLevel(css, index, "{;");
         // CSS's CDO and CDC tokens, which a style sheet in an old <style> has around it, separate what is either side
         const prelude = trimUnescaped(css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" "));
-        const atRule = /^@([a-z-]+)\s*([^]*)$/i.exec(prelude);
+        const atRule = /^@([a-z-]+)(?![\w\u0080-\uffff\\-])[ \t\r\n\f]*([^]*)$/i.exec(prelude);
         const isLayer = atRule?.[1].toLowerCase() === "layer";
         const layers = isLayer ? layersOf(atRule[2], layer, css[blockStart] === "{") : [];
         // eslint-disable-next-line functional/immutable-data
