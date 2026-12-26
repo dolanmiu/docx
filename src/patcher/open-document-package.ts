@@ -14,10 +14,9 @@ import { type CommentContent, commentIdsAfter, writeComments } from "./comments"
 import { type PackageContentOptions, openPackage } from "./document-package";
 import type { InputDataType } from "./from-docx";
 import { loadZip } from "./load-zip";
+import { documentPathOf, stylesPathOf } from "./relationship-manager";
 import { formatChildren } from "./replacer";
 
-const DOCUMENT_PATH = "word/document.xml";
-const STYLES_PATH = "word/styles.xml";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
@@ -67,12 +66,13 @@ export const openDocumentPackage = async (
     const childOf = (element: Element | undefined, name: string): Element | undefined =>
         element?.elements?.find((child) => child.name === name);
 
-    const body = childOf(childOf(parts.get(DOCUMENT_PATH), "w:document"), "w:body");
+    const documentPath = documentPathOf(parts);
+    const body = childOf(childOf(parts.get(documentPath), "w:document"), "w:body");
     if (!body) {
-        throw new Error(`The file isn't a Word document docx can open: it has no body in ${DOCUMENT_PATH}`);
+        throw new Error(`The file isn't a Word document docx can open: it has no body in ${documentPath}`);
     }
 
-    const context = helpers.createContext(DOCUMENT_PATH);
+    const context = helpers.createContext(documentPath);
     // Each only searches the document once it's needed, as reading a document needs neither
     let prepareContent: ReturnType<typeof openedPackage.prepareContentFor> | undefined;
     let nextCommentId: (() => number) | undefined;
@@ -81,8 +81,8 @@ export const openDocumentPackage = async (
 
     return {
         body,
-        styles: childOf(parts.get(STYLES_PATH), "w:styles"),
-        format: (content) => formatChildren(content, context, (prepareContent ??= openedPackage.prepareContentFor(DOCUMENT_PATH))),
+        styles: childOf(parts.get(stylesPathOf(parts)), "w:styles"),
+        format: (content) => formatChildren(content, context, (prepareContent ??= openedPackage.prepareContentFor(documentPath))),
         addComment: (comment) => {
             nextCommentId ??= commentIdsAfter(parts);
             const id = nextCommentId();

@@ -87,6 +87,9 @@ const relatedPart = (files: ReadonlyMap<string, Uint8Array>, from: string, types
     return target === undefined ? undefined : resolveTarget(from, target);
 };
 
+/** The path of a package's main part, such as word/document.xml in a Word document */
+export const mainPartPathOf = (files: ReadonlyMap<string, Uint8Array>): string | undefined => relatedPart(files, "", MAIN_PART_TYPES);
+
 /**
  * The path of the theme a part of a package refers to, such as word/theme/theme1.xml for a Word document's
  * word/document.xml.
@@ -102,7 +105,7 @@ export const themePathOf = (files: ReadonlyMap<string, Uint8Array>, part: string
 const packageThemeXml = (bytes: Uint8Array): string => {
     // Only the package's relationships are inflated, and then its theme, however large its other parts are
     const relationships = unzipFiles(bytes, (path) => path.endsWith(".rels"));
-    const mainPart = relatedPart(relationships, "", MAIN_PART_TYPES);
+    const mainPart = mainPartPathOf(relationships);
     if (mainPart === undefined) {
         throw new Error("Invalid file: a zip file that isn't a Word, PowerPoint or Excel file or an Office theme (.thmx)");
     }

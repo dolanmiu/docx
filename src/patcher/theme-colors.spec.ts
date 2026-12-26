@@ -54,6 +54,21 @@ const createZip = (files: readonly (readonly [string, string | Uint8Array])[]): 
     new Map(files.map(([path, content]) => [path, typeof content === "string" ? encodeUtf8(content) : content]));
 
 describe("readThemeColors", () => {
+    it("should read the theme of a document whose body isn't in word/document.xml", () => {
+        const zip = createZip([
+            [
+                "_rels/.rels",
+                RELATIONSHIPS("theme/theme2.xml")
+                    .replace("relationships/styles", "relationships/officeDocument")
+                    .replace("styles.xml", "word/document2.xml"),
+            ],
+            ["word/_rels/document2.xml.rels", RELATIONSHIPS("theme/theme1.xml")],
+            ["word/theme/theme1.xml", THEME(OFFICE_2007_SCHEME)],
+        ]);
+
+        expect(readThemeColors(zip)?.accent1).to.equal("4F81BD");
+    });
+
     it("should read every color of the document's theme, in capitals", () => {
         const zip = createZip([
             ["word/_rels/document.xml.rels", RELATIONSHIPS("theme/theme1.xml")],

@@ -12,6 +12,7 @@ import type { XmlElement as Element } from "@util/xml";
 
 import { type NotesHelpers, findIds, findOrAddPart, formatElement } from "./notes";
 import { splitRunElement } from "./paragraph-split-inject";
+import { documentPathOf } from "./relationship-manager";
 import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode } from "./run-renderer";
 import { type ParagraphTexts, findLocationOfText } from "./traverser";
 import { createTextElementContents, getFirstLevelElements } from "./util";
@@ -60,8 +61,6 @@ export type PatchDocumentComment = CommentContent & {
  * What a comment says, and who says it.
  */
 export type CommentContent = Pick<ICommentOptions, "children" | "author" | "initials" | "date">;
-
-const BODY_PATH = "word/document.xml";
 
 const COMMENTS = {
     path: "word/comments.xml",
@@ -248,8 +247,9 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
         return;
     }
 
-    const body = parts.get(BODY_PATH)!;
-    const bodyContext = helpers.createContext(BODY_PATH);
+    const bodyPath = documentPathOf(parts);
+    const body = parts.get(bodyPath)!;
+    const bodyContext = helpers.createContext(bodyPath);
     const nextId = commentIdsAfter(parts);
     // The comment each new id is for, in the order the ids were given
     const commentOfId = new Map<number, PatchDocumentComment>();
@@ -279,7 +279,7 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
     if (commentOfId.size === 0) {
         return;
     }
-    helpers.markChanged(BODY_PATH);
+    helpers.markChanged(bodyPath);
     writeComments(commentOfId, parts, helpers);
 };
 
