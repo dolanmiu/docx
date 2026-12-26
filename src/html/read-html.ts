@@ -459,14 +459,15 @@ const inlineOf = (
         style.verticalAlign === "super" || style.verticalAlign === "sub" || typeof style.verticalAlign === "object"
             ? style.verticalAlign
             : state.inline.script;
+    // A link that its CSS takes the underline off isn't underlined, though the Hyperlink style underlines it
+    const removeUnderline = link ? /\bnone\b/i.test(cascaded.values.get("text-decoration-line")?.[0] ?? "") : state.inline.removeUnderline;
     return {
         background: style.backgroundColor ?? state.inline.background,
         script,
         characterStyle: style.wordStyle ?? (link ? "Hyperlink" : state.inline.characterStyle),
         ...((link ?? state.inline.link) ? { link: link ?? state.inline.link } : {}),
         ...(revision ? { revision } : {}),
-        // A link that its CSS takes the underline off isn't underlined, though the Hyperlink style underlines it
-        ...(link && /\bnone\b/i.test(cascaded.values.get("text-decoration-line")?.[0] ?? "") ? { removeUnderline: true } : {}),
+        ...(removeUnderline ? { removeUnderline } : {}),
     };
 };
 

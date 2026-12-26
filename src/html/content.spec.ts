@@ -234,6 +234,20 @@ describe("htmlToContent: links", () => {
         );
     });
 
+    it("takes it off the elements in the link too, but not off ones that have an underline of their own", () => {
+        const inLink = (content: string): string =>
+            html(`<p><a href="https://a.com" style="text-decoration: none">${content}</a></p>`).replace(/<w:b\/>|<w:bCs\/>/g, "");
+        expect(inLink("<b>a</b>")).toBe(inLink("a"));
+        expect(inLink("<span><b>a</b></span>")).toBe(inLink("a"));
+        expect(inLink("<u>a</u>")).toContain('<w:u w:val="single"/>');
+    });
+
+    it("takes it off the blocks in a link that is a block", () => {
+        expect(html('<a href="https://a.com" style="display: block; text-decoration: none"><div>a</div></a>')).toBe(
+            html('<div><a href="https://a.com" style="text-decoration: none">a</a></div>'),
+        );
+    });
+
     describe("in the document", () => {
         it("writes a link to an element's id as a link to a bookmark at the element", () => {
             expect(html('<p><a href="#intro">Go</a></p><h2 id="intro">Intro</h2>')).toBe(
