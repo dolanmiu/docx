@@ -75,6 +75,24 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("writes the items of flex and grid containers as blocks", () => {
+            const items = paragraphs(paragraph("Total"), paragraph("$5"));
+            expect(html('<div style="display: flex"><span>Total</span><span>$5</span></div>')).toBe(items);
+            expect(html('<div style="display: grid"><span>Total</span><span>$5</span></div>')).toBe(items);
+            expect(html('<div style="display: flex">Total<span>$5</span></div>')).toBe(items);
+        });
+
+        it("writes items with no text, and those of inline containers, in line with the text next to them", () => {
+            expect(html('<div style="display: flex">a<i></i><input value="b"></div>')).toBe(paragraphs(paragraph("ab")));
+            expect(html('<p>a <span style="display: inline-flex"><span>b</span></span> c</p>')).toBe(paragraphs(paragraph("a b c")));
+        });
+
+        it("writes the items of a container's child with display: contents in line", () => {
+            expect(html('<div style="display: flex"><span style="display: contents">a<b>b</b></span></div>')).toBe(
+                paragraphs(new Paragraph({ children: [text("a"), text("b", { bold: true })] })),
+            );
+        });
+
         it("writes the content of an element with display: contents in the element it is in", () => {
             expect(html('<p>a<span style="display: contents; font-weight: bold">b</span></p>')).toBe(
                 paragraphs(new Paragraph({ children: [text("a"), text("b", { bold: true })] })),
