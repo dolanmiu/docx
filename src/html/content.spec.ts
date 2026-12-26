@@ -235,10 +235,11 @@ describe("htmlToContent: links", () => {
     });
 
     it("takes it off the elements in the link too, but not off ones that have an underline of their own", () => {
-        const inLink = (content: string): string =>
-            html(`<p><a href="https://a.com" style="text-decoration: none">${content}</a></p>`).replace(/<w:b\/>|<w:bCs\/>/g, "");
-        expect(inLink("<b>a</b>")).toBe(inLink("a"));
-        expect(inLink("<span><b>a</b></span>")).toBe(inLink("a"));
+        const inLink = (content: string): string => html(`<p><a href="https://a.com" style="text-decoration: none">${content}</a></p>`);
+        const bold = inLink("<b>a</b>");
+        expect(bold).toContain("<w:b/>");
+        expect(bold.replace(/<w:b\/>|<w:bCs\/>/g, "")).toBe(inLink("a"));
+        expect(inLink("<span><b>a</b></span>")).toBe(bold);
         expect(inLink("<u>a</u>")).toContain('<w:u w:val="single"/>');
     });
 
