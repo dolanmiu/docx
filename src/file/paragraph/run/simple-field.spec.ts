@@ -113,5 +113,38 @@ describe("SimpleMailMergeField", () => {
                 ],
             });
         });
+
+        it("puts a name with spaces in quotes, as only its first word is read otherwise", () => {
+            const tree = new Formatter().format(new SimpleMailMergeField("First Name"));
+            expect(tree).to.deep.equal({
+                "w:fldSimple": [
+                    { _attr: { "w:instr": ' MERGEFIELD "First Name" ' } },
+                    { "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "«First Name»"] }] },
+                ],
+            });
+        });
+
+        it("keeps the spaces around a name out of its quotes", () => {
+            const tree = new Formatter().format(new SimpleMailMergeField(" First Name "));
+            expect(tree["w:fldSimple"][0]).to.deep.equal({ _attr: { "w:instr": ' MERGEFIELD "First Name" ' } });
+        });
+
+        it("doesn't put a name in quotes for the spaces around it", () => {
+            const tree = new Formatter().format(new SimpleMailMergeField(" Name "));
+            expect(tree["w:fldSimple"][0]).to.deep.equal({ _attr: { "w:instr": " MERGEFIELD  Name  " } });
+        });
+
+        it.each(['"First Name"', "Name \\* Upper", 'Name \\b "Dear "'])(
+            "writes %s as it is, as it has its own quotes or switches",
+            (name) => {
+                const tree = new Formatter().format(new SimpleMailMergeField(name));
+                expect(tree).to.deep.equal({
+                    "w:fldSimple": [
+                        { _attr: { "w:instr": ` MERGEFIELD ${name} ` } },
+                        { "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, `«${name}»`] }] },
+                    ],
+                });
+            },
+        );
     });
 });
