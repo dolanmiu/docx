@@ -14,7 +14,16 @@ import { uniqueId } from "@util/convenience-functions";
 
 import type { CheckBox } from "../checkbox";
 import { TargetModeType } from "../relationships/relationship/relationship";
-import type { DeletedTextRun, InsertedTextRun } from "../track-revision";
+import type {
+    DeletedTextRun,
+    InsertedTextRun,
+    MoveFromRangeEnd,
+    MoveFromRangeStart,
+    MoveToRangeEnd,
+    MoveToRangeStart,
+    MovedFromTextRun,
+    MovedToTextRun,
+} from "../track-revision";
 import type { ColumnBreak, PageBreak } from "./formatting/break";
 import { Bookmark, ConcreteHyperlink, type ExternalHyperlink, type InternalHyperlink } from "./links";
 import { externalHyperlinkTarget } from "./links/external-hyperlink-target";
@@ -50,6 +59,12 @@ export type ParagraphChild =
     | ExternalHyperlink
     | InsertedTextRun
     | DeletedTextRun
+    | MovedFromTextRun
+    | MovedToTextRun
+    | MoveFromRangeStart
+    | MoveFromRangeEnd
+    | MoveToRangeStart
+    | MoveToRangeEnd
     | Math
     | SimpleField
     | SimpleMailMergeField

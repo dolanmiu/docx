@@ -110,6 +110,95 @@ const doc = new Document({
 });
 ```
 
+## Moved Text
+
+Text moved with change tracking on is in the document twice: a `MovedFromTextRun` where it was, and a `MovedToTextRun` where it is now. Each goes between the start and the end of a range, and the `name` of the ranges pairs the two. An end has the `id` of its start.
+
+```ts live
+import {
+    Document,
+    MovedFromTextRun,
+    MovedToTextRun,
+    MoveFromRangeEnd,
+    MoveFromRangeStart,
+    MoveToRangeEnd,
+    MoveToRangeStart,
+    Paragraph,
+    TextRun,
+} from "docx";
+
+const change = { author: "Firstname Lastname", date: "2020-10-06T09:00:00Z" };
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new TextRun("Before."),
+                        new MoveFromRangeStart({ id: 1, name: "move1", ...change }),
+                        new MovedFromTextRun({ id: 2, text: " This sentence was moved.", ...change }),
+                        new MoveFromRangeEnd(1),
+                    ],
+                }),
+                new Paragraph({
+                    children: [
+                        new TextRun("After."),
+                        new MoveToRangeStart({ id: 3, name: "move1", ...change }),
+                        new MovedToTextRun({ id: 4, text: " This sentence was moved.", ...change }),
+                        new MoveToRangeEnd(3),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+To move a whole paragraph, mark its paragraph mark as moved too, with `moveFrom` or `moveTo` in the paragraph's `run`, and put the end of the range after the paragraph.
+
+```ts live
+import {
+    Document,
+    MovedFromTextRun,
+    MovedToTextRun,
+    MoveFromRangeEnd,
+    MoveFromRangeStart,
+    MoveToRangeEnd,
+    MoveToRangeStart,
+    Paragraph,
+} from "docx";
+
+const change = { author: "Firstname Lastname", date: "2020-10-06T09:00:00Z" };
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    run: { moveFrom: { id: 1, ...change } },
+                    children: [
+                        new MoveFromRangeStart({ id: 2, name: "move1", ...change }),
+                        new MovedFromTextRun({ id: 3, text: "This paragraph was moved.", ...change }),
+                    ],
+                }),
+                new MoveFromRangeEnd(2),
+                new Paragraph("This paragraph stayed."),
+                new Paragraph({
+                    run: { moveTo: { id: 4, ...change } },
+                    children: [
+                        new MoveToRangeStart({ id: 5, name: "move1", ...change }),
+                        new MovedToTextRun({ id: 6, text: "This paragraph was moved.", ...change }),
+                    ],
+                }),
+                new MoveToRangeEnd(5),
+                new Paragraph("The last paragraph."),
+            ],
+        },
+    ],
+});
+```
+
 ## Paragraph Properties Revisions
 
 You can track changes to paragraph properties (such as alignment, spacing, indentation, borders, heading level, etc.) by adding a `revision` property directly to the `Paragraph` options. The revision must include all previous property values.
