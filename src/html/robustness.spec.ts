@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { Document, Packer, Paragraph, PatchType, TextRun, patchDocument } from "docx";
-import { formatted } from "tests/html";
+import { formatted, listsIn } from "tests/html";
 import { textOf, unzip, zip } from "tests/zip";
 
 import { htmlToContent, htmlToRuns } from "./html-to-content";
@@ -251,6 +251,15 @@ describe("htmlToContent: robustness", () => {
             );
         },
     );
+
+    it.each(["constructor", "toString", "__proto__"])("reads a list with the type %s as one without a type", async (type) => {
+        for (const list of ["ol", "ul"]) {
+            const content = htmlToContent(`<${list} type="${type}"><li type="${type}">a</li></${list}>`);
+            const withoutType = htmlToContent(`<${list}><li>a</li></${list}>`);
+            expect(formatted(content)).toBe(formatted(withoutType));
+            expect(await listsIn(content)).toEqual(await listsIn(withoutType));
+        }
+    });
 
     it("writes no number that is too big for Word, for the longest lengths", () => {
         const css = ["text-indent", "margin", "letter-spacing", "line-height", "padding", "font-size", "vertical-align", "width"]

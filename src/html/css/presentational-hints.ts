@@ -66,16 +66,16 @@ const fontSizeOf = (value: string): string | undefined => {
 };
 
 // The list types of `<ol type>`, whose letters' cases matter, and of `<ul type>` and `<li type>`
-const LIST_TYPES: Readonly<Record<string, string>> = {
-    "1": "decimal",
-    a: "lower-alpha",
-    A: "upper-alpha",
-    i: "lower-roman",
-    I: "upper-roman",
-    disc: "disc",
-    circle: "circle",
-    square: "square",
-};
+const LIST_TYPES: ReadonlyMap<string, string> = new Map([
+    ["1", "decimal"],
+    ["a", "lower-alpha"],
+    ["A", "upper-alpha"],
+    ["i", "lower-roman"],
+    ["I", "upper-roman"],
+    ["disc", "disc"],
+    ["circle", "circle"],
+    ["square", "square"],
+]);
 
 const ALIGNED: ReadonlySet<string> = new Set([
     "p",
@@ -125,7 +125,7 @@ const borderHint = (border: number | undefined, width: string): readonly Declara
 /** The list type of a `type` attribute, whose case matters on an `<ol>`, as `a` and `A` are different */
 const listTypeOf = (name: string, type: string | undefined): string | undefined => {
     const trimmed = type?.trim() ?? "";
-    return name === "ol" ? LIST_TYPES[trimmed] : (LIST_TYPES[trimmed] ?? LIST_TYPES[trimmed.toLowerCase()]);
+    return name === "ol" ? LIST_TYPES.get(trimmed) : (LIST_TYPES.get(trimmed) ?? LIST_TYPES.get(trimmed.toLowerCase()));
 };
 
 /**
