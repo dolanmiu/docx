@@ -620,8 +620,20 @@ describe("CSS", () => {
             expect(presentationalHints(new DomElement("td", {}))).toEqual([]);
         });
 
+        it.each(["p", "div", "h1", "caption"])("centres the text of a <%s> for align=middle, as browsers do", (name) => {
+            expect(presentationalHints(new DomElement(name, { align: "Middle" }))).toEqual([
+                { property: "text-align", value: "center", important: false },
+            ]);
+        });
+
+        it("reads align=middle on table parts, but not on a table", () => {
+            const element = elementsOf('<table id="a" align="middle"><tr id="b" align="middle"><td>x</td></tr></table>');
+            expect(presentationalHints(element("a"))).toEqual([]);
+            expect(presentationalHints(element("b"))).toEqual([{ property: "text-align", value: "center", important: false }]);
+        });
+
         it("leaves out align values it doesn't know, and attributes on elements they aren't for", () => {
-            const element = elementsOf('<p id="a" align="middle" bgcolor="red" valign="top">x</p><span id="b" width="10">y</span>');
+            const element = elementsOf('<p id="a" align="sideways" bgcolor="red" valign="top">x</p><span id="b" width="10">y</span>');
             expect(presentationalHints(element("a"))).toEqual([]);
             expect(presentationalHints(element("b"))).toEqual([]);
         });
