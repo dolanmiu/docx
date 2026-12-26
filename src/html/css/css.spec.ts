@@ -76,14 +76,20 @@ describe("CSS", () => {
 
         it("reads a style sheet's rules, with a block that isn't closed at its end", () => {
             expect(parseStyleSheet("a { color: red } b { color: blue")).toEqual([
-                { selectors: "a", declarations: [{ property: "color", value: "red", important: false }] },
-                { selectors: "b", declarations: [{ property: "color", value: "blue", important: false }] },
+                { layer: [], selectors: "a", declarations: [{ property: "color", value: "red", important: false }] },
+                { layer: [], selectors: "b", declarations: [{ property: "color", value: "blue", important: false }] },
             ]);
+        });
+
+        it("reads the layers and rules of a very long style sheet", () => {
+            const layers = `@layer ${"a,".repeat(149_999)}a;`;
+            expect(parseStyleSheet(layers)).toHaveLength(150_000);
+            expect(parseStyleSheet(`@media print { ${layers} }`)).toHaveLength(150_000);
         });
 
         it("leaves out rules with no selector, and statements", () => {
             expect(parseStyleSheet("{ color: red } @charset 'x'; @namespace svg url(x); a { b: c }")).toEqual([
-                { selectors: "a", declarations: [{ property: "b", value: "c", important: false }] },
+                { layer: [], selectors: "a", declarations: [{ property: "b", value: "c", important: false }] },
             ]);
         });
 

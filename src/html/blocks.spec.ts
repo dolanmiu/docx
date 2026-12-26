@@ -494,6 +494,65 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it.each([
+            ["a rule in no layer over one in a layer", "p { color: red } @layer a { p.x { color: blue } }"],
+            ["a rule in no layer after one in a layer", "@layer a { p.x { color: blue } } p { color: red }"],
+            ["the layer named last, whatever its selectors", "@layer a { #t { color: blue } } @layer b { p { color: red } }"],
+            ["the order an @layer names them in", "@layer b, a; @layer a { p { color: red } } @layer b { p { color: blue } }"],
+            ["a layer's own rules over those of the layers in it", "@layer a { p { color: red } @layer b { p { color: blue } } }"],
+            [
+                "a layer named with a dot as one in the other",
+                "@layer a.b, a.c; @layer a { @layer c { p { color: red } } @layer b { p { color: blue } } }",
+            ],
+            ["each layer without a name as one of its own", "@layer { p.x { color: blue } } @layer { p { color: red } }"],
+            ["the most specific rule in the same layer", "@layer a { p.x { color: red } } @layer a { p { color: blue } }"],
+            ["the first layer for !important", "@layer a { p { color: red !important } } @layer b { p { color: blue !important } }"],
+            ["a layer for !important over what is in none", "@layer a { p { color: red !important } } p { color: blue !important }"],
+            ["a layer in @media print", "@layer b, a; @media print { @layer a { p { color: red } } } @layer b { p { color: blue } }"],
+            ["the layers of an earlier <style>", "@layer b, a;</style><style>@layer a { p { color: red } } @layer b { p { color: blue } }"],
+            ["a layer's name with its escapes read", "@layer a, b; @layer b { p { color: red } } @layer \\61 { p { color: blue } }"],
+            ["an escaped dot as part of a name", "@layer a\\.b, c; @layer c { p { color: blue } } @layer a.b { p { color: red } }"],
+            ["a no-break space as part of a name", "@layer b\u00a0, a; @layer a { p { color: blue } } @layer b { p { color: red } }"],
+            ["a control character in a name", "@layer a, b; @layer b { p { color: blue } } @layer a\\1 { p { color: red } }"],
+            ["an escaped space at the end of a name", "@layer b { p { color: blue } } @layer a\\  { p { color: red } }"],
+            ["an escaped backslash at the end of a name", "@layer a, b; @layer b { p { color: blue } } @layer a\\\\ { p { color: red } }"],
+        ])("uses %s", (_, css) => {
+            expect(html(`<style>${css}</style><p id=t class=x>a</p>`)).toBe(
+                paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })),
+            );
+        });
+
+        it.each([
+            "b, a,;",
+            ", b, a;",
+            "b., a;",
+            "b c, b, a;",
+            "1, b, a;",
+            "b, a {}",
+            "b, initial, a;",
+            "b, a.Revert-Layer;",
+            "b, \\69nherit, a;",
+        ])("leaves out @layer %s, which isn't valid", (names) => {
+            const css = `@layer ${names} @layer a { p { color: blue } } @layer b { p { color: red } }`;
+            expect(html(`<style>${css}</style><p>a</p>`)).toBe(paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })));
+        });
+
+        it("leaves out the rules of an @layer that isn't valid", () => {
+            const css =
+                "p { color: red } @layer; @layer a, b { p { font-weight: bold } } @layer a. { p { font-style: italic } } @layer\u00a0a { p { font-size: 20pt } }";
+            expect(html(`<style>${css}</style><p>a</p>`)).toBe(paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })));
+        });
+
+        it("reads a Windows line ending after an escape in a layer's name", () => {
+            const stylesheet = "@layer \\61\r\nb { p { color: red } }";
+            expect(html("<p>a</p>", { stylesheet })).toBe(paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })));
+        });
+
+        it("reads a layer in thousands of others", () => {
+            const css = `@layer ${"a.".repeat(20000)}a { p { color: red } }`;
+            expect(html(`<style>${css}</style><p>a</p>`)).toBe(paragraphs(new Paragraph({ children: [text("a", { color: "FF0000" })] })));
+        });
+
         it("uses a <style> for print, and not one for the screen", () => {
             expect(html('<style media="screen">p { color: red }</style><style media="print">p { color: blue }</style><p>a</p>')).toBe(
                 paragraphs(new Paragraph({ children: [text("a", { color: "0000FF" })] })),
