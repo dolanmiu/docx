@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { Document, Packer, Paragraph, PatchType, TextRun, patchDocument } from "docx";
-import { formatted } from "tests/html";
+import { formatted, listsIn } from "tests/html";
 import { textOf, unzip, zip } from "tests/zip";
 
 import { htmlToContent, htmlToRuns } from "./html-to-content";
@@ -252,11 +252,12 @@ describe("htmlToContent: robustness", () => {
         },
     );
 
-    it.each(["constructor", "toString", "__proto__"])("reads a list with the type %s as one without a type", (type) => {
+    it.each(["constructor", "toString", "__proto__"])("reads a list with the type %s as one without a type", async (type) => {
         for (const list of ["ol", "ul"]) {
-            expect(formatted(htmlToContent(`<${list} type="${type}"><li type="${type}">a</li></${list}>`))).toBe(
-                formatted(htmlToContent(`<${list}><li>a</li></${list}>`)),
-            );
+            const content = htmlToContent(`<${list} type="${type}"><li type="${type}">a</li></${list}>`);
+            const withoutType = htmlToContent(`<${list}><li>a</li></${list}>`);
+            expect(formatted(content)).toBe(formatted(withoutType));
+            expect(await listsIn(content)).toEqual(await listsIn(withoutType));
         }
     });
 
