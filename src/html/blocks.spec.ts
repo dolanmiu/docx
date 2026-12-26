@@ -75,6 +75,52 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("writes the items of flex and grid containers as blocks", () => {
+            const items = paragraphs(paragraph("Total"), paragraph("$5"));
+            expect(html('<div style="display: flex"><span>Total</span><span>$5</span></div>')).toBe(items);
+            expect(html('<div style="display: grid"><span>Total</span><span>$5</span></div>')).toBe(items);
+            expect(html('<div style="display: flex">Total<span>$5</span></div>')).toBe(items);
+        });
+
+        it("keeps the link of a link that is a block, or an item of a flex container", () => {
+            const linked = (name: string): Paragraph =>
+                new Paragraph({
+                    children: [
+                        new ExternalHyperlink({ link: `https://example.com/${name}`, children: [text(name, { style: "Hyperlink" })] }),
+                    ],
+                });
+            expect(html('<a href="https://example.com/a" style="display: block">a</a>')).toBe(paragraphs(linked("a")));
+            expect(
+                html('<nav style="display: flex"><a href="https://example.com/a">a</a> <a href="https://example.com/b">b</a></nav>'),
+            ).toBe(paragraphs(linked("a"), linked("b")));
+        });
+
+        it("keeps the underline off a link that is a block and that its CSS takes it off", () => {
+            const link = (display: string): string =>
+                html(`<div><a href="https://example.com" style="display: ${display}; text-decoration: none">a</a></div>`);
+            expect(link("block")).toBe(link("inline"));
+        });
+
+        it("keeps the tracked change of an <ins> or <del> that is a block", () => {
+            const change = (display: string): string =>
+                html(`<div><del datetime="2026-10-13T09:30:00Z" style="display: ${display}">a</del></div>`, {
+                    trackChanges: { author: "Ada" },
+                }).replace(/w:id="\d+"/g, "");
+            expect(change("block")).toContain("<w:del ");
+            expect(change("block")).toBe(change("inline"));
+        });
+
+        it("writes items with no text, and those of inline containers, in line with the text next to them", () => {
+            expect(html('<div style="display: flex">a<i></i><input value="b"></div>')).toBe(paragraphs(paragraph("ab")));
+            expect(html('<p>a <span style="display: inline-flex"><span>b</span></span> c</p>')).toBe(paragraphs(paragraph("a b c")));
+        });
+
+        it("writes the items of a container's child with display: contents in line", () => {
+            expect(html('<div style="display: flex"><span style="display: contents">a<b>b</b></span></div>')).toBe(
+                paragraphs(new Paragraph({ children: [text("a"), text("b", { bold: true })] })),
+            );
+        });
+
         it("writes the content of an element with display: contents in the element it is in", () => {
             expect(html('<p>a<span style="display: contents; font-weight: bold">b</span></p>')).toBe(
                 paragraphs(new Paragraph({ children: [text("a"), text("b", { bold: true })] })),
