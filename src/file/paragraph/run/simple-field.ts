@@ -116,6 +116,16 @@ export class SimpleField extends XmlComponent {
 }
 
 /**
+ * A mail merge field's name in its instruction: in quotes if it has spaces, as only its first word is read otherwise.
+ * A name with quotes or a backslash is written as it is, as it can be in quotes already, or have switches after it.
+ */
+const mergeFieldNameOf = (name: string): string => {
+    // Spaces around a name aren't part of it, which they would be inside the quotes
+    const trimmed = name.trim();
+    return /\s/.test(trimmed) && !/["\\]/.test(trimmed) ? `"${trimmed}"` : name;
+};
+
+/**
  * Represents a mail merge field in a WordprocessingML document.
  *
  * SimpleMailMergeField is a specialized simple field for mail merge operations.
@@ -128,10 +138,14 @@ export class SimpleField extends XmlComponent {
  * // Creates a merge field for "FirstName"
  * new SimpleMailMergeField("FirstName");
  * // Renders as: MERGEFIELD FirstName with placeholder «FirstName»
+ *
+ * // A name with spaces is put in quotes
+ * new SimpleMailMergeField("First Name");
+ * // Renders as: MERGEFIELD "First Name" with placeholder «First Name»
  * ```
  */
 export class SimpleMailMergeField extends SimpleField {
     public constructor(fieldName: string) {
-        super(` MERGEFIELD ${fieldName} `, `«${fieldName}»`);
+        super(` MERGEFIELD ${mergeFieldNameOf(fieldName)} `, `«${fieldName}»`);
     }
 }
