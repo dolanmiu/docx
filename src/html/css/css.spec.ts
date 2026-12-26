@@ -81,6 +81,12 @@ describe("CSS", () => {
             ]);
         });
 
+        it("reads the layers and rules of a very long style sheet", () => {
+            const layers = `@layer ${"a,".repeat(149_999)}a;`;
+            expect(parseStyleSheet(layers)).toHaveLength(150_000);
+            expect(parseStyleSheet(`@media print { ${layers} }`)).toHaveLength(150_000);
+        });
+
         it("leaves out rules with no selector, and statements", () => {
             expect(parseStyleSheet("{ color: red } @charset 'x'; @namespace svg url(x); a { b: c }")).toEqual([
                 { layer: [], selectors: "a", declarations: [{ property: "b", value: "c", important: false }] },

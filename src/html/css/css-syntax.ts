@@ -228,8 +228,10 @@ const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
         const atRule = /^@([a-z-]+)(?![\w\u0080-\uffff\\-])[ \t\r\n\f]*([^]*)$/i.exec(prelude);
         const isLayer = atRule?.[1].toLowerCase() === "layer";
         const layers = isLayer ? layersOf(atRule[2], layer, css[blockStart] === "{") : [];
-        // eslint-disable-next-line functional/immutable-data
-        rules.push(...layers.map((named) => ({ layer: named, selectors: "", declarations: [] })));
+        for (const named of layers) {
+            // eslint-disable-next-line functional/immutable-data
+            rules.push({ layer: named, selectors: "", declarations: [] });
+        }
         if (css[blockStart] !== "{") {
             // A statement at-rule, such as @import, or what is left at the end
             index = blockStart + 1;
@@ -243,8 +245,11 @@ const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
             const [, name, condition] = atRule;
             const isUsed = isLayer ? layers.length > 0 : name.toLowerCase() !== "media" || isForPrint(condition);
             if (GROUPING_RULES.has(name.toLowerCase()) && isUsed) {
-                // eslint-disable-next-line functional/immutable-data
-                rules.push(...rulesOf(block, layers[0] ?? layer));
+                // One at a time, as a call can't take the rules of a very long style sheet as its arguments
+                for (const rule of rulesOf(block, layers[0] ?? layer)) {
+                    // eslint-disable-next-line functional/immutable-data
+                    rules.push(rule);
+                }
             }
         } else if (prelude !== "") {
             // eslint-disable-next-line functional/immutable-data
