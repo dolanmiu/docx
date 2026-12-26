@@ -117,7 +117,8 @@ const calculate = (expression: string): Amount | undefined => {
         const value = sign === "-" ? -amount.value : amount.value;
         total = { unit: amount.unit, value: (total?.value ?? 0) + value };
     }
-    return total;
+    // A sum too big for a number would come to 0 as a divisor
+    return total !== undefined && Number.isFinite(total.value) ? total : undefined;
 };
 
 /** Amounts multiplied or divided by numbers, such as `2 * 3em / 4`, or an amount in brackets */

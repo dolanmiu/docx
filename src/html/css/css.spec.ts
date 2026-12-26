@@ -168,6 +168,7 @@ describe("CSS", () => {
             "calc((2 + 1))",
             "calc(1pt + (2 * 3))",
             "calc(1pt / (1 - 1))",
+            "calc(1pt / (1e308 + 1e308))",
             "calc(2 / (1pt * 2))",
             "calc(1pt * 2pt)",
             "calc(x)",
