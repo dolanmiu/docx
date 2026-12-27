@@ -156,6 +156,12 @@ const EQUATION_ENVIRONMENTS: ReadonlySet<string> = new Set(["equation", "display
 
 const COLUMN_ALIGNMENTS: Readonly<Record<string, MathColumnAlignment>> = { l: "left", c: "center", r: "right" };
 
+/** The most columns Word allows, for a count such as `*{1000000}{c}` not to fill the memory */
+const MAX_COLUMNS = 64;
+
+/** Aligned equations that go in other math, which can say where they line up with it, such as `\begin{aligned}[t]` */
+const POSITIONED_ENVIRONMENTS: ReadonlySet<string> = new Set(["aligned", "alignedat", "gathered"]);
+
 const PRIMES = ["′", "″", "‴", "⁗"];
 
 /** What LaTeX writes for some characters typed next to each other in text, such as an en dash for -- */
@@ -284,6 +290,42 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         const option = source.slice(index + 1, end).trim();
         index = end + 1;
         return option;
+    };
+
+    /**
+     * Reads the argument of an array, such as `{l|*{2}{r}}`: how each column is lined up. Lines, spacing, and what `>{}`
+     * and `<{}` put around the cells, are left out.
+     */
+    const readColumns = (what: string): readonly MathColumnAlignment[] => {
+        const start = index;
+        if (!isCharacter(next(), "{")) {
+            return fail(`${what} needs an argument in braces`, start);
+        }
+        let columns: readonly MathColumnAlignment[] = [];
+        for (let token = next(); !isCharacter(token, "}"); token = next()) {
+            if (token === undefined) {
+                return fail(`${what}'s argument has no closing }`, start);
+            }
+            if (isCharacter(token, "*")) {
+                const count = Number(readRawGroup("*"));
+                const repeated = readColumns("*");
+                columns = [...columns, ...Array.from({ length: Math.min(count, MAX_COLUMNS) }, () => repeated).flat()];
+            } else if (isCharacter(token, "{")) {
+                index = token.start;
+                columns = [...columns, ...readColumns(what)];
+            } else if (token.type === "character") {
+                if (hasEntry(COLUMN_ALIGNMENTS, token.value)) {
+                    columns = [...columns, COLUMN_ALIGNMENTS[token.value]];
+                } else if (/[pmb]/.test(token.value)) {
+                    columns = [...columns, "left"];
+                }
+                if (/[@!<>pmb]/.test(token.value) && isCharacter(peek(), "{")) {
+                    readRawGroup(token.value);
+                }
+            }
+            columns = columns.slice(0, MAX_COLUMNS);
+        }
+        return columns;
     };
 
     const text = (value: string, font: Font, role: SymbolRole = "ordinary"): Atom => ({ kind: "text", text: value, font, role });
@@ -728,13 +770,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         }
         if (base === "array" || base === "subarray") {
             readRawOption();
-            const specification = [
-                ...readRawGroup(`\\begin{${name}}`)
-                    .replace(/[@!]\{[^}]*\}/g, "")
-                    .replace(/[pmb]\{[^}]*\}/g, "l"),
-            ]
-                .map((letter) => COLUMN_ALIGNMENTS[letter])
-                .filter((alignment) => alignment !== undefined);
+            const specification = readColumns(`\\begin{${name}}`);
             const rows = parseRows(font, name, start);
             const columns = Math.max(...rows.map(({ cells }) => cells.length));
             return {
@@ -775,6 +811,9 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             };
         }
         if (ALIGNED_ENVIRONMENTS.has(base) || EQUATION_ENVIRONMENTS.has(base)) {
+            if (POSITIONED_ENVIRONMENTS.has(base)) {
+                index += /^\s*\[\s*[tcb]\s*\]|/.exec(source.slice(index, to))![0].length;
+            }
             if (base === "alignat" || base === "alignedat") {
                 // The number of columns, which Word works out itself
                 readRawGroup(`\\begin{${name}}`);

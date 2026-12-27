@@ -789,6 +789,33 @@ describe("latexToMath", () => {
             );
         });
 
+        it("repeats the columns of an array's *, and leaves out what > and < put around cells", () => {
+            const aligned = (...columnAlignment: readonly ("left" | "center" | "right")[]): string =>
+                written(new MathMatrix({ columnAlignment, rows: cells(["a", "b", "c"]) }));
+            const array = (columns: string): string => read(`\\begin{array}{${columns}} a & b & c \\end{array}`);
+
+            expect(array("*{20}{l}")).toBe(aligned("left", "left", "left"));
+            expect(array("l*{2}{r}")).toBe(aligned("left", "right", "right"));
+            expect(array("|*{1}{r|*{2}{l|}}")).toBe(aligned("right", "left", "left"));
+            expect(array("*{1000000000}{*{1000000000}{r}}")).toBe(aligned("right", "right", "right"));
+            expect(array("*{n}{l}r")).toBe(aligned("right", "center", "center"));
+            expect(array(">{\\displaystyle}r<{{l}}@{\\hspace{1cm}}ll")).toBe(aligned("right", "left", "left"));
+            expect(array("{r}\\vline p{2cm}m")).toBe(aligned("right", "left", "left"));
+            expect(() => latexToMath("\\begin{array} a \\end{array}")).toThrow("\\begin{array} needs an argument in braces");
+            expect(() => latexToMath("\\begin{array}{l")).toThrow("\\begin{array}'s argument has no closing }");
+        });
+
+        it("skips where aligned equations line up with the math around them", () => {
+            expect(read("\\begin{aligned}[t] a &= b \\end{aligned}")).toBe(read("\\begin{aligned} a &= b \\end{aligned}"));
+            expect(read("\\begin{gathered} [b] a \\end{gathered}")).toBe(read("\\begin{gathered} a \\end{gathered}"));
+            expect(read("\\begin{alignedat}[c]{2} a &= b \\end{alignedat}")).toBe(read("\\begin{aligned} a &= b \\end{aligned}"));
+            // Other brackets are math
+            expect(read("\\begin{gathered} [x] a \\end{gathered}")).toBe(
+                written(new MathEquationArray({ rows: [{ parts: [[run("[x]a")]] }] })),
+            );
+            expect(read("\\begin{align} [t] a \\end{align}")).toBe(written(new MathEquationArray({ rows: [{ parts: [[run("[t]a")]] }] })));
+        });
+
         it("writes \\substack as one centred column", () => {
             expect(read("\\sum_{\\substack{i<n \\\\ j<m}} a")).toBe(
                 written(
