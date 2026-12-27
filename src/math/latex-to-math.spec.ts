@@ -476,6 +476,12 @@ describe("latexToMath", () => {
                 ),
             );
             expect(read("\\mathop{}\\!\\mathrm{d}x")).toBe(written(plain("d"), run("x")));
+            expect(read("\\mathop{\\rm lim}'_x f")).toBe(read("\\lim'_x f"));
+        });
+
+        it("reads scripts nested in the limits of \\mathop once", () => {
+            const depth = 40;
+            expect(read(`${"\\mathop{a}_{".repeat(depth)}z${"} b".repeat(depth)}`).match(/<m:limLow>/g)).toHaveLength(depth);
         });
 
         it("writes a function or large operator in \\mathop as it is, with its limits below and above", () => {
@@ -486,6 +492,9 @@ describe("latexToMath", () => {
             expect(read("\\mathop{\\int}\\nolimits_a^b f")).toBe(read("\\int_a^b f"));
             expect(read("\\mathop \\int\\nolimits_a^b f")).toBe(read("\\int_a^b f"));
             expect(read("\\mathop{\\lim} f")).toBe(read("\\lim f"));
+            expect(read("\\mathop{\\sin}\\nolimits_x f")).toBe(read("\\sin_x f"));
+            expect(read("\\mathop \\sin\\nolimits_x f")).toBe(read("\\sin_x f"));
+            expect(read("\\mathop \\lim\\nolimits_x f")).toBe(read("\\lim\\nolimits_x f"));
         });
 
         it("writes the modulo commands", () => {

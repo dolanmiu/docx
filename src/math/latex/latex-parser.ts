@@ -509,7 +509,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
 
     const functionAtom = (name: readonly Atom[], limitsBelow: boolean): AtomWithLimits => {
         const limits = readLimits();
-        return { kind: "function", name, limitsBelow: limits === undefined ? limitsBelow : limits === "aboveBelow" };
+        return { kind: "function", name, limitsBelow: limits === undefined ? limitsBelow : limits === "aboveBelow", limits };
     };
 
     /** Reads a delimiter, for `\left`, `\right`, `\middle` and `\big` */
@@ -966,10 +966,12 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                     return { ...first, limits: readLimits() ?? first.limits ?? "aboveBelow" };
                 }
                 const isFunction = argument.length === 1 && first.kind === "function" && first.sub === undefined && first.sup === undefined;
-                const operator = functionAtom(isFunction ? first.name : argument, true);
+                const operator = isFunction ? functionAtom(first.name, first.limits !== "side") : functionAtom(argument, true);
                 const script = peek();
                 // Without limits it is only its argument, such as the empty one of \mathop{}\!d
-                return isFunction || isCharacter(script, "_") || isCharacter(script, "^") ? operator : { kind: "group", atoms: argument };
+                return isFunction || ["_", "^", "'"].some((character) => isCharacter(script, character))
+                    ? operator
+                    : { kind: "group", atoms: argument };
             }
             case "mathbin":
             case "mathrel":

@@ -47,6 +47,8 @@ export type Atom =
           readonly name: readonly Atom[];
           /** Whether its limits go below it, as lim's do, rather than to its right */
           readonly limitsBelow: boolean;
+          /** Where a command after it, such as `\limits`, puts its limits */
+          readonly limits?: MathLimitsPosition;
           readonly sub?: readonly Atom[];
           readonly sup?: readonly Atom[];
       }
@@ -140,12 +142,15 @@ const createOperator = (atom: AtomWithLimits, argument: readonly MathComponent[]
     }
 
     const name = orSpace(atomsToMath(atom.name));
-    const hasScripts = atom.sub !== undefined || atom.sup !== undefined;
+    const children = orSpace(argument);
+    if (!atom.limitsBelow) {
+        const hasScripts = atom.sub !== undefined || atom.sup !== undefined;
+        return new MathFunction({ name: hasScripts ? [withScripts(name, atom.sub, atom.sup)] : name, children });
+    }
+
     const below = atom.sub === undefined ? name : [new MathLimitLower({ children: name, limit: orSpace(atomsToMath(atom.sub)) })];
     const limited = atom.sup === undefined ? below : [new MathLimitUpper({ children: below, limit: orSpace(atomsToMath(atom.sup)) })];
-    const scripted = hasScripts ? [withScripts(name, atom.sub, atom.sup)] : name;
-
-    return new MathFunction({ name: atom.limitsBelow ? limited : scripted, children: orSpace(argument) });
+    return new MathFunction({ name: limited, children });
 };
 
 /** A piece of written math: text, which is joined to the text next to it in the same font, or a component */
