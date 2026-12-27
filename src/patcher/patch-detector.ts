@@ -96,5 +96,8 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
  * @param delimiters - The delimiters, such as `{{` and `}}`
  * @returns A pattern that matches every key in a text
  */
-const placeholderPattern = ({ start, end }: { readonly start: string; readonly end: string }): RegExp =>
-    new RegExp(`${escapeRegExp(start)}((?:(?!${escapeRegExp(start)}).)*?)${escapeRegExp(end)}`, "gs");
+const placeholderPattern = ({ start, end }: { readonly start: string; readonly end: string }): RegExp => {
+    const open = escapeRegExp(start);
+    const close = escapeRegExp(end);
+    return new RegExp(`${open}((?:(?!${open}|${close}).)+)${close}`, "gs");
+};

@@ -439,6 +439,12 @@ describe("patch-detector", () => {
             expect(await patchDetector({ data, placeholderDelimiters: { start: "%", end: "%" } })).toEqual(["name", "city", "date"]);
         });
 
+        it("should find a placeholder immediately after a literal delimiter", async () => {
+            const data = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph("Discount 50%%name%")] }] }));
+
+            expect(await patchDetector({ data, placeholderDelimiters: { start: "%", end: "%" } })).toEqual(["name"]);
+        });
+
         it("should skip an empty placeholder without reading past its end", async () => {
             const data = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph("{{}} then }} and {{city}}")] }] }));
 
