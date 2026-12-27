@@ -139,7 +139,7 @@ const createOperator = (atom: AtomWithLimits, argument: readonly MathComponent[]
         });
     }
 
-    const name = atomsToMath(atom.name);
+    const name = orSpace(atomsToMath(atom.name));
     const hasScripts = atom.sub !== undefined || atom.sup !== undefined;
     const below = atom.sub === undefined ? name : [new MathLimitLower({ children: name, limit: orSpace(atomsToMath(atom.sub)) })];
     const limited = atom.sup === undefined ? below : [new MathLimitUpper({ children: below, limit: orSpace(atomsToMath(atom.sup)) })];
