@@ -495,6 +495,9 @@ describe("latexToMath", () => {
             expect(read("\\mathop{\\sin}\\nolimits_x f")).toBe(read("\\sin_x f"));
             expect(read("\\mathop \\sin\\nolimits_x f")).toBe(read("\\sin_x f"));
             expect(read("\\mathop \\lim\\nolimits_x f")).toBe(read("\\lim\\nolimits_x f"));
+            expect(read("\\mathop\\mathop\\sin\\nolimits_x f")).toBe(read("\\sin_x f"));
+            expect(read("\\mathop{\\mathop{\\lim}\\nolimits}_x f")).toBe(read("\\lim\\nolimits_x f"));
+            expect(read("\\mathop{\\mathop{\\sin}\\nolimits}\\limits_x f")).toBe(read("\\sin\\limits_x f"));
         });
 
         it("writes the modulo commands", () => {
