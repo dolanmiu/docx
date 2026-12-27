@@ -433,6 +433,18 @@ describe("patch-detector", () => {
             expect(await patchDetector({ data, placeholderDelimiters: { start: ".", end: "." } })).toEqual(["d"]);
         });
 
+        it("should not read the text between two placeholders as a key when both delimiters are the same", async () => {
+            const data = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph("%name% and %city%%date%")] }] }));
+
+            expect(await patchDetector({ data, placeholderDelimiters: { start: "%", end: "%" } })).toEqual(["name", "city", "date"]);
+        });
+
+        it("should skip an empty placeholder without reading past its end", async () => {
+            const data = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph("{{}} then }} and {{city}}")] }] }));
+
+            expect(await patchDetector({ data })).toEqual(["city"]);
+        });
+
         it("should not let a start delimiter before a placeholder hide it", async () => {
             const data = await Packer.toBuffer(
                 new Document({ sections: [{ children: [new Paragraph("<<unfinished <<name>>"), new Paragraph("a < b and <city>")] }] }),

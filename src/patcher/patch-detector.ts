@@ -75,7 +75,7 @@ export const patchDetector = async ({
         const json = toJson(decodeUtf8(value));
         const texts = [...traverse(json).map((p) => p.text), ...findDrawings(json).flatMap(({ properties }) => altTextOf(properties))];
         const keys = texts
-            .flatMap((text) => text.match(pattern) ?? [])
+            .flatMap((text) => Array.from(text.matchAll(pattern), ([, key]) => key))
             .map((patch) => (trimPlaceholders ? patch.trim() : patch))
             // A placeholder of only spaces has no key
             .filter((patch) => patch !== "");
@@ -97,4 +97,4 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
  * @returns A pattern that matches every key in a text
  */
 const placeholderPattern = ({ start, end }: { readonly start: string; readonly end: string }): RegExp =>
-    new RegExp(`(?<=${escapeRegExp(start)})(?:(?!${escapeRegExp(start)}).)+?(?=${escapeRegExp(end)})`, "gs");
+    new RegExp(`${escapeRegExp(start)}((?:(?!${escapeRegExp(start)}).)*?)${escapeRegExp(end)}`, "gs");
