@@ -12443,16 +12443,16 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const size = match[1] === "+" ? 3 + amount : match[1] === "-" ? 3 - amount : amount;
 		return FONT_SIZES[Math.min(Math.max(size, 1), 7) - 1];
 	};
-	var LIST_TYPES = {
-		"1": "decimal",
-		a: "lower-alpha",
-		A: "upper-alpha",
-		i: "lower-roman",
-		I: "upper-roman",
-		disc: "disc",
-		circle: "circle",
-		square: "square"
-	};
+	var LIST_TYPES = /* @__PURE__ */ new Map([
+		["1", "decimal"],
+		["a", "lower-alpha"],
+		["A", "upper-alpha"],
+		["i", "lower-roman"],
+		["I", "upper-roman"],
+		["disc", "disc"],
+		["circle", "circle"],
+		["square", "square"]
+	]);
 	var ALIGNED = /* @__PURE__ */ new Set([
 		"p",
 		"div",
@@ -12524,9 +12524,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var borderHint = (border, width) => border === void 0 ? [] : hint("border", border === 0 ? "none" : `${width} solid`);
 	/** The list type of a `type` attribute, whose case matters on an `<ol>`, as `a` and `A` are different */
 	var listTypeOf = (name, type) => {
-		var _type$trim, _LIST_TYPES$trimmed;
+		var _type$trim, _LIST_TYPES$get;
 		const trimmed = (_type$trim = type === null || type === void 0 ? void 0 : type.trim()) !== null && _type$trim !== void 0 ? _type$trim : "";
-		return name === "ol" ? LIST_TYPES[trimmed] : (_LIST_TYPES$trimmed = LIST_TYPES[trimmed]) !== null && _LIST_TYPES$trimmed !== void 0 ? _LIST_TYPES$trimmed : LIST_TYPES[trimmed.toLowerCase()];
+		return name === "ol" ? LIST_TYPES.get(trimmed) : (_LIST_TYPES$get = LIST_TYPES.get(trimmed)) !== null && _LIST_TYPES$get !== void 0 ? _LIST_TYPES$get : LIST_TYPES.get(trimmed.toLowerCase());
 	};
 	/**
 	* The declarations an element's presentational attributes stand for.
@@ -12535,6 +12535,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		var _attribs$align;
 		const { name, attribs } = element;
 		const align = (_attribs$align = attribs.align) === null || _attribs$align === void 0 ? void 0 : _attribs$align.trim().toLowerCase();
+		const textAlign = align === "middle" ? "center" : align;
 		const table = name === "td" || name === "th" ? tableOf(element) : void 0;
 		return [
 			...hint("text-align", ALIGNED.has(name) && [
@@ -12542,7 +12543,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				"right",
 				"center",
 				"justify"
-			].includes(align !== null && align !== void 0 ? align : "") && align),
+			].includes(textAlign !== null && textAlign !== void 0 ? textAlign : "") && textAlign),
 			...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
 			...hint("margin-right", name === "table" && align === "center" && "auto"),
 			...hint("float", name === "img" && (align === "left" || align === "right") && align),
