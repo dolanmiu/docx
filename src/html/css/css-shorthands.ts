@@ -167,10 +167,10 @@ const textDecoration = (value: string): readonly PropertyValue[] => {
     ];
 };
 
-/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out */
+/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out. It is `disc` for one without */
 const listStyle = (value: string): readonly PropertyValue[] => {
     const words = wordsOf(value).filter((word) => !/^(?:inside|outside|url\(.*\))$/i.test(word));
-    return [["list-style-type", words.find((word) => word.toLowerCase() !== "none") ?? words[0] ?? "none"]];
+    return [["list-style-type", words.find((word) => word.toLowerCase() !== "none") ?? words[0] ?? "disc"]];
 };
 
 // The values of the page-break properties, as the break properties have them

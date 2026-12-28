@@ -436,7 +436,9 @@ describe("CSS", () => {
         it("expands list-style into its type", () => {
             expect(expandShorthand("list-style", "url(x.png) square inside")).toEqual([["list-style-type", "square"]]);
             expect(expandShorthand("list-style", "none outside")).toEqual([["list-style-type", "none"]]);
-            expect(expandShorthand("list-style", "inside")).toEqual([["list-style-type", "none"]]);
+            expect(expandShorthand("list-style", "none url(x.png)")).toEqual([["list-style-type", "none"]]);
+            expect(expandShorthand("list-style", "inside")).toEqual([["list-style-type", "disc"]]);
+            expect(expandShorthand("list-style", "url(x.png)")).toEqual([["list-style-type", "disc"]]);
         });
 
         it("expands the page-break properties into the break properties", () => {
