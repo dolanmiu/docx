@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { XmlElement as Element } from "@util/xml";
 
-import { findBookmarkIds, renumberBookmarksAvoiding } from "./bookmark-ids";
+import { bookmarkIdsAvoiding, findBookmarkIds } from "./bookmark-ids";
 import { toJson } from "./util";
 
 const elementsOf = (xml: string): readonly Element[] => toJson(`<root>${xml}</root>`).elements![0].elements!;
@@ -35,9 +35,9 @@ describe("bookmark-ids", () => {
         });
     });
 
-    describe("renumberBookmarksAvoiding", () => {
+    describe("bookmarkIdsAvoiding", () => {
         it("should give a bookmark the id after the document's highest, even one the document doesn't use", () => {
-            const renumber = renumberBookmarksAvoiding([1, 2]);
+            const { renumber } = bookmarkIdsAvoiding([1, 2]);
 
             const output = renumber(elementsOf(`<w:bookmarkStart w:id="5" w:name="a"/><w:bookmarkEnd w:id="5"/>`));
 
@@ -45,7 +45,7 @@ describe("bookmark-ids", () => {
         });
 
         it("should give an id the document uses the next unused one, on both the start and the end", () => {
-            const renumber = renumberBookmarksAvoiding([1, 4]);
+            const { renumber } = bookmarkIdsAvoiding([1, 4]);
 
             const output = renumber(elementsOf(`<w:bookmarkStart w:id="1" w:name="a"/><w:bookmarkEnd w:id="1"/>`));
 
@@ -53,7 +53,7 @@ describe("bookmark-ids", () => {
         });
 
         it("should renumber bookmarks nested in other content", () => {
-            const renumber = renumberBookmarksAvoiding([1]);
+            const { renumber } = bookmarkIdsAvoiding([1]);
 
             const output = renumber(
                 elementsOf(`<w:p><w:bookmarkStart w:id="1" w:name="a"/><w:r><w:t>A</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>`),
@@ -63,7 +63,7 @@ describe("bookmark-ids", () => {
         });
 
         it("should renumber an id the same way in later content, so a start and end in separate patches still match", () => {
-            const renumber = renumberBookmarksAvoiding([1]);
+            const { renumber } = bookmarkIdsAvoiding([1]);
 
             const start = renumber(elementsOf(`<w:bookmarkStart w:id="1" w:name="a"/>`));
             const end = renumber(elementsOf(`<w:bookmarkEnd w:id="1"/>`));
@@ -71,9 +71,26 @@ describe("bookmark-ids", () => {
             expect(bookmarkIdsIn([...start, ...end])).to.deep.equal([2, 2]);
         });
 
+        it("should give each copy of a bookmark an id of its own, also when its start and end are in separate patches", () => {
+            const { renumber } = bookmarkIdsAvoiding([1]);
+            const start = `<w:bookmarkStart w:id="1" w:name="a"/>`;
+            const end = `<w:bookmarkEnd w:id="1"/>`;
+
+            expect([start + end, start + end].flatMap((xml) => bookmarkIdsIn(renumber(elementsOf(xml))))).to.deep.equal([2, 2, 3, 3]);
+            expect([start, start, end, end].flatMap((xml) => bookmarkIdsIn(renumber(elementsOf(xml))))).to.deep.equal([4, 5, 4, 5]);
+        });
+
+        it("should pair a start and end whose ids are the same number, written in different ways", () => {
+            const { renumber } = bookmarkIdsAvoiding([4]);
+
+            const content = renumber(elementsOf(`<w:bookmarkStart w:id="01" w:name="a"/><w:bookmarkEnd w:id="1"/>`));
+
+            expect(bookmarkIdsIn(content)).to.deep.equal([5, 5]);
+        });
+
         it("should not give a later bookmark an id it already gave to a renumbered one", () => {
             // 1 is taken by the template, so becomes 3. The bookmark that was 3 all along then needs a new id too
-            const renumber = renumberBookmarksAvoiding([1, 2]);
+            const { renumber } = bookmarkIdsAvoiding([1, 2]);
 
             const output = renumber(
                 elementsOf(
@@ -86,7 +103,7 @@ describe("bookmark-ids", () => {
         });
 
         it("should number the bookmarks in the order they are inserted, whatever ids they had", () => {
-            const renumber = renumberBookmarksAvoiding([1]);
+            const { renumber } = bookmarkIdsAvoiding([1]);
 
             const output = renumber(
                 elementsOf(
@@ -99,7 +116,7 @@ describe("bookmark-ids", () => {
         });
 
         it("should keep the bookmark's other attributes and leave other elements' ids alone", () => {
-            const renumber = renumberBookmarksAvoiding([1]);
+            const { renumber } = bookmarkIdsAvoiding([1]);
 
             const [bookmarkStart, commentRangeStart] = renumber(
                 elementsOf(`<w:bookmarkStart w:id="1" w:name="a" w:colFirst="0"/><w:commentRangeStart w:id="1"/>`),
@@ -110,7 +127,7 @@ describe("bookmark-ids", () => {
         });
 
         it("should not change the elements it is given", () => {
-            const renumber = renumberBookmarksAvoiding([1]);
+            const { renumber } = bookmarkIdsAvoiding([1]);
             const elements = elementsOf(`<w:bookmarkStart w:id="1" w:name="a"/>`);
 
             renumber(elements);

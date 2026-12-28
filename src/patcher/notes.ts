@@ -28,6 +28,7 @@ import type { RenumberBookmarks } from "./bookmark-ids";
 import type { RenumberDrawings } from "./drawing-ids";
 import type { RenumberFitText } from "./fit-text-ids";
 import { relationshipsOf } from "./relationship-manager";
+import type { RenumberTrackedChanges } from "./tracked-change-ids";
 import { getFirstLevelElements, toJson } from "./util";
 
 const formatter = new Formatter();
@@ -101,6 +102,11 @@ export type NotesHelpers = {
     /** Records that a part has changed, which saves comparing it with what was read to see that it has */
     readonly markChanged: (path: string) => void;
     readonly renumberBookmarks: RenumberBookmarks;
+    readonly renumberTrackedChanges: RenumberTrackedChanges;
+    /** Renumbers the tracked changes in a copy of elements that are in the document, such as a repeated row */
+    readonly renumberCopiedTrackedChanges: RenumberTrackedChanges;
+    /** An id for a new tracked change, which no other has */
+    readonly createTrackedChangeId: () => number;
     readonly renumberDrawings: RenumberDrawings;
     readonly renumberFitText: RenumberFitText;
     /** Gives the lists that the notes' paragraphs are in ids in the document */
@@ -214,7 +220,16 @@ const patchNotesOfKind = (
     kind: NoteKind,
     notes: PatchNotes,
     parts: Map<string, Element>,
-    { createContext, addContentTypeOverride, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles }: NotesHelpers,
+    {
+        createContext,
+        addContentTypeOverride,
+        renumberBookmarks,
+        renumberTrackedChanges,
+        renumberDrawings,
+        renumberFitText,
+        renumberLists,
+        useStyles,
+    }: NotesHelpers,
 ): Omit<NotesPatcher, "carry"> & { readonly carry: (reference: object, note: Note) => number } => {
     const givenNotes = new Map(Object.entries(notes).map(([id, note]) => [Number(id), note]));
     // The ids of the notes that reference runs bring with them, by their runs, after the ids of the notes given
@@ -254,7 +269,7 @@ const patchNotesOfKind = (
             [...new Set(noteOfId.values())].map((note) => {
                 const mark = formatElement(kind.create.mark(), context);
                 const content = note.children.map((child) => formatElement(child, context));
-                return [note, useStyles(renumberLists(renumberFitText(renumberBookmarks(withMark(content, mark)))))];
+                return [note, useStyles(renumberLists(renumberFitText(withMark(content, mark))))];
             }),
         );
 
@@ -264,8 +279,8 @@ const patchNotesOfKind = (
                 type: "element",
                 name: kind.noteName,
                 attributes: { "w:id": String(id) },
-                // Each copy of a note gets drawings of its own, as drawings can't share an id
-                elements: [...renumberDrawings(contentOfNote.get(note)!)],
+                // Each copy of a note gets bookmarks, tracked changes and drawings of its own, as they can't share an id
+                elements: [...renumberBookmarks(renumberTrackedChanges(renumberDrawings(contentOfNote.get(note)!)))],
             })),
         );
 

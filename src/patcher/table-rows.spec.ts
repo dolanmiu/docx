@@ -31,7 +31,7 @@ const patchBody = (
     const renumberDrawings = renumberDrawingsAvoiding(findDrawingIds(json));
     const patchPlaceholder = (element: ReturnType<typeof toJson>, key: string, patch: IPatch | TableRowsPatch): void => {
         if (patch.type === PatchType.TABLE_ROWS) {
-            patchTableRows({ json: element, key, patch, delimiters, patchPlaceholder, renumberDrawings });
+            patchTableRows({ json: element, key, patch, delimiters, patchPlaceholder, renumberIds: renumberDrawings });
         } else {
             replacer({ json: element, patch, patchText: `${delimiters.start}${key}${delimiters.end}`, context });
         }

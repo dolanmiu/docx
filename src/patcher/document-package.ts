@@ -21,7 +21,7 @@ import { isRelationshipsPath, pathIn, relationshipsPathOf, relativeTarget } from
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 import { type ZipFileData, zipFiles } from "@util/zip";
 
-import { findBookmarkIds, renumberBookmarksAvoiding } from "./bookmark-ids";
+import { bookmarkIdsAvoiding, findBookmarkIds } from "./bookmark-ids";
 import { appendContentType, appendContentTypeOverride } from "./content-types-manager";
 import { readPart } from "./core-properties";
 import { findDrawingIds, renumberDrawingsAvoiding } from "./drawing-ids";
@@ -31,6 +31,7 @@ import { patchNumbering } from "./numbering";
 import { appendRelationship, createRelationshipFile, getNextRelationshipIndex } from "./relationship-manager";
 import { patchStyles } from "./styles";
 import { readThemeColors } from "./theme-colors";
+import { findTrackedChanges, trackedChangeIdsAvoiding } from "./tracked-change-ids";
 import { decodeUtf8, ignorableNameIn, toJson } from "./util";
 import { removeShapeTypesIn } from "./vml-shape-types";
 
@@ -76,7 +77,7 @@ export type OpenedPackage = {
      * Creates a function that makes elements ready to put in a part, which each must go through once, just before it is
      * put there. It gives them ids nothing in the document has, and records the notes, lists and styles they use.
      */
-    readonly prepareContentFor: (path: string) => (elements: readonly Element[]) => readonly Element[];
+    readonly prepareContentFor: (path: string) => (elements: readonly Element[], replaced?: Element) => readonly Element[];
     readonly addRelationship: (relationship: RelationshipAddition) => void;
     /**
      * Writes what the content put in the document refers to: its notes, lists, styles, pictures and relationships. It is
@@ -191,7 +192,9 @@ export const openPackage = (
     };
 
     // Bookmark ids must be unique within the document, so the bookmarks inserted are kept clear of the document's
-    const renumberBookmarks = renumberBookmarksAvoiding([...parts.values()].flatMap(findBookmarkIds));
+    const bookmarkIds = bookmarkIdsAvoiding([...parts.values()].flatMap(findBookmarkIds));
+    // So are the ids of tracked changes, and the names that pair the two sides of tracked moves
+    const trackedChangeIds = trackedChangeIdsAvoiding([...parts.values()].flatMap(findTrackedChanges));
     // So are the ids of drawings, even in different parts, so the drawings inserted get ids no drawing has
     const renumberDrawings = renumberDrawingsAvoiding([...parts.values()].flatMap(findDrawingIds));
     // Word fits runs next to each other with the same id together, so the runs inserted are kept clear of the document's
@@ -234,7 +237,10 @@ export const openPackage = (
         createContext,
         addContentTypeOverride,
         markChanged,
-        renumberBookmarks,
+        renumberBookmarks: bookmarkIds.renumber,
+        renumberTrackedChanges: trackedChangeIds.renumber,
+        renumberCopiedTrackedChanges: trackedChangeIds.renumberCopy,
+        createTrackedChangeId: trackedChangeIds.createId,
         renumberDrawings,
         renumberFitText,
         renumberLists: lists.renumber,
@@ -246,13 +252,22 @@ export const openPackage = (
     const carryNote = (kind: "footnotes" | "endnotes", reference: object, note: NoteContent, context: IContext): number | undefined =>
         context.viewWrapper === viewWrapperOf(DOCUMENT_PATH) ? notes.carry(kind, reference, note) : undefined;
 
-    const prepareContentFor = (path: string): ((elements: readonly Element[]) => readonly Element[]) => {
+    const prepareContentFor: OpenedPackage["prepareContentFor"] = (path) => {
         // The VML shape types the part has, such as the picture frame embedded files are drawn in, aren't inserted again
         const removeShapeTypes = removeShapeTypesIn(parts.get(path)!);
-        return (elements) => {
+        return (elements, replaced) => {
             markChanged(path);
             return styles.use(
-                lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))),
+                lists.renumber(
+                    notes.renumber(
+                        renumberFitText(
+                            bookmarkIds.renumber(
+                                trackedChangeIds.renumber(renumberDrawings(removeShapeTypes(elements)), replaced),
+                                replaced,
+                            ),
+                        ),
+                    ),
+                ),
             );
         };
     };
@@ -303,6 +318,11 @@ export const openPackage = (
     };
 
     const writeReferences = (): void => {
+        // Content was put in a part in another order than it has there, so what was put in more than once is paired now
+        for (const part of parts.values()) {
+            bookmarkIds.pairInOrder(part);
+            trackedChangeIds.pairInOrder(part);
+        }
         notes.write();
         lists.write();
         styles.write();
