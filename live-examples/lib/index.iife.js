@@ -15086,7 +15086,7 @@ MAX: 9026 };
 	* ```
 	*/
 	var SectionProperties = class SectionProperties extends XmlComponent {
-		constructor({ page: { size: { width = sectionPageSizeDefaults.WIDTH, height = sectionPageSizeDefaults.HEIGHT, orientation = sectionPageSizeDefaults.ORIENTATION, code } = {}, margin: { top = sectionMarginDefaults.TOP, right = sectionMarginDefaults.RIGHT, bottom = sectionMarginDefaults.BOTTOM, left = sectionMarginDefaults.LEFT, header = sectionMarginDefaults.HEADER, footer = sectionMarginDefaults.FOOTER, gutter = sectionMarginDefaults.GUTTER } = {}, pageNumbers = {}, borders, textDirection } = {}, grid: { linePitch = 360, charSpace, type: gridType } = {}, headerWrapperGroup = {}, footerWrapperGroup = {}, lineNumbers, titlePage, verticalAlign, column, type, footnoteProperties, endnoteProperties, revision } = {}) {
+		constructor({ page: { size: { width = sectionPageSizeDefaults.WIDTH, height = sectionPageSizeDefaults.HEIGHT, orientation = sectionPageSizeDefaults.ORIENTATION, code } = {}, margin: { top = sectionMarginDefaults.TOP, right = sectionMarginDefaults.RIGHT, bottom = sectionMarginDefaults.BOTTOM, left = sectionMarginDefaults.LEFT, header = sectionMarginDefaults.HEADER, footer = sectionMarginDefaults.FOOTER, gutter = sectionMarginDefaults.GUTTER } = {}, pageNumbers = {}, borders, textDirection } = {}, grid: { linePitch = 360, charSpace, type: gridType } = {}, headerWrapperGroup = {}, footerWrapperGroup = {}, lineNumbers, titlePage, verticalAlign, column, bidirectional, type, footnoteProperties, endnoteProperties, revision } = {}) {
 			super("w:sectPr");
 			_defineProperty(
 				this,
@@ -15126,6 +15126,7 @@ MAX: 9026 };
 			if (verticalAlign) this.root.push(createVerticalAlign(verticalAlign));
 			if (titlePage !== void 0) this.root.push(new OnOffElement("w:titlePg", titlePage));
 			if (textDirection) this.root.push(new PageTextDirection(textDirection));
+			if (bidirectional !== void 0) this.root.push(new OnOffElement("w:bidi", bidirectional));
 			this.root.push(createDocumentGrid({
 				linePitch,
 				charSpace,
@@ -30214,6 +30215,7 @@ MAX: 9026 };
 		column: "w:cols",
 		verticalAlign: "w:vAlign",
 		titlePage: "w:titlePg",
+		bidirectional: "w:bidi",
 		grid: "w:docGrid",
 		revision: "w:sectPrChange"
 	};
@@ -30224,7 +30226,11 @@ MAX: 9026 };
 		borders: "w:pgBorders",
 		textDirection: "w:textDirection"
 	};
-	var WRITTEN_WHOLE = /* @__PURE__ */ new Set(["w:titlePg", "w:sectPrChange"]);
+	var WRITTEN_WHOLE = /* @__PURE__ */ new Set([
+		"w:titlePg",
+		"w:bidi",
+		"w:sectPrChange"
+	]);
 	var CHILD_ORDER = {
 		"w:footnotePr": [
 			"w:pos",

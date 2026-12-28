@@ -7945,6 +7945,7 @@ export declare type ISectionPropertiesChangeOptions = IChangedAttributesProperti
  * @property titlePage - Whether first page has different header/footer
  * @property verticalAlign - Vertical alignment of text on page
  * @property column - Column layout settings
+ * @property bidirectional - Whether the section is right-to-left
  * @property type - Section break type (next page, continuous, etc.)
  * @property footnoteProperties - Footnote placement and numbering
  * @property endnoteProperties - Endnote placement and numbering
@@ -7983,6 +7984,8 @@ export declare type ISectionPropertiesOptionsBase = {
     readonly verticalAlign?: SectionVerticalAlign;
     /** Column layout settings (count, spacing, equal width) */
     readonly column?: IColumnsAttributes;
+    /** Whether the section is right-to-left, so its columns are filled from the right */
+    readonly bidirectional?: boolean;
     /** Section break type (next page, continuous, even page, odd page) */
     readonly type?: (typeof SectionType)[keyof typeof SectionType];
     /** Where the footnotes of the section are placed and how they are numbered */
@@ -13060,7 +13063,7 @@ export declare class SectionProperties extends XmlComponent {
      * the width of a single column. Percentage table widths are resolved against it.
      */
     private readonly availableTextWidth;
-    constructor({ page: { size: { width, height, orientation, code, }, margin: { top, right, bottom, left, header, footer, gutter, }, pageNumbers, borders, textDirection, }, grid: { linePitch, charSpace, type: gridType }, headerWrapperGroup, footerWrapperGroup, lineNumbers, titlePage, verticalAlign, column, type, footnoteProperties, endnoteProperties, revision, }?: ISectionPropertiesOptions);
+    constructor({ page: { size: { width, height, orientation, code, }, margin: { top, right, bottom, left, header, footer, gutter, }, pageNumbers, borders, textDirection, }, grid: { linePitch, charSpace, type: gridType }, headerWrapperGroup, footerWrapperGroup, lineNumbers, titlePage, verticalAlign, column, bidirectional, type, footnoteProperties, endnoteProperties, revision, }?: ISectionPropertiesOptions);
     /**
      * Width, in twips, available to block-level content (paragraphs and tables) in this section.
      *
