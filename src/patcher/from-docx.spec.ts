@@ -2230,6 +2230,19 @@ describe("from-docx", () => {
                 });
             });
 
+            it("should write mc:Ignorable once in a numbering part that has another prefix for its namespace", async () => {
+                const read = await patchTemplate(
+                    { body: placeholder("list"), numbering: TEMPLATE_NUMBERING.replace("xmlns:mc", "xmlns:ve").replace("mc:Ig", "ve:Ig") },
+                    {
+                        patches: { list: { type: PatchType.DOCUMENT, children: [new Paragraph({ text: "First", bullet: { level: 0 } })] } },
+                    },
+                );
+
+                const { attributes } = toJson((await read("word/numbering.xml"))!).elements![0];
+                expect(attributes).to.include({ "ve:Ignorable": "w16se w14 w15 wp14" });
+                expect(attributes).not.to.have.property("mc:Ignorable");
+            });
+
             it("should write the lists to a numbering part without attributes", async () => {
                 const read = await patchTemplate(
                     { body: placeholder("list"), numbering: "<w:numbering/>" },
