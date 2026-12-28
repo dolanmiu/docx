@@ -312,6 +312,39 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         }
     };
 
+    /** Reads how many times a `*` repeats its columns, such as `{2}`, without the comments in it. It is NaN for anything else */
+    const readCount = (): number => {
+        const start = index;
+        if (!isCharacter(next(), "{")) {
+            return fail("* needs an argument in braces", start);
+        }
+        let count = "";
+        for (let depth = 1; depth > 0;) {
+            const token = next();
+            if (token === undefined) {
+                return fail("*'s argument has no closing }", start);
+            }
+            if (isCharacter(token, "{")) {
+                depth++;
+            } else if (isCharacter(token, "}")) {
+                depth--;
+            } else {
+                count += token.type === "character" ? token.value : `\\${token.name}`;
+            }
+        }
+        return Number(count);
+    };
+
+    /** Skips where an environment goes on its line, such as the `[t]` of `\begin{aligned}[t]`. Other brackets are its content */
+    const skipPosition = (): void => {
+        const start = index;
+        const position = isCharacter(next(), "[") ? next() : undefined;
+        const isPosition = ["t", "c", "b"].some((value) => isCharacter(position, value)) && isCharacter(next(), "]");
+        if (!isPosition) {
+            index = start;
+        }
+    };
+
     /**
      * Reads the argument of an array, such as `{l|*{2}{r}}`: how each column is lined up. Lines, spacing, and what `>{}`
      * and `<{}` put around the cells, are left out.
@@ -327,8 +360,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 return fail(`${what}'s argument has no closing }`, start);
             }
             if (isCharacter(token, "*")) {
-                // A comment takes the end of its line, if it isn't the last, and the indent of the next one with it
-                const count = Number(readRawGroup("*").replace(/%[^\n]*\s*/g, ""));
+                const count = readCount();
                 const repeated = readColumns("*");
                 columns = [...columns, ...Array.from({ length: Math.min(count, MAX_COLUMNS) }, () => repeated).flat()];
             } else if (isCharacter(token, "{")) {
@@ -832,7 +864,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         }
         if (ALIGNED_ENVIRONMENTS.has(base) || EQUATION_ENVIRONMENTS.has(base)) {
             if (POSITIONED_ENVIRONMENTS.has(base)) {
-                index += /^\s*\[\s*[tcb]\s*\]|/.exec(source.slice(index, to))![0].length;
+                skipPosition();
             }
             if (base === "alignat" || base === "alignedat") {
                 // The number of columns, which Word works out itself

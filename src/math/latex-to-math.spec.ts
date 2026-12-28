@@ -881,6 +881,10 @@ describe("latexToMath", () => {
             expect(array("*{1000000000}{*{1000000000}{r}}")).toBe(aligned("right", "right", "right"));
             expect(array("*{n}{l}r")).toBe(aligned("right", "center", "center"));
             expect(array("*{2% note\n}{r}*{1%\n  0}{l}")).toBe(aligned("right", "right", "left"));
+            expect(array("*{1% }a comment{\n}{r}*{{2}}{l}")).toBe(aligned("right", "left", "left"));
+            expect(array("*{\\n}{l}r")).toBe(aligned("right", "center", "center"));
+            expect(() => latexToMath("\\begin{array}{*2l} a \\end{array}")).toThrow("* needs an argument in braces");
+            expect(() => latexToMath("\\begin{array}{*{2")).toThrow("*'s argument has no closing }");
             expect(array(">{\\displaystyle}r<{{l}}@{\\hspace{1cm}}ll")).toBe(aligned("right", "left", "left"));
             expect(array("{r}\\vline p{2cm}m")).toBe(aligned("right", "left", "left"));
             expect(() => latexToMath("\\begin{array} a \\end{array}")).toThrow("\\begin{array} needs an argument in braces");
@@ -891,6 +895,9 @@ describe("latexToMath", () => {
             expect(read("\\begin{aligned}[t] a &= b \\end{aligned}")).toBe(read("\\begin{aligned} a &= b \\end{aligned}"));
             expect(read("\\begin{gathered} [b] a \\end{gathered}")).toBe(read("\\begin{gathered} a \\end{gathered}"));
             expect(read("\\begin{alignedat}[c]{2} a &= b \\end{alignedat}")).toBe(read("\\begin{aligned} a &= b \\end{aligned}"));
+            expect(read("\\begin{aligned}% note\n[t% top\n] a &= b \\end{aligned}")).toBe(read("\\begin{aligned} a &= b \\end{aligned}"));
+            expect(read("\\begin{alignedat}% note\n[c]{2} a &= b \\end{alignedat}")).toBe(read("\\begin{aligned} a &= b \\end{aligned}"));
+            expect(read("\\begin{aligned}[t, b] a \\end{aligned}")).toBe(read("\\begin{aligned}{}[t, b] a \\end{aligned}"));
             // Other brackets are math
             expect(read("\\begin{gathered} [x] a \\end{gathered}")).toBe(
                 written(new MathEquationArray({ rows: [{ parts: [[run("[x]a")]] }] })),
