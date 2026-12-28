@@ -21,6 +21,9 @@ export type IBodyOptions = {
     readonly pageNumbers?: PageNumberEstimator;
 };
 
+/** Whether something in the body is the end of a tracked move, which goes after the paragraph that was moved */
+const isMoveEnd = (component: unknown): boolean => component instanceof MoveFromRangeEnd || component instanceof MoveToRangeEnd;
+
 /**
  * Represents the document body in a WordprocessingML document.
  *
@@ -196,9 +199,13 @@ export class Body extends XmlComponent {
         const section = component instanceof Paragraph ? this.sectionParagraphs.get(component) : undefined;
         if (section) {
             // The paragraph ends an earlier section and is used again, so that section's properties move to a paragraph
-            // of their own after it, or both places would end a section
+            // of their own after it, and after the ends of moves that follow it, or both places would end a section
             const sectionParagraph = this.createSectionParagraph();
-            this.root.splice(this.root.indexOf(component) + 1, 0, sectionParagraph);
+            let index = this.root.indexOf(component) + 1;
+            while (isMoveEnd(this.root[index])) {
+                index++;
+            }
+            this.root.splice(index, 0, sectionParagraph);
             // eslint-disable-next-line functional/immutable-data
             this.sectionParagraphs.delete(component as Paragraph);
             // eslint-disable-next-line functional/immutable-data
@@ -215,9 +222,9 @@ export class Body extends XmlComponent {
      * written) or the paragraph that ends the section before, which has properties of its own.
      */
     private lastParagraphOfSection(): Paragraph | undefined {
-        // The end of a tracked move goes after the paragraph that was moved, which still ends the section
+        // A paragraph that was moved still ends the section when the end of the move is after it
         let index = this.root.length - 1;
-        while (this.root[index] instanceof MoveFromRangeEnd || this.root[index] instanceof MoveToRangeEnd) {
+        while (isMoveEnd(this.root[index])) {
             index--;
         }
         const last = this.root[index];

@@ -115,6 +115,25 @@ describe("Body", () => {
                 expect(propertyNamesOf(elements[3])).to.deep.equal([]);
             });
 
+            it("keeps a separate paragraph for the section properties after the end of a tracked move when the moved paragraph is used again", () => {
+                const paragraph = new Paragraph("used twice");
+                body.addSection({});
+                body.push(paragraph);
+                body.push(new MoveFromRangeEnd(1));
+                body.addSection({});
+                body.push(paragraph);
+
+                const elements = formatBody();
+
+                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveFromRangeEnd", "w:p", "w:p", "w:sectPr"]);
+                expect(elements.slice(0, 4).map((element) => (nameOf(element) === "w:p" ? propertyNamesOf(element) : []))).to.deep.equal([
+                    [],
+                    [],
+                    ["w:sectPr"],
+                    [],
+                ]);
+            });
+
             it("keeps a separate paragraph for the section properties of a section with only the end of a tracked move", () => {
                 body.addSection({});
                 body.push(new Paragraph("first section"));

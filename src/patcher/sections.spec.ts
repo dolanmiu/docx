@@ -198,6 +198,18 @@ describe("sections", () => {
             ]);
         });
 
+        it("should end the template's section in its last paragraph when the end of a tracked move is after it", async () => {
+            const body = await patchBody(
+                `${paragraph("Before")}<w:moveFromRangeEnd w:id="1"/>${paragraph("{{body}}")}${TEMPLATE_SECTION}`,
+                {
+                    body: { type: PatchType.SECTIONS, sections: [{ properties: LANDSCAPE, children: [new Paragraph("Wide")] }] },
+                },
+            );
+
+            expect(body.elements!.map(({ name }) => name)).to.deep.equal(["w:p", "w:moveFromRangeEnd", "w:p", "w:sectPr"]);
+            expect(sectionsOf(body)[0]).to.deep.equal({ texts: ["Before"], properties: TEMPLATE_SECTION });
+        });
+
         it("should end the last section with the template's section when the placeholder's paragraph ended it", async () => {
             const body = await patchBody(
                 `${paragraph("Before")}${paragraph("{{body}}", `<w:pPr>${TEMPLATE_SECTION}</w:pPr>`)}${paragraph("Appendix")}<w:sectPr/>`,

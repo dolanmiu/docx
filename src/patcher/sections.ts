@@ -194,10 +194,11 @@ export const patchSections = ({
     const before: Element[] = [];
     if (sections[0].properties && hasContentBefore(elements, index)) {
         const properties = propertiesOfPiece(undefined);
-        const previous = elements[index - 1];
+        const previousIndex = lastBeforeMoveEnds(elements.slice(0, index));
+        const previous = elements[previousIndex];
         if (previous.name === "w:p") {
             // eslint-disable-next-line functional/immutable-data
-            elements[index - 1] = withSectionProperties(previous, properties);
+            elements[previousIndex] = withSectionProperties(previous, properties);
         } else {
             // eslint-disable-next-line functional/immutable-data
             before.push(withSectionProperties({ type: "element", name: "w:p", elements: [] }, properties));
@@ -256,14 +257,17 @@ const hasContentBefore = (elements: readonly Element[], index: number): boolean 
 // The ends of tracked moves, which go after the paragraph that was moved
 const MOVE_ENDS: ReadonlySet<string | undefined> = new Set(["w:moveFromRangeEnd", "w:moveToRangeEnd"]);
 
+/** Where the last of some elements is, but for the ends of tracked moves after it. It is past them all when there is none */
+const lastBeforeMoveEnds = (elements: readonly Element[]): number =>
+    elements.length - 1 - [...elements].reverse().findIndex(({ name }) => !MOVE_ENDS.has(name));
+
 /**
  * Elements, such as a patch's content, made to end a section with these properties. They go in the last element, as
  * Word puts them in the last paragraph of a section, or in an empty paragraph after it when it isn't a paragraph, such
  * as a table. The end of a tracked move after the last paragraph stays after it.
  */
 const endingSection = (elements: readonly Element[], sectionProperties: Element): readonly Element[] => {
-    const moveEnds = [...elements].reverse().findIndex(({ name }) => !MOVE_ENDS.has(name));
-    const index = elements.length - 1 - moveEnds;
+    const index = lastBeforeMoveEnds(elements);
     const last = elements[index];
     return last?.name === "w:p"
         ? [...elements.slice(0, index), withSectionProperties(last, sectionProperties), ...elements.slice(index + 1)]
