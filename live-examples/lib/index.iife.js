@@ -29675,12 +29675,13 @@ MAX: 9026 };
 	* The prefixes an element and its descendants give the relationships namespace, with "r", which Word uses.
 	*/
 	var relationshipPrefixesIn = (element) => {
-		var _element$attributes, _element$elements2;
-		return /* @__PURE__ */ new Set([
-			"r",
-			...Object.entries((_element$attributes = element.attributes) !== null && _element$attributes !== void 0 ? _element$attributes : {}).flatMap(([name, value]) => name.startsWith("xmlns:") && value === RELATIONSHIPS_NAMESPACE ? [name.slice(6)] : []),
-			...((_element$elements2 = element.elements) !== null && _element$elements2 !== void 0 ? _element$elements2 : []).flatMap((child) => [...relationshipPrefixesIn(child)])
-		]);
+		const prefixes = /* @__PURE__ */ new Set(["r"]);
+		const visit = ({ attributes, elements }) => {
+			for (const name in attributes) if (attributes[name] === RELATIONSHIPS_NAMESPACE && name.startsWith("xmlns:")) prefixes.add(name.slice(6));
+			elements === null || elements === void 0 || elements.forEach(visit);
+		};
+		visit(element);
+		return prefixes;
 	};
 	/**
 	* The ids of the relationships an element and its descendants refer to, such as a picture's `r:embed`.
@@ -29688,8 +29689,13 @@ MAX: 9026 };
 	* @param prefixes - The prefixes of the relationships namespace in the element's part
 	*/
 	var relationshipIdsIn = (element, prefixes) => {
-		var _element$attributes2, _element$elements3;
-		return /* @__PURE__ */ new Set([...Object.entries((_element$attributes2 = element.attributes) !== null && _element$attributes2 !== void 0 ? _element$attributes2 : {}).flatMap(([name, value]) => name.includes(":") && prefixes.has(name.slice(0, name.indexOf(":"))) ? [String(value)] : []), ...((_element$elements3 = element.elements) !== null && _element$elements3 !== void 0 ? _element$elements3 : []).flatMap((child) => [...relationshipIdsIn(child, prefixes)])]);
+		const ids = /* @__PURE__ */ new Set();
+		const visit = ({ attributes, elements }) => {
+			for (const name in attributes) if (name.includes(":") && prefixes.has(name.slice(0, name.indexOf(":")))) ids.add(String(attributes[name]));
+			elements === null || elements === void 0 || elements.forEach(visit);
+		};
+		visit(element);
+		return ids;
 	};
 	/**
 	* Reads and changes the template's parts and the relationships between them.
@@ -29717,12 +29723,23 @@ MAX: 9026 };
 			var _relationship$attribu;
 			return ((_relationship$attribu = relationship.attributes) === null || _relationship$attribu === void 0 ? void 0 : _relationship$attribu.Id) === id;
 		});
-		const pathOf = (from, relationship) => {
+		const targetOf = (from, relationship) => {
 			var _relationship$attribu2, _relationship$attribu3;
 			const target = (_relationship$attribu2 = relationship.attributes) === null || _relationship$attribu2 === void 0 ? void 0 : _relationship$attribu2.Target;
-			return ((_relationship$attribu3 = relationship.attributes) === null || _relationship$attribu3 === void 0 ? void 0 : _relationship$attribu3.TargetMode) === "External" || target === void 0 ? void 0 : findPath(resolveTarget(from, String(target)));
+			return ((_relationship$attribu3 = relationship.attributes) === null || _relationship$attribu3 === void 0 ? void 0 : _relationship$attribu3.TargetMode) === "External" || target === void 0 ? void 0 : resolveTarget(from, String(target));
 		};
-		const isReferenced = (path) => [...parts].some(([relationshipsPath, relationships]) => isRelationshipsPath(relationshipsPath) && relationshipsOf(relationships).some((relationship) => pathOf(sourceOfRelationships(relationshipsPath), relationship) === path));
+		const pathOf = (from, relationship) => {
+			const target = targetOf(from, relationship);
+			return target === void 0 ? void 0 : findPath(target);
+		};
+		const isReferenced = (path) => [...parts].some(([relationshipsPath, relationships]) => {
+			if (!isRelationshipsPath(relationshipsPath)) return false;
+			const source = sourceOfRelationships(relationshipsPath);
+			return relationshipsOf(relationships).some((relationship) => {
+				const target = targetOf(source, relationship);
+				return target !== void 0 && (isSamePart(target, path) || target.includes("%")) && findPath(target) === path;
+			});
+		});
 		const hasUnreadRelationships = () => [...binaryParts.keys()].some(isRelationshipsPath);
 		const removeIfUnreferenced = (from, path) => {
 			if (path === void 0 || path === from || path === CONTENT_TYPES$1 || isRelationshipsPath(path) || isReferenced(path) || hasUnreadRelationships()) return;
@@ -29837,10 +29854,14 @@ MAX: 9026 };
 			}));
 		}));
 		const contents = contentsOf(parts, binaryParts);
-		for (const { drawing, patch } of found) {
-			const referenced = relationshipIdsIn(drawing.element, relationshipPrefixesIn(drawing.part.xml));
+		let prefixes = /* @__PURE__ */ new Set();
+		for (const [index, { drawing, patch }] of found.entries()) {
+			var _found;
+			if (drawing.part.path !== ((_found = found[index - 1]) === null || _found === void 0 ? void 0 : _found.drawing.part.path)) prefixes = relationshipPrefixesIn(drawing.part.xml);
+			const referenced = relationshipIdsIn(drawing.element, prefixes);
 			patch.patch(drawing, createTemplatePackage(parts, contents, file, createContext(drawing.part.path)));
-			const used = relationshipIdsIn(drawing.part.xml, relationshipPrefixesIn(drawing.part.xml));
+			prefixes = relationshipPrefixesIn(drawing.part.xml);
+			const used = relationshipIdsIn(drawing.part.xml, prefixes);
 			contents.removeRelationships(drawing.part.path, new Set([...referenced].filter((id) => !used.has(id))));
 		}
 	};
