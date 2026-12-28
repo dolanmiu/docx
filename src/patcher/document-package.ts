@@ -31,6 +31,7 @@ import { patchNumbering } from "./numbering";
 import { appendRelationship, createRelationshipFile, getNextRelationshipIndex } from "./relationship-manager";
 import { patchStyles } from "./styles";
 import { readThemeColors } from "./theme-colors";
+import { findTrackedChanges, trackedChangeIdsAvoiding } from "./tracked-change-ids";
 import { decodeUtf8, ignorableNameIn, toJson } from "./util";
 import { removeShapeTypesIn } from "./vml-shape-types";
 
@@ -192,6 +193,8 @@ export const openPackage = (
 
     // Bookmark ids must be unique within the document, so the bookmarks inserted are kept clear of the document's
     const renumberBookmarks = renumberBookmarksAvoiding([...parts.values()].flatMap(findBookmarkIds));
+    // So are the ids of tracked changes, and the names that pair the two sides of tracked moves
+    const trackedChangeIds = trackedChangeIdsAvoiding([...parts.values()].flatMap(findTrackedChanges));
     // So are the ids of drawings, even in different parts, so the drawings inserted get ids no drawing has
     const renumberDrawings = renumberDrawingsAvoiding([...parts.values()].flatMap(findDrawingIds));
     // Word fits runs next to each other with the same id together, so the runs inserted are kept clear of the document's
@@ -235,6 +238,8 @@ export const openPackage = (
         addContentTypeOverride,
         markChanged,
         renumberBookmarks,
+        renumberTrackedChanges: trackedChangeIds.renumber,
+        createTrackedChangeId: trackedChangeIds.createId,
         renumberDrawings,
         renumberFitText,
         renumberLists: lists.renumber,
@@ -252,7 +257,11 @@ export const openPackage = (
         return (elements) => {
             markChanged(path);
             return styles.use(
-                lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))),
+                lists.renumber(
+                    notes.renumber(
+                        renumberFitText(renumberBookmarks(trackedChangeIds.renumber(renumberDrawings(removeShapeTypes(elements))))),
+                    ),
+                ),
             );
         };
     };

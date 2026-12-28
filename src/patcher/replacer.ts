@@ -54,6 +54,8 @@ type IReplacerResult = {
  * @param recursive - Whether to replace every occurrence in a paragraph, rather than only the first
  * @param renumberIds - Renumbers the bookmarks and note references the patch inserts, so they don't take an id the
  * document uses, and records the styles it uses
+ * @param createTrackedChangeId - Makes an id for a tracked change that is split around a link the patch inserts, which no
+ * other tracked change has
  * @param texts - The texts known from patching other placeholders in the same element, so it isn't all searched for each
  * @returns Result containing the modified element and whether a replacement occurred
  */
@@ -65,6 +67,7 @@ export const replacer = ({
     keepOriginalStyles = true,
     recursive = true,
     renumberIds = (elements) => elements,
+    createTrackedChangeId = idsAfterThoseIn(json),
     texts = new Map(),
 }: {
     readonly json: Element;
@@ -74,6 +77,7 @@ export const replacer = ({
     readonly keepOriginalStyles?: boolean;
     readonly recursive?: boolean;
     readonly renumberIds?: RenumberIds;
+    readonly createTrackedChangeId?: () => number;
     readonly texts?: ParagraphTexts;
 }): IReplacerResult => {
     const renderedParagraphs = findLocationOfText(json, patchText, texts);
@@ -93,13 +97,6 @@ export const replacer = ({
         patch.type === PatchType.DOCUMENT || patch.type === PatchType.SECTIONS
             ? withoutNestedParagraphs(paragraphsInPatchOrder)
             : paragraphsInPatchOrder;
-
-    // A tracked change split around a link is given ids for its new pieces that nothing in the part has
-    let highestId: number | undefined;
-    const newTrackedChangeId = (): string => {
-        highestId = (highestId ?? highestIdIn(json)) + 1;
-        return String(highestId);
-    };
 
     for (const renderedParagraph of paragraphsToPatch) {
         forgetTextsOnPath(texts, json, renderedParagraph.pathToParagraph);
@@ -152,7 +149,7 @@ export const replacer = ({
                         fromIndex,
                         children: formatChildren(patch.children, context, renumberIds),
                         keepOriginalStyles,
-                        newTrackedChangeId,
+                        createTrackedChangeId,
                         outerContentControls,
                         outerControlOfPlaceholderText,
                     });
@@ -199,7 +196,7 @@ const replaceOccurrenceInParagraph = ({
     fromIndex,
     children,
     keepOriginalStyles,
-    newTrackedChangeId,
+    createTrackedChangeId,
     outerContentControls,
     outerControlOfPlaceholderText,
 }: {
@@ -209,7 +206,7 @@ const replaceOccurrenceInParagraph = ({
     readonly fromIndex: number;
     readonly children: readonly Element[];
     readonly keepOriginalStyles: boolean;
-    readonly newTrackedChangeId: () => string;
+    readonly createTrackedChangeId: () => number;
     readonly outerContentControls: readonly Element[];
     readonly outerControlOfPlaceholderText: Element | undefined;
 }): number => {
@@ -255,7 +252,7 @@ const replaceOccurrenceInParagraph = ({
     // eslint-disable-next-line functional/immutable-data
     container.elements!.splice(index, 1, left, ...newRunElements, patchedRightElement);
     [...outerContentControls, ...innerContentControls].forEach((contentControl) => fillContentControl(contentControl, newRunElements));
-    liftOutOfContainers(paragraphElement, containerPath, newTrackedChangeId);
+    liftOutOfContainers(paragraphElement, containerPath, createTrackedChangeId);
 
     return (
         start + renderParagraphNode({ element: { name: "w:p", elements: [...newRunElements] }, index: 0, parent: undefined }).text.length
@@ -367,7 +364,7 @@ const NOT_IN_CONTAINER: ReadonlyMap<string | undefined, ReadonlySet<string | und
  * tracked, as when Word inserts a link with Track Changes off, and the text before and after it still is. Each tracked
  * change must have an id of its own, so the pieces after the first are given new ones.
  */
-const liftOutOfContainers = (paragraphElement: Element, containerPath: readonly number[], newTrackedChangeId: () => string): void => {
+const liftOutOfContainers = (paragraphElement: Element, containerPath: readonly number[], createTrackedChangeId: () => number): void => {
     for (let depth = containerPath.length; depth > 0; depth--) {
         const parent = elementAtPath(paragraphElement, containerPath.slice(0, depth - 1));
         const index = containerPath[depth - 1];
@@ -390,7 +387,9 @@ const liftOutOfContainers = (paragraphElement: Element, containerPath: readonly 
                 return stretch[0];
             }
             const attributes =
-                isTrackedChange && !isFirstCopy ? { ...container.attributes, "w:id": newTrackedChangeId() } : container.attributes;
+                isTrackedChange && !isFirstCopy
+                    ? { ...container.attributes, "w:id": String(createTrackedChangeId()) }
+                    : container.attributes;
             isFirstCopy = false;
             return { ...container, attributes, elements: [...stretch] };
         });
@@ -515,6 +514,15 @@ const childElementsOf = (element: Element): readonly Element[] => element.elemen
 const highestIdIn = (element: Element): number => {
     const id = Number(element.attributes?.["w:id"]);
     return (element.elements ?? []).reduce((highest, child) => Math.max(highest, highestIdIn(child)), Number.isInteger(id) ? id : 0);
+};
+
+/** Creates ids that nothing in an element has, which is only searched once the first is needed */
+const idsAfterThoseIn = (element: Element): (() => number) => {
+    let highestId: number | undefined;
+    return () => {
+        highestId = (highestId ?? highestIdIn(element)) + 1;
+        return highestId;
+    };
 };
 
 const isInsideElementAtPath = (path: readonly number[], ancestorPath: readonly number[]): boolean =>

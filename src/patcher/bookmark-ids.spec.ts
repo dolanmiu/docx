@@ -71,6 +71,15 @@ describe("bookmark-ids", () => {
             expect(bookmarkIdsIn([...start, ...end])).to.deep.equal([2, 2]);
         });
 
+        it("should give each copy of a bookmark an id of its own, also when its start and end are in separate patches", () => {
+            const renumber = renumberBookmarksAvoiding([1]);
+            const start = `<w:bookmarkStart w:id="1" w:name="a"/>`;
+            const end = `<w:bookmarkEnd w:id="1"/>`;
+
+            expect([start + end, start + end].flatMap((xml) => bookmarkIdsIn(renumber(elementsOf(xml))))).to.deep.equal([2, 2, 3, 3]);
+            expect([start, start, end, end].flatMap((xml) => bookmarkIdsIn(renumber(elementsOf(xml))))).to.deep.equal([4, 5, 4, 5]);
+        });
+
         it("should not give a later bookmark an id it already gave to a renumbered one", () => {
             // 1 is taken by the template, so becomes 3. The bookmark that was 3 all along then needs a new id too
             const renumber = renumberBookmarksAvoiding([1, 2]);

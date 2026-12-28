@@ -1,0 +1,253 @@
+/* eslint-disable @typescript-eslint/naming-convention -- The keys of objects here are paths of parts in a package */
+import { describe, expect, it } from "vitest";
+
+import { FootnoteReferenceRun } from "@file/footnotes";
+import { Bookmark, ExternalHyperlink, Paragraph, TextRun } from "@file/paragraph";
+import {
+    DeletedTextRun,
+    InsertedTextRun,
+    MoveFromRangeEnd,
+    MoveFromRangeStart,
+    MoveToRangeEnd,
+    MoveToRangeStart,
+    MovedFromTextRun,
+    MovedToTextRun,
+} from "@file/track-revision";
+import type { XmlElement as Element } from "@util/xml";
+
+import { textOf, unzip, zip } from "../tests/zip";
+import { type PatchDocumentOptions, PatchType, patchDocument } from "./from-docx";
+import { findTrackedChanges, trackedChangeIdsAvoiding } from "./tracked-change-ids";
+import { toJson } from "./util";
+
+const elementsOf = (xml: string): readonly Element[] => toJson(`<root>${xml}</root>`).elements![0].elements ?? [];
+
+// The name of each tracked change, without its prefix, its id and, for the start of a tracked move, its name
+const changesIn = (elements: readonly Element[]): readonly string[] =>
+    elements
+        .flatMap(findTrackedChanges)
+        .map(({ name, attributes }) => [name!.slice("w:".length), attributes!["w:id"], attributes!["w:name"]].filter(Boolean).join(" "));
+
+const renumbered = (document: string, ...inserted: readonly string[]): readonly string[] => {
+    const { renumber } = trackedChangeIdsAvoiding(elementsOf(document).flatMap(findTrackedChanges));
+    return inserted.flatMap((xml) => changesIn(renumber(elementsOf(xml))));
+};
+
+const MOVE_FROM = '<w:moveFromRangeStart w:id="1" w:name="move"/><w:moveFrom w:id="2"/><w:moveFromRangeEnd w:id="1"/>';
+const MOVE_TO = '<w:moveToRangeStart w:id="3" w:name="move"/><w:moveTo w:id="4"/><w:moveToRangeEnd w:id="3"/>';
+
+describe("tracked-change-ids", () => {
+    describe("findTrackedChanges", () => {
+        it("should find tracked changes at any depth, and not other elements with an id, such as bookmarks and comments", () => {
+            const document = elementsOf(
+                '<w:p><w:pPr><w:rPr><w:del w:id="1"/></w:rPr><w:pPrChange w:id="2"/></w:pPr><w:bookmarkStart w:id="3" w:name="a"/>' +
+                    '<w:commentRangeStart w:id="4"/><w:ins w:id="5"><w:r><w:rPr><w:rPrChange w:id="6"/></w:rPr></w:r></w:ins></w:p>',
+            );
+
+            expect(changesIn(document)).to.deep.equal(["del 1", "pPrChange 2", "ins 5", "rPrChange 6"]);
+        });
+
+        it("should leave out a tracked change whose id is missing or isn't a number", () => {
+            expect(changesIn(elementsOf('<w:ins/><w:ins w:id="first"/><w:ins w:id="1"/>'))).to.deep.equal(["ins 1"]);
+        });
+    });
+
+    describe("trackedChangeIdsAvoiding", () => {
+        it("should keep an id that nothing in the document has", () => {
+            expect(renumbered('<w:ins w:id="1"/>', '<w:ins w:id="7"/><w:del w:id="3"/>')).to.deep.equal(["ins 7", "del 3"]);
+        });
+
+        it("should replace an id that the document, or content inserted before, has", () => {
+            expect(renumbered('<w:ins w:id="4"/>', '<w:ins w:id="4"/><w:del w:id="4"/>', '<w:del w:id="5"/>')).to.deep.equal([
+                "ins 5",
+                "del 6",
+                "del 7",
+            ]);
+        });
+
+        it("should give each copy of a tracked move ids and a name of its own, which its sides still share", () => {
+            expect(renumbered("", MOVE_FROM + MOVE_TO, MOVE_FROM + MOVE_TO)).to.deep.equal([
+                "moveFromRangeStart 1 move",
+                "moveFrom 2",
+                "moveFromRangeEnd 1",
+                "moveToRangeStart 3 move",
+                "moveTo 4",
+                "moveToRangeEnd 3",
+                "moveFromRangeStart 5 move_2",
+                "moveFrom 6",
+                "moveFromRangeEnd 5",
+                "moveToRangeStart 7 move_2",
+                "moveTo 8",
+                "moveToRangeEnd 7",
+            ]);
+        });
+
+        it("should pair the sides of a tracked move that are inserted apart, such as in two patches used twice", () => {
+            const names = renumbered("", MOVE_FROM, MOVE_FROM, MOVE_TO, MOVE_TO).filter((change) => change.includes("Start"));
+
+            expect(names).to.deep.equal([
+                "moveFromRangeStart 1 move",
+                "moveFromRangeStart 3 move_2",
+                "moveToRangeStart 5 move",
+                "moveToRangeStart 7 move_2",
+            ]);
+        });
+
+        it("should pair the start and end of tracked custom XML, apart from a move with the same id", () => {
+            const inserted = '<w:customXmlInsRangeStart w:id="1"/><w:customXmlInsRangeEnd w:id="1"/>';
+
+            expect(renumbered("", inserted, inserted, '<w:moveToRangeStart w:id="1"/><w:moveToRangeEnd w:id="1"/>')).to.deep.equal([
+                "customXmlInsRangeStart 1",
+                "customXmlInsRangeEnd 1",
+                "customXmlInsRangeStart 2",
+                "customXmlInsRangeEnd 2",
+                "moveToRangeStart 3",
+                "moveToRangeEnd 3",
+            ]);
+        });
+
+        it("should give a tracked move a name that no move in the document has", () => {
+            const document = '<w:moveFromRangeStart w:id="8" w:name="move"/><w:moveToRangeStart w:id="9" w:name="move_2"/>';
+
+            expect(renumbered(document, MOVE_FROM + MOVE_TO).filter((change) => change.includes("Start"))).to.deep.equal([
+                "moveFromRangeStart 1 move_3",
+                "moveToRangeStart 3 move_3",
+            ]);
+        });
+
+        it("should keep the other attributes, and leave alone a move without a name and other elements", () => {
+            const { renumber } = trackedChangeIdsAvoiding(elementsOf('<w:ins w:id="1"/>'));
+            const elements = elementsOf('<w:ins w:id="1" w:author="A"/><w:moveToRangeStart w:id="1"/><w:bookmarkStart w:id="1"/><w:p/>');
+
+            expect(renumber(elements).map(({ attributes }) => attributes)).to.deep.equal([
+                { "w:id": "2", "w:author": "A" },
+                { "w:id": "3" },
+                { "w:id": "1" },
+                undefined,
+            ]);
+            expect(elements[0].attributes).to.deep.equal({ "w:id": "1", "w:author": "A" });
+        });
+    });
+
+    describe("patchDocument", () => {
+        const change = { author: "Author", date: "2024-05-01T00:00:00Z" };
+        const paragraph = (content: string): string => `<w:p>${content}</w:p>`;
+        const placeholder = (key: string): string => `<w:r><w:t>{{${key}}}</w:t></w:r>`;
+
+        const patchBody = async (
+            body: string,
+            patches: PatchDocumentOptions["patches"],
+            options: Pick<PatchDocumentOptions, "footnotes" | "comments"> = {},
+        ): Promise<ReadonlyMap<string, Uint8Array>> => {
+            const template = zip({
+                "[Content_Types].xml": "<Types/>",
+                "word/document.xml": `<w:document><w:body>${body}</w:body></w:document>`,
+            });
+            return unzip(await patchDocument({ outputType: "uint8array", data: template, patches, ...options }));
+        };
+        const changesOf = (files: ReadonlyMap<string, Uint8Array>, path = "word/document.xml"): readonly string[] =>
+            changesIn(toJson(textOf(files, path)!).elements!);
+
+        it("should give the bookmarks and tracked changes of a patch ids of their own at each placeholder", async () => {
+            const files = await patchBody(paragraph(placeholder("x")) + paragraph(placeholder("x")) + paragraph('<w:ins w:id="1"/>'), {
+                x: {
+                    type: PatchType.PARAGRAPH,
+                    children: [
+                        new InsertedTextRun({ id: 1, text: "new", ...change }),
+                        new Bookmark({ id: "mark", children: [new TextRun("marked")] }),
+                    ],
+                },
+            });
+
+            expect([...changesOf(files)].sort()).to.deep.equal(["ins 1", "ins 2", "ins 3"]);
+            const bookmarks = [...textOf(files, "word/document.xml")!.matchAll(/<w:bookmark(Start|End)[^>]* w:id="(\d+)"/g)];
+            // The patch is put in place of the last placeholder first
+            expect(bookmarks.map(([, side, id]) => `${side} ${id}`)).to.deep.equal(["Start 2", "End 2", "Start 1", "End 1"]);
+        });
+
+        it("should pair each copy of a tracked move on its own", async () => {
+            const files = await patchBody(paragraph(placeholder("x")) + paragraph(placeholder("x")), {
+                x: {
+                    type: PatchType.DOCUMENT,
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new MoveFromRangeStart({ id: 1, name: "move", ...change }),
+                                new MovedFromTextRun({ id: 2, text: "moved", ...change }),
+                                new MoveFromRangeEnd(1),
+                            ],
+                        }),
+                        new Paragraph({
+                            children: [
+                                new MoveToRangeStart({ id: 3, name: "move", ...change }),
+                                new MovedToTextRun({ id: 4, text: "moved", ...change }),
+                                new MoveToRangeEnd(3),
+                            ],
+                        }),
+                    ],
+                },
+            });
+
+            expect(changesOf(files).filter((name) => name.includes("Start"))).to.deep.equal([
+                "moveFromRangeStart 5 move_2",
+                "moveToRangeStart 7 move_2",
+                "moveFromRangeStart 1 move",
+                "moveToRangeStart 3 move",
+            ]);
+        });
+
+        it("should not give a tracked change of a later patch the id that one split around a link got", async () => {
+            const files = await patchBody(
+                paragraph(`<w:ins w:id="1"><w:r><w:t>See {{link}} here</w:t></w:r></w:ins>`) + paragraph(placeholder("x")),
+                {
+                    link: {
+                        type: PatchType.PARAGRAPH,
+                        children: [new ExternalHyperlink({ link: "https://example.com", children: [new TextRun("this")] })],
+                    },
+                    x: { type: PatchType.PARAGRAPH, children: [new DeletedTextRun({ id: 1, text: "old", ...change })] },
+                },
+            );
+
+            expect(changesOf(files)).to.deep.equal(["ins 1", "ins 2", "del 3"]);
+        });
+
+        it("should give each copy of a footnote and of a comment ids of their own", async () => {
+            const children = [
+                new Paragraph({
+                    children: [
+                        new InsertedTextRun({ id: 1, text: "new", ...change }),
+                        new Bookmark({ id: "mark", children: [new TextRun("marked")] }),
+                    ],
+                }),
+            ];
+            const files = await patchBody(
+                paragraph(placeholder("x")) + paragraph(placeholder("x")),
+                { x: { type: PatchType.PARAGRAPH, children: [new TextRun("text"), new FootnoteReferenceRun(1)] } },
+                { footnotes: { 1: { children } }, comments: [{ text: "text", children, author: "Author" }] },
+            );
+
+            expect([...changesOf(files, "word/footnotes.xml"), ...changesOf(files, "word/comments.xml")].sort()).to.deep.equal([
+                "ins 1",
+                "ins 2",
+                "ins 3",
+                "ins 4",
+            ]);
+            const ids = [...textOf(files, "word/footnotes.xml")!.matchAll(/<w:bookmarkStart[^>]* w:id="(\d+)"/g)].map(([, id]) => id);
+            expect(new Set(ids).size).to.equal(2);
+        });
+
+        it("should give the tracked changes in the copies of a row ids of their own", async () => {
+            const files = await patchBody(
+                `<w:tbl><w:tr><w:tc>${paragraph(`<w:ins w:id="1"><w:r><w:t>{{items.name}}</w:t></w:r></w:ins>`)}</w:tc></w:tr></w:tbl>`,
+                {
+                    items: {
+                        type: PatchType.TABLE_ROWS,
+                        rows: ["A", "B", "C"].map((name) => ({ name: { type: PatchType.PARAGRAPH, children: [new TextRun(name)] } })),
+                    },
+                },
+            );
+
+            expect(changesOf(files)).to.deep.equal(["ins 1", "ins 2", "ins 3"]);
+        });
+    });
+});

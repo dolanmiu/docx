@@ -1,0 +1,142 @@
+/**
+ * The ids of tracked changes, and the names of tracked moves, for content inserted into an existing document.
+ *
+ * @module
+ */
+import type { XmlElement as Element } from "@util/xml";
+
+import { pairCopies } from "./pair-copies";
+
+/**
+ * Renumbers the tracked changes in content that is about to be inserted into a document.
+ */
+export type RenumberTrackedChanges = (elements: readonly Element[]) => readonly Element[];
+
+/**
+ * The ids and names that tracked changes inserted into a document get.
+ */
+type TrackedChangeIds = {
+    /** Returns the elements with their tracked changes renumbered, and their tracked moves renamed, where they need it */
+    readonly renumber: RenumberTrackedChanges;
+    /** An id that no tracked change has */
+    readonly createId: () => number;
+};
+
+// The elements that are one tracked change each: those whose type extends CT_TrackChange, but for w:comment, which has ids of
+// its own, and the starts of ranges, and w:tblGridChange
+const TRACKED_CHANGES: ReadonlySet<string | undefined> = new Set([
+    "w:ins",
+    "w:del",
+    "w:moveFrom",
+    "w:moveTo",
+    "w:rPrChange",
+    "w:pPrChange",
+    "w:sectPrChange",
+    "w:tblPrChange",
+    "w:tblPrExChange",
+    "w:tblGridChange",
+    "w:trPrChange",
+    "w:tcPrChange",
+    "w:cellIns",
+    "w:cellDel",
+    "w:cellMerge",
+    "w:numberingChange",
+]);
+// The start and end of a range, which share an id: what was moved from one place, or to another, whose two starts share a
+// name, and custom XML that was inserted, deleted or moved
+const RANGE = /^w:(moveFrom|moveTo|customXmlIns|customXmlDel|customXmlMoveFrom|customXmlMoveTo)Range(Start|End)$/;
+
+const trackedChangeIdOf = ({ name, attributes }: Element): number | undefined => {
+    if (!TRACKED_CHANGES.has(name) && !RANGE.test(name ?? "")) {
+        return undefined;
+    }
+    const id = Number(attributes?.["w:id"]);
+    return Number.isInteger(id) ? id : undefined;
+};
+
+/**
+ * Finds every tracked change with an id in an element, at any depth, the start and end of each range included.
+ *
+ * @param element - The element to search, such as a part's root
+ */
+export const findTrackedChanges = (element: Element): readonly Element[] => [
+    ...(trackedChangeIdOf(element) === undefined ? [] : [element]),
+    ...(element.elements ?? []).flatMap(findTrackedChanges),
+];
+
+/**
+ * Chooses the ids of tracked changes that are inserted into a document, so that no two have the same one, however many
+ * times the same content is inserted. An id is kept when nothing in the document has it. If not, it is replaced with the
+ * one after the highest in use.
+ *
+ * The two sides of a tracked move are paired by the name they share. When two moves have the same name, Word pairs them
+ * wrongly, and accepting one accepts only one of its sides, so each copy of a move gets a name of its own too.
+ *
+ * @param trackedChanges - The tracked changes already in the document
+ */
+export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): TrackedChangeIds => {
+    const ids = new Set(trackedChanges.map((trackedChange) => trackedChangeIdOf(trackedChange)!));
+    const names = new Set(trackedChanges.map(({ attributes }) => attributes?.["w:name"]));
+    let highestId = [...ids].reduce((highest, id) => Math.max(highest, id), 0);
+    let copies = 1;
+
+    const useId = (id: number): number => {
+        // eslint-disable-next-line functional/immutable-data
+        ids.add(id);
+        highestId = Math.max(highestId, id);
+        return id;
+    };
+    const createId = (): number => useId(highestId + 1);
+    const chooseId = (id: number): number => (ids.has(id) ? createId() : useId(id));
+
+    const chooseName = (name: string | number): string | number => {
+        let chosen = name;
+        while (names.has(chosen)) {
+            copies++;
+            chosen = `${name}_${copies}`;
+        }
+        // eslint-disable-next-line functional/immutable-data
+        names.add(chosen);
+        return chosen;
+    };
+
+    // The start and end of each kind of range are paired on their own, as two kinds can have the same id
+    const rangeIds = new Map<string, ReturnType<typeof pairCopies<number>>>();
+    const chooseRangeId = (kind: string, side: string, id: number): number => {
+        const choose = rangeIds.get(kind) ?? pairCopies(chooseId);
+        // eslint-disable-next-line functional/immutable-data
+        rangeIds.set(kind, choose);
+        return choose(side, id);
+    };
+    const chooseMoveName = pairCopies(chooseName);
+
+    const attributesOf = (element: Element): Element["attributes"] => {
+        const { attributes } = element;
+        const id = trackedChangeIdOf(element);
+        if (id === undefined) {
+            return attributes;
+        }
+        const range = RANGE.exec(element.name!);
+        if (!range) {
+            return { ...attributes, "w:id": String(chooseId(id)) };
+        }
+        const [, kind, side] = range;
+        const name = attributes!["w:name"];
+        return {
+            ...attributes,
+            "w:id": String(chooseRangeId(kind, side, id)),
+            ...(name === undefined ? {} : { "w:name": chooseMoveName(kind, name) }),
+        };
+    };
+
+    const renumber = (element: Element): Element => {
+        const attributes = attributesOf(element);
+        return {
+            ...element,
+            ...(attributes === undefined ? {} : { attributes }),
+            ...(element.elements === undefined ? {} : { elements: element.elements.map(renumber) }),
+        };
+    };
+
+    return { renumber: (elements) => elements.map(renumber), createId };
+};
