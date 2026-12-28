@@ -6949,7 +6949,7 @@ var docxLayout = (function(exports) {
 	};
 	var sizeOf$3 = ({ size = 10 }) => size;
 	/** Whether text is kerned: with kerning on (`w:kern`), and at its size or larger, as Word kerns it (word-fonts.docx F3) */
-	var isKerned = ({ kerning, size = 10 }) => kerning !== void 0 && size >= kerning;
+	var isKerned = ({ kerning, size = 10 }) => kerning !== void 0 && kerning > 0 && size >= kerning;
 	var lineSizeOf$1 = (font) => {
 		var _font$lineSize;
 		return (_font$lineSize = font.lineSize) !== null && _font$lineSize !== void 0 ? _font$lineSize : sizeOf$3(font);

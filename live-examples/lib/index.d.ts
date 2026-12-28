@@ -7831,6 +7831,7 @@ export declare type IRunStylePropertiesOptions = {
     };
     /** The text's color: a hex color such as `"FF0000"`, `"auto"`, or a color of the document's theme such as `{ theme: "accent1" }` */
     readonly color?: string | ThemeColor;
+    /** The smallest font size to kern, in half-points (`w:kern`); `0` turns kerning off even where a style turns it on. */
     readonly kern?: number | PositiveUniversalMeasure;
     readonly position?: UniversalMeasure;
     readonly size?: number | PositiveUniversalMeasure;
@@ -7855,6 +7856,7 @@ export declare type IRunStylePropertiesOptions = {
      * highlights all the run's text. docx used to write it as `w:highlightCs`, which is in no schema.
      */
     readonly highlightComplexScript?: boolean | string;
+    /** Space added between characters, in twips (`w:spacing`); `0` turns it off even where a style sets it. */
     readonly characterSpacing?: number;
     readonly shading?: IShadingAttributesProperties;
     /**
