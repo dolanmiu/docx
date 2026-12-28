@@ -114,8 +114,9 @@ export class Body extends XmlComponent {
      *
      * Creates a new section by moving the previous section's properties into the last
      * paragraph of that section, and then adding the new section as the current section.
-     * When that section doesn't end with a paragraph of its own (it ends with a table, or
-     * it is empty), an empty paragraph is added to hold its properties.
+     * When that section doesn't end with a paragraph of its own that stays in the document (it
+     * ends with a table or with a paragraph tracked as deleted, or it is empty), an empty
+     * paragraph is added to hold its properties.
      *
      * According to the OOXML specification:
      * - Section properties for all sections except the last must be stored in a paragraph's
@@ -214,14 +215,15 @@ export class Body extends XmlComponent {
     /**
      * The paragraph the current section ends with, which can hold its properties.
      *
-     * There is none when the section ends with something other than a paragraph, or is empty:
+     * There is none when the section ends with something other than a paragraph, or with one that
+     * is tracked as deleted or moved elsewhere. There is none either when the section is empty:
      * its last child is then the placeholder at the start of the body (removed when the body is
      * written) or the paragraph that ends the section before, which has properties of its own.
      */
     private lastParagraphOfSection(): Paragraph | undefined {
         // A paragraph moved to the end of the section still ends it when the end of the move is after the paragraph. One
-        // moved away from there (a MoveFromRangeEnd is after it) doesn't, as Word removes it, and a section break in it,
-        // when the move is accepted
+        // moved away from there (a MoveFromRangeEnd can be after it) doesn't, and neither does one that was deleted, as
+        // Word removes it, and a section break in it, when the change is accepted
         let index = this.root.length - 1;
         while (this.root[index] instanceof MoveToRangeEnd) {
             index--;
@@ -229,7 +231,12 @@ export class Body extends XmlComponent {
         const last = this.root[index];
         // A paragraph used more than once in the body would end a section in each place, so only one used once can
         const canHoldSection =
-            last instanceof Paragraph && last !== this.root[0] && !this.sectionParagraphs.has(last) && this.root.indexOf(last) === index;
+            last instanceof Paragraph &&
+            !last.options.run?.deletion &&
+            !last.options.run?.moveFrom &&
+            last !== this.root[0] &&
+            !this.sectionParagraphs.has(last) &&
+            this.root.indexOf(last) === index;
         return canHoldSection ? last : undefined;
     }
 
