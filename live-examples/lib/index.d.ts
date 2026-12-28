@@ -9192,7 +9192,7 @@ export declare class LevelBase extends XmlComponent {
      * Creates a new numbering level.
      *
      * @param options - Level configuration options
-     * @throws Error if level is greater than 9 (Word limitation)
+     * @throws Error if level is greater than 8, as Word has nine levels, numbered from 0, and can't open a document with more
      */
     constructor({ level, format, text, alignment, start, style, suffix, isLegalNumberingStyle, }: ILevelsOptions);
 }

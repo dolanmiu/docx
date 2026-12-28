@@ -20058,7 +20058,7 @@ MAX: 9026 };
 		* Creates a new numbering level.
 		*
 		* @param options - Level configuration options
-		* @throws Error if level is greater than 9 (Word limitation)
+		* @throws Error if level is greater than 8, as Word has nine levels, numbered from 0, and can't open a document with more
 		*/
 		constructor({ level, format, text, alignment = AlignmentType.START, start = 1, style, suffix, isLegalNumberingStyle }) {
 			super("w:lvl");
@@ -20082,7 +20082,7 @@ MAX: 9026 };
 			}));
 			this.root.push(this.paragraphProperties);
 			this.root.push(this.runProperties);
-			if (level > 9) throw new Error("Level cannot be greater than 9. Read more here: https://answers.microsoft.com/en-us/msoffice/forum/all/does-word-support-more-than-9-list-levels/d130fdcd-1781-446d-8c84-c6c79124e4d7");
+			if (level > 8) throw new Error("Level cannot be greater than 8, the last of Word's nine levels. Read more here: https://answers.microsoft.com/en-us/msoffice/forum/all/does-word-support-more-than-9-list-levels/d130fdcd-1781-446d-8c84-c6c79124e4d7");
 			this.root.push(new LevelAttributes({
 				ilvl: decimalNumber(level),
 				tentative: 1
