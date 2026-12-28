@@ -27866,6 +27866,14 @@ MAX: 9026 };
 	var checkPlaceholderDelimiters = (delimiters) => {
 		if (!(delimiters === null || delimiters === void 0 ? void 0 : delimiters.start.trim()) || !(delimiters === null || delimiters === void 0 ? void 0 : delimiters.end.trim())) throw new Error("Both start and end delimiters must be non-empty strings.");
 	};
+	/**
+	* The name a part's root gives `mc:Ignorable`, which can only be there once. The prefix isn't always "mc", such as in
+	* documents from Word 2008 for Mac, whose is "ve".
+	*/
+	var ignorableNameIn = (attributes = {}) => {
+		var _Object$keys$find;
+		return (_Object$keys$find = Object.keys(attributes).find((name) => name.endsWith(":Ignorable") && attributes[`xmlns:${name.slice(0, -10)}`] === DocumentAttributeNamespaces.mc)) !== null && _Object$keys$find !== void 0 ? _Object$keys$find : "mc:Ignorable";
+	};
 	// src/patcher/relationship-manager.ts
 	/**
 	* Extracts the numeric ID from a relationship ID string.
@@ -29209,7 +29217,7 @@ MAX: 9026 };
 			return path;
 		};
 		const write = () => {
-			var _root$attributes$mcI, _root$attributes;
+			var _root$attributes$igno, _root$attributes;
 			if (newNumIds.size === 0) return;
 			const written = formatElement(numbering, createContext(numberingPath()));
 			const abstractNumIdOf = (list) => Number(list.elements.find((element) => element.name === "w:abstractNumId").attributes["w:val"]);
@@ -29222,7 +29230,8 @@ MAX: 9026 };
 			});
 			const path = findOrAddPart(written);
 			const root = parts.get(path).elements.find((element) => element.name === "w:numbering");
-			root.attributes = _objectSpread2(_objectSpread2(_objectSpread2({}, Object.fromEntries(Object.entries(written.attributes).filter(([name]) => name.startsWith("xmlns:")))), root.attributes), {}, { "mc:Ignorable": [.../* @__PURE__ */ new Set([...String((_root$attributes$mcI = (_root$attributes = root.attributes) === null || _root$attributes === void 0 ? void 0 : _root$attributes["mc:Ignorable"]) !== null && _root$attributes$mcI !== void 0 ? _root$attributes$mcI : "").split(" "), ...String(written.attributes["mc:Ignorable"]).split(" ")])].filter((prefix) => prefix !== "").join(" ") });
+			const ignorable = ignorableNameIn(root.attributes);
+			root.attributes = _objectSpread2(_objectSpread2(_objectSpread2({}, Object.fromEntries(Object.entries(written.attributes).filter(([name]) => name.startsWith("xmlns:")))), root.attributes), {}, { [ignorable]: [.../* @__PURE__ */ new Set([...String((_root$attributes$igno = (_root$attributes = root.attributes) === null || _root$attributes === void 0 ? void 0 : _root$attributes[ignorable]) !== null && _root$attributes$igno !== void 0 ? _root$attributes$igno : "").split(" "), ...String(written.attributes["mc:Ignorable"]).split(" ")])].filter((prefix) => prefix !== "").join(" ") });
 			const elements = getFirstLevelElements(parts.get(path), "w:numbering");
 			const firstIndexOf = (names) => {
 				const index = elements.findIndex((element) => names.includes(element.name));
@@ -29414,7 +29423,8 @@ MAX: 9026 };
 			"v",
 			"o"
 		]) root.attributes[`xmlns:${ns}`] = DocumentAttributeNamespaces[ns];
-		root.attributes["mc:Ignorable"] = `${root.attributes["mc:Ignorable"] || ""} w15`.trim();
+		const ignorable = ignorableNameIn(root.attributes);
+		root.attributes[ignorable] = `${root.attributes[ignorable] || ""} w15`.trim();
 	};
 	/**
 	* Opens a document's package.
