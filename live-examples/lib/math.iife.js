@@ -1695,6 +1695,14 @@ var docxMath = (function(exports, docx) {
 		c: "center",
 		r: "right"
 	};
+	/** The most columns Word allows, for a count such as `*{1000000}{c}` not to fill the memory */
+	var MAX_COLUMNS = 64;
+	/** Aligned equations that go in other math, which can say where they line up with it, such as `\begin{aligned}[t]` */
+	var POSITIONED_ENVIRONMENTS = /* @__PURE__ */ new Set([
+		"aligned",
+		"alignedat",
+		"gathered"
+	]);
 	var PRIMES = [
 		"′",
 		"″",
@@ -1829,6 +1837,56 @@ var docxMath = (function(exports, docx) {
 				skipComments();
 			}
 			if (source[index] === "[") readRawOption();
+		};
+		/** Reads what is between braces in an array's columns, such as `*`'s `{2}`, without the comments, spaces and braces in it */
+		const readColumnGroup = (what) => {
+			const start = index;
+			if (!isCharacter(next(), "{")) return fail(`${what} needs an argument in braces`, start);
+			let contents = "";
+			for (let depth = 1; depth > 0;) {
+				const token = next();
+				if (token === void 0) return fail(`${what}'s argument has no closing }`, start);
+				if (isCharacter(token, "{")) depth++;
+				else if (isCharacter(token, "}")) depth--;
+				else contents += token.type === "character" ? token.value : `\\${token.name}`;
+			}
+			return contents;
+		};
+		/** Skips where an environment goes on its line, such as the `[t]` of `\begin{aligned}[t]`. Other brackets are its content */
+		const skipPosition = () => {
+			const start = index;
+			const position = isCharacter(next(), "[") ? next() : void 0;
+			if (!([
+				"t",
+				"c",
+				"b"
+			].some((value) => isCharacter(position, value)) && isCharacter(next(), "]"))) index = start;
+		};
+		/**
+		* Reads the argument of an array, such as `{l|*{2}{r}}`: how each column is lined up. Lines, spacing, and what `>{}`
+		* and `<{}` put around the cells, are left out.
+		*/
+		const readColumns = (what) => {
+			const start = index;
+			if (!isCharacter(next(), "{")) return fail(`${what} needs an argument in braces`, start);
+			let columns = [];
+			for (let token = next(); !isCharacter(token, "}"); token = next()) {
+				if (token === void 0) return fail(`${what}'s argument has no closing }`, start);
+				if (isCharacter(token, "*")) {
+					const count = Number(readColumnGroup("*"));
+					const repeated = readColumns("*");
+					columns = [...columns, ...Array.from({ length: Math.min(count, MAX_COLUMNS) }, () => repeated).flat()];
+				} else if (isCharacter(token, "{")) {
+					index = token.start;
+					columns = [...columns, ...readColumns(what)];
+				} else if (token.type === "character") {
+					if (hasEntry(COLUMN_ALIGNMENTS, token.value)) columns = [...columns, COLUMN_ALIGNMENTS[token.value]];
+					else if (/[pmb]/.test(token.value)) columns = [...columns, "left"];
+					if (/[@!<>pmb]/.test(token.value) && isCharacter(peek(), "{")) readColumnGroup(token.value);
+				}
+				columns = columns.slice(0, MAX_COLUMNS);
+			}
+			return columns;
 		};
 		const text = (value, font, role = "ordinary") => ({
 			kind: "text",
@@ -2205,7 +2263,7 @@ var docxMath = (function(exports, docx) {
 			}
 			if (base === "array" || base === "subarray") {
 				readRawOption();
-				const specification = [...readRawGroup(`\\begin{${name}}`).replace(/[@!]\{[^}]*\}/g, "").replace(/[pmb]\{[^}]*\}/g, "l")].map((letter) => COLUMN_ALIGNMENTS[letter]).filter((alignment) => alignment !== void 0);
+				const specification = readColumns(`\\begin{${name}}`);
 				const rows = parseRows(font, name, start);
 				const columns = Math.max(...rows.map(({ cells }) => cells.length));
 				return {
@@ -2242,6 +2300,7 @@ var docxMath = (function(exports, docx) {
 				})
 			};
 			if (ALIGNED_ENVIRONMENTS.has(base) || EQUATION_ENVIRONMENTS.has(base)) {
+				if (POSITIONED_ENVIRONMENTS.has(base)) skipPosition();
 				if (base === "alignat" || base === "alignedat") readRawGroup(`\\begin{${name}}`);
 				const rows = parseRows(font, name, start);
 				return EQUATION_ENVIRONMENTS.has(base) && rows.length === 1 && rows[0].cells.length === 1 && rows[0].tag === void 0 ? {
