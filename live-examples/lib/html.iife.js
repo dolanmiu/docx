@@ -9102,7 +9102,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var readLength = (value) => {
 		const text = value.trim().toLowerCase();
 		const calc = /^calc\(([^]*)\)$/.exec(text);
-		if (calc) return calculate(calc[1]);
+		if (calc) {
+			const result = calculate(calc[1]);
+			return (result === null || result === void 0 ? void 0 : result.unit) === "" ? void 0 : result;
+		}
 		const match = NUMBER$1.exec(text);
 		if (!match) return;
 		const [, written, unit] = match;
@@ -9129,9 +9132,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 		};
 	};
 	/**
-	* Works out `calc()`: sums and differences of lengths of one kind, and lengths multiplied or divided by numbers, in
-	* brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing what they are
-	* relative to, and are undefined, as is anything else.
+	* Works out `calc()`: sums and differences of numbers or of lengths of one kind, and products and quotients of them
+	* with numbers, in brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing
+	* what they are relative to, and are undefined, as is anything else.
 	*/
 	var calculate = (expression) => {
 		const terms = splitTopLevel(expression.replace(/\s([+-])\s/g, "\0$1"), "\0");
@@ -9139,35 +9142,42 @@ var docxHtml = (function(exports, docx, docx_math) {
 		for (const term of terms) {
 			var _total$value;
 			const [, sign, rest] = /^([+-]?)([^]*)$/.exec(term.trim());
-			const length = product(rest);
-			if (length === void 0 || total !== void 0 && total.unit !== length.unit) return;
-			const value = sign === "-" ? -length.value : length.value;
+			const amount = product(rest);
+			if (amount === void 0 || total !== void 0 && total.unit !== amount.unit) return;
+			const value = sign === "-" ? -amount.value : amount.value;
 			total = {
-				unit: length.unit,
+				unit: amount.unit,
 				value: ((_total$value = total === null || total === void 0 ? void 0 : total.value) !== null && _total$value !== void 0 ? _total$value : 0) + value
 			};
 		}
-		return total;
+		return total !== void 0 && Number.isFinite(total.value) ? total : void 0;
 	};
-	/** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */
+	/** Amounts multiplied or divided by numbers, such as `2 * 3em / 4`, or an amount in brackets */
 	var product = (term) => {
-		const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "\0$1"), "\0");
+		const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "$1"), "");
 		let length;
 		let multiplier = 1;
 		for (const factor of factors) {
 			const divide = factor.startsWith("/");
 			const text = factor.replace(/^[*/]/, "").trim();
 			const scalar = readNumber(text);
-			if (scalar !== void 0) {
-				multiplier = divide ? multiplier / scalar : multiplier * scalar;
+			const bracketed = /^(?:calc)?\(([^]*)\)$/.exec(text);
+			const amount = scalar !== void 0 ? {
+				unit: "",
+				value: scalar
+			} : bracketed ? calculate(bracketed[1].replaceAll("", "")) : readLength(text);
+			if ((amount === null || amount === void 0 ? void 0 : amount.unit) === "") {
+				multiplier = divide ? multiplier / amount.value : multiplier * amount.value;
 				continue;
 			}
-			const bracketed = /^\(([^]*)\)$/.exec(text);
-			const factorLength = bracketed ? calculate(bracketed[1]) : readLength(text);
-			if (factorLength === void 0 || divide || length !== void 0) return;
-			length = factorLength;
+			if (amount === void 0 || divide || length !== void 0) return;
+			length = amount;
 		}
-		return length === void 0 || !Number.isFinite(multiplier) ? void 0 : {
+		if (!Number.isFinite(multiplier)) return;
+		return length === void 0 ? {
+			unit: "",
+			value: multiplier
+		} : {
 			unit: length.unit,
 			value: length.value * multiplier
 		};

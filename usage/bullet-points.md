@@ -94,6 +94,8 @@ const doc = new Document({
 | -------- | -------- | -------- | ----------------------- |
 | level    | `number` | Required | Indentation level (0-9) |
 
+A paragraph is in one list, so a paragraph with `numbering` too has that numbering, not the bullet, as Word shows it.
+
 ## Programmatic List Generation
 
 Generate bullet lists from data:
