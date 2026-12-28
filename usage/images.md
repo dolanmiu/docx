@@ -312,15 +312,15 @@ const doc = new Document({
 
 Full options you can pass into `floating` are:
 
-| Property           | Type                        | Notes    |
-| ------------------ | --------------------------- | -------- |
-| horizontalPosition | `HorizontalPositionOptions` | Required |
-| verticalPosition   | `VerticalPositionOptions`   | Required |
-| allowOverlap       | `boolean`                   | Optional |
-| lockAnchor         | `boolean`                   | Optional |
-| behindDocument     | `boolean`                   | Optional |
-| layoutInCell       | `boolean`                   | Optional |
-| zIndex             | `number`                    | Optional |
+| Property           | Type                        | Notes                                                                      |
+| ------------------ | --------------------------- | -------------------------------------------------------------------------- |
+| horizontalPosition | `HorizontalPositionOptions` | Required                                                                   |
+| verticalPosition   | `VerticalPositionOptions`   | Required                                                                   |
+| allowOverlap       | `boolean`                   | Optional                                                                   |
+| lockAnchor         | `boolean`                   | Optional                                                                   |
+| behindDocument     | `boolean`                   | Optional                                                                   |
+| layoutInCell       | `boolean`                   | Optional                                                                   |
+| zIndex             | `number`                    | Optional. Where images overlap, the one with the higher number is in front |
 
 `HorizontalPositionOptions` are:
 

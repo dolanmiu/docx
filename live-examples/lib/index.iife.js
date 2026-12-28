@@ -7422,6 +7422,17 @@ EXTERNAL: "External" };
 		}
 	};
 	// src/file/drawing/anchor/anchor.ts
+	/** The highest `xsd:unsignedInt` */
+	var MAX_RELATIVE_HEIGHT = 0xffffffff;
+	/**
+	* The `relativeHeight` of a drawing with a z-index, which is 2 more, up to the highest one allowed. Word draws a
+	* `relativeHeight` of 0 or 1 in front of all the others, so 2 is the one behind them all. A number given as a string is read
+	* as the number, so the two keep their order. A negative z-index, and any other string, is written as given.
+	*/
+	var relativeHeightOf = (zIndex) => {
+		const value = wholeNumber(readNumberString(zIndex));
+		return typeof value === "number" && value >= 0 ? Math.min(value + 2, MAX_RELATIVE_HEIGHT) : value;
+	};
 	/**
 	* Represents an anchored/floating drawing in a WordprocessingML document.
 	*
@@ -7480,7 +7491,7 @@ EXTERNAL: "External" };
 				behindDoc: floating.behindDocument === true ? "1" : "0",
 				locked: floating.lockAnchor === true ? "1" : "0",
 				layoutInCell: floating.layoutInCell === true ? "1" : "0",
-				relativeHeight: floating.zIndex ? wholeNumber(floating.zIndex) : transform.emus.y
+				relativeHeight: floating.zIndex || floating.zIndex === 0 ? relativeHeightOf(floating.zIndex) : transform.emus.y
 			}));
 			this.root.push(createSimplePos());
 			this.root.push(createHorizontalPosition(floating.horizontalPosition));
