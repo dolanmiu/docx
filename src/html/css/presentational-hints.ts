@@ -20,7 +20,8 @@ const dimensionOf = (value: string | undefined): string | undefined => {
 /**
  * An attribute's colour, which HTML reads in its own way rather than as CSS does: a colour's name, or hex digits with or
  * without a `#`, such as `bgcolor="eeeeee"`. It reads anything else as hex digits too, with a 0 for each character that
- * isn't one, except `transparent` and an empty value, which are no colour.
+ * isn't one, except `transparent` and an empty value, which are no colour. The system colour `windowtext`, which CSS
+ * reads, isn't a colour's name here.
  *
  * @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-a-legacy-colour-value
  */
@@ -30,7 +31,7 @@ const colorOf = (value: string | undefined): string | undefined => {
     if (!value || /^transparent$/i.test(text)) {
         return undefined;
     }
-    if (/^#[\da-f]{3}$/i.test(text) || (/^[a-z]+$/i.test(text) && typeof parseColor(text) === "object")) {
+    if (/^#[\da-f]{3}$/i.test(text) || (/^(?!windowtext$)[a-z]+$/i.test(text) && typeof parseColor(text) === "object")) {
         return text;
     }
     const digits = text
