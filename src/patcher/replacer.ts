@@ -21,8 +21,10 @@ import { toJson } from "./util";
 /**
  * Renumbers the ids in content that is about to be inserted, such as its bookmarks', so they are unique in the document,
  * and records the styles it uses, so those the document doesn't have are added to it.
+ *
+ * @param replaced - The paragraph that the content replaces, if it does
  */
-type RenumberIds = (elements: readonly Element[]) => readonly Element[];
+type RenumberIds = (elements: readonly Element[], replaced?: Element) => readonly Element[];
 
 // Marks where to split the run. U+FFFF is not allowed in XML, so it can never be in the document's own text.
 const SPLIT_TOKEN = "\uFFFF";
@@ -111,7 +113,7 @@ export const replacer = ({
                 // The section the paragraph ends, if it does, ends with the patch's content instead
                 const children = keepingSectionBreakOf(
                     parentElement.elements![elementIndex],
-                    formatChildren(patch.children, context, renumberIds),
+                    formatChildren(patch.children, context, renumberIds, parentElement.elements![elementIndex]),
                 );
                 // A cell must end with a paragraph. Word finds a cell that ends with a table, or is empty, unreadable
                 const endsCell = parentElement.name === "w:tc" && elementIndex === parentElement.elements!.length - 1;
@@ -125,12 +127,13 @@ export const replacer = ({
             case PatchType.SECTIONS: {
                 const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
                 assertSectionsCanStartIn(parentElement, patchText);
+                const paragraph = goToElementFromPath(json, renderedParagraph.pathToParagraph);
                 patchSections({
                     body: parentElement,
                     index: getLastElementIndexFromPath(renderedParagraph.pathToParagraph),
                     sections: patch.sections,
                     context,
-                    write: (children, sectionContext) => formatChildren(children, sectionContext, renumberIds),
+                    write: (children, sectionContext) => formatChildren(children, sectionContext, renumberIds, paragraph),
                 });
                 break;
             }
@@ -171,6 +174,7 @@ export const formatChildren = (
     children: readonly (FileChild | ParagraphChild | TableRow)[],
     context: IContext,
     renumberIds: RenumberIds,
+    replaced?: Element,
 ): readonly Element[] =>
     renumberIds(
         children
@@ -180,6 +184,7 @@ export const formatChildren = (
                 const formatted = c.prepForXml(context);
                 return formatted ? [toJson(stringifyXmlable(formatted)).elements![0]] : [];
             }),
+        replaced,
     );
 
 /**

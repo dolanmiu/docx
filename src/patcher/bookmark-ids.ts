@@ -9,8 +9,10 @@ import { type PairedCopies, pairCopies } from "./pair-copies";
 
 /**
  * Renumbers the bookmarks in content that is about to be inserted into a document.
+ *
+ * @param replaced - What the content replaces in the document, if it does
  */
-export type RenumberBookmarks = (elements: readonly Element[]) => readonly Element[];
+export type RenumberBookmarks = (elements: readonly Element[], replaced?: Element) => readonly Element[];
 
 /**
  * The ids that bookmarks inserted into a document get.
@@ -68,8 +70,8 @@ export const bookmarkIdsAvoiding = (idsInDocument: readonly number[]): BookmarkI
         },
     );
 
-    const renumber: RenumberBookmarks = (elements) => {
-        const attributesFor = attributesIn(elements);
+    const renumber: RenumberBookmarks = (elements, replaced) => {
+        const attributesFor = attributesIn(elements, { replaced });
         const renumberElement = (element: Element): Element => ({
             ...element,
             ...(element.attributes === undefined ? {} : { attributes: { ...element.attributes, ...attributesFor(element) } }),

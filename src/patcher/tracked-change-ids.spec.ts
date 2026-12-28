@@ -16,7 +16,7 @@ import {
 import type { XmlElement as Element } from "@util/xml";
 
 import { textOf, unzip, zip } from "../tests/zip";
-import { type PatchDocumentOptions, PatchType, patchDocument } from "./from-docx";
+import { type IPatch, type PatchDocumentOptions, PatchType, patchDocument } from "./from-docx";
 import { findTrackedChanges, trackedChangeIdsAvoiding } from "./tracked-change-ids";
 import { toJson } from "./util";
 
@@ -112,7 +112,7 @@ describe("tracked-change-ids", () => {
 
             const [startId, pairedId, leftOverId] = changesIn(content).map((side) => side.split(" ")[1]);
             expect(pairedId).to.equal(startId);
-            expect(leftOverId).to.not.equal(startId);
+            expect(leftOverId).to.match(/^\d+$/).and.to.not.equal(startId);
         });
 
         it("should not pair a copy of a side that is in the document with new sides that have the same id", () => {
@@ -324,13 +324,12 @@ describe("tracked-change-ids", () => {
 
         describe("when the template has one side of a move, or of a range, and the patch has the other", () => {
             const source = paragraph(MOVE_FROM);
+            const halfMove = (): readonly ParagraphChild[] => [
+                new MoveToRangeStart({ id: 3, name: "move", ...change }),
+                new MoveToRangeEnd(3),
+            ];
             const destination = {
-                x: {
-                    type: PatchType.DOCUMENT,
-                    children: [
-                        new Paragraph({ children: [new MoveToRangeStart({ id: 3, name: "move", ...change }), new MoveToRangeEnd(3)] }),
-                    ],
-                },
+                x: { type: PatchType.DOCUMENT, children: [new Paragraph({ children: halfMove() })] },
             } satisfies PatchDocumentOptions["patches"];
             const startsOf = (files: ReadonlyMap<string, Uint8Array>): readonly string[] =>
                 changesOf(files).filter((side) => side.includes("Start"));
@@ -389,6 +388,76 @@ describe("tracked-change-ids", () => {
                 expect(names).to.have.length(6);
                 expect(names.filter((_, index) => index % 2 === 1)).to.deep.equal(names.filter((_, index) => index % 2 === 0));
                 expect(new Set(names).size).to.equal(3);
+            });
+
+            it("should not make one move of what is left of those in two copies of a row", async () => {
+                const cells = paragraph(MOVE_FROM + placeholder("rows.from")) + paragraph(MOVE_TO + placeholder("rows.to"));
+                const text = (value: string): IPatch => ({ type: PatchType.PARAGRAPH, children: [new TextRun(value)] });
+                const nothing: IPatch = { type: PatchType.DOCUMENT, children: [] };
+                const namesWith = async (rows: readonly Readonly<Record<string, IPatch>>[]): Promise<readonly string[]> => {
+                    const files = await patchBody(`<w:tbl><w:tr><w:tc>${cells}</w:tc></w:tr></w:tbl>`, {
+                        rows: { type: PatchType.TABLE_ROWS, rows },
+                    });
+                    return startsOf(files).map((side) => side.replace(/ \d+ /, " "));
+                };
+
+                expect(
+                    await namesWith([
+                        { from: nothing, to: destination.x },
+                        { from: text("B"), to: nothing },
+                    ]),
+                ).to.deep.equal(["moveToRangeStart move", "moveFromRangeStart move_2"]);
+                expect(
+                    await namesWith([
+                        { from: text("A"), to: nothing },
+                        { from: text("B"), to: destination.x },
+                    ]),
+                ).to.deep.equal(["moveFromRangeStart move", "moveFromRangeStart move_2", "moveToRangeStart move_2"]);
+            });
+
+            it("should not pair them in a repeated row, as it isn't known which copy of it is meant", async () => {
+                const files = await patchBody(`<w:tbl><w:tr><w:tc>${paragraph(MOVE_FROM + placeholder("rows.x"))}</w:tc></w:tr></w:tbl>`, {
+                    rows: { type: PatchType.TABLE_ROWS, rows: [{}, { x: { type: PatchType.PARAGRAPH, children: [...halfMove()] } }] },
+                });
+
+                const names = startsOf(files).map((side) => side.split(" ")[2]);
+                expect(names).to.have.length(3);
+                expect(new Set(names).size).to.equal(3);
+            });
+
+            it("should keep a move of an earlier patch together when a later one replaces its destination", async () => {
+                const files = await patchBody(paragraph(placeholder("move")) + paragraph(placeholder("move")), {
+                    move: {
+                        type: PatchType.DOCUMENT,
+                        children: [
+                            new Paragraph({
+                                children: [new MoveFromRangeStart({ id: 1, name: "move", ...change }), new MoveFromRangeEnd(1)],
+                            }),
+                            new Paragraph({ children: [...halfMove(), new TextRun("{{x}}")] }),
+                        ],
+                    },
+                    ...destination,
+                });
+
+                const names = startsOf(files).map((side) => side.split(" ")[2]);
+                expect(names).to.have.length(4);
+                expect([names[1], names[3]]).to.deep.equal([names[0], names[2]]);
+                expect(names[2]).to.not.equal(names[0]);
+            });
+
+            it("should only let one side take the place of the one in a paragraph that sections replace", async () => {
+                const files = await patchBody(source + paragraph(MOVE_TO + placeholder("x")), {
+                    x: {
+                        type: PatchType.SECTIONS,
+                        sections: [1, 2].map(() => ({ children: [new Paragraph({ children: [...halfMove()] })] })),
+                    },
+                });
+
+                expect(startsOf(files).map((side) => side.replace(/ \d+ /, " "))).to.deep.equal([
+                    "moveFromRangeStart move",
+                    "moveToRangeStart move",
+                    "moveToRangeStart move_2",
+                ]);
             });
 
             it("should not pair an end with the start of a range that another patch inserted", async () => {

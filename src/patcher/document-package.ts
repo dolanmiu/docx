@@ -77,7 +77,7 @@ export type OpenedPackage = {
      * Creates a function that makes elements ready to put in a part, which each must go through once, just before it is
      * put there. It gives them ids nothing in the document has, and records the notes, lists and styles they use.
      */
-    readonly prepareContentFor: (path: string) => (elements: readonly Element[]) => readonly Element[];
+    readonly prepareContentFor: (path: string) => (elements: readonly Element[], replaced?: Element) => readonly Element[];
     readonly addRelationship: (relationship: RelationshipAddition) => void;
     /**
      * Writes what the content put in the document refers to: its notes, lists, styles, pictures and relationships. It is
@@ -252,15 +252,20 @@ export const openPackage = (
     const carryNote = (kind: "footnotes" | "endnotes", reference: object, note: NoteContent, context: IContext): number | undefined =>
         context.viewWrapper === viewWrapperOf(DOCUMENT_PATH) ? notes.carry(kind, reference, note) : undefined;
 
-    const prepareContentFor = (path: string): ((elements: readonly Element[]) => readonly Element[]) => {
+    const prepareContentFor: OpenedPackage["prepareContentFor"] = (path) => {
         // The VML shape types the part has, such as the picture frame embedded files are drawn in, aren't inserted again
         const removeShapeTypes = removeShapeTypesIn(parts.get(path)!);
-        return (elements) => {
+        return (elements, replaced) => {
             markChanged(path);
             return styles.use(
                 lists.renumber(
                     notes.renumber(
-                        renumberFitText(bookmarkIds.renumber(trackedChangeIds.renumber(renumberDrawings(removeShapeTypes(elements))))),
+                        renumberFitText(
+                            bookmarkIds.renumber(
+                                trackedChangeIds.renumber(renumberDrawings(removeShapeTypes(elements)), replaced),
+                                replaced,
+                            ),
+                        ),
                     ),
                 ),
             );

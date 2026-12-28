@@ -9,8 +9,10 @@ import { type PairedCopies, pairCopies } from "./pair-copies";
 
 /**
  * Renumbers the tracked changes in content that is about to be inserted into a document.
+ *
+ * @param replaced - What the content replaces in the document, if it does
  */
-export type RenumberTrackedChanges = (elements: readonly Element[]) => readonly Element[];
+export type RenumberTrackedChanges = (elements: readonly Element[], replaced?: Element) => readonly Element[];
 
 /**
  * The ids and names that tracked changes inserted into a document get.
@@ -125,9 +127,9 @@ export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): Tr
         chooseName,
     );
 
-    const renumber = (elements: readonly Element[], isFromPart: boolean): readonly Element[] => {
-        const rangeIdFor = rangeIds.attributesIn(elements, isFromPart);
-        const moveNameFor = moveNames.attributesIn(elements, isFromPart);
+    const renumber = (elements: readonly Element[], options: Parameters<PairedCopies["attributesIn"]>[1]): readonly Element[] => {
+        const rangeIdFor = rangeIds.attributesIn(elements, options);
+        const moveNameFor = moveNames.attributesIn(elements, options);
 
         const attributesOf = (element: Element): Element["attributes"] => {
             const id = trackedChangeIdOf(element);
@@ -144,8 +146,8 @@ export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): Tr
     };
 
     return {
-        renumber: (elements) => renumber(elements, false),
-        renumberCopy: (elements) => renumber(elements, true),
+        renumber: (elements, replaced) => renumber(elements, { replaced }),
+        renumberCopy: (elements) => renumber(elements, { isFromPart: true }),
         createId,
         pairInOrder: (part) => {
             rangeIds.pairInOrder(part);
