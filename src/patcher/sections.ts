@@ -68,6 +68,7 @@ const OPTION_ELEMENTS: Readonly<Record<string, string>> = {
     column: "w:cols",
     verticalAlign: "w:vAlign",
     titlePage: "w:titlePg",
+    bidirectional: "w:bidi",
     grid: "w:docGrid",
     revision: "w:sectPrChange",
 };
@@ -81,7 +82,7 @@ const PAGE_OPTION_ELEMENTS: Readonly<Record<string, string>> = {
 
 // The elements the options write whole, rather than over the template's: an on/off element written as on has no w:val,
 // which would leave the template's off, and a revision is of the section's properties as they were
-const WRITTEN_WHOLE: ReadonlySet<string | undefined> = new Set(["w:titlePg", "w:sectPrChange"]);
+const WRITTEN_WHOLE: ReadonlySet<string | undefined> = new Set(["w:titlePg", "w:bidi", "w:sectPrChange"]);
 
 // The order of the elements in those the options write with elements in them (CT_FtnProps, CT_EdnProps and
 // CT_PageBorders). Those of CT_Columns are all w:col

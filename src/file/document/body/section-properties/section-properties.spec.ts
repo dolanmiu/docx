@@ -337,6 +337,25 @@ describe("SectionProperties", () => {
             });
         });
 
+        it("should create right-to-left section properties", () => {
+            const tree = new Formatter().format(
+                new SectionProperties({
+                    page: { textDirection: PageTextDirectionType.LEFT_TO_RIGHT_TOP_TO_BOTTOM },
+                    bidirectional: true,
+                }),
+            );
+            expect(tree["w:sectPr"].slice(-3)).to.deep.equal([
+                { "w:textDirection": { _attr: { "w:val": "lrTb" } } },
+                { "w:bidi": {} },
+                { "w:docGrid": { _attr: { "w:linePitch": 360 } } },
+            ]);
+        });
+
+        it("should turn off right-to-left section properties", () => {
+            const tree = new Formatter().format(new SectionProperties({ bidirectional: false }));
+            expect(tree["w:sectPr"]).to.deep.include({ "w:bidi": { _attr: { "w:val": false } } });
+        });
+
         it.each([1, 5, 9])("should create section properties with page size code %i", (code) => {
             const properties = new SectionProperties({
                 page: {
