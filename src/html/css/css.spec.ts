@@ -188,6 +188,16 @@ describe("CSS", () => {
             expect(parseLength(value)).toBeUndefined();
         });
 
+        it("reads a calc() with brackets as deep as browsers do, and none deeper", () => {
+            const nested = (value: string, depth: number): string => `calc(${"(".repeat(depth)}${value}${")".repeat(depth)})`;
+            expect(parseLength(nested("1pt", 99))).toEqual({ unit: "pt", value: 1 });
+            expect(parseNumber(nested("400", 99))).toBe(400);
+            for (const depth of [100, 5000]) {
+                expect(parseLength(nested("1pt", depth))).toBeUndefined();
+                expect(parseNumber(nested("400", depth))).toBeUndefined();
+            }
+        });
+
         it("turns lengths into points", () => {
             expect(toPoints({ unit: "pt", value: 3 }, 10, 12)).toBe(3);
             expect(toPoints({ unit: "em", value: 2 }, 10, 12)).toBe(20);
