@@ -134,9 +134,11 @@ const listTypeOf = (name: string, type: string | undefined): string | undefined 
 export const presentationalHints = (element: Element): readonly Declaration[] => {
     const { name, attribs } = element;
     const align = attribs.align?.trim().toLowerCase();
+    // Browsers read `middle` as `center` for text, but not for a table
+    const textAlign = align === "middle" ? "center" : align;
     const table = name === "td" || name === "th" ? tableOf(element) : undefined;
     return [
-        ...hint("text-align", ALIGNED.has(name) && ["left", "right", "center", "justify"].includes(align ?? "") && align),
+        ...hint("text-align", ALIGNED.has(name) && ["left", "right", "center", "justify"].includes(textAlign ?? "") && textAlign),
         ...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
         ...hint("margin-right", name === "table" && align === "center" && "auto"),
         ...hint("float", name === "img" && (align === "left" || align === "right") && align),
