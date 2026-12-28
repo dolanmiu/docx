@@ -9204,11 +9204,11 @@ var docxLayout = (function(exports) {
 			}, unknownOnGrid === void 0 ? {} : { unsupported: unknownOnGrid });
 			const finish = (state, breakAfter) => {
 				var _state$unsupported;
-				const seen = [
+				const seen = lineSpacingFrom ? [
 					...lines.flatMap(({ markers }) => markers),
 					...state.markers,
 					...state.pending
-				];
+				] : [];
 				const joined = lineSpacingFrom === null || lineSpacingFrom === void 0 ? void 0 : lineSpacingFrom.findLast(({ marker }) => seen.includes(marker));
 				const spacing = joined === void 0 ? lineSpacing : joined.lineSpacing;
 				const marked = state.started ? withMarkOf(state.heights) : markHeightsOf();
@@ -45952,9 +45952,12 @@ var docxLayout = (function(exports) {
 	*/
 	var linesThatFit = (lines, room, { keepLines, widowControl }, isFirstLine, roomBelow = () => 0, hangs) => {
 		var _lines$past$spacingBe;
-		const ends = lines.map((_, line) => sum(lines.slice(0, line + 1).map(({ height }) => height)));
-		const past = ends.findIndex((end, line) => end + roomBelow(line + 1) > room + TOLERANCE);
-		const hung = past !== -1 && ends[past] - ((_lines$past$spacingBe = lines[past].spacingBelow) !== null && _lines$past$spacingBe !== void 0 ? _lines$past$spacingBe : 0) + roomBelow(past + 1) <= room + TOLERANCE && (hangs === null || hangs === void 0 ? void 0 : hangs(past + 1)) === true;
+		let end = 0;
+		const past = lines.findIndex(({ height }, line) => {
+			end += height;
+			return end + roomBelow(line + 1) > room + TOLERANCE;
+		});
+		const hung = past !== -1 && end - ((_lines$past$spacingBe = lines[past].spacingBelow) !== null && _lines$past$spacingBe !== void 0 ? _lines$past$spacingBe : 0) + roomBelow(past + 1) <= room + TOLERANCE && (hangs === null || hangs === void 0 ? void 0 : hangs(past + 1)) === true;
 		const fits = hung && past + 1 < lines.length ? past + 1 : hung ? -1 : past;
 		return fits === -1 ? {
 			fits: lines.length,

@@ -218,9 +218,8 @@ var docxEditor = (function(exports, docx) {
 	};
 	/** The text of a paragraph, with a tab as "\t" and a line break as "\n" */
 	var textOfParagraph = (paragraph) => piecesOf(paragraph).map(({ text }) => text).join("");
-	/** Each place a paragraph's text has some text, in order, without overlaps */
-	var rangesOf = (paragraph, find) => {
-		const text = textOfParagraph(paragraph);
+	/** Each place a paragraph's text, as {@link textOfParagraph} gives it, has some text, in order, without overlaps */
+	var rangesOf = (text, find) => {
 		const ranges = [];
 		for (let start = text.indexOf(find); start !== -1; start = text.indexOf(find, start + find.length)) ranges.push({
 			start,
@@ -820,12 +819,21 @@ var docxEditor = (function(exports, docx) {
 				end
 			].map(({ at }) => removalOf(at)).find((removal) => removal !== void 0), `a field, such as a table of contents, starts in ${begin.at}${result} and ends in ${end.at}, so they can only be removed together`);
 		}
+		const isLeft = ({ at }) => removalOf(at) === void 0;
+		const paragraphsLeft = paragraphs.filter(isLeft);
+		const texts = /* @__PURE__ */ new Map();
+		const textAt = ({ element }) => {
+			var _texts$get;
+			const text = (_texts$get = texts.get(element)) !== null && _texts$get !== void 0 ? _texts$get : textOfParagraph(element);
+			texts.set(element, text);
+			return text;
+		};
 		/** The paragraphs that an edit is made in, which none of the edits remove */
 		const paragraphsAt = (index, at) => {
 			const scope = at === void 0 ? void 0 : find(index, at);
 			const removal = scope && removalOf(scope.at);
 			if (removal !== void 0) throw fail(index, `edits[${removal}] removes ${at}`);
-			const left = (scope ? withDescendants(scope).filter(isParagraph) : paragraphs).filter((paragraph) => removalOf(paragraph.at) === void 0);
+			const left = scope ? withDescendants(scope).filter(isParagraph).filter(isLeft) : paragraphsLeft;
 			if (left.length === 0) throw fail(index, `the other edits remove all of ${at !== null && at !== void 0 ? at : "the document's paragraphs"}`);
 			return left;
 		};
@@ -835,7 +843,7 @@ var docxEditor = (function(exports, docx) {
 			const scope = paragraphsAt(index, at);
 			const places = scope.map((paragraph) => ({
 				paragraph,
-				ranges: rangesOf(paragraph.element, text)
+				ranges: rangesOf(textAt(paragraph), text)
 			})).filter(({ ranges }) => ranges.length > 0);
 			if (places.length === 0) {
 				const what = at !== void 0 && scope.length === 1 ? `. Its text is ${quote(textOfParagraph(scope[0].element))}` : "";
@@ -847,7 +855,10 @@ var docxEditor = (function(exports, docx) {
 		const after = /* @__PURE__ */ new Map();
 		const makeReplacement = (index, { at, find: text, replacement }) => {
 			if (text !== void 0) {
-				placesOf(index, text, at).forEach(({ paragraph, ranges }) => replaceText(paragraph.element, ranges, replacement, paragraph.controls));
+				placesOf(index, text, at).forEach(({ paragraph, ranges }) => {
+					replaceText(paragraph.element, ranges, replacement, paragraph.controls);
+					texts.delete(paragraph.element);
+				});
 				return;
 			}
 			const [whole] = at === void 0 ? [] : paragraphsAt(index, at);
@@ -856,6 +867,7 @@ var docxEditor = (function(exports, docx) {
 				start: 0,
 				end: textOfParagraph(whole.element).length
 			}], replacement, whole.controls);
+			texts.delete(whole.element);
 		};
 		const formatFor = (index, children) => {
 			try {
