@@ -527,9 +527,9 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         return undefined;
     };
 
-    const functionAtom = (name: readonly Atom[], limitsBelow: boolean): AtomWithLimits => {
-        const limits = readLimits();
-        return { kind: "function", name, limitsBelow: limits === undefined ? limitsBelow : limits === "aboveBelow" };
+    const functionAtom = (name: readonly Atom[], limitsBelow: boolean, readBefore?: AtomWithLimits["limits"]): AtomWithLimits => {
+        const limits = readLimits() ?? readBefore;
+        return { kind: "function", name, limitsBelow: limits === undefined ? limitsBelow : limits === "aboveBelow", limits };
     };
 
     /** Reads a delimiter, for `\left`, `\right`, `\middle` and `\big` */
@@ -978,7 +978,20 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 // Word's math has no colour of its own, so the text is written in the document's
                 readRawGroup(what);
                 return { kind: "group", atoms: readArgument(font, what) };
-            case "mathop":
+            case "mathop": {
+                const argument = readArgument(font, what);
+                const [first] = argument;
+                if (argument.length === 1 && first.kind === "operator" && first.sub === undefined && first.sup === undefined) {
+                    return { ...first, limits: readLimits() ?? first.limits ?? "aboveBelow" };
+                }
+                const isFunction = argument.length === 1 && first.kind === "function" && first.sub === undefined && first.sup === undefined;
+                const operator = isFunction ? functionAtom(first.name, true, first.limits) : functionAtom(argument, true);
+                const script = peek();
+                // Without limits it is only its argument, such as the empty one of \mathop{}\!d
+                return isFunction || ["_", "^", "'"].some((character) => isCharacter(script, character))
+                    ? operator
+                    : { kind: "group", atoms: argument };
+            }
             case "mathbin":
             case "mathrel":
             case "mathord":
