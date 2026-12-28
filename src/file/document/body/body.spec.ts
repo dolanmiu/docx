@@ -100,32 +100,45 @@ describe("Body", () => {
                 expect(propertyNamesOf(elements[1])).to.deep.equal([]);
             });
 
-            it("puts the section properties into the last paragraph of the section when the ends of tracked moves are after it", () => {
+            it("puts the section properties into the last paragraph of the section when the end of a move to there is after it", () => {
                 body.addSection({});
                 body.push(new Paragraph("first section"));
-                body.push(new MoveFromRangeEnd(1));
-                body.push(new MoveToRangeEnd(2));
+                body.push(new MoveToRangeEnd(1));
                 body.addSection({});
                 body.push(new Paragraph("second section"));
 
                 const elements = formatBody();
 
-                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveFromRangeEnd", "w:moveToRangeEnd", "w:p", "w:sectPr"]);
+                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveToRangeEnd", "w:p", "w:sectPr"]);
                 expect(propertyNamesOf(elements[0])).to.deep.equal(["w:sectPr"]);
-                expect(propertyNamesOf(elements[3])).to.deep.equal([]);
+                expect(propertyNamesOf(elements[2])).to.deep.equal([]);
+            });
+
+            it("keeps a separate paragraph for the section properties when the last paragraph was moved away, as Word removes it", () => {
+                body.addSection({});
+                body.push(new Paragraph("first section"));
+                body.push(new MoveFromRangeEnd(1));
+                body.addSection({});
+                body.push(new Paragraph("second section"));
+
+                const elements = formatBody();
+
+                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveFromRangeEnd", "w:p", "w:p", "w:sectPr"]);
+                expect(propertyNamesOf(elements[0])).to.deep.equal([]);
+                expect(propertyNamesOf(elements[2])).to.deep.equal(["w:sectPr"]);
             });
 
             it("keeps a separate paragraph for the section properties after the end of a tracked move when the moved paragraph is used again", () => {
                 const paragraph = new Paragraph("used twice");
                 body.addSection({});
                 body.push(paragraph);
-                body.push(new MoveFromRangeEnd(1));
+                body.push(new MoveToRangeEnd(1));
                 body.addSection({});
                 body.push(paragraph);
 
                 const elements = formatBody();
 
-                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveFromRangeEnd", "w:p", "w:p", "w:sectPr"]);
+                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveToRangeEnd", "w:p", "w:p", "w:sectPr"]);
                 expect(elements.slice(0, 4).map((element) => (nameOf(element) === "w:p" ? propertyNamesOf(element) : []))).to.deep.equal([
                     [],
                     [],
@@ -138,13 +151,13 @@ describe("Body", () => {
                 body.addSection({});
                 body.push(new Paragraph("first section"));
                 body.addSection({});
-                body.push(new MoveFromRangeEnd(1));
+                body.push(new MoveToRangeEnd(1));
                 body.addSection({});
                 body.push(new Paragraph("third section"));
 
                 const elements = formatBody();
 
-                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveFromRangeEnd", "w:p", "w:p", "w:sectPr"]);
+                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveToRangeEnd", "w:p", "w:p", "w:sectPr"]);
                 expect(propertyNamesOf(elements[0])).to.deep.equal(["w:sectPr"]);
                 expect(propertyNamesOf(elements[2])).to.deep.equal(["w:sectPr"]);
             });

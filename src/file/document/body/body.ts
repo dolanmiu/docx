@@ -7,7 +7,7 @@
  */
 import { Paragraph } from "@file/paragraph";
 import { HeadingBookmarkIds, fillTablesOfContents } from "@file/table-of-contents/heading-entries";
-import { MoveFromRangeEnd, MoveToRangeEnd } from "@file/track-revision/track-revision-components/move-range";
+import { MoveToRangeEnd } from "@file/track-revision/track-revision-components/move-range";
 import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 
 import { type PageNumberEstimator, fillPageNumbers, fillSequenceNumbers } from "./page-numbers";
@@ -20,9 +20,6 @@ export type IBodyOptions = {
     /** Works out the page each bookmark is on, to write the page numbers of page references. See {@link PageNumberEstimator} */
     readonly pageNumbers?: PageNumberEstimator;
 };
-
-/** Whether something in the body is the end of a tracked move, which goes after the paragraph that was moved */
-const isMoveEnd = (component: unknown): boolean => component instanceof MoveFromRangeEnd || component instanceof MoveToRangeEnd;
 
 /**
  * Represents the document body in a WordprocessingML document.
@@ -199,10 +196,10 @@ export class Body extends XmlComponent {
         const section = component instanceof Paragraph ? this.sectionParagraphs.get(component) : undefined;
         if (section) {
             // The paragraph ends an earlier section and is used again, so that section's properties move to a paragraph
-            // of their own after it, and after the ends of moves that follow it, or both places would end a section
+            // of their own after it, and after the end of a move that follows it, or both places would end a section
             const sectionParagraph = this.createSectionParagraph();
             let index = this.root.indexOf(component) + 1;
-            while (isMoveEnd(this.root[index])) {
+            while (this.root[index] instanceof MoveToRangeEnd) {
                 index++;
             }
             this.root.splice(index, 0, sectionParagraph);
@@ -222,9 +219,11 @@ export class Body extends XmlComponent {
      * written) or the paragraph that ends the section before, which has properties of its own.
      */
     private lastParagraphOfSection(): Paragraph | undefined {
-        // A paragraph that was moved still ends the section when the end of the move is after it
+        // A paragraph moved to the end of the section still ends it when the end of the move is after the paragraph. One
+        // moved away from there (a MoveFromRangeEnd is after it) doesn't, as Word removes it, and a section break in it,
+        // when the move is accepted
         let index = this.root.length - 1;
-        while (isMoveEnd(this.root[index])) {
+        while (this.root[index] instanceof MoveToRangeEnd) {
             index--;
         }
         const last = this.root[index];
