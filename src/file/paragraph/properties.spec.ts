@@ -453,6 +453,82 @@ describe("ParagraphProperties", () => {
             });
         });
 
+        it("should write only the numbering for a paragraph with a bullet too, as Word applied the last of the two", () => {
+            const properties = new ParagraphProperties({
+                bullet: { level: 0 },
+                numbering: { reference: "test-reference", level: 1 },
+            });
+            const tree = new Formatter().format(properties, {
+                file: {
+                    Numbering: {
+                        createConcreteNumberingInstance: (_: string, __: number) => undefined,
+                    },
+                } as File,
+                viewWrapper: new DocumentWrapper({ background: {} }),
+                stack: [],
+            });
+
+            expect(tree).to.deep.equal({
+                "w:pPr": [
+                    { "w:pStyle": { _attr: { "w:val": "ListParagraph" } } },
+                    {
+                        "w:numPr": [{ "w:ilvl": { _attr: { "w:val": 1 } } }, { "w:numId": { _attr: { "w:val": "{test-reference-0}" } } }],
+                    },
+                ],
+            });
+        });
+
+        it("should write only the removed numbering for a paragraph with a bullet and numbering: false", () => {
+            const properties = new ParagraphProperties({ bullet: { level: 1 }, numbering: false });
+            const tree = new Formatter().format(properties);
+
+            expect(tree["w:pPr"].filter((property: object) => "w:numPr" in property)).to.deep.equal([
+                { "w:numPr": [{ "w:ilvl": { _attr: { "w:val": 0 } } }, { "w:numId": { _attr: { "w:val": 0 } } }] },
+            ]);
+        });
+
+        it("should write one numbering in the properties a revision keeps, with both a bullet and numbering", () => {
+            const properties = new ParagraphProperties({
+                revision: {
+                    id: 1,
+                    author: "Firstname Lastname",
+                    date: "123",
+                    bullet: { level: 0 },
+                    numbering: { reference: "test-reference", level: 0 },
+                },
+            });
+            const tree = new Formatter().format(properties, {
+                file: {
+                    Numbering: {
+                        createConcreteNumberingInstance: (_: string, __: number) => undefined,
+                    },
+                } as File,
+                viewWrapper: new DocumentWrapper({ background: {} }),
+                stack: [],
+            });
+
+            expect(tree).to.deep.equal({
+                "w:pPr": [
+                    {
+                        "w:pPrChange": [
+                            { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 1 } },
+                            {
+                                "w:pPr": [
+                                    { "w:pStyle": { _attr: { "w:val": "ListParagraph" } } },
+                                    {
+                                        "w:numPr": [
+                                            { "w:ilvl": { _attr: { "w:val": 0 } } },
+                                            { "w:numId": { _attr: { "w:val": "{test-reference-0}" } } },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            });
+        });
+
         it("should not add the ListParagraph style to bullet paragraphs when implicitListParagraphStyle is false", () => {
             const properties = new ParagraphProperties({ bullet: { level: 0 } }, { implicitListParagraphStyle: false });
             const tree = new Formatter().format(properties);
