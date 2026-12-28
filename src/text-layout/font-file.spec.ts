@@ -393,8 +393,9 @@ describe("createFontFileMeasurer", () => {
         expect(width(10)).to.be.closeTo(6, 1e-9);
         expect(width(10, 1)).to.be.closeTo(5, 1e-9);
         expect(width(10, 10)).to.be.closeTo(5, 1e-9);
-        expect(width(10, 0)).to.be.closeTo(5, 1e-9);
         expect(width(10, 12)).to.be.closeTo(6, 1e-9);
+        // w:kern of 0 is kerning turned off
+        expect(width(10, 0)).to.be.closeTo(6, 1e-9);
     });
 
     it("should measure text in other fonts, and characters the font has no glyph for, with the fallback", () => {
