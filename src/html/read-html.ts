@@ -297,14 +297,26 @@ const stateIn = (style: ComputedStyle, state: State, inline: State["inline"], fl
     depth: state.depth + 1,
 });
 
+/** Whether an element is in an `<svg>`, such as in a `<foreignObject>` of one */
+const isInSvg = (element: Element): boolean => {
+    let { parent } = element;
+    while (parent && !(isElement(parent) && parent.name === "svg")) {
+        ({ parent } = parent);
+    }
+    return parent !== null;
+};
+
 /** Whether a node has text, an input's value included, other than in an `<svg>`, whose text is part of its picture */
 const hasText = (node: ChildNode): boolean => {
     const elements = isElement(node) ? descendantsOf(node) : [];
     return (
         textOf(node, new Set(elements.filter(({ name }) => name === "svg"))).trim() !== "" ||
         elements.some(
-            ({ name, attribs }) =>
-                name === "input" && !/^(?:checkbox|radio|hidden)$/i.test(attribs.type ?? "") && (attribs.value ?? "").trim() !== "",
+            (element) =>
+                element.name === "input" &&
+                !/^(?:checkbox|radio|hidden)$/i.test(element.attribs.type ?? "") &&
+                (element.attribs.value ?? "").trim() !== "" &&
+                !isInSvg(element),
         )
     );
 };

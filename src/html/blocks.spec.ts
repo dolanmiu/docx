@@ -124,6 +124,7 @@ describe("htmlToContent: blocks", () => {
                 '<input type="checkbox"><input><span>Task</span>',
                 `${image}<i></i><span>Label</span>`,
                 `<span>${svg}</span><span>Label</span>`,
+                '<svg width="9" height="9"><foreignObject><input value="Ada"></foreignObject></svg><span>Label</span>',
                 `<a href="https://example.com">More</a>${svg}`,
             ]) {
                 expect(html(`<div style="display: flex">${items}</div>`), items).toBe(html(`<div>${items}</div>`));
