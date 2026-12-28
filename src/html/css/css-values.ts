@@ -73,7 +73,8 @@ const readLength = (value: string): Length | undefined => {
     const text = value.trim().toLowerCase();
     const calc = /^calc\(([^]*)\)$/.exec(text);
     if (calc) {
-        return calculate(calc[1]);
+        const result = calculate(calc[1]);
+        return result?.unit === "" ? undefined : result;
     }
     const match = NUMBER.exec(text);
     if (!match) {
@@ -96,47 +97,59 @@ const readLength = (value: string): Length | undefined => {
     return FONT_RELATIVE[unit] === undefined ? undefined : { unit: "em", value: amount * FONT_RELATIVE[unit] };
 };
 
+/** What a part of a `calc()` comes to: a length, or a number, which has no unit */
+type Amount = Length | { readonly unit: ""; readonly value: number };
+
 /**
- * Works out `calc()`: sums and differences of lengths of one kind, and lengths multiplied or divided by numbers, in
- * brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing what they are
- * relative to, and are undefined, as is anything else.
+ * Works out `calc()`: sums and differences of numbers or of lengths of one kind, and products and quotients of them
+ * with numbers, in brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing
+ * what they are relative to, and are undefined, as is anything else.
  */
-const calculate = (expression: string): Length | undefined => {
+const calculate = (expression: string): Amount | undefined => {
     const terms = splitTopLevel(expression.replace(/\s([+-])\s/g, "\u0000$1"), "\u0000");
-    let total: Length | undefined;
+    let total: Amount | undefined;
     for (const term of terms) {
         const [, sign, rest] = /^([+-]?)([^]*)$/.exec(term.trim())!;
-        const length = product(rest);
-        if (length === undefined || (total !== undefined && total.unit !== length.unit)) {
+        const amount = product(rest);
+        if (amount === undefined || (total !== undefined && total.unit !== amount.unit)) {
             return undefined;
         }
-        const value = sign === "-" ? -length.value : length.value;
-        total = { unit: length.unit, value: (total?.value ?? 0) + value };
+        const value = sign === "-" ? -amount.value : amount.value;
+        total = { unit: amount.unit, value: (total?.value ?? 0) + value };
     }
-    return total;
+    // A sum too big for a number would come to 0 as a divisor
+    return total !== undefined && Number.isFinite(total.value) ? total : undefined;
 };
 
-/** A length multiplied or divided by numbers, such as `2 * 3em / 4`, or a length in brackets */
-const product = (term: string): Length | undefined => {
-    const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "\u0000$1"), "\u0000");
+/** Amounts multiplied or divided by numbers, such as `2 * 3em / 4`, or an amount in brackets */
+const product = (term: string): Amount | undefined => {
+    const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "\u0001$1"), "\u0001");
     let length: Length | undefined;
     let multiplier = 1;
     for (const factor of factors) {
         const divide = factor.startsWith("/");
         const text = factor.replace(/^[*/]/, "").trim();
         const scalar = readNumber(text);
-        if (scalar !== undefined) {
-            multiplier = divide ? multiplier / scalar : multiplier * scalar;
+        const bracketed = /^(?:calc)?\(([^]*)\)$/.exec(text);
+        const amount: Amount | undefined =
+            scalar !== undefined
+                ? { unit: "", value: scalar }
+                : bracketed
+                  ? calculate(bracketed[1].replaceAll("\u0001", ""))
+                  : readLength(text);
+        if (amount?.unit === "") {
+            multiplier = divide ? multiplier / amount.value : multiplier * amount.value;
             continue;
         }
-        const bracketed = /^\(([^]*)\)$/.exec(text);
-        const factorLength = bracketed ? calculate(bracketed[1]) : readLength(text);
-        if (factorLength === undefined || divide || length !== undefined) {
+        if (amount === undefined || divide || length !== undefined) {
             return undefined;
         }
-        length = factorLength;
+        length = amount;
     }
-    return length === undefined || !Number.isFinite(multiplier) ? undefined : { unit: length.unit, value: length.value * multiplier };
+    if (!Number.isFinite(multiplier)) {
+        return undefined;
+    }
+    return length === undefined ? { unit: "", value: multiplier } : { unit: length.unit, value: length.value * multiplier };
 };
 
 /**
