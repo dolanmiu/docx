@@ -785,8 +785,15 @@ var docxMath = (function(exports, docx) {
 			superScript: atom.sup && orSpace(atomsToMath(atom.sup)),
 			children: argument
 		});
-		const name = atomsToMath(atom.name);
-		const hasScripts = atom.sub !== void 0 || atom.sup !== void 0;
+		const name = orSpace(atomsToMath(atom.name));
+		const children = orSpace(argument);
+		if (!atom.limitsBelow) {
+			const hasScripts = atom.sub !== void 0 || atom.sup !== void 0;
+			return new docx.MathFunction({
+				name: hasScripts ? [withScripts(name, atom.sub, atom.sup)] : name,
+				children
+			});
+		}
 		const below = atom.sub === void 0 ? name : [new docx.MathLimitLower({
 			children: name,
 			limit: orSpace(atomsToMath(atom.sub))
@@ -795,10 +802,9 @@ var docxMath = (function(exports, docx) {
 			children: below,
 			limit: orSpace(atomsToMath(atom.sup))
 		})];
-		const scripted = hasScripts ? [withScripts(name, atom.sub, atom.sup)] : name;
 		return new docx.MathFunction({
-			name: atom.limitsBelow ? limited : scripted,
-			children: orSpace(argument)
+			name: limited,
+			children
 		});
 	};
 	/**
@@ -2012,12 +2018,14 @@ var docxMath = (function(exports, docx) {
 				return "side";
 			}
 		};
-		const functionAtom = (name, limitsBelow) => {
-			const limits = readLimits();
+		const functionAtom = (name, limitsBelow, readBefore) => {
+			var _readLimits;
+			const limits = (_readLimits = readLimits()) !== null && _readLimits !== void 0 ? _readLimits : readBefore;
 			return {
 				kind: "function",
 				name,
-				limitsBelow: limits === void 0 ? limitsBelow : limits === "aboveBelow"
+				limitsBelow: limits === void 0 ? limitsBelow : limits === "aboveBelow",
+				limits
 			};
 		};
 		/** Reads a delimiter, for `\left`, `\right`, `\middle` and `\big` */
@@ -2455,7 +2463,25 @@ var docxMath = (function(exports, docx) {
 						kind: "group",
 						atoms: readArgument(font, what)
 					};
-				case "mathop":
+				case "mathop": {
+					const argument = readArgument(font, what);
+					const [first] = argument;
+					if (argument.length === 1 && first.kind === "operator" && first.sub === void 0 && first.sup === void 0) {
+						var _ref, _readLimits2;
+						return _objectSpread2(_objectSpread2({}, first), {}, { limits: (_ref = (_readLimits2 = readLimits()) !== null && _readLimits2 !== void 0 ? _readLimits2 : first.limits) !== null && _ref !== void 0 ? _ref : "aboveBelow" });
+					}
+					const isFunction = argument.length === 1 && first.kind === "function" && first.sub === void 0 && first.sup === void 0;
+					const operator = isFunction ? functionAtom(first.name, true, first.limits) : functionAtom(argument, true);
+					const script = peek();
+					return isFunction || [
+						"_",
+						"^",
+						"'"
+					].some((character) => isCharacter(script, character)) ? operator : {
+						kind: "group",
+						atoms: argument
+					};
+				}
 				case "mathbin":
 				case "mathrel":
 				case "mathord":
