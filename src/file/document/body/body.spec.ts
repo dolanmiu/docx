@@ -114,6 +114,37 @@ describe("Body", () => {
                 expect(propertyNamesOf(elements[2])).to.deep.equal([]);
             });
 
+            it.each(["deletion", "moveFrom"])(
+                "keeps a separate paragraph for the section properties when the last paragraph's mark has a %s, as Word removes it",
+                (revision) => {
+                    body.addSection({});
+                    body.push(new Paragraph("first section"));
+                    body.push(new Paragraph({ run: { [revision]: { id: 1, author: "Author", date: "2024-05-01T00:00:00Z" } } }));
+                    body.addSection({});
+                    body.push(new Paragraph("second section"));
+
+                    const elements = formatBody();
+
+                    expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:p", "w:p", "w:p", "w:sectPr"]);
+                    expect(elements.slice(0, 4).map(propertyNamesOf)).to.deep.equal([[], ["w:rPr"], ["w:sectPr"], []]);
+                },
+            );
+
+            it("puts the section properties into a last paragraph whose mark was inserted or moved to there", () => {
+                const change = { author: "Author", date: "2024-05-01T00:00:00Z" };
+                body.addSection({});
+                body.push(new Paragraph({ run: { insertion: { id: 1, ...change } } }));
+                body.addSection({});
+                body.push(new Paragraph({ run: { moveTo: { id: 2, ...change } } }));
+                body.addSection({});
+                body.push(new Paragraph("third section"));
+
+                const elements = formatBody();
+
+                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:p", "w:p", "w:sectPr"]);
+                expect(elements.slice(0, 3).map(propertyNamesOf)).to.deep.equal([["w:rPr", "w:sectPr"], ["w:rPr", "w:sectPr"], []]);
+            });
+
             it("keeps a separate paragraph for the section properties when the last paragraph was moved away, as Word removes it", () => {
                 body.addSection({});
                 body.push(new Paragraph("first section"));

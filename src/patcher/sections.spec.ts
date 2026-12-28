@@ -112,6 +112,17 @@ describe("sections", () => {
             expect(sectionsOf(body)[0]).to.deep.equal({ texts: ["Moved"], properties: TEMPLATE_SECTION });
         });
 
+        it("should keep the section break in a paragraph of its own when the patch's last paragraph is tracked as deleted", async () => {
+            const deletion = { id: 1, author: "Author", date: "2024-05-01T00:00:00Z" };
+            const body = await patchBody(`${paragraph("{{body}}", `<w:pPr>${TEMPLATE_SECTION}</w:pPr>`)}<w:sectPr/>`, {
+                body: { type: PatchType.DOCUMENT, children: [new Paragraph({ text: "Deleted", run: { deletion } })] },
+            });
+
+            expect(body.elements!.map(({ name }) => name)).to.deep.equal(["w:p", "w:p", "w:sectPr"]);
+            expect(sectionPropertiesOf(body.elements![0])).to.equal(undefined);
+            expect(sectionsOf(body)[0]).to.deep.equal({ texts: ["Deleted"], properties: TEMPLATE_SECTION });
+        });
+
         it("should keep the section break in a paragraph of its own when the patch ends with a table, or is empty", async () => {
             const table = new Table({ rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph("Cell")] })] })] });
             const withTable = await patchBody(`${paragraph("{{body}}", `<w:pPr>${TEMPLATE_SECTION}</w:pPr>`)}<w:sectPr/>`, {
@@ -218,6 +229,19 @@ describe("sections", () => {
 
             expect(body.elements!.map(({ name }) => name)).to.deep.equal(["w:p", "w:moveToRangeEnd", "w:p", "w:sectPr"]);
             expect(sectionsOf(body)[0]).to.deep.equal({ texts: ["Before"], properties: TEMPLATE_SECTION });
+        });
+
+        it("should end the template's section in a paragraph of its own when its last paragraph is tracked as removed", async () => {
+            for (const removal of ["w:del", "w:moveFrom"]) {
+                const removed = paragraph("Removed", `<w:pPr><w:rPr><${removal} w:id="1"/></w:rPr></w:pPr>`);
+                const body = await patchBody(paragraph("Before") + removed + paragraph("{{body}}") + TEMPLATE_SECTION, {
+                    body: { type: PatchType.SECTIONS, sections: [{ properties: LANDSCAPE, children: [new Paragraph("Wide")] }] },
+                });
+
+                expect(body.elements!.map(({ name }) => name)).to.deep.equal(["w:p", "w:p", "w:p", "w:p", "w:sectPr"]);
+                expect(sectionPropertiesOf(body.elements![1])).to.equal(undefined);
+                expect(sectionsOf(body)[0]).to.deep.equal({ texts: ["Before", "Removed"], properties: TEMPLATE_SECTION });
+            }
         });
 
         it("should end the last section with the template's section when the placeholder's paragraph ended it", async () => {

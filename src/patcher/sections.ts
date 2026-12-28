@@ -197,7 +197,7 @@ export const patchSections = ({
         const properties = propertiesOfPiece(undefined);
         const previousIndex = lastBeforeMoveEnd(elements.slice(0, index));
         const previous = elements[previousIndex];
-        if (previous.name === "w:p") {
+        if (canHoldSectionBreak(previous)) {
             // eslint-disable-next-line functional/immutable-data
             elements[previousIndex] = withSectionProperties(previous, properties);
         } else {
@@ -257,21 +257,33 @@ const hasContentBefore = (elements: readonly Element[], index: number): boolean 
 
 /**
  * Where the last of some elements is, but for the end of a tracked move after a paragraph moved to there. It is past them
- * all when there is none. The end of a move away from there isn't left out, as Word removes the paragraph before it, and
- * a section break in it, when the move is accepted.
+ * all when there is none. The end of a move away from there isn't left out, as the paragraph before it can't hold a
+ * section break either.
  */
 const lastBeforeMoveEnd = (elements: readonly Element[]): number =>
     elements.length - 1 - [...elements].reverse().findIndex(({ name }) => name !== "w:moveToRangeEnd");
 
 /**
+ * Whether an element is a paragraph that a section break can go in. One whose mark is tracked as deleted or moved elsewhere
+ * can't hold it, as Word removes the paragraph, and the section break in it, when the change is accepted.
+ */
+const canHoldSectionBreak = (element: Element | undefined): element is Element => {
+    if (element?.name !== "w:p") {
+        return false;
+    }
+    const mark = element.elements?.find((e) => e.name === "w:pPr")?.elements?.find((e) => e.name === "w:rPr");
+    return !mark?.elements?.some(({ name }) => name === "w:del" || name === "w:moveFrom");
+};
+
+/**
  * Elements, such as a patch's content, made to end a section with these properties. They go in the last element, as
- * Word puts them in the last paragraph of a section, or in an empty paragraph after it when it isn't a paragraph, such
- * as a table. The end of a move after a paragraph moved to there stays after it.
+ * Word puts them in the last paragraph of a section, or in an empty paragraph after it when it can't hold them, such as
+ * a table. The end of a move after a paragraph moved to there stays after it.
  */
 const endingSection = (elements: readonly Element[], sectionProperties: Element): readonly Element[] => {
     const index = lastBeforeMoveEnd(elements);
     const last = elements[index];
-    return last?.name === "w:p"
+    return canHoldSectionBreak(last)
         ? [...elements.slice(0, index), withSectionProperties(last, sectionProperties), ...elements.slice(index + 1)]
         : [...elements, withSectionProperties({ type: "element", name: "w:p", elements: [] }, sectionProperties)];
 };
