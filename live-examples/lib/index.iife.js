@@ -14869,7 +14869,9 @@ MAX: 9026 };
 		/** Left-to-right, top-to-bottom (standard Western text flow) */
 		LEFT_TO_RIGHT_TOP_TO_BOTTOM: "lrTb",
 		/** Top-to-bottom, right-to-left (vertical East Asian text flow) */
-		TOP_TO_BOTTOM_RIGHT_TO_LEFT: "tbRl"
+		TOP_TO_BOTTOM_RIGHT_TO_LEFT: "tbRl",
+		/** Top-to-bottom, left-to-right (vertical Mongolian text flow) */
+		TOP_TO_BOTTOM_LEFT_TO_RIGHT: "tbRlV"
 	};
 	var PageTextDirectionAttributes = class extends XmlAttributeComponent {
 		constructor(..._args) {
