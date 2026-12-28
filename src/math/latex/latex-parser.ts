@@ -327,7 +327,8 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 return fail(`${what}'s argument has no closing }`, start);
             }
             if (isCharacter(token, "*")) {
-                const count = Number(readRawGroup("*"));
+                // A comment takes the end of its line, if it isn't the last, and the indent of the next one with it
+                const count = Number(readRawGroup("*").replace(/%[^\n]*\s*/g, ""));
                 const repeated = readColumns("*");
                 columns = [...columns, ...Array.from({ length: Math.min(count, MAX_COLUMNS) }, () => repeated).flat()];
             } else if (isCharacter(token, "{")) {

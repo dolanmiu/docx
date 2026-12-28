@@ -880,6 +880,7 @@ describe("latexToMath", () => {
             expect(array("|*{1}{r|*{2}{l|}}")).toBe(aligned("right", "left", "left"));
             expect(array("*{1000000000}{*{1000000000}{r}}")).toBe(aligned("right", "right", "right"));
             expect(array("*{n}{l}r")).toBe(aligned("right", "center", "center"));
+            expect(array("*{2% note\n}{r}*{1%\n  0}{l}")).toBe(aligned("right", "right", "left"));
             expect(array(">{\\displaystyle}r<{{l}}@{\\hspace{1cm}}ll")).toBe(aligned("right", "left", "left"));
             expect(array("{r}\\vline p{2cm}m")).toBe(aligned("right", "left", "left"));
             expect(() => latexToMath("\\begin{array} a \\end{array}")).toThrow("\\begin{array} needs an argument in braces");
