@@ -12535,7 +12535,6 @@ var docxHtml = (function(exports, docx, docx_math) {
 		var _attribs$align;
 		const { name, attribs } = element;
 		const align = (_attribs$align = attribs.align) === null || _attribs$align === void 0 ? void 0 : _attribs$align.trim().toLowerCase();
-		const textAlign = align === "middle" ? "center" : align;
 		const table = name === "td" || name === "th" ? tableOf(element) : void 0;
 		return [
 			...hint("text-align", ALIGNED.has(name) && [
@@ -12543,7 +12542,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				"right",
 				"center",
 				"justify"
-			].includes(textAlign !== null && textAlign !== void 0 ? textAlign : "") && textAlign),
+			].includes(align !== null && align !== void 0 ? align : "") && align),
 			...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
 			...hint("margin-right", name === "table" && align === "center" && "auto"),
 			...hint("float", name === "img" && (align === "left" || align === "right") && align),
