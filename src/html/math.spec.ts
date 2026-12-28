@@ -11,6 +11,7 @@ import {
     MathFraction,
     MathLimitLower,
     MathLimitUpper,
+    MathPreSubSuperScript,
     MathRadical,
     MathRun,
     MathSubScript,
@@ -123,9 +124,57 @@ describe("math", () => {
             );
         });
 
-        it("writes the scripts after the base of <mmultiscripts>", () => {
+        it("writes the scripts after and before the base of <mmultiscripts>", () => {
             expect(read("<mmultiscripts><mi>F</mi><mi>a</mi><mi>b</mi><mprescripts/><mi>c</mi><mi>d</mi></mmultiscripts>")).toBe(
+                written(
+                    new MathPreSubSuperScript({
+                        children: [new MathSubSuperScript({ children: [run("F")], subScript: [run("a")], superScript: [run("b")] })],
+                        subScript: [run("c")],
+                        superScript: [run("d")],
+                    }),
+                ),
+            );
+        });
+
+        it("writes <mmultiscripts> without <mprescripts> as scripts after its base", () => {
+            expect(read("<mmultiscripts><mi>F</mi><mi>a</mi><mi>b</mi></mmultiscripts>")).toBe(
                 written(new MathSubSuperScript({ children: [run("F")], subScript: [run("a")], superScript: [run("b")] })),
+            );
+        });
+
+        it("writes <mmultiscripts> with scripts only before its base, as an isotope has", () => {
+            expect(read("<mmultiscripts><mi>C</mi><mprescripts/><mn>6</mn><mn>14</mn></mmultiscripts>")).toBe(
+                written(new MathPreSubSuperScript({ children: [run("C")], subScript: [run("6")], superScript: [run("14")] })),
+            );
+        });
+
+        it("writes every pair of scripts of <mmultiscripts>, from left to right", () => {
+            expect(
+                read(
+                    "<mmultiscripts><mi>R</mi><mi>i</mi><none/><none/><mi>j</mi><mprescripts/><mi>a</mi><none/><none/><mi>b</mi></mmultiscripts>",
+                ),
+            ).toBe(
+                written(
+                    new MathPreSubSuperScript({
+                        children: [
+                            new MathPreSubSuperScript({
+                                children: [
+                                    new MathSubSuperScript({
+                                        children: [
+                                            new MathSubSuperScript({ children: [run("R")], subScript: [run("i")], superScript: [] }),
+                                        ],
+                                        subScript: [],
+                                        superScript: [run("j")],
+                                    }),
+                                ],
+                                subScript: [],
+                                superScript: [run("b")],
+                            }),
+                        ],
+                        subScript: [run("a")],
+                        superScript: [],
+                    }),
+                ),
             );
         });
 

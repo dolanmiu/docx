@@ -17,6 +17,7 @@ import {
     MathFraction,
     MathLimitLower,
     MathLimitUpper,
+    MathPreSubSuperScript,
     MathRadical,
     MathRun,
     type MathRunOptions,
@@ -177,6 +178,27 @@ const underOverOf = (element: Element, [base, first, second]: readonly Element[]
     return over ? [new MathLimitUpper({ children: withUnder, limit: argumentOf(over) })] : withUnder;
 };
 
+/** The scripts of an `<mmultiscripts>` as pairs of a subscript and a superscript, from left to right */
+const scriptPairsOf = (
+    scripts: readonly Element[],
+): readonly { readonly subScript: readonly MathComponent[]; readonly superScript: readonly MathComponent[] }[] =>
+    Array.from({ length: Math.ceil(scripts.length / 2) }, (_, pair) => ({
+        subScript: argumentOf(scripts[pair * 2]),
+        superScript: argumentOf(scripts[pair * 2 + 1]),
+    }));
+
+/** An `<mmultiscripts>`: a base with pairs of scripts after it and, after an `<mprescripts>`, before it, as in an isotope */
+const multiScriptsOf = ([base, ...scripts]: readonly Element[]): readonly MathComponent[] => {
+    const split = scripts.findIndex(({ name }) => name === "mprescripts");
+    const after = scriptPairsOf(split === -1 ? scripts : scripts.slice(0, split));
+    const before = scriptPairsOf(split === -1 ? [] : scripts.slice(split + 1));
+    const withAfter = after.reduce<readonly MathComponent[]>(
+        (children, pair) => [new MathSubSuperScript({ children, ...pair })],
+        argumentOf(base),
+    );
+    return before.reduceRight<readonly MathComponent[]>((children, pair) => [new MathPreSubSuperScript({ children, ...pair })], withAfter);
+};
+
 /**
  * MathML's presentation markup as docx's math components. Elements it doesn't know have their content read, so their
  * text is kept.
@@ -219,8 +241,7 @@ export const mathMlOf = (element: Element): readonly MathComponent[] => {
         case "msubsup":
             return [new MathSubSuperScript({ children: argumentOf(first), subScript: argumentOf(second), superScript: argumentOf(third) })];
         case "mmultiscripts":
-            // The scripts after the base; those before it, after <mprescripts>, are rare and left out
-            return [new MathSubSuperScript({ children: argumentOf(first), subScript: argumentOf(second), superScript: argumentOf(third) })];
+            return multiScriptsOf(children);
         case "munder":
         case "mover":
         case "munderover":
