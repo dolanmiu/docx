@@ -394,7 +394,7 @@ export class LevelBase extends XmlComponent {
      * Creates a new numbering level.
      *
      * @param options - Level configuration options
-     * @throws Error if level is greater than 9 (Word limitation)
+     * @throws Error if level is greater than 8, as Word has nine levels, numbered from 0, and can't open a document with more
      */
     public constructor({
         level,
@@ -444,9 +444,9 @@ export class LevelBase extends XmlComponent {
         this.root.push(this.paragraphProperties);
         this.root.push(this.runProperties);
 
-        if (level > 9) {
+        if (level > 8) {
             throw new Error(
-                "Level cannot be greater than 9. Read more here: https://answers.microsoft.com/en-us/msoffice/forum/all/does-word-support-more-than-9-list-levels/d130fdcd-1781-446d-8c84-c6c79124e4d7",
+                "Level cannot be greater than 8, the last of Word's nine levels. Read more here: https://answers.microsoft.com/en-us/msoffice/forum/all/does-word-support-more-than-9-list-levels/d130fdcd-1781-446d-8c84-c6c79124e4d7",
             );
         }
 
