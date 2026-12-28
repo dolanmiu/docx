@@ -1808,6 +1808,22 @@ var docxMath = (function(exports, docx) {
 			index = end + 1;
 			return option;
 		};
+		/**
+		* Reads the end of a row, `\\`, and what can come with it: a star, and the space to add below the row, as in `\\[2pt]`.
+		* They are only read right after it. After a space or a new line, a [ is the start of the next row, as in amsmath.
+		*/
+		const readRowEnd = () => {
+			const skipComments = () => {
+				index += /^(?:%[^\n]*\n[ \t]*)*/.exec(source.slice(index, to))[0].length;
+			};
+			next();
+			skipComments();
+			if (source[index] === "*") {
+				index++;
+				skipComments();
+			}
+			if (source[index] === "[") readRawOption();
+		};
 		const text = (value, font, role = "ordinary") => ({
 			kind: "text",
 			text: value,
@@ -2145,8 +2161,7 @@ var docxMath = (function(exports, docx) {
 				cells = [...cells, atoms];
 				if (isCharacter(end, "&")) next();
 				else if (isCommand(end, "\\")) {
-					next();
-					readRawOption();
+					readRowEnd();
 					endRow();
 				} else {
 					endRow();
@@ -2511,7 +2526,7 @@ var docxMath = (function(exports, docx) {
 					for (;;) {
 						const { atoms, end } = parseList(font);
 						rows = [...rows, atoms];
-						if (isCommand(end, "\\")) next();
+						if (isCommand(end, "\\")) readRowEnd();
 						else {
 							readClosing(end, "}", "\\substack's argument", open);
 							break;
