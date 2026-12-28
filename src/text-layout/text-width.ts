@@ -26,7 +26,7 @@ export type TextFont = {
     readonly bold?: boolean;
     /** Measured in the font's italics, or bold italics */
     readonly italic?: boolean;
-    /** Kerns pairs of characters in text of this size or larger, in points (`w:kern`). Not kerned when it isn't given */
+    /** Kerns pairs of characters in text of this size or larger, in points (`w:kern`). Not kerned when it isn't given, or is 0 */
     readonly kerning?: number;
     /**
      * Which of the font's ligatures join its letters (`w14:ligatures`), as Word writes them, such as `"standardContextual"`,
@@ -661,7 +661,8 @@ const monospacedWidth = (character: string): number => {
 const sizeOf = ({ size = DEFAULT_FONT_SIZE }: TextFont): number => size;
 
 /** Whether text is kerned: with kerning on (`w:kern`), and at its size or larger, as Word kerns it (word-fonts.docx F3) */
-export const isKerned = ({ kerning, size = DEFAULT_FONT_SIZE }: TextFont): boolean => kerning !== undefined && size >= kerning;
+export const isKerned = ({ kerning, size = DEFAULT_FONT_SIZE }: TextFont): boolean =>
+    kerning !== undefined && kerning > 0 && size >= kerning;
 
 const lineSizeOf = (font: TextFont): number => font.lineSize ?? sizeOf(font);
 

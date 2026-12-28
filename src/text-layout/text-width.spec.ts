@@ -633,6 +633,8 @@ describe("kerning and ligatures", () => {
         expect(measureTextWidthAsDrawn(pairs, { font: "Calibri", size: 12, kerning: 1 })).to.be.closeTo(111, 0.01);
         expect(measureTextWidthAsDrawn(pairs, { font: "Calibri", size: 12 })).to.be.closeTo(121.68, 0.01);
         expect(measureTextWidthAsDrawn(pairs, { font: "Calibri", size: 12, kerning: 14 })).to.be.closeTo(121.68, 0.01);
+        // w:kern of 0 is kerning turned off, not kerning from size 0
+        expect(measureTextWidthAsDrawn(pairs, { font: "Calibri", size: 12, kerning: 0 })).to.be.closeTo(121.68, 0.01);
         // word-kerning.docx K: Arial kerns an A with the space after it, 55 thousandths of an em nearer
         expect(measureTextWidthAsDrawn("A ", { font: "Arial", size: 10, kerning: 1 })).to.be.closeTo(
             measureTextWidthAsDrawn("A ", { font: "Arial", size: 10 }) - 0.55,

@@ -1092,6 +1092,28 @@ describe("Run", () => {
                     ],
                 });
             });
+
+            it("should write kern when it is 0, to turn off kerning its style sets", () => {
+                const run = new Run({
+                    kern: 0,
+                });
+                const tree = new Formatter().format(run);
+                expect(tree).to.deep.equal({
+                    "w:r": [{ "w:rPr": [{ "w:kern": { _attr: { "w:val": 0 } } }] }],
+                });
+            });
+        });
+
+        describe("#characterSpacing", () => {
+            it("should write characterSpacing when it is 0, to turn off the spacing its style sets", () => {
+                const run = new Run({
+                    characterSpacing: 0,
+                });
+                const tree = new Formatter().format(run);
+                expect(tree).to.deep.equal({
+                    "w:r": [{ "w:rPr": [{ "w:spacing": { _attr: { "w:val": 0 } } }] }],
+                });
+            });
         });
 
         describe("#snapToGrid", () => {
