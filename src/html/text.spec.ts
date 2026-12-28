@@ -475,6 +475,19 @@ describe("htmlToContent: text", () => {
             ).toBe(paragraphs(paragraph(text("up", { allCaps: true }), text(" down Each Word-Here"))));
         });
 
+        it("changes the case of i with and without a dot as the text's language does", () => {
+            for (const [lang, transform, source, expected] of [
+                ["tr", "capitalize", "istanbul ızgara", "İstanbul Izgara"],
+                ["tr-TR", "lowercase", "ISPARTA İZMİR", "ısparta izmir"],
+                ["az", "capitalize", "iki", "İki"],
+                ["en", "capitalize", "istanbul", "Istanbul"],
+                ["en_US", "lowercase", "INDIA", "india"],
+                ["el", "capitalize", "άνθρωπος", "Άνθρωπος"],
+            ]) {
+                expect(html(`<p lang="${lang}" style="text-transform: ${transform}">${source}</p>`)).toContain(`>${expected}</w:t>`);
+            }
+        });
+
         it("capitalizes a word after the punctuation it opens with, and after a dash", () => {
             expect(html(`<p style="text-transform: capitalize">the “best” (and 'worst') of 2024–present — it's a 3rd draft</p>`)).toBe(
                 paragraphs(paragraph(text("The “Best” (And 'Worst') Of 2024–Present — It's A 3rd Draft"))),
