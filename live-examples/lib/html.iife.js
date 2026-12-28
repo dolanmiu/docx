@@ -12126,11 +12126,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* known.
 	*/
 	var font = (value) => {
-		const words = wordsOf(value.replace(/\s*\/\s*/, "/"));
-		const sizeIndex = words.findIndex((word) => FONT_SIZES$1.has(word.split("/")[0].toLowerCase()) || parseLength(word.split("/")[0]));
+		const words = wordsOf(splitTopLevel(value, "/").map((part) => part.trim()).join("/"));
+		const sizeIndex = words.findIndex((word) => {
+			const [fontSize] = splitTopLevel(word, "/");
+			return FONT_SIZES$1.has(fontSize.toLowerCase()) || parseLength(fontSize);
+		});
 		if (sizeIndex === -1 || sizeIndex === words.length - 1) return;
 		const before = words.slice(0, sizeIndex).map((word) => word.toLowerCase());
-		const [size, lineHeight] = words[sizeIndex].split("/");
+		const [size, lineHeight] = splitTopLevel(words[sizeIndex], "/");
 		const style = before.find((word) => FONT_STYLES.has(word) && word !== "normal");
 		const variant = before.find((word) => FONT_VARIANTS.has(word));
 		const weight = before.find((word) => FONT_WEIGHTS.has(word) || /^\d+$/.test(word));
