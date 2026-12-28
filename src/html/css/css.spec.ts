@@ -579,6 +579,8 @@ describe("CSS", () => {
             // Characters that aren't hex digits
             ["rgb(1,2,3)", "#001030"],
             ["nonsense", "#00e0e0"],
+            // A system colour, which is a colour in CSS, but not a colour's name in HTML
+            ["windowtext", "#0d0e00"],
             ["😀", "#000000"],
             ["#", "#000000"],
             [" ", "#000000"],
