@@ -7,6 +7,7 @@
  */
 import { Paragraph } from "@file/paragraph";
 import { HeadingBookmarkIds, fillTablesOfContents } from "@file/table-of-contents/heading-entries";
+import { MoveToRangeEnd } from "@file/track-revision/track-revision-components/move-range";
 import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 
 import { type PageNumberEstimator, fillPageNumbers, fillSequenceNumbers } from "./page-numbers";
@@ -195,9 +196,13 @@ export class Body extends XmlComponent {
         const section = component instanceof Paragraph ? this.sectionParagraphs.get(component) : undefined;
         if (section) {
             // The paragraph ends an earlier section and is used again, so that section's properties move to a paragraph
-            // of their own after it, or both places would end a section
+            // of their own after it, and after the end of a move that follows it, or both places would end a section
             const sectionParagraph = this.createSectionParagraph();
-            this.root.splice(this.root.indexOf(component) + 1, 0, sectionParagraph);
+            let index = this.root.indexOf(component) + 1;
+            while (this.root[index] instanceof MoveToRangeEnd) {
+                index++;
+            }
+            this.root.splice(index, 0, sectionParagraph);
             // eslint-disable-next-line functional/immutable-data
             this.sectionParagraphs.delete(component as Paragraph);
             // eslint-disable-next-line functional/immutable-data
@@ -214,13 +219,17 @@ export class Body extends XmlComponent {
      * written) or the paragraph that ends the section before, which has properties of its own.
      */
     private lastParagraphOfSection(): Paragraph | undefined {
-        const last = this.root[this.root.length - 1];
+        // A paragraph moved to the end of the section still ends it when the end of the move is after the paragraph. One
+        // moved away from there (a MoveFromRangeEnd is after it) doesn't, as Word removes it, and a section break in it,
+        // when the move is accepted
+        let index = this.root.length - 1;
+        while (this.root[index] instanceof MoveToRangeEnd) {
+            index--;
+        }
+        const last = this.root[index];
         // A paragraph used more than once in the body would end a section in each place, so only one used once can
         const canHoldSection =
-            last instanceof Paragraph &&
-            last !== this.root[0] &&
-            !this.sectionParagraphs.has(last) &&
-            this.root.indexOf(last) === this.root.length - 1;
+            last instanceof Paragraph && last !== this.root[0] && !this.sectionParagraphs.has(last) && this.root.indexOf(last) === index;
         return canHoldSection ? last : undefined;
     }
 

@@ -195,10 +195,11 @@ export const patchSections = ({
     const before: Element[] = [];
     if (sections[0].properties && hasContentBefore(elements, index)) {
         const properties = propertiesOfPiece(undefined);
-        const previous = elements[index - 1];
+        const previousIndex = lastBeforeMoveEnd(elements.slice(0, index));
+        const previous = elements[previousIndex];
         if (previous.name === "w:p") {
             // eslint-disable-next-line functional/immutable-data
-            elements[index - 1] = withSectionProperties(previous, properties);
+            elements[previousIndex] = withSectionProperties(previous, properties);
         } else {
             // eslint-disable-next-line functional/immutable-data
             before.push(withSectionProperties({ type: "element", name: "w:p", elements: [] }, properties));
@@ -255,14 +256,23 @@ const hasContentBefore = (elements: readonly Element[], index: number): boolean 
 };
 
 /**
+ * Where the last of some elements is, but for the end of a tracked move after a paragraph moved to there. It is past them
+ * all when there is none. The end of a move away from there isn't left out, as Word removes the paragraph before it, and
+ * a section break in it, when the move is accepted.
+ */
+const lastBeforeMoveEnd = (elements: readonly Element[]): number =>
+    elements.length - 1 - [...elements].reverse().findIndex(({ name }) => name !== "w:moveToRangeEnd");
+
+/**
  * Elements, such as a patch's content, made to end a section with these properties. They go in the last element, as
  * Word puts them in the last paragraph of a section, or in an empty paragraph after it when it isn't a paragraph, such
- * as a table.
+ * as a table. The end of a move after a paragraph moved to there stays after it.
  */
 const endingSection = (elements: readonly Element[], sectionProperties: Element): readonly Element[] => {
-    const last = elements[elements.length - 1];
+    const index = lastBeforeMoveEnd(elements);
+    const last = elements[index];
     return last?.name === "w:p"
-        ? [...elements.slice(0, -1), withSectionProperties(last, sectionProperties)]
+        ? [...elements.slice(0, index), withSectionProperties(last, sectionProperties), ...elements.slice(index + 1)]
         : [...elements, withSectionProperties({ type: "element", name: "w:p", elements: [] }, sectionProperties)];
 };
 
