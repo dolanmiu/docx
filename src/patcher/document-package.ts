@@ -239,6 +239,7 @@ export const openPackage = (
         markChanged,
         renumberBookmarks: bookmarkIds.renumber,
         renumberTrackedChanges: trackedChangeIds.renumber,
+        renumberCopiedTrackedChanges: trackedChangeIds.renumberCopy,
         createTrackedChangeId: trackedChangeIds.createId,
         renumberDrawings,
         renumberFitText,

@@ -23,27 +23,30 @@ export type PairedCopies = {
     /**
      * Reads content that is about to be inserted, and returns a function that gives the attribute, with its new value, for
      * each element in it that is a side of a pair, in order.
+     *
+     * @param isFromPart - Whether the content is a copy of some that is in the part, such as a repeated row, rather than new.
+     * Its values are then those of the part, which can be the ones that sides inserted apart were given
      */
-    readonly attributesIn: (content: readonly Element[]) => (element: Element) => Element["attributes"];
+    readonly attributesIn: (content: readonly Element[], isFromPart?: boolean) => (element: Element) => Element["attributes"];
     /** Pairs the sides that were inserted into a part apart, by the order they are in it, once they are all in */
     readonly pairInOrder: (part: Element) => void;
 };
 
 /** Gives the first of each side of a pair the same new value, then the second of each side another, and so on */
-const pairInTurn = (create: (value: string) => string): ((side: Side) => string) => {
+const pairInTurn = (create: (value: string) => string): ((pair: string, side: Side) => string) => {
     const pairs = new Map<string, { readonly copies: string[]; readonly counts: Map<string, number> }>();
 
-    return (found) => {
-        const { copies, counts } = pairs.get(keyOf(found)) ?? { copies: [], counts: new Map<string, number>() };
-        const count = counts.get(found.side) ?? 0;
+    return (pair, { side, value }) => {
+        const { copies, counts } = pairs.get(pair) ?? { copies: [], counts: new Map<string, number>() };
+        const count = counts.get(side) ?? 0;
         if (count === copies.length) {
             // eslint-disable-next-line functional/immutable-data
-            copies.push(create(found.value));
+            copies.push(create(value));
         }
         // eslint-disable-next-line functional/immutable-data
-        counts.set(found.side, count + 1);
+        counts.set(side, count + 1);
         // eslint-disable-next-line functional/immutable-data
-        pairs.set(keyOf(found), { copies, counts });
+        pairs.set(pair, { copies, counts });
         return copies[count];
     };
 };
@@ -84,7 +87,7 @@ const findPairs = (
 /**
  * Gives each copy of a pair a value of its own, which both of its sides share.
  *
- * Sides in the same content are a pair. The sides can also be inserted apart, such as a bookmark's start in one patch and
+ * Sides in the same content are a pair, for good. The sides can also be inserted apart, such as a bookmark's start in one patch and
  * its end in another. Those are paired by how many of each side came before in the document: the first start goes with the
  * first end, the second start with the second end. Content isn't inserted in the order it has in the document, so that is
  * only known once it is all in.
@@ -99,14 +102,18 @@ export const pairCopies = (
     create: (value: string) => string,
 ): PairedCopies => {
     const chooseApart = pairInTurn(create);
-    // The pair that the content had, of each new value given to a side without its other side
+    // The pair of each new value that was given to a side without its other side. It says whether the pair was in new content
+    // or in the part, as the two can have the same value
     const pairsApart = new Map<string, string>();
 
-    const attributesIn = (content: readonly Element[]): ((element: Element) => Element["attributes"]) => {
+    const attributesIn = (content: readonly Element[], isFromPart = false): ((element: Element) => Element["attributes"]) => {
         const chooseTogether = pairInTurn(create);
+        // New content can have the same value as one that was given to a side in the part, but isn't of that side's pair
+        const pairApartOf = (found: Side): string | undefined => (isFromPart ? pairsApart.get(keyOf(found)) : undefined);
         const pairs = findPairs(content, (element) => {
             const found = sideOf(element);
-            return found && { pair: keyOf(found), side: found.side };
+            // Which side goes with which isn't known yet for those inserted apart, so a copy of them is apart too
+            return found && !pairApartOf(found) ? { pair: keyOf(found), side: found.side } : undefined;
         });
         const apart = new Set(pairs.flatMap(([first, second]) => [...first.slice(second.length), ...second.slice(first.length)]));
 
@@ -115,12 +122,13 @@ export const pairCopies = (
             if (!found) {
                 return {};
             }
-            if (!apart.has(element)) {
-                return { [attribute]: chooseTogether(found) };
+            const pairApart = pairApartOf(found) ?? (apart.has(element) ? `${isFromPart ? "part" : "new"} ${keyOf(found)}` : undefined);
+            if (pairApart === undefined) {
+                return { [attribute]: chooseTogether(keyOf(found), found) };
             }
-            const value = chooseApart(found);
+            const value = chooseApart(pairApart, found);
             // eslint-disable-next-line functional/immutable-data
-            pairsApart.set(keyOf({ kind: found.kind, value }), keyOf(found));
+            pairsApart.set(keyOf({ kind: found.kind, value }), pairApart);
             return { [attribute]: value };
         };
     };

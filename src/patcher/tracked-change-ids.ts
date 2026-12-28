@@ -18,6 +18,8 @@ export type RenumberTrackedChanges = (elements: readonly Element[]) => readonly 
 type TrackedChangeIds = {
     /** Returns the elements with their tracked changes renumbered, and their tracked moves renamed, where they need it */
     readonly renumber: RenumberTrackedChanges;
+    /** Does the same for a copy of elements that are in the document, such as a repeated row, rather than new ones */
+    readonly renumberCopy: RenumberTrackedChanges;
     /** An id that no tracked change has */
     readonly createId: () => number;
     /** Pairs the sides of ranges and moves that were inserted into a part apart, by the order they are in it */
@@ -123,9 +125,9 @@ export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): Tr
         chooseName,
     );
 
-    const renumber: RenumberTrackedChanges = (elements) => {
-        const rangeIdFor = rangeIds.attributesIn(elements);
-        const moveNameFor = moveNames.attributesIn(elements);
+    const renumber = (elements: readonly Element[], isFromPart: boolean): readonly Element[] => {
+        const rangeIdFor = rangeIds.attributesIn(elements, isFromPart);
+        const moveNameFor = moveNames.attributesIn(elements, isFromPart);
 
         const attributesOf = (element: Element): Element["attributes"] => {
             const id = trackedChangeIdOf(element);
@@ -142,7 +144,8 @@ export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): Tr
     };
 
     return {
-        renumber,
+        renumber: (elements) => renumber(elements, false),
+        renumberCopy: (elements) => renumber(elements, true),
         createId,
         pairInOrder: (part) => {
             rangeIds.pairInOrder(part);

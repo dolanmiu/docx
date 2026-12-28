@@ -440,7 +440,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                     patch: patchValue,
                     delimiters: { start, end },
                     patchPlaceholder,
-                    renumberIds: (rows) => helpers.renumberTrackedChanges(helpers.renumberDrawings(rows)),
+                    renumberIds: (rows) => helpers.renumberCopiedTrackedChanges(helpers.renumberDrawings(rows)),
                 });
                 // The rows are repeated wherever they are in the element, so none of its texts are known any more
                 // eslint-disable-next-line functional/immutable-data

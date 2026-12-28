@@ -100,6 +100,19 @@ describe("tracked-change-ids", () => {
             ]);
         });
 
+        it("should not pair a copy of a side that is in the document with new sides that have the same id", () => {
+            const start = '<w:moveToRangeStart w:id="1"/>';
+            const { renumber, renumberCopy, pairInOrder } = trackedChangeIdsAvoiding(elementsOf(start));
+            // A repeated row has the start of a range that ends after the table, and a patch has its start and end apart
+            const copy = renumberCopy(elementsOf(start));
+            const end = renumber(elementsOf('<w:moveToRangeEnd w:id="1"/>'));
+            const content = [...copy, ...renumber(elementsOf(start)), ...end];
+
+            pairInOrder({ elements: content });
+
+            expect(changesIn(content)).to.deep.equal(["moveToRangeStart 2", "moveToRangeStart 3", "moveToRangeEnd 3"]);
+        });
+
         it("should pair a start and end whose ids are the same number, written in different ways", () => {
             expect(renumbered("", '<w:moveToRangeStart w:id="01"/><w:moveToRangeEnd w:id="1"/>')).to.deep.equal([
                 "moveToRangeStart 1",
@@ -332,6 +345,49 @@ describe("tracked-change-ids", () => {
             ]);
             const ids = [...textOf(files, "word/footnotes.xml")!.matchAll(/<w:bookmarkStart[^>]* w:id="(\d+)"/g)].map(([, id]) => id);
             expect(new Set(ids).size).to.equal(2);
+        });
+
+        it("should pair the starts and ends of ranges in the copies of a row that had them in patches of their own", async () => {
+            const rowsOf = (content: string): string => `<w:tbl><w:tr><w:tc>${content}</w:tc></w:tr></w:tbl>`;
+            const text = (value: string): string => paragraph(`<w:r><w:t>${value}</w:t></w:r>`);
+            const files = await patchBody(
+                rowsOf(
+                    rowsOf(text("{{a.b.name}}{{a.start}} A") + text("{{a.end}} {{a.start}} B {{a.end}}") + text("{{a.whole}}")) + text(""),
+                ),
+                {
+                    a: {
+                        type: PatchType.TABLE_ROWS,
+                        rows: [
+                            {
+                                start: {
+                                    type: PatchType.PARAGRAPH,
+                                    children: [new MoveFromRangeStart({ id: 2, name: "move", ...change })],
+                                },
+                                end: { type: PatchType.PARAGRAPH, children: [new MoveFromRangeEnd(2)] },
+                                // Its id is one that a copy of the other range is given
+                                whole: {
+                                    type: PatchType.PARAGRAPH,
+                                    children: [new MoveFromRangeStart({ id: 3, name: "whole", ...change }), new MoveFromRangeEnd(3)],
+                                },
+                                b: {
+                                    type: PatchType.TABLE_ROWS,
+                                    rows: ["A", "B"].map((name) => ({
+                                        name: { type: PatchType.PARAGRAPH, children: [new TextRun(name)] },
+                                    })),
+                                },
+                            },
+                        ],
+                    },
+                },
+            );
+
+            const sides = changesOf(files).map((side) => side.split(" ").slice(0, 2));
+            expect(sides).to.have.length(12);
+            const starts = sides.filter((_, index) => index % 2 === 0);
+            const ends = sides.filter((_, index) => index % 2 === 1);
+            expect(starts.every(([name]) => name === "moveFromRangeStart")).to.equal(true);
+            expect(ends).to.deep.equal(starts.map(([, id]) => ["moveFromRangeEnd", id]));
+            expect(new Set(starts.map(([, id]) => id)).size).to.equal(6);
         });
 
         it("should give the tracked changes in the copies of a row ids of their own", async () => {

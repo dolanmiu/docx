@@ -103,6 +103,8 @@ export type NotesHelpers = {
     readonly markChanged: (path: string) => void;
     readonly renumberBookmarks: RenumberBookmarks;
     readonly renumberTrackedChanges: RenumberTrackedChanges;
+    /** Renumbers the tracked changes in a copy of elements that are in the document, such as a repeated row */
+    readonly renumberCopiedTrackedChanges: RenumberTrackedChanges;
     /** An id for a new tracked change, which no other has */
     readonly createTrackedChangeId: () => number;
     readonly renumberDrawings: RenumberDrawings;
