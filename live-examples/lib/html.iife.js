@@ -14908,10 +14908,19 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const words = text.split(new RegExp("[\\s\\p{Pd}/]", "u"));
 		return new RegExp("[\\p{L}\\p{N}]", "u").test(words[words.length - 1]) || inWord && words.length === 1;
 	};
+	/**
+	* The locale whose rules change the case of text. Only Turkish and Azerbaijani need one, as they have an i with a dot and
+	* one without. Others don't get one, as a `lang` that isn't valid, such as `en_US`, throws, and Greek loses its accents
+	*/
+	var caseLocaleOf = (language) => {
+		var _exec;
+		return (_exec = /^(tr|az)(?=-|$)/i.exec(language !== null && language !== void 0 ? language : "")) === null || _exec === void 0 ? void 0 : _exec[0];
+	};
 	/** Text with `text-transform`'s lowercase, or capitals at the start of words, the first of which may continue one before it */
-	var transformed = (text, transform, inWord) => {
-		if (transform === "lowercase") return text.toLowerCase();
-		return transform === "capitalize" ? text.replace(new RegExp("[^\\s\\p{Pd}/]+", "gu"), (word, offset) => offset === 0 && inWord ? word : word.replace(new RegExp("^([^\\p{L}\\p{N}]*)(\\p{L})", "u"), (_, opening, letter) => opening + letter.toUpperCase())) : text;
+	var transformed = (text, transform, language, inWord) => {
+		const locale = caseLocaleOf(language);
+		if (transform === "lowercase") return locale ? text.toLocaleLowerCase(locale) : text.toLowerCase();
+		return transform === "capitalize" ? text.replace(new RegExp("[^\\s\\p{Pd}/]+", "gu"), (word, offset) => offset === 0 && inWord ? word : word.replace(new RegExp("^([^\\p{L}\\p{N}]*)(\\p{L})", "u"), (_, opening, letter) => opening + (locale ? letter.toLocaleUpperCase(locale) : letter.toUpperCase()))) : text;
 	};
 	/**
 	* Collapses a paragraph's spaces as CSS does: in text whose `white-space` collapses them, spaces, tabs and new lines
@@ -14935,10 +14944,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		};
 		const addText = (text, item) => {
 			if (text !== "") {
+				var _item$format$language;
 				addSpace();
 				pieces.push({
 					type: "text",
-					text: transformed(text, item.transform, inWord),
+					text: transformed(text, item.transform, (_item$format$language = item.format.language) === null || _item$format$language === void 0 ? void 0 : _item$format$language.value, inWord),
 					format: item.format,
 					link: item.link,
 					revision: item.revision
