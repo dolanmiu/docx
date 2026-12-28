@@ -312,27 +312,27 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         }
     };
 
-    /** Reads how many times a `*` repeats its columns, such as `{2}`, without the comments in it. It is NaN for anything else */
-    const readCount = (): number => {
+    /** Reads what is between braces in an array's columns, such as `*`'s `{2}`, without the comments, spaces and braces in it */
+    const readColumnGroup = (what: string): string => {
         const start = index;
         if (!isCharacter(next(), "{")) {
-            return fail("* needs an argument in braces", start);
+            return fail(`${what} needs an argument in braces`, start);
         }
-        let count = "";
+        let contents = "";
         for (let depth = 1; depth > 0;) {
             const token = next();
             if (token === undefined) {
-                return fail("*'s argument has no closing }", start);
+                return fail(`${what}'s argument has no closing }`, start);
             }
             if (isCharacter(token, "{")) {
                 depth++;
             } else if (isCharacter(token, "}")) {
                 depth--;
             } else {
-                count += token.type === "character" ? token.value : `\\${token.name}`;
+                contents += token.type === "character" ? token.value : `\\${token.name}`;
             }
         }
-        return Number(count);
+        return contents;
     };
 
     /** Skips where an environment goes on its line, such as the `[t]` of `\begin{aligned}[t]`. Other brackets are its content */
@@ -360,7 +360,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 return fail(`${what}'s argument has no closing }`, start);
             }
             if (isCharacter(token, "*")) {
-                const count = readCount();
+                const count = Number(readColumnGroup("*"));
                 const repeated = readColumns("*");
                 columns = [...columns, ...Array.from({ length: Math.min(count, MAX_COLUMNS) }, () => repeated).flat()];
             } else if (isCharacter(token, "{")) {
@@ -373,7 +373,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                     columns = [...columns, "left"];
                 }
                 if (/[@!<>pmb]/.test(token.value) && isCharacter(peek(), "{")) {
-                    readRawGroup(token.value);
+                    readColumnGroup(token.value);
                 }
             }
             columns = columns.slice(0, MAX_COLUMNS);

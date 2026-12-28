@@ -883,6 +883,7 @@ describe("latexToMath", () => {
             expect(array("*{2% note\n}{r}*{1%\n  0}{l}")).toBe(aligned("right", "right", "left"));
             expect(array("*{1% }a comment{\n}{r}*{{2}}{l}")).toBe(aligned("right", "left", "left"));
             expect(array("*{\\n}{l}r")).toBe(aligned("right", "center", "center"));
+            expect(array("@{% }l {\n}r>{% }\n}l")).toBe(aligned("right", "left", "center"));
             expect(() => latexToMath("\\begin{array}{*2l} a \\end{array}")).toThrow("* needs an argument in braces");
             expect(() => latexToMath("\\begin{array}{*{2")).toThrow("*'s argument has no closing }");
             expect(array(">{\\displaystyle}r<{{l}}@{\\hspace{1cm}}ll")).toBe(aligned("right", "left", "left"));
