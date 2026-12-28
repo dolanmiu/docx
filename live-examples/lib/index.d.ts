@@ -6986,6 +6986,13 @@ export declare type IMediaTransformation = {
     readonly rotation?: number;
 };
 
+declare type IMovedRunOptions = IChangedAttributesProperties & IRunOptions;
+
+declare type IMoveRangeOptions = {
+    /** The name of the move, the same for the place the text was moved from and the place it was moved to */
+    readonly name: string;
+} & IChangedAttributesProperties;
+
 /**
  * Represents attributes for imported root elements.
  *
@@ -7584,7 +7591,7 @@ export declare type IParagraphPropertiesOptionsBase = {
 export declare type IParagraphRunOptions = IRunOptionsBase & IParagraphRunPropertiesOptions;
 
 /**
- * Options for the run properties of a paragraph mark: its formatting, and whether it was inserted or deleted.
+ * Options for the run properties of a paragraph mark: its formatting, and whether it was inserted, deleted or moved.
  */
 export declare type IParagraphRunPropertiesOptions = {
     /**
@@ -7597,6 +7604,10 @@ export declare type IParagraphRunPropertiesOptions = {
      * in the mark's `w:rPr`, after any `w:ins` and before the formatting
      */
     readonly deletion?: IChangedAttributesProperties;
+    /** Marks the paragraph mark as moved elsewhere, for a whole paragraph that was moved. Writes `w:moveFrom` */
+    readonly moveFrom?: IChangedAttributesProperties;
+    /** Marks the paragraph mark as moved here, for a whole paragraph that was moved. Writes `w:moveTo` */
+    readonly moveTo?: IChangedAttributesProperties;
 } & IRunPropertiesOptions;
 
 /**
@@ -10473,6 +10484,126 @@ export declare class MonthShort extends EmptyElement {
 }
 
 /**
+ * Text that was moved elsewhere in a tracked change, in the place it was moved from. Put it between a
+ * `MoveFromRangeStart` and a `MoveFromRangeEnd`, which pair it with the place it was moved to.
+ *
+ * @publicApi
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:element name="moveFrom" type="CT_RunTrackChange"/>
+ * ```
+ *
+ * @example
+ * ```typescript
+ * new Paragraph({
+ *   children: [
+ *     new MoveFromRangeStart({ id: 1, name: "move1", author: "John Doe", date: "2024-01-15T10:30:00Z" }),
+ *     new MovedFromTextRun({ id: 2, author: "John Doe", date: "2024-01-15T10:30:00Z", text: "Moved text" }),
+ *     new MoveFromRangeEnd(1),
+ *   ],
+ * });
+ * ```
+ */
+export declare class MovedFromTextRun extends MoveTrackChange {
+    private readonly brand;
+    constructor(options: IMovedRunOptions);
+}
+
+/**
+ * Text that was moved in a tracked change, in the place it was moved to. Put it between a `MoveToRangeStart` and a
+ * `MoveToRangeEnd`, which pair it with the place it was moved from.
+ *
+ * @publicApi
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:element name="moveTo" type="CT_RunTrackChange"/>
+ * ```
+ *
+ * @example
+ * ```typescript
+ * new Paragraph({
+ *   children: [
+ *     new MoveToRangeStart({ id: 3, name: "move1", author: "John Doe", date: "2024-01-15T10:30:00Z" }),
+ *     new MovedToTextRun({ id: 4, author: "John Doe", date: "2024-01-15T10:30:00Z", text: "Moved text" }),
+ *     new MoveToRangeEnd(3),
+ *   ],
+ * });
+ * ```
+ */
+export declare class MovedToTextRun extends MoveTrackChange {
+    private readonly brand;
+    constructor(options: IMovedRunOptions);
+}
+
+/**
+ * The end of text that was moved elsewhere in a tracked change, with the id of its `MoveFromRangeStart`. When a whole
+ * paragraph was moved, put it after the paragraph, in the section's children, so the range has the paragraph mark in it.
+ *
+ * @publicApi
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:element name="moveFromRangeEnd" type="CT_MarkupRange"/>
+ * ```
+ */
+export declare class MoveFromRangeEnd extends FileChild {
+    private readonly brand;
+    constructor(id: number);
+}
+
+/**
+ * The start of text that was moved elsewhere in a tracked change. Put it in a paragraph, before the text.
+ *
+ * @publicApi
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:element name="moveFromRangeStart" type="CT_MoveBookmark"/>
+ * ```
+ */
+export declare class MoveFromRangeStart extends XmlComponent {
+    private readonly brand;
+    constructor(options: IMoveRangeOptions);
+}
+
+/**
+ * The end of text that was moved here in a tracked change, with the id of its `MoveToRangeStart`. When a whole paragraph
+ * was moved, put it after the paragraph, in the section's children, so the range has the paragraph mark in it.
+ *
+ * @publicApi
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:element name="moveToRangeEnd" type="CT_MarkupRange"/>
+ * ```
+ */
+export declare class MoveToRangeEnd extends FileChild {
+    private readonly brand;
+    constructor(id: number);
+}
+
+/**
+ * The start of text that was moved here in a tracked change, with the name of the `MoveFromRangeStart` it came from.
+ *
+ * @publicApi
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:element name="moveToRangeStart" type="CT_MoveBookmark"/>
+ * ```
+ */
+export declare class MoveToRangeStart extends XmlComponent {
+    private readonly brand;
+    constructor(options: IMoveRangeOptions);
+}
+
+declare class MoveTrackChange extends XmlComponent {
+    constructor(name: "w:moveFrom" | "w:moveTo", { id, author, date }: IChangedAttributesProperties);
+}
+
+/**
  * How a document's pages are printed, as Word's Page Setup offers it under Margins > Pages > Multiple pages.
  *
  * @publicApi
@@ -11888,7 +12019,7 @@ export declare class Paragraph extends FileChild {
  * This union type represents all valid inline content elements that can appear
  * within a paragraph in WordprocessingML.
  */
-export declare type ParagraphChild = TextRun | ImageRun | SymbolRun | Bookmark | PageBreak | ColumnBreak | SequentialIdentifier | FootnoteReferenceRun | InternalHyperlink | ExternalHyperlink | InsertedTextRun | DeletedTextRun | Math_2 | SimpleField | SimpleMailMergeField | Comments | Comment_2 | CommentRangeStart | CommentRangeEnd | CommentReference | EditableRangeStart | EditableRangeEnd | CheckBox | Textbox;
+export declare type ParagraphChild = TextRun | ImageRun | SymbolRun | Bookmark | PageBreak | ColumnBreak | SequentialIdentifier | FootnoteReferenceRun | InternalHyperlink | ExternalHyperlink | InsertedTextRun | DeletedTextRun | MovedFromTextRun | MovedToTextRun | MoveFromRangeStart | MoveFromRangeEnd | MoveToRangeStart | MoveToRangeEnd | Math_2 | SimpleField | SimpleMailMergeField | Comments | Comment_2 | CommentRangeStart | CommentRangeEnd | CommentReference | EditableRangeStart | EditableRangeEnd | CheckBox | Textbox;
 
 /**
  * Patch definition for paragraph-level replacement.
@@ -12107,7 +12238,7 @@ export declare class ParagraphPropertiesDefaults extends XmlComponent {
 /**
  * Represents the run properties of a paragraph mark (rPr inside pPr).
  *
- * They format the paragraph mark, and can mark it as inserted or deleted.
+ * They format the paragraph mark, and can mark it as inserted, deleted or moved.
  *
  * ## XSD Schema
  * ```xml

@@ -3097,6 +3097,17 @@ var docx = (function(exports) {
 			}));
 		}
 	};
+	// src/file/track-revision/track-revision-components/move-track-change.ts
+	var MoveTrackChange = class extends XmlComponent {
+		constructor(name, { id, author, date }) {
+			super(name);
+			this.root.push(new ChangeAttributes({
+				id,
+				author,
+				date
+			}));
+		}
+	};
 	// src/file/paragraph/run/east-asian-layout.ts
 	/**
 	* East Asian layout module for WordprocessingML run properties.
@@ -4358,7 +4369,7 @@ DOT: "dot" };
 	/**
 	* Represents the run properties of a paragraph mark (rPr inside pPr).
 	*
-	* They format the paragraph mark, and can mark it as inserted or deleted.
+	* They format the paragraph mark, and can mark it as inserted, deleted or moved.
 	*
 	* ## XSD Schema
 	* ```xml
@@ -4376,7 +4387,7 @@ DOT: "dot" };
 	var ParagraphRunProperties = class extends RunProperties {
 		constructor(options) {
 			super(options);
-			this.root.unshift(...(options === null || options === void 0 ? void 0 : options.insertion) ? [new InsertionTrackChange(options.insertion)] : [], ...(options === null || options === void 0 ? void 0 : options.deletion) ? [new DeletionTrackChange(options.deletion)] : []);
+			this.root.unshift(...(options === null || options === void 0 ? void 0 : options.insertion) ? [new InsertionTrackChange(options.insertion)] : [], ...(options === null || options === void 0 ? void 0 : options.deletion) ? [new DeletionTrackChange(options.deletion)] : [], ...(options === null || options === void 0 ? void 0 : options.moveFrom) ? [new MoveTrackChange("w:moveFrom", options.moveFrom)] : [], ...(options === null || options === void 0 ? void 0 : options.moveTo) ? [new MoveTrackChange("w:moveTo", options.moveTo)] : []);
 		}
 	};
 	/**
@@ -14006,6 +14017,91 @@ MAX: 9026 };
 			this.root.push(createMathBase({ children: options.children }));
 		}
 	};
+	// src/file/track-revision/track-revision-components/move-range.ts
+	/**
+	* Move range module for track changes: where the text of a tracked move starts and ends.
+	*
+	* Reference: ISO/IEC 29500-1, §17.13.5.23, §17.13.5.24, §17.13.5.27 and §17.13.5.28
+	*
+	* @module
+	*/
+	var MoveRangeAttributes = class extends XmlAttributeComponent {
+		constructor(..._args) {
+			super(..._args);
+			_defineProperty(this, "xmlKeys", {
+				id: "w:id",
+				author: "w:author",
+				date: "w:date",
+				name: "w:name"
+			});
+		}
+	};
+	/**
+	* The start of text that was moved elsewhere in a tracked change. Put it in a paragraph, before the text.
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="moveFromRangeStart" type="CT_MoveBookmark"/>
+	* ```
+	*/
+	var MoveFromRangeStart = class extends XmlComponent {
+		constructor(options) {
+			super("w:moveFromRangeStart");
+			this.root.push(new MoveRangeAttributes(options));
+		}
+	};
+	/**
+	* The end of text that was moved elsewhere in a tracked change, with the id of its `MoveFromRangeStart`. When a whole
+	* paragraph was moved, put it after the paragraph, in the section's children, so the range has the paragraph mark in it.
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="moveFromRangeEnd" type="CT_MarkupRange"/>
+	* ```
+	*/
+	var MoveFromRangeEnd = class extends FileChild {
+		constructor(id) {
+			super("w:moveFromRangeEnd");
+			this.root.push(new MoveRangeAttributes({ id }));
+		}
+	};
+	/**
+	* The start of text that was moved here in a tracked change, with the name of the `MoveFromRangeStart` it came from.
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="moveToRangeStart" type="CT_MoveBookmark"/>
+	* ```
+	*/
+	var MoveToRangeStart = class extends XmlComponent {
+		constructor(options) {
+			super("w:moveToRangeStart");
+			this.root.push(new MoveRangeAttributes(options));
+		}
+	};
+	/**
+	* The end of text that was moved here in a tracked change, with the id of its `MoveToRangeStart`. When a whole paragraph
+	* was moved, put it after the paragraph, in the section's children, so the range has the paragraph mark in it.
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="moveToRangeEnd" type="CT_MarkupRange"/>
+	* ```
+	*/
+	var MoveToRangeEnd = class extends FileChild {
+		constructor(id) {
+			super("w:moveToRangeEnd");
+			this.root.push(new MoveRangeAttributes({ id }));
+		}
+	};
 	// src/file/vertical-align/vertical-align.ts
 	/**
 	* Vertical alignment module for WordprocessingML documents.
@@ -15347,7 +15443,9 @@ MAX: 9026 };
 			const section = component instanceof Paragraph ? this.sectionParagraphs.get(component) : void 0;
 			if (section) {
 				const sectionParagraph = this.createSectionParagraph();
-				this.root.splice(this.root.indexOf(component) + 1, 0, sectionParagraph);
+				let index = this.root.indexOf(component) + 1;
+				while (this.root[index] instanceof MoveToRangeEnd) index++;
+				this.root.splice(index, 0, sectionParagraph);
 				this.sectionParagraphs.delete(component);
 				this.sectionParagraphs.set(sectionParagraph, section);
 			}
@@ -15361,8 +15459,10 @@ MAX: 9026 };
 		* written) or the paragraph that ends the section before, which has properties of its own.
 		*/
 		lastParagraphOfSection() {
-			const last = this.root[this.root.length - 1];
-			return last instanceof Paragraph && last !== this.root[0] && !this.sectionParagraphs.has(last) && this.root.indexOf(last) === this.root.length - 1 ? last : void 0;
+			let index = this.root.length - 1;
+			while (this.root[index] instanceof MoveToRangeEnd) index--;
+			const last = this.root[index];
+			return last instanceof Paragraph && last !== this.root[0] && !this.sectionParagraphs.has(last) && this.root.indexOf(last) === index ? last : void 0;
 		}
 		/**
 		* An empty paragraph to end a section that has no paragraph of its own to end it. The section's
@@ -15999,6 +16099,70 @@ MAX: 9026 };
 				var _run$writtenAs;
 				return (_run$writtenAs = run.writtenAs) !== null && _run$writtenAs !== void 0 ? _run$writtenAs : run;
 			})] : void 0;
+		}
+	};
+	// src/file/track-revision/track-revision-components/moved-text-run.ts
+	/**
+	* Moved text run module for track changes.
+	*
+	* Reference: ISO/IEC 29500-1, §17.13.5.22 (Move Source Run Content) and §17.13.5.25 (Move Destination Run Content)
+	*
+	* @module
+	*/
+	/**
+	* Text that was moved elsewhere in a tracked change, in the place it was moved from. Put it between a
+	* `MoveFromRangeStart` and a `MoveFromRangeEnd`, which pair it with the place it was moved to.
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="moveFrom" type="CT_RunTrackChange"/>
+	* ```
+	*
+	* @example
+	* ```typescript
+	* new Paragraph({
+	*   children: [
+	*     new MoveFromRangeStart({ id: 1, name: "move1", author: "John Doe", date: "2024-01-15T10:30:00Z" }),
+	*     new MovedFromTextRun({ id: 2, author: "John Doe", date: "2024-01-15T10:30:00Z", text: "Moved text" }),
+	*     new MoveFromRangeEnd(1),
+	*   ],
+	* });
+	* ```
+	*/
+	var MovedFromTextRun = class extends MoveTrackChange {
+		constructor(options) {
+			super("w:moveFrom", options);
+			this.addChildElement(new TextRun(options));
+		}
+	};
+	/**
+	* Text that was moved in a tracked change, in the place it was moved to. Put it between a `MoveToRangeStart` and a
+	* `MoveToRangeEnd`, which pair it with the place it was moved from.
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="moveTo" type="CT_RunTrackChange"/>
+	* ```
+	*
+	* @example
+	* ```typescript
+	* new Paragraph({
+	*   children: [
+	*     new MoveToRangeStart({ id: 3, name: "move1", author: "John Doe", date: "2024-01-15T10:30:00Z" }),
+	*     new MovedToTextRun({ id: 4, author: "John Doe", date: "2024-01-15T10:30:00Z", text: "Moved text" }),
+	*     new MoveToRangeEnd(3),
+	*   ],
+	* });
+	* ```
+	*/
+	var MovedToTextRun = class extends MoveTrackChange {
+		constructor(options) {
+			super("w:moveTo", options);
+			this.addChildElement(new TextRun(options));
 		}
 	};
 	// src/file/track-revision/track-revision-components/inserted-table-row.ts
@@ -30364,8 +30528,9 @@ MAX: 9026 };
 		const before = [];
 		if (sections[0].properties && hasContentBefore(elements, index)) {
 			const properties = propertiesOfPiece(void 0);
-			const previous = elements[index - 1];
-			if (previous.name === "w:p") elements[index - 1] = withSectionProperties(previous, properties);
+			const previousIndex = lastBeforeMoveEnd(elements.slice(0, index));
+			const previous = elements[previousIndex];
+			if (previous.name === "w:p") elements[previousIndex] = withSectionProperties(previous, properties);
 			else before.push(withSectionProperties({
 				type: "element",
 				name: "w:p",
@@ -30409,13 +30574,24 @@ MAX: 9026 };
 		return previousBlock !== void 0 && sectionPropertiesOf(previousBlock) === void 0;
 	};
 	/**
+	* Where the last of some elements is, but for the end of a tracked move after a paragraph moved to there. It is past them
+	* all when there is none. The end of a move away from there isn't left out, as Word removes the paragraph before it, and
+	* a section break in it, when the move is accepted.
+	*/
+	var lastBeforeMoveEnd = (elements) => elements.length - 1 - [...elements].reverse().findIndex(({ name }) => name !== "w:moveToRangeEnd");
+	/**
 	* Elements, such as a patch's content, made to end a section with these properties. They go in the last element, as
 	* Word puts them in the last paragraph of a section, or in an empty paragraph after it when it isn't a paragraph, such
-	* as a table.
+	* as a table. The end of a move after a paragraph moved to there stays after it.
 	*/
 	var endingSection = (elements, sectionProperties) => {
-		const last = elements[elements.length - 1];
-		return (last === null || last === void 0 ? void 0 : last.name) === "w:p" ? [...elements.slice(0, -1), withSectionProperties(last, sectionProperties)] : [...elements, withSectionProperties({
+		const index = lastBeforeMoveEnd(elements);
+		const last = elements[index];
+		return (last === null || last === void 0 ? void 0 : last.name) === "w:p" ? [
+			...elements.slice(0, index),
+			withSectionProperties(last, sectionProperties),
+			...elements.slice(index + 1)
+		] : [...elements, withSectionProperties({
 			type: "element",
 			name: "w:p",
 			elements: []
@@ -31771,6 +31947,12 @@ MAX: 9026 };
 	exports.Media = Media;
 	exports.MonthLong = MonthLong;
 	exports.MonthShort = MonthShort;
+	exports.MoveFromRangeEnd = MoveFromRangeEnd;
+	exports.MoveFromRangeStart = MoveFromRangeStart;
+	exports.MoveToRangeEnd = MoveToRangeEnd;
+	exports.MoveToRangeStart = MoveToRangeStart;
+	exports.MovedFromTextRun = MovedFromTextRun;
+	exports.MovedToTextRun = MovedToTextRun;
 	exports.MultiplePagesType = MultiplePagesType;
 	exports.NextAttributeComponent = NextAttributeComponent;
 	exports.NoBreakHyphen = NoBreakHyphen;
