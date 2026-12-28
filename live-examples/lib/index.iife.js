@@ -28269,7 +28269,7 @@ MAX: 9026 };
 		if (!relationship) createContext(DOCUMENT_PATH$3).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(DOCUMENT_PATH$3, path));
 		return path;
 	};
-	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles }) => {
+	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberTrackedChanges, renumberDrawings, renumberFitText, renumberLists, useStyles }) => {
 		const givenNotes = new Map(Object.entries(notes).map(([id, note]) => [Number(id), note]));
 		const carriedIds = /* @__PURE__ */ new Map();
 		let highestGivenId = [...givenNotes.keys()].filter(Number.isFinite).reduce((highest, id) => Math.max(highest, Math.floor(id)), 0);
@@ -28292,13 +28292,13 @@ MAX: 9026 };
 			const context = createContext(path);
 			const contentOfNote = new Map([...new Set(noteOfId.values())].map((note) => {
 				const mark = formatElement$1(kind.create.mark(), context);
-				return [note, useStyles(renumberLists(renumberFitText(renumberBookmarks(withMark(note.children.map((child) => formatElement$1(child, context)), mark)))))];
+				return [note, useStyles(renumberLists(renumberFitText(withMark(note.children.map((child) => formatElement$1(child, context)), mark))))];
 			}));
 			getFirstLevelElements(parts.get(path), kind.rootName).push(...[...noteOfId].map(([id, note]) => ({
 				type: "element",
 				name: kind.noteName,
 				attributes: { "w:id": String(id) },
-				elements: [...renumberDrawings(contentOfNote.get(note))]
+				elements: [...renumberBookmarks(renumberTrackedChanges(renumberDrawings(contentOfNote.get(note))))]
 			})));
 			const stylesPart = parts.get("word/styles.xml");
 			if (stylesPart) {
@@ -28843,7 +28843,7 @@ MAX: 9026 };
 	* @param helpers - The patcher's helpers for what the comments' content refers to
 	*/
 	var writeComments = (commentOfId, parts, helpers) => {
-		const { createContext, renumberBookmarks, renumberDrawings, renumberFitText, renumberLists, useStyles } = helpers;
+		const { createContext, renumberBookmarks, renumberTrackedChanges, renumberDrawings, renumberFitText, renumberLists, useStyles } = helpers;
 		const path = findOrAddPart(parts, COMMENTS, helpers);
 		const context = createContext(path);
 		const writtenOf = new Map([...new Set(commentOfId.values())].map((comment) => {
@@ -28866,7 +28866,7 @@ MAX: 9026 };
 			const content = id === firstIdOf.get(comment) ? written.elements : withoutBookmarks(written.elements);
 			return _objectSpread2(_objectSpread2({}, written), {}, {
 				attributes: _objectSpread2(_objectSpread2({}, written.attributes), {}, { "w:id": String(id) }),
-				elements: [...renumberDrawings(removeShapeTypes(content))]
+				elements: [...renumberTrackedChanges(renumberDrawings(removeShapeTypes(content)))]
 			});
 		}));
 	};
@@ -29105,6 +29105,156 @@ MAX: 9026 };
 			else root.elements[index] = element;
 		}
 	};
+	// src/patcher/pair-copies.ts
+	/** Gives the first of each side of a pair the same new value, then the second of each side another, and so on */
+	var pairInTurn = (create) => {
+		const pairs = /* @__PURE__ */ new Map();
+		return (pair, { side, value }) => {
+			var _pairs$get, _counts$get;
+			const { copies, counts } = (_pairs$get = pairs.get(pair)) !== null && _pairs$get !== void 0 ? _pairs$get : {
+				copies: [],
+				counts: /* @__PURE__ */ new Map()
+			};
+			const count = (_counts$get = counts.get(side)) !== null && _counts$get !== void 0 ? _counts$get : 0;
+			if (count === copies.length) copies.push(create(value));
+			counts.set(side, count + 1);
+			pairs.set(pair, {
+				copies,
+				counts
+			});
+			return copies[count];
+		};
+	};
+	var keyOf = ({ kind, value }) => `${kind} ${value}`;
+	/**
+	* Finds the sides of pairs in elements, at any depth.
+	*/
+	var findPairs = (elements, pairOf) => {
+		const pairs = /* @__PURE__ */ new Map();
+		const visit = (element) => {
+			var _element$elements;
+			const found = pairOf(element);
+			if (found) {
+				var _pairs$get2, _sides$get;
+				const sides = (_pairs$get2 = pairs.get(found.pair)) !== null && _pairs$get2 !== void 0 ? _pairs$get2 : /* @__PURE__ */ new Map();
+				const side = (_sides$get = sides.get(found.side)) !== null && _sides$get !== void 0 ? _sides$get : [];
+				side.push(element);
+				sides.set(found.side, side);
+				pairs.set(found.pair, sides);
+			}
+			(_element$elements = element.elements) === null || _element$elements === void 0 || _element$elements.forEach(visit);
+		};
+		elements.forEach(visit);
+		return [...pairs.values()].map((sides) => {
+			const [first, second = []] = [...sides.values()];
+			return [first, second];
+		});
+	};
+	/** The elements that have none to go with, when the first of one side goes with the first of the other, and so on */
+	var withoutOther = ([first, second]) => [...first.slice(second.length), ...second.slice(first.length)];
+	/**
+	* Gives each copy of a pair a value of its own, which both of its sides share.
+	*
+	* Sides in the same content are a pair, for good. The sides can also be inserted apart, such as a bookmark's start in one
+	* patch and its end in another. Those are paired by how many of each side came before in the document: the first start goes
+	* with the first end, the second start with the second end. Content isn't inserted in the order it has in the document, so
+	* that is only known once it is all in.
+	*
+	* New content can also have one side of a pair that is in the document already:
+	*
+	* - When it replaces that side of the pair, it takes the value of the one it replaces. Both must have had the same value to
+	*   begin with, as the one that is replaced can have a new one, such as in the copy of a row.
+	* - When the document only has the other side, the first one that is left over goes with that. This isn't done for a pair in
+	*   a repeated row, as it isn't known which copy of the row is meant.
+	*
+	* @param attribute - The attribute that holds the value, such as `w:id`
+	* @param sideOf - Which side of a pair an element is, if it is one
+	* @param create - Makes the value of a new copy, which no other has, from the value that the content has
+	*/
+	var pairCopies = (attribute, sideOf, create) => {
+		const chooseApart = pairInTurn(create);
+		const pairsApart = /* @__PURE__ */ new Map();
+		const originals = /* @__PURE__ */ new Map();
+		const originalOf = (key) => {
+			var _originals$get;
+			return (_originals$get = originals.get(key)) !== null && _originals$get !== void 0 ? _originals$get : key;
+		};
+		const repeated = /* @__PURE__ */ new Set();
+		const takenOver = /* @__PURE__ */ new Set();
+		const findSides = (element) => {
+			var _element$elements2;
+			const found = sideOf(element);
+			return [...found ? [_objectSpread2(_objectSpread2({}, found), {}, { element })] : [], ...((_element$elements2 = element.elements) !== null && _element$elements2 !== void 0 ? _element$elements2 : []).flatMap(findSides)];
+		};
+		const attributesIn = (content, { isFromPart = false, replaced } = {}) => {
+			const chooseTogether = pairInTurn(create);
+			const pairApartOf = (found) => isFromPart ? pairsApart.get(keyOf(found)) : void 0;
+			const pairs = findPairs(content, (element) => {
+				const found = sideOf(element);
+				return found && !pairApartOf(found) ? {
+					pair: keyOf(found),
+					side: found.side
+				} : void 0;
+			});
+			const apart = new Set(pairs.flatMap(withoutOther));
+			const replacedSides = /* @__PURE__ */ new Map();
+			for (const side of replaced ? [...findSides(replaced)].reverse() : []) if (!takenOver.has(side.element)) {
+				var _replacedSides$get;
+				const original = `${side.side} ${originalOf(keyOf(side))}`;
+				const elements = (_replacedSides$get = replacedSides.get(original)) !== null && _replacedSides$get !== void 0 ? _replacedSides$get : [];
+				elements.push(side.element);
+				replacedSides.set(original, elements);
+			}
+			return (element) => {
+				var _replacedSides$get2, _pairApartOf;
+				const found = sideOf(element);
+				if (!found) return {};
+				const replacedSide = apart.has(element) ? (_replacedSides$get2 = replacedSides.get(`${found.side} ${keyOf(found)}`)) === null || _replacedSides$get2 === void 0 ? void 0 : _replacedSides$get2.pop() : void 0;
+				if (replacedSide) {
+					takenOver.add(replacedSide);
+					return { [attribute]: sideOf(replacedSide).value };
+				}
+				const pairApart = (_pairApartOf = pairApartOf(found)) !== null && _pairApartOf !== void 0 ? _pairApartOf : apart.has(element) ? `${isFromPart ? "part" : "new"} ${keyOf(found)}` : void 0;
+				const value = pairApart === void 0 ? chooseTogether(keyOf(found), found) : chooseApart(pairApart, found);
+				const key = keyOf({
+					kind: found.kind,
+					value
+				});
+				originals.set(key, isFromPart ? originalOf(keyOf(found)) : keyOf(found));
+				if (isFromPart) repeated.add(keyOf(found));
+				if (pairApart !== void 0) pairsApart.set(key, pairApart);
+				return { [attribute]: value };
+			};
+		};
+		const pairInOrder = (part) => {
+			if (pairsApart.size === 0) return;
+			const pairsBy = (pairOf) => findPairs([part], (element) => {
+				const found = sideOf(element);
+				const pair = found && pairOf(keyOf(found), element);
+				return pair === void 0 ? void 0 : {
+					pair,
+					side: found.side
+				};
+			});
+			const shareValues = ([from, to]) => to.slice(0, from.length).forEach((element, index) => {
+				element.attributes = _objectSpread2(_objectSpread2({}, element.attributes), {}, { [attribute]: from[index].attributes[attribute] });
+			});
+			pairsBy((key) => pairsApart.get(key)).forEach(([first, second]) => shareValues(first.length < second.length ? [second, first] : [first, second]));
+			const alone = new Set(pairsBy((key) => key).flatMap(withoutOther));
+			const isOwn = (element) => !originals.has(keyOf(sideOf(element)));
+			pairsBy((key, element) => {
+				const pair = originals.has(key) ? pairsApart.get(key) : `new ${key}`;
+				return alone.has(element) && !repeated.has(key) ? pair : void 0;
+			}).forEach(([first, second]) => {
+				shareValues([first.filter(isOwn), second.filter((element) => !isOwn(element))]);
+				shareValues([second.filter(isOwn), first.filter((element) => !isOwn(element))]);
+			});
+		};
+		return {
+			attributesIn,
+			pairInOrder
+		};
+	};
 	// src/patcher/bookmark-ids.ts
 	var bookmarkIdOf = (element) => {
 		var _element$attributes;
@@ -29124,32 +29274,38 @@ MAX: 9026 };
 		return [...id === void 0 ? [] : [id], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(findBookmarkIds)];
 	};
 	/**
-	* Creates a function that renumbers the bookmarks in content being inserted, so none takes an id the document
-	* already uses. Bookmark ids must be unique within a document, but a bookmark's id is chosen when it is created,
-	* without knowing which ids the template has.
+	* Chooses the ids of the bookmarks in content being inserted, so none takes an id the document already uses.
+	* Bookmark ids must be unique within a document, but a bookmark's id is chosen when it is created, without knowing
+	* which ids the template has.
 	*
 	* Each bookmark gets the id after the highest one the document has, in the order the bookmarks are inserted, so the
-	* ids don't depend on the bookmarks created before the patch. An id is renumbered the same way each time, so a
-	* bookmark's start and end still share one, even in separate patches.
+	* ids don't depend on the bookmarks created before the patch. A bookmark's start and end still share one, even in
+	* separate patches, and each copy of a bookmark that is inserted more than once gets one of its own.
 	*
 	* @param idsInDocument - The ids of the bookmarks already in the document
-	* @returns A function that returns the elements with their bookmarks renumbered
 	*/
-	var renumberBookmarksAvoiding = (idsInDocument) => {
-		const newIds = /* @__PURE__ */ new Map();
+	var bookmarkIdsAvoiding = (idsInDocument) => {
 		let highestId = idsInDocument.reduce((highest, id) => Math.max(highest, id), 0);
-		const newIdFor = (id) => {
-			const knownId = newIds.get(id);
-			if (knownId !== void 0) return knownId;
-			highestId++;
-			newIds.set(id, highestId);
-			return highestId;
-		};
-		const renumber = (element) => {
+		const { attributesIn, pairInOrder } = pairCopies("w:id", (element) => {
 			const id = bookmarkIdOf(element);
-			return _objectSpread2(_objectSpread2(_objectSpread2({}, element), id === void 0 ? {} : { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(newIdFor(id)) }) }), element.elements === void 0 ? {} : { elements: element.elements.map(renumber) });
+			return id === void 0 ? void 0 : {
+				kind: "bookmark",
+				side: element.name,
+				value: String(id)
+			};
+		}, () => {
+			highestId++;
+			return String(highestId);
+		});
+		const renumber = (elements, replaced) => {
+			const attributesFor = attributesIn(elements, { replaced });
+			const renumberElement = (element) => _objectSpread2(_objectSpread2(_objectSpread2({}, element), element.attributes === void 0 ? {} : { attributes: _objectSpread2(_objectSpread2({}, element.attributes), attributesFor(element)) }), element.elements === void 0 ? {} : { elements: element.elements.map(renumberElement) });
+			return elements.map(renumberElement);
 		};
-		return (elements) => elements.map(renumber);
+		return {
+			renumber,
+			pairInOrder
+		};
 	};
 	// src/patcher/content-types-manager.ts
 	/**
@@ -29582,6 +29738,110 @@ MAX: 9026 };
 		const theme = path === void 0 ? void 0 : (_find = [...files].find(([name]) => isSamePart(name, path))) === null || _find === void 0 ? void 0 : _find[1];
 		return theme === void 0 || isUtf16(theme) ? void 0 : themeColorValues(readThemeColorValues(decodeUtf8(theme)));
 	};
+	// src/patcher/tracked-change-ids.ts
+	var TRACKED_CHANGES = /* @__PURE__ */ new Set([
+		"w:ins",
+		"w:del",
+		"w:moveFrom",
+		"w:moveTo",
+		"w:rPrChange",
+		"w:pPrChange",
+		"w:sectPrChange",
+		"w:tblPrChange",
+		"w:tblPrExChange",
+		"w:tblGridChange",
+		"w:trPrChange",
+		"w:tcPrChange",
+		"w:cellIns",
+		"w:cellDel",
+		"w:cellMerge",
+		"w:numberingChange"
+	]);
+	var RANGE = /^w:(moveFrom|moveTo|customXmlIns|customXmlDel|customXmlMoveFrom|customXmlMoveTo)Range(Start|End)$/;
+	var isMoveStart = ({ name }) => name === "w:moveFromRangeStart" || name === "w:moveToRangeStart";
+	var trackedChangeIdOf = ({ name, attributes }) => {
+		if (!TRACKED_CHANGES.has(name) && !RANGE.test(name !== null && name !== void 0 ? name : "")) return;
+		const id = Number(attributes === null || attributes === void 0 ? void 0 : attributes["w:id"]);
+		return Number.isInteger(id) ? id : void 0;
+	};
+	/**
+	* Finds every tracked change with an id in an element, at any depth, the start and end of each range included.
+	*
+	* @param element - The element to search, such as a part's root
+	*/
+	var findTrackedChanges = (element) => {
+		var _element$elements;
+		return [...trackedChangeIdOf(element) === void 0 ? [] : [element], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(findTrackedChanges)];
+	};
+	/**
+	* Chooses the ids of tracked changes that are inserted into a document, so that no two have the same one, however many
+	* times the same content is inserted. An id is kept when nothing in the document has it. If not, it is replaced with the
+	* one after the highest in use.
+	*
+	* The two sides of a tracked move are paired by the name they share. When two moves have the same name, Word pairs them
+	* wrongly, and accepting one accepts only one of its sides, so each copy of a move gets a name of its own too.
+	*
+	* @param trackedChanges - The tracked changes already in the document
+	*/
+	var trackedChangeIdsAvoiding = (trackedChanges) => {
+		const ids = new Set(trackedChanges.map((trackedChange) => trackedChangeIdOf(trackedChange)));
+		const names = new Set(trackedChanges.map(({ attributes }) => String(attributes === null || attributes === void 0 ? void 0 : attributes["w:name"])));
+		let highestId = [...ids].reduce((highest, id) => Math.max(highest, id), 0);
+		let copies = 1;
+		const useId = (id) => {
+			ids.add(id);
+			highestId = Math.max(highestId, id);
+			return id;
+		};
+		const createId = () => useId(highestId + 1);
+		const chooseId = (id) => ids.has(id) ? createId() : useId(id);
+		const chooseName = (name) => {
+			let chosen = name;
+			while (names.has(chosen)) {
+				copies++;
+				chosen = `${name}_${copies}`;
+			}
+			names.add(chosen);
+			return chosen;
+		};
+		const rangeIds = pairCopies("w:id", (element) => {
+			const id = trackedChangeIdOf(element);
+			const range = id === void 0 ? void 0 : RANGE.exec(element.name);
+			return range ? {
+				kind: range[1],
+				side: range[2],
+				value: String(id)
+			} : void 0;
+		}, (id) => String(chooseId(Number(id))));
+		const moveNames = pairCopies("w:name", (element) => {
+			var _element$attributes;
+			const name = (_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:name"];
+			return name !== void 0 && isMoveStart(element) ? {
+				kind: "move",
+				side: element.name,
+				value: String(name)
+			} : void 0;
+		}, chooseName);
+		const renumber = (elements, options) => {
+			const rangeIdFor = rangeIds.attributesIn(elements, options);
+			const moveNameFor = moveNames.attributesIn(elements, options);
+			const attributesOf = (element) => {
+				const id = trackedChangeIdOf(element);
+				return id !== void 0 && TRACKED_CHANGES.has(element.name) ? { "w:id": String(chooseId(id)) } : _objectSpread2(_objectSpread2({}, rangeIdFor(element)), moveNameFor(element));
+			};
+			const renumberElement = (element) => _objectSpread2(_objectSpread2(_objectSpread2({}, element), element.attributes === void 0 ? {} : { attributes: _objectSpread2(_objectSpread2({}, element.attributes), attributesOf(element)) }), element.elements === void 0 ? {} : { elements: element.elements.map(renumberElement) });
+			return elements.map(renumberElement);
+		};
+		return {
+			renumber: (elements, replaced) => renumber(elements, { replaced }),
+			renumberCopy: (elements) => renumber(elements, { isFromPart: true }),
+			createId,
+			pairInOrder: (part) => {
+				rangeIds.pairInOrder(part);
+				moveNames.pairInOrder(part);
+			}
+		};
+	};
 	// src/patcher/document-package.ts
 	/**
 	* An existing .docx, opened to put docx's own content in, such as paragraphs and tables, and written again with what
@@ -29667,7 +29927,8 @@ MAX: 9026 };
 		const markChanged = (path) => {
 			changedPaths.add(path);
 		};
-		const renumberBookmarks = renumberBookmarksAvoiding([...parts.values()].flatMap(findBookmarkIds));
+		const bookmarkIds = bookmarkIdsAvoiding([...parts.values()].flatMap(findBookmarkIds));
+		const trackedChangeIds = trackedChangeIdsAvoiding([...parts.values()].flatMap(findTrackedChanges));
 		const renumberDrawings = renumberDrawingsAvoiding([...parts.values()].flatMap(findDrawingIds));
 		const renumberFitText = renumberFitTextAvoiding([...parts.values()].flatMap(findFitTextIds));
 		const relationshipAdditions = [];
@@ -29702,7 +29963,10 @@ MAX: 9026 };
 			createContext,
 			addContentTypeOverride,
 			markChanged,
-			renumberBookmarks,
+			renumberBookmarks: bookmarkIds.renumber,
+			renumberTrackedChanges: trackedChangeIds.renumber,
+			renumberCopiedTrackedChanges: trackedChangeIds.renumberCopy,
+			createTrackedChangeId: trackedChangeIds.createId,
 			renumberDrawings,
 			renumberFitText,
 			renumberLists: lists.renumber,
@@ -29715,9 +29979,9 @@ MAX: 9026 };
 		const carryNote = (kind, reference, note, context) => context.viewWrapper === viewWrapperOf(DOCUMENT_PATH$1) ? notes.carry(kind, reference, note) : void 0;
 		const prepareContentFor = (path) => {
 			const removeShapeTypes = removeShapeTypesIn(parts.get(path));
-			return (elements) => {
+			return (elements, replaced) => {
 				markChanged(path);
-				return styles.use(lists.renumber(notes.renumber(renumberFitText(renumberBookmarks(renumberDrawings(removeShapeTypes(elements)))))));
+				return styles.use(lists.renumber(notes.renumber(renumberFitText(bookmarkIds.renumber(trackedChangeIds.renumber(renumberDrawings(removeShapeTypes(elements)), replaced), replaced)))));
 			};
 		};
 		const findOrAddRelationships = (path) => {
@@ -29747,6 +30011,10 @@ MAX: 9026 };
 			}
 		};
 		const writeReferences = () => {
+			for (const part of parts.values()) {
+				bookmarkIds.pairInOrder(part);
+				trackedChangeIds.pairInOrder(part);
+			}
 			notes.write();
 			lists.write();
 			styles.write();
@@ -30788,10 +31056,12 @@ MAX: 9026 };
 	* @param recursive - Whether to replace every occurrence in a paragraph, rather than only the first
 	* @param renumberIds - Renumbers the bookmarks and note references the patch inserts, so they don't take an id the
 	* document uses, and records the styles it uses
+	* @param createTrackedChangeId - Makes an id for a tracked change that is split around a link the patch inserts, which no
+	* other tracked change has
 	* @param texts - The texts known from patching other placeholders in the same element, so it isn't all searched for each
 	* @returns Result containing the modified element and whether a replacement occurred
 	*/
-	var replacer = ({ json, patch, patchText, context, keepOriginalStyles = true, recursive = true, renumberIds = (elements) => elements, texts = /* @__PURE__ */ new Map() }) => {
+	var replacer = ({ json, patch, patchText, context, keepOriginalStyles = true, recursive = true, renumberIds = (elements) => elements, createTrackedChangeId = idsAfterThoseIn(json), texts = /* @__PURE__ */ new Map() }) => {
 		const renderedParagraphs = findLocationOfText(json, patchText, texts);
 		if (renderedParagraphs.length === 0) return {
 			element: json,
@@ -30799,12 +31069,6 @@ MAX: 9026 };
 		};
 		const paragraphsInPatchOrder = [...renderedParagraphs].reverse();
 		const paragraphsToPatch = patch.type === PatchType.DOCUMENT || patch.type === PatchType.SECTIONS ? withoutNestedParagraphs(paragraphsInPatchOrder) : paragraphsInPatchOrder;
-		let highestId;
-		const newTrackedChangeId = () => {
-			var _highestId;
-			highestId = ((_highestId = highestId) !== null && _highestId !== void 0 ? _highestId : highestIdIn(json)) + 1;
-			return String(highestId);
-		};
 		for (const renderedParagraph of paragraphsToPatch) {
 			forgetTextsOnPath(texts, json, renderedParagraph.pathToParagraph);
 			const elementsAround = elementsOnPath(json, renderedParagraph.pathToParagraph);
@@ -30815,7 +31079,7 @@ MAX: 9026 };
 					var _children;
 					const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
 					const elementIndex = getLastElementIndexFromPath(renderedParagraph.pathToParagraph);
-					const children = keepingSectionBreakOf(parentElement.elements[elementIndex], formatChildren(patch.children, context, renumberIds));
+					const children = keepingSectionBreakOf(parentElement.elements[elementIndex], formatChildren(patch.children, context, renumberIds, parentElement.elements[elementIndex]));
 					const endParagraph = parentElement.name === "w:tc" && elementIndex === parentElement.elements.length - 1 && ((_children = children[children.length - 1]) === null || _children === void 0 ? void 0 : _children.name) !== "w:p" ? [{
 						type: "element",
 						name: "w:p"
@@ -30828,12 +31092,13 @@ MAX: 9026 };
 				case PatchType.SECTIONS: {
 					const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
 					assertSectionsCanStartIn(parentElement, patchText);
+					const paragraph = goToElementFromPath(json, renderedParagraph.pathToParagraph);
 					patchSections({
 						body: parentElement,
 						index: getLastElementIndexFromPath(renderedParagraph.pathToParagraph),
 						sections: patch.sections,
 						context,
-						write: (children, sectionContext) => formatChildren(children, sectionContext, renumberIds)
+						write: (children, sectionContext) => formatChildren(children, sectionContext, renumberIds, paragraph)
 					});
 					break;
 				}
@@ -30850,7 +31115,7 @@ MAX: 9026 };
 							fromIndex,
 							children: formatChildren(patch.children, context, renumberIds),
 							keepOriginalStyles,
-							newTrackedChangeId,
+							createTrackedChangeId,
 							outerContentControls,
 							outerControlOfPlaceholderText
 						});
@@ -30872,13 +31137,13 @@ MAX: 9026 };
 	/**
 	* What content is written as in a part, with ids of its own, ready to put in it.
 	*/
-	var formatChildren = (children, context, renumberIds) => renumberIds(children.flatMap((c) => {
+	var formatChildren = (children, context, renumberIds, replaced) => renumberIds(children.flatMap((c) => {
 		var _c$writtenAs;
 		return (_c$writtenAs = c.writtenAs) !== null && _c$writtenAs !== void 0 ? _c$writtenAs : c;
 	}).flatMap((c) => {
 		const formatted = c.prepForXml(context);
 		return formatted ? [toJson(stringifyXmlable(formatted)).elements[0]] : [];
-	}));
+	}), replaced);
 	/**
 	* Replaces the first occurrence of the placeholder from `fromIndex` on, splitting the run it starts in. The content goes
 	* where that run is, in the paragraph or in what holds the run in it, such as a link or a content control, unless that
@@ -30886,7 +31151,7 @@ MAX: 9026 };
 	*
 	* @returns Where the text after the inserted content starts in the paragraph's text
 	*/
-	var replaceOccurrenceInParagraph = ({ paragraphElement, renderedParagraph, patchText, fromIndex, children, keepOriginalStyles, newTrackedChangeId, outerContentControls, outerControlOfPlaceholderText }) => {
+	var replaceOccurrenceInParagraph = ({ paragraphElement, renderedParagraph, patchText, fromIndex, children, keepOriginalStyles, createTrackedChangeId, outerContentControls, outerControlOfPlaceholderText }) => {
 		const start = renderedParagraph.text.indexOf(patchText, fromIndex);
 		replaceTokenInParagraphElement({
 			paragraphElement,
@@ -30910,7 +31175,7 @@ MAX: 9026 };
 		const patchedRightElement = runProperties ? _objectSpread2(_objectSpread2({}, right), {}, { elements: [runProperties, ...right.elements] }) : right;
 		container.elements.splice(index, 1, left, ...newRunElements, patchedRightElement);
 		[...outerContentControls, ...innerContentControls].forEach((contentControl) => fillContentControl(contentControl, newRunElements));
-		liftOutOfContainers(paragraphElement, containerPath, newTrackedChangeId);
+		liftOutOfContainers(paragraphElement, containerPath, createTrackedChangeId);
 		return start + renderParagraphNode({
 			element: {
 				name: "w:p",
@@ -31006,7 +31271,7 @@ MAX: 9026 };
 	* tracked, as when Word inserts a link with Track Changes off, and the text before and after it still is. Each tracked
 	* change must have an id of its own, so the pieces after the first are given new ones.
 	*/
-	var liftOutOfContainers = (paragraphElement, containerPath, newTrackedChangeId) => {
+	var liftOutOfContainers = (paragraphElement, containerPath, createTrackedChangeId) => {
 		for (let depth = containerPath.length; depth > 0; depth--) {
 			var _container$elements;
 			const parent = elementAtPath(paragraphElement, containerPath.slice(0, depth - 1));
@@ -31022,7 +31287,7 @@ MAX: 9026 };
 			let isFirstCopy = true;
 			const pieces = stretches.map((stretch) => {
 				if (isLifted(stretch[0])) return stretch[0];
-				const attributes = isTrackedChange && !isFirstCopy ? _objectSpread2(_objectSpread2({}, container.attributes), {}, { "w:id": newTrackedChangeId() }) : container.attributes;
+				const attributes = isTrackedChange && !isFirstCopy ? _objectSpread2(_objectSpread2({}, container.attributes), {}, { "w:id": String(createTrackedChangeId()) }) : container.attributes;
 				isFirstCopy = false;
 				return _objectSpread2(_objectSpread2({}, container), {}, {
 					attributes,
@@ -31131,6 +31396,15 @@ MAX: 9026 };
 		const id = Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]);
 		return ((_element$elements2 = element.elements) !== null && _element$elements2 !== void 0 ? _element$elements2 : []).reduce((highest, child) => Math.max(highest, highestIdIn(child)), Number.isInteger(id) ? id : 0);
 	};
+	/** Creates ids that nothing in an element has, which is only searched once the first is needed */
+	var idsAfterThoseIn = (element) => {
+		let highestId;
+		return () => {
+			var _highestId;
+			highestId = ((_highestId = highestId) !== null && _highestId !== void 0 ? _highestId : highestIdIn(element)) + 1;
+			return highestId;
+		};
+	};
 	var isInsideElementAtPath = (path, ancestorPath) => path.length > ancestorPath.length && ancestorPath.every((index, i) => path[i] === index);
 	var withoutNestedParagraphs = (paragraphs) => paragraphs.filter((paragraph) => !paragraphs.some((other) => isInsideElementAtPath(paragraph.pathToParagraph, other.pathToParagraph)));
 	var goToElementFromPath = (json, path) => {
@@ -31159,9 +31433,9 @@ MAX: 9026 };
 	* @param patch - The rows of data
 	* @param delimiters - The placeholders' delimiters
 	* @param patchPlaceholder - Patches a field in a copy of the rows, as `patchDocument` patches a placeholder
-	* @param renumberDrawings - Gives the drawings in a copy of the rows ids no other drawing in the document has
+	* @param renumberIds - Gives the drawings and tracked changes in a copy of the rows ids no others in the document have
 	*/
-	var patchTableRows = ({ json, key, patch, delimiters: { start, end }, patchPlaceholder, renumberDrawings }) => {
+	var patchTableRows = ({ json, key, patch, delimiters: { start, end }, patchPlaceholder, renumberIds }) => {
 		const fieldStart = `${start}${key}.`;
 		for (const rows of findRowsToRepeat(json, fieldStart)) {
 			const fields = fieldsIn(rows.elements, fieldStart, end);
@@ -31169,7 +31443,7 @@ MAX: 9026 };
 				const copy = {
 					type: "element",
 					name: "w:tbl",
-					elements: [...index === 0 ? rows.elements.map(copyOf) : renumberDrawings(withoutIds(rows.elements))]
+					elements: [...index === 0 ? rows.elements.map(copyOf) : renumberIds(withoutIds(rows.elements))]
 				};
 				const fieldPatches = new Map(Object.entries(row).flatMap(([field, p]) => p === void 0 ? [] : [[field, p]]));
 				for (const [field, fieldPatch] of fieldPatches) patchPlaceholder(copy, `${key}.${field}`, fieldPatch);
@@ -31644,7 +31918,7 @@ MAX: 9026 };
 								end
 							},
 							patchPlaceholder,
-							renumberDrawings: helpers.renumberDrawings
+							renumberIds: (rows) => helpers.renumberCopiedTrackedChanges(helpers.renumberDrawings(rows))
 						});
 						texts.clear();
 						return;
@@ -31682,6 +31956,7 @@ MAX: 9026 };
 						keepOriginalStyles,
 						recursive,
 						renumberIds,
+						createTrackedChangeId: helpers.createTrackedChangeId,
 						texts
 					});
 					if (didFindOccurrence) hyperlinkRelationships.forEach(addRelationship);
