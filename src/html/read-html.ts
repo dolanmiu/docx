@@ -297,6 +297,29 @@ const stateIn = (style: ComputedStyle, state: State, inline: State["inline"], fl
     depth: state.depth + 1,
 });
 
+/** Whether an element has text, other than in an `<svg>`, whose text is part of its picture */
+const hasText = (element: Element): boolean =>
+    textOf(element, new Set(descendantsOf(element).filter(({ name }) => name === "svg"))).trim() !== "";
+
+/** Whether a node is an icon, a picture, a checkbox or a radio button, or an element with only those in it */
+const isIcon = (node: ChildNode): boolean =>
+    isElement(node) &&
+    !hasText(node) &&
+    descendantsOf(node).some(
+        ({ name, attribs }) =>
+            name === "img" || name === "svg" || (name === "input" && /^(?:checkbox|radio)$/i.test(attribs.type?.trim() ?? "")),
+    );
+
+/** Whether what is before or after an element is an icon, as next to a label, but for white space and empty elements */
+const isNextToIcon = (element: Element): boolean =>
+    (["prev", "next"] as const).some((side) => {
+        let sibling = element[side];
+        while (sibling && !isIcon(sibling) && textOf(sibling).trim() === "") {
+            sibling = sibling[side];
+        }
+        return sibling !== null && isIcon(sibling);
+    });
+
 const readElement = (element: Element, parentState: State, conversion: Conversion): readonly Content[] => {
     // Links back from notes to their references, and what goes with them
     if (conversion.notes.hidden.has(element)) {
@@ -314,12 +337,13 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     // Word shows tracked changes as its own, without a browser's underline and line through
     const tracked = conversion.options.trackChanges !== undefined && (element.name === "ins" || element.name === "del");
     // CSS makes the items of a flex or grid container blocks: https://www.w3.org/TR/css-flexbox-1/#flex-items
-    // Ones with no text, such as icons, stay in line with the text next to them
+    // Ones with no text, such as icons, stay in line with the text next to them, and so do the labels next to those
     const isItem =
         ITEM_CONTAINERS.has(parentState.style.display) &&
         INLINE_DISPLAYS.has(computed.display) &&
         computed.display !== "contents" &&
-        textOf(element).trim() !== "";
+        hasText(element) &&
+        !isNextToIcon(element);
     const style = {
         ...computed,
         ...(tracked ? { decorations: parentState.style.decorations } : {}),

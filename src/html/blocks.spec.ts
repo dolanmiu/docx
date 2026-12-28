@@ -115,6 +115,29 @@ describe("htmlToContent: blocks", () => {
             expect(html('<p>a <span style="display: inline-flex"><span>b</span></span> c</p>')).toBe(paragraphs(paragraph("a b c")));
         });
 
+        it("writes an item next to an icon, picture or checkbox in line with it, such as its label", () => {
+            const image = `<img src="data:image/png;base64,iVBORw0KGgo=" width="9" height="9">`;
+            const svg = '<svg width="9" height="9"><title>Icon</title></svg>';
+            for (const items of [
+                '<input type="checkbox"><span>Task</span>',
+                '<input type="radio"> <!-- no text --> <span>Task</span>',
+                `${image}<i></i><span>Label</span>`,
+                `<span>${svg}</span><span>Label</span>`,
+                `<a href="https://example.com">More</a>${svg}`,
+            ]) {
+                expect(html(`<div style="display: flex">${items}</div>`), items).toBe(html(`<div>${items}</div>`));
+            }
+        });
+
+        it("writes the items after a label, and those next to other inputs, as blocks", () => {
+            expect(html('<div style="display: flex"><input type="checkbox"><span>Total</span><span>$5</span></div>')).toBe(
+                html('<div><input type="checkbox"><span>Total</span></div><div>$5</div>'),
+            );
+            expect(html('<div style="display: flex"><span>Name</span><input value="Ada"></div>')).toBe(
+                paragraphs(paragraph("Name"), paragraph("Ada")),
+            );
+        });
+
         it("writes the items of a container's child with display: contents in line", () => {
             expect(html('<div style="display: flex"><span style="display: contents">a<b>b</b></span></div>')).toBe(
                 paragraphs(new Paragraph({ children: [text("a"), text("b", { bold: true })] })),
