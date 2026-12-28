@@ -9116,16 +9116,21 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var LARGEST = Math.pow(2, 25);
 	/** A number no larger than the largest one, as browsers read larger ones, or undefined for one too big for JavaScript, such as `1e999` */
 	var clamped = (value) => Number.isFinite(value) ? Math.min(Math.max(value, -LARGEST), LARGEST) : void 0;
+	var CALC = /^calc\(([^]*)\)$/;
+	var DEEPEST_CALC = 100;
 	var NUMBER$1 = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 	/** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
 	var wordsOf = (value) => splitTopLevel(value.trim(), " 	\n\r\f").filter((word) => word !== "");
 	/** The values of a list, such as the fonts of `font-family`, split at the commas that aren't in brackets or strings */
 	var listOf = (value) => splitTopLevel(value, ",").map((item) => item.trim());
 	/**
-	* Reads a number, such as `1.5` or `-2e3`, or undefined for anything else.
+	* Reads a number, such as `1.5` or `-2e3`, or a `calc()` of numbers, such as `calc(1.25 / 0.875)`, or undefined for
+	* anything else.
 	*/
 	var parseNumber = (value) => {
-		const amount = readNumber(value);
+		const calc = CALC.exec(value.trim().toLowerCase());
+		const result = calc ? calculate(calc[1]) : void 0;
+		const amount = (result === null || result === void 0 ? void 0 : result.unit) === "" ? result.value : readNumber(value);
 		return amount === void 0 ? void 0 : clamped(amount);
 	};
 	/** A number of any size, as the numbers in a `calc()` can be larger than what it comes to */
@@ -9148,7 +9153,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	/** A length of any size, as the lengths in a `calc()` can be larger than what it comes to */
 	var readLength = (value) => {
 		const text = value.trim().toLowerCase();
-		const calc = /^calc\(([^]*)\)$/.exec(text);
+		const calc = CALC.exec(text);
 		if (calc) {
 			const result = calculate(calc[1]);
 			return (result === null || result === void 0 ? void 0 : result.unit) === "" ? void 0 : result;
@@ -9181,15 +9186,19 @@ var docxHtml = (function(exports, docx, docx_math) {
 	/**
 	* Works out `calc()`: sums and differences of numbers or of lengths of one kind, and products and quotients of them
 	* with numbers, in brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing
-	* what they are relative to, and are undefined, as is anything else.
+	* what they are relative to, and are undefined, as is anything else, and brackets too deep in each other.
+	*
+	* @param expression - What is in the brackets
+	* @param depth - How many brackets the expression is in, with the `calc()`'s own
 	*/
-	var calculate = (expression) => {
+	var calculate = (expression, depth = 1) => {
+		if (depth > DEEPEST_CALC) return;
 		const terms = splitTopLevel(expression.replace(/\s([+-])\s/g, "\0$1"), "\0");
 		let total;
 		for (const term of terms) {
 			var _total$value;
 			const [, sign, rest] = /^([+-]?)([^]*)$/.exec(term.trim());
-			const amount = product(rest);
+			const amount = product(rest, depth);
 			if (amount === void 0 || total !== void 0 && total.unit !== amount.unit) return;
 			const value = sign === "-" ? -amount.value : amount.value;
 			total = {
@@ -9200,7 +9209,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		return total !== void 0 && Number.isFinite(total.value) ? total : void 0;
 	};
 	/** Amounts multiplied or divided by numbers, such as `2 * 3em / 4`, or an amount in brackets */
-	var product = (term) => {
+	var product = (term, depth) => {
 		const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "$1"), "");
 		let length;
 		let multiplier = 1;
@@ -9212,7 +9221,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const amount = scalar !== void 0 ? {
 				unit: "",
 				value: scalar
-			} : bracketed ? calculate(bracketed[1].replaceAll("", "")) : readLength(text);
+			} : bracketed ? calculate(bracketed[1].replaceAll("", ""), depth + 1) : readLength(text);
 			if ((amount === null || amount === void 0 ? void 0 : amount.unit) === "") {
 				multiplier = divide ? multiplier / amount.value : multiplier * amount.value;
 				continue;
