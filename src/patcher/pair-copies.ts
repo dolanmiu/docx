@@ -143,22 +143,30 @@ export const pairCopies = (
             return found && !pairApartOf(found) ? { pair: keyOf(found), side: found.side } : undefined;
         });
         const apart = new Set(pairs.flatMap(withoutOther));
-        const replacedSides = replaced ? findSides(replaced) : [];
+        // The sides in what is replaced that none has taken over from, by what they were to begin with, the last one first
+        const replacedSides = new Map<string, Element[]>();
+        for (const side of replaced ? [...findSides(replaced)].reverse() : []) {
+            if (!takenOver.has(side.element)) {
+                const original = `${side.side} ${originalOf(keyOf(side))}`;
+                const elements = replacedSides.get(original) ?? [];
+                // eslint-disable-next-line functional/immutable-data
+                elements.push(side.element);
+                // eslint-disable-next-line functional/immutable-data
+                replacedSides.set(original, elements);
+            }
+        }
 
         return (element) => {
             const found = sideOf(element);
             if (!found) {
                 return {};
             }
-            const replacedSide = apart.has(element)
-                ? replacedSides.find(
-                      (side) => !takenOver.has(side.element) && side.side === found.side && originalOf(keyOf(side)) === keyOf(found),
-                  )
-                : undefined;
+            // eslint-disable-next-line functional/immutable-data
+            const replacedSide = apart.has(element) ? replacedSides.get(`${found.side} ${keyOf(found)}`)?.pop() : undefined;
             if (replacedSide) {
                 // eslint-disable-next-line functional/immutable-data
-                takenOver.add(replacedSide.element);
-                return { [attribute]: replacedSide.value };
+                takenOver.add(replacedSide);
+                return { [attribute]: sideOf(replacedSide)!.value };
             }
 
             const pairApart = pairApartOf(found) ?? (apart.has(element) ? `${isFromPart ? "part" : "new"} ${keyOf(found)}` : undefined);

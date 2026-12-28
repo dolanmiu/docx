@@ -568,6 +568,35 @@ describe("tracked-change-ids", () => {
             expect(new Set(starts.map(([, id]) => id)).size).to.equal(6);
         });
 
+        it("should keep a move together whose sides are given to different copies of a row", async () => {
+            const nothing: IPatch = { type: PatchType.PARAGRAPH, children: [] };
+            const from: IPatch = {
+                type: PatchType.PARAGRAPH,
+                children: [new MoveFromRangeStart({ id: 1, name: "move", ...change }), new MoveFromRangeEnd(1)],
+            };
+            const to: IPatch = {
+                type: PatchType.PARAGRAPH,
+                children: [new MoveToRangeStart({ id: 2, name: "move", ...change }), new MoveToRangeEnd(2)],
+            };
+            const row = `<w:tr><w:tc>${paragraph(placeholder("rows.from") + placeholder("rows.to"))}</w:tc></w:tr>`;
+            const files = await patchBody(`<w:tbl>${row}</w:tbl>`, {
+                rows: {
+                    type: PatchType.TABLE_ROWS,
+                    rows: [
+                        { from, to: nothing },
+                        { from: nothing, to },
+                    ],
+                },
+            });
+
+            expect(changesOf(files)).to.deep.equal([
+                "moveFromRangeStart 1 move",
+                "moveFromRangeEnd 1",
+                "moveToRangeStart 2 move",
+                "moveToRangeEnd 2",
+            ]);
+        });
+
         it("should give the tracked changes in the copies of a row ids of their own", async () => {
             const files = await patchBody(
                 `<w:tbl><w:tr><w:tc>${paragraph(`<w:ins w:id="1"><w:r><w:t>{{items.name}}</w:t></w:r></w:ins>`)}</w:tc></w:tr></w:tbl>`,
