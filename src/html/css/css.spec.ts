@@ -76,14 +76,20 @@ describe("CSS", () => {
 
         it("reads a style sheet's rules, with a block that isn't closed at its end", () => {
             expect(parseStyleSheet("a { color: red } b { color: blue")).toEqual([
-                { selectors: "a", declarations: [{ property: "color", value: "red", important: false }] },
-                { selectors: "b", declarations: [{ property: "color", value: "blue", important: false }] },
+                { layer: [], selectors: "a", declarations: [{ property: "color", value: "red", important: false }] },
+                { layer: [], selectors: "b", declarations: [{ property: "color", value: "blue", important: false }] },
             ]);
+        });
+
+        it("reads the layers and rules of a very long style sheet", () => {
+            const layers = `@layer ${"a,".repeat(149_999)}a;`;
+            expect(parseStyleSheet(layers)).toHaveLength(150_000);
+            expect(parseStyleSheet(`@media print { ${layers} }`)).toHaveLength(150_000);
         });
 
         it("leaves out rules with no selector, and statements", () => {
             expect(parseStyleSheet("{ color: red } @charset 'x'; @namespace svg url(x); a { b: c }")).toEqual([
-                { selectors: "a", declarations: [{ property: "b", value: "c", important: false }] },
+                { layer: [], selectors: "a", declarations: [{ property: "b", value: "c", important: false }] },
             ]);
         });
 
@@ -144,6 +150,12 @@ describe("CSS", () => {
             ["calc(40000000pt / 10000000)", { unit: "pt", value: 4 }],
             ["calc(1pt * 40000000 / 10000000)", { unit: "pt", value: 4 }],
             ["calc(calc(20000000pt + 20000000pt) / 1000000)", { unit: "pt", value: 40 }],
+            ["calc((2pt * 3) / 2)", { unit: "pt", value: 3 }],
+            ["calc((2pt * 3 + 1pt) * 2)", { unit: "pt", value: 14 }],
+            ["calc(2pt * (3 + 1))", { unit: "pt", value: 8 }],
+            ["calc(12pt / (2 * (1 + 1)))", { unit: "pt", value: 3 }],
+            ["calc(100% / (4))", { unit: "%", value: 25 }],
+            ["calc(calc(6 / 2) * calc(2pt * 2))", { unit: "pt", value: 12 }],
             ["calc(-2pt + 3pt)", { unit: "pt", value: 1 }],
             // As long as a length can be
             ["500000in", { unit: "pt", value: 2 ** 25 }],
@@ -158,6 +170,12 @@ describe("CSS", () => {
             "calc(100% - 2em)",
             "calc(1pt / 0)",
             "calc(2 / 1pt)",
+            "calc(2 * 3)",
+            "calc((2 + 1))",
+            "calc(1pt + (2 * 3))",
+            "calc(1pt / (1 - 1))",
+            "calc(1pt / (1e308 + 1e308))",
+            "calc(2 / (1pt * 2))",
             "calc(1pt * 2pt)",
             "calc(x)",
             "calc(1pt + y)",
@@ -620,8 +638,20 @@ describe("CSS", () => {
             expect(presentationalHints(new DomElement("td", {}))).toEqual([]);
         });
 
+        it.each(["p", "div", "h1", "caption"])("centres the text of a <%s> for align=middle, as browsers do", (name) => {
+            expect(presentationalHints(new DomElement(name, { align: "Middle" }))).toEqual([
+                { property: "text-align", value: "center", important: false },
+            ]);
+        });
+
+        it("reads align=middle on table parts, but not on a table", () => {
+            const element = elementsOf('<table id="a" align="middle"><tr id="b" align="middle"><td>x</td></tr></table>');
+            expect(presentationalHints(element("a"))).toEqual([]);
+            expect(presentationalHints(element("b"))).toEqual([{ property: "text-align", value: "center", important: false }]);
+        });
+
         it("leaves out align values it doesn't know, and attributes on elements they aren't for", () => {
-            const element = elementsOf('<p id="a" align="middle" bgcolor="red" valign="top">x</p><span id="b" width="10">y</span>');
+            const element = elementsOf('<p id="a" align="sideways" bgcolor="red" valign="top">x</p><span id="b" width="10">y</span>');
             expect(presentationalHints(element("a"))).toEqual([]);
             expect(presentationalHints(element("b"))).toEqual([]);
         });

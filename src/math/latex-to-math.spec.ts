@@ -447,6 +447,59 @@ describe("latexToMath", () => {
             );
         });
 
+        it("writes \\mathop with limits as a function, with its limits below and above", () => {
+            const argmax = new MathFunction({
+                name: [new MathLimitLower({ children: [plain("argmax")], limit: [run("x")] })],
+                children: [run("f")],
+            });
+            expect(read("\\mathop{\\mathrm{argmax}}_x f")).toBe(written(argmax));
+            expect(read("\\mathop{\\rm argmax}\\limits_{x} f = 1")).toBe(written(argmax, run("=1")));
+            expect(read("\\mathop{\\mathrm{E}}\\nolimits_x f")).toBe(
+                written(
+                    new MathFunction({
+                        name: [new MathSubScript({ children: [plain("E")], subScript: [run("x")] })],
+                        children: [run("f")],
+                    }),
+                ),
+            );
+            expect(read("\\mathop{\\mathrm{E}}^n f")).toBe(
+                written(
+                    new MathFunction({ name: [new MathLimitUpper({ children: [plain("E")], limit: [run("n")] })], children: [run("f")] }),
+                ),
+            );
+            expect(read("\\mathop{}_a X")).toBe(
+                written(
+                    new MathFunction({
+                        name: [new MathLimitLower({ children: [run("\u200B")], limit: [run("a")] })],
+                        children: [run("X")],
+                    }),
+                ),
+            );
+            expect(read("\\mathop{}\\!\\mathrm{d}x")).toBe(written(plain("d"), run("x")));
+            expect(read("\\mathop{\\rm lim}'_x f")).toBe(read("\\lim'_x f"));
+        });
+
+        it("reads scripts nested in the limits of \\mathop once", () => {
+            const depth = 40;
+            expect(read(`${"\\mathop{a}_{".repeat(depth)}z${"} b".repeat(depth)}`).match(/<m:limLow>/g)).toHaveLength(depth);
+        });
+
+        it("writes a function or large operator in \\mathop as it is, with its limits below and above", () => {
+            expect(read("\\mathop {\\lim }\\limits_{x \\to 0} f")).toBe(read("\\lim_{x \\to 0} f"));
+            expect(read("\\mathop{\\sin}_x f")).toBe(read("\\sin\\limits_x f"));
+            expect(read("\\mathop \\sum \\limits_{i=1}^n a")).toBe(read("\\sum\\limits_{i=1}^n a"));
+            expect(read("\\mathop{\\int}_a^b f")).toBe(read("\\int\\limits_a^b f"));
+            expect(read("\\mathop{\\int}\\nolimits_a^b f")).toBe(read("\\int_a^b f"));
+            expect(read("\\mathop \\int\\nolimits_a^b f")).toBe(read("\\int_a^b f"));
+            expect(read("\\mathop{\\lim} f")).toBe(read("\\lim f"));
+            expect(read("\\mathop{\\sin}\\nolimits_x f")).toBe(read("\\sin_x f"));
+            expect(read("\\mathop \\sin\\nolimits_x f")).toBe(read("\\sin_x f"));
+            expect(read("\\mathop \\lim\\nolimits_x f")).toBe(read("\\lim\\nolimits_x f"));
+            expect(read("\\mathop\\mathop\\sin\\nolimits_x f")).toBe(read("\\sin_x f"));
+            expect(read("\\mathop{\\mathop{\\lim}\\nolimits}_x f")).toBe(read("\\lim\\nolimits_x f"));
+            expect(read("\\mathop{\\mathop{\\sin}\\nolimits}\\limits_x f")).toBe(read("\\sin\\limits_x f"));
+        });
+
         it("writes the modulo commands", () => {
             expect(read("a \\bmod b")).toBe(written(run("a\u2004"), plain("mod"), run("\u2004b")));
             expect(read("a \\mod b")).toBe(written(run("a\u2003"), plain("mod"), run("\u2004b")));
@@ -711,7 +764,7 @@ describe("latexToMath", () => {
             expect(read("\\color{red} x \\textcolor{blue}{y}")).toBe(written(run("xy")));
         });
 
-        it("writes \\mathop and its like as their argument", () => {
+        it("writes \\mathop without limits, and its like, as their argument", () => {
             expect(read("\\mathop{a}\\mathbin{b}\\mathrel{c}\\mathord{d}\\mathopen{e}\\mathclose{f}\\mathpunct{g}\\mathinner{h}")).toBe(
                 written(run("abcdefgh")),
             );
@@ -757,6 +810,34 @@ describe("latexToMath", () => {
         it("skips a \\\\'s space, and lines between rows", () => {
             expect(read("\\begin{matrix} a \\\\[2pt] \\hline b \\end{matrix}")).toBe(
                 written(new MathMatrix({ rows: cells(["a"], ["b"]) })),
+            );
+        });
+
+        it("keeps a bracket that starts the row after a \\\\, which isn't the \\\\'s space", () => {
+            expect(read("\\begin{matrix} [a,b] \\\\ [c,d] \\end{matrix}")).toBe(
+                written(new MathMatrix({ rows: cells(["[a,b]"], ["[c,d]"]) })),
+            );
+            expect(read("\\begin{matrix} a \\\\\n[c] & d \\end{matrix}")).toBe(
+                written(new MathMatrix({ rows: cells(["a"], ["[c]", "d"]) })),
+            );
+            expect(read("[a] &= b \\\\ [c] &= d")).toBe(
+                written(
+                    new MathEquationArray({
+                        rows: [{ parts: [[run("[a]")], [run("=b")]] }, { parts: [[run("[c]")], [run("=d")]] }],
+                    }),
+                ),
+            );
+        });
+
+        it("skips the star of \\\\*", () => {
+            expect(read("\\begin{matrix} a \\\\* b \\\\*[2pt] c \\end{matrix}")).toBe(
+                written(new MathMatrix({ rows: cells(["a"], ["b"], ["c"]) })),
+            );
+        });
+
+        it("skips the star and the space of \\\\ after a comment", () => {
+            expect(read("\\begin{matrix} a \\\\% note\n  [2pt] b \\\\% note\n*% note\n[2pt] c \\\\ % note\n[d] \\end{matrix}")).toBe(
+                written(new MathMatrix({ rows: cells(["a"], ["b"], ["c"], ["[d]"]) })),
             );
         });
 
@@ -826,6 +907,7 @@ describe("latexToMath", () => {
                     }),
                 ),
             );
+            expect(read("\\substack{a \\\\[2pt] b \\\\ [c]}")).toBe(written(new MathMatrix({ rows: cells(["a"], ["b"], ["[c]"]) })));
             expect(() => latexToMath("\\substack x")).toThrow("\\substack needs an argument in braces");
             expect(() => latexToMath("\\substack{a")).toThrow("\\substack's argument has no closing }");
         });

@@ -66,16 +66,16 @@ const fontSizeOf = (value: string): string | undefined => {
 };
 
 // The list types of `<ol type>`, whose letters' cases matter, and of `<ul type>` and `<li type>`
-const LIST_TYPES: Readonly<Record<string, string>> = {
-    "1": "decimal",
-    a: "lower-alpha",
-    A: "upper-alpha",
-    i: "lower-roman",
-    I: "upper-roman",
-    disc: "disc",
-    circle: "circle",
-    square: "square",
-};
+const LIST_TYPES: ReadonlyMap<string, string> = new Map([
+    ["1", "decimal"],
+    ["a", "lower-alpha"],
+    ["A", "upper-alpha"],
+    ["i", "lower-roman"],
+    ["I", "upper-roman"],
+    ["disc", "disc"],
+    ["circle", "circle"],
+    ["square", "square"],
+]);
 
 const ALIGNED: ReadonlySet<string> = new Set([
     "p",
@@ -125,7 +125,7 @@ const borderHint = (border: number | undefined, width: string): readonly Declara
 /** The list type of a `type` attribute, whose case matters on an `<ol>`, as `a` and `A` are different */
 const listTypeOf = (name: string, type: string | undefined): string | undefined => {
     const trimmed = type?.trim() ?? "";
-    return name === "ol" ? LIST_TYPES[trimmed] : (LIST_TYPES[trimmed] ?? LIST_TYPES[trimmed.toLowerCase()]);
+    return name === "ol" ? LIST_TYPES.get(trimmed) : (LIST_TYPES.get(trimmed) ?? LIST_TYPES.get(trimmed.toLowerCase()));
 };
 
 /**
@@ -134,9 +134,11 @@ const listTypeOf = (name: string, type: string | undefined): string | undefined 
 export const presentationalHints = (element: Element): readonly Declaration[] => {
     const { name, attribs } = element;
     const align = attribs.align?.trim().toLowerCase();
+    // Browsers read `middle` as `center` for text, but not for a table
+    const textAlign = align === "middle" ? "center" : align;
     const table = name === "td" || name === "th" ? tableOf(element) : undefined;
     return [
-        ...hint("text-align", ALIGNED.has(name) && ["left", "right", "center", "justify"].includes(align ?? "") && align),
+        ...hint("text-align", ALIGNED.has(name) && ["left", "right", "center", "justify"].includes(textAlign ?? "") && textAlign),
         ...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
         ...hint("margin-right", name === "table" && align === "center" && "auto"),
         ...hint("float", name === "img" && (align === "left" || align === "right") && align),

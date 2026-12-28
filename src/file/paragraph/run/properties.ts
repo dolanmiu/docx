@@ -176,11 +176,14 @@ export type IRunStylePropertiesOptions = {
     };
     /** The text's color: a hex color such as `"FF0000"`, `"auto"`, or a color of the document's theme such as `{ theme: "accent1" }` */
     readonly color?: string | ThemeColor;
+    /** The smallest font size to kern, in half-points (`w:kern`); `0` turns kerning off even where a style turns it on. */
     readonly kern?: number | PositiveUniversalMeasure;
     readonly position?: UniversalMeasure;
     readonly size?: number | PositiveUniversalMeasure;
     readonly sizeComplexScript?: boolean | number | PositiveUniversalMeasure;
     readonly rightToLeft?: boolean;
+    /** Uses the formatting for complex scripts, such as Thai and Hindi, for all the text (`w:cs`) */
+    readonly complexScript?: boolean;
     readonly smallCaps?: boolean;
     readonly allCaps?: boolean;
     readonly strike?: boolean;
@@ -198,6 +201,7 @@ export type IRunStylePropertiesOptions = {
      * highlights all the run's text. docx used to write it as `w:highlightCs`, which is in no schema.
      */
     readonly highlightComplexScript?: boolean | string;
+    /** Space added between characters, in twips (`w:spacing`); `0` turns it off even where a style sets it. */
     readonly characterSpacing?: number;
     readonly shading?: IShadingAttributesProperties;
     /**
@@ -325,11 +329,14 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
             this.push(new OnOffElement("w:iCs", italicsComplexScript));
         }
 
-        // These two are mutually exclusive
+        // Text can't be in both, so with both on only small caps are written. One that is off is written with the other, so
+        // `smallCaps: false` doesn't leave out `allCaps: true`
+        if (options.allCaps !== undefined && !(options.allCaps && options.smallCaps)) {
+            this.push(new OnOffElement("w:caps", options.allCaps));
+        }
+
         if (options.smallCaps !== undefined) {
             this.push(new OnOffElement("w:smallCaps", options.smallCaps));
-        } else if (options.allCaps !== undefined) {
-            this.push(new OnOffElement("w:caps", options.allCaps));
         }
 
         if (options.strike !== undefined) {
@@ -366,7 +373,8 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
             this.push(new Color(options.color));
         }
 
-        if (options.characterSpacing) {
+        // Zero is written too, so a run can turn off the spacing or kerning its style sets.
+        if (options.characterSpacing !== undefined) {
             this.push(new CharacterSpacing(options.characterSpacing));
         }
 
@@ -374,7 +382,7 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
             this.push(new NumberValueElement("w:w", wholeNumber(options.scale)));
         }
 
-        if (options.kern) {
+        if (options.kern !== undefined) {
             this.push(new HpsMeasureElement("w:kern", options.kern));
         }
 
@@ -425,6 +433,10 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
 
         if (options.rightToLeft !== undefined) {
             this.push(new OnOffElement("w:rtl", options.rightToLeft));
+        }
+
+        if (options.complexScript !== undefined) {
+            this.push(new OnOffElement("w:cs", options.complexScript));
         }
 
         if (options.emphasisMark) {

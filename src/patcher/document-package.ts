@@ -31,7 +31,7 @@ import { patchNumbering } from "./numbering";
 import { appendRelationship, createRelationshipFile, getNextRelationshipIndex } from "./relationship-manager";
 import { patchStyles } from "./styles";
 import { readThemeColors } from "./theme-colors";
-import { decodeUtf8, toJson } from "./util";
+import { decodeUtf8, ignorableNameIn, toJson } from "./util";
 import { removeShapeTypesIn } from "./vml-shape-types";
 
 /**
@@ -123,7 +123,8 @@ const addNamespaces = (part: Element): void => {
     for (const ns of ["mc", "wp", "r", "w15", "m", "v", "o"] as const) {
         root.attributes[`xmlns:${ns}`] = DocumentAttributeNamespaces[ns];
     }
-    root.attributes["mc:Ignorable"] = `${root.attributes["mc:Ignorable"] || ""} w15`.trim();
+    const ignorable = ignorableNameIn(root.attributes);
+    root.attributes[ignorable] = `${root.attributes[ignorable] || ""} w15`.trim();
 };
 
 /**

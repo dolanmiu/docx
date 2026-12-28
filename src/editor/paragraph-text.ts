@@ -116,9 +116,8 @@ export const textOfParagraph = (paragraph: XmlElement): string =>
         .map(({ text }) => text)
         .join("");
 
-/** Each place a paragraph's text has some text, in order, without overlaps */
-export const rangesOf = (paragraph: XmlElement, find: string): readonly TextRange[] => {
-    const text = textOfParagraph(paragraph);
+/** Each place a paragraph's text, as {@link textOfParagraph} gives it, has some text, in order, without overlaps */
+export const rangesOf = (text: string, find: string): readonly TextRange[] => {
     const ranges: TextRange[] = [];
     for (let start = text.indexOf(find); start !== -1; start = text.indexOf(find, start + find.length)) {
         // eslint-disable-next-line functional/immutable-data

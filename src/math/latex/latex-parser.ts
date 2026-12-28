@@ -293,6 +293,26 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
     };
 
     /**
+     * Reads the end of a row, `\\`, and what can come with it: a star, and the space to add below the row, as in `\\[2pt]`.
+     * They are only read right after it. After a space or a new line, a [ is the start of the next row, as in amsmath.
+     */
+    const readRowEnd = (): void => {
+        // A comment takes the end of its line and the indent of the next one with it, so it doesn't count as a space
+        const skipComments = (): void => {
+            index += /^(?:%[^\n]*\n[ \t]*)*/.exec(source.slice(index, to))![0].length;
+        };
+        next();
+        skipComments();
+        if (source[index] === "*") {
+            index++;
+            skipComments();
+        }
+        if (source[index] === "[") {
+            readRawOption();
+        }
+    };
+
+    /**
      * Reads the argument of an array, such as `{l|*{2}{r}}`: how each column is lined up. Lines, spacing, and what `>{}`
      * and `<{}` put around the cells, are left out.
      */
@@ -549,9 +569,9 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         return undefined;
     };
 
-    const functionAtom = (name: readonly Atom[], limitsBelow: boolean): AtomWithLimits => {
-        const limits = readLimits();
-        return { kind: "function", name, limitsBelow: limits === undefined ? limitsBelow : limits === "aboveBelow" };
+    const functionAtom = (name: readonly Atom[], limitsBelow: boolean, readBefore?: AtomWithLimits["limits"]): AtomWithLimits => {
+        const limits = readLimits() ?? readBefore;
+        return { kind: "function", name, limitsBelow: limits === undefined ? limitsBelow : limits === "aboveBelow", limits };
     };
 
     /** Reads a delimiter, for `\left`, `\right`, `\middle` and `\big` */
@@ -716,8 +736,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             if (isCharacter(end, "&")) {
                 next();
             } else if (isCommand(end, "\\")) {
-                next();
-                readRawOption();
+                readRowEnd();
                 endRow();
             } else {
                 endRow();
@@ -998,7 +1017,20 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 // Word's math has no colour of its own, so the text is written in the document's
                 readRawGroup(what);
                 return { kind: "group", atoms: readArgument(font, what) };
-            case "mathop":
+            case "mathop": {
+                const argument = readArgument(font, what);
+                const [first] = argument;
+                if (argument.length === 1 && first.kind === "operator" && first.sub === undefined && first.sup === undefined) {
+                    return { ...first, limits: readLimits() ?? first.limits ?? "aboveBelow" };
+                }
+                const isFunction = argument.length === 1 && first.kind === "function" && first.sub === undefined && first.sup === undefined;
+                const operator = isFunction ? functionAtom(first.name, true, first.limits) : functionAtom(argument, true);
+                const script = peek();
+                // Without limits it is only its argument, such as the empty one of \mathop{}\!d
+                return isFunction || ["_", "^", "'"].some((character) => isCharacter(script, character))
+                    ? operator
+                    : { kind: "group", atoms: argument };
+            }
             case "mathbin":
             case "mathrel":
             case "mathord":
@@ -1057,7 +1089,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                     const { atoms, end } = parseList(font);
                     rows = [...rows, atoms];
                     if (isCommand(end, "\\")) {
-                        next();
+                        readRowEnd();
                     } else {
                         readClosing(end, "}", "\\substack's argument", open);
                         break;

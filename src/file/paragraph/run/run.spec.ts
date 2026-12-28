@@ -225,6 +225,50 @@ describe("Run", () => {
                 "w:r": [{ "w:rPr": [{ "w:caps": {} }] }],
             });
         });
+
+        it("should write all caps when small caps are off", () => {
+            const run = new Run({
+                allCaps: true,
+                smallCaps: false,
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:caps": {} }, { "w:smallCaps": { _attr: { "w:val": false } } }] }],
+            });
+        });
+
+        it("should turn off a style's all caps when small caps are on", () => {
+            const run = new Run({
+                allCaps: false,
+                smallCaps: true,
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:caps": { _attr: { "w:val": false } } }, { "w:smallCaps": {} }] }],
+            });
+        });
+
+        it("should turn off both", () => {
+            const run = new Run({
+                allCaps: false,
+                smallCaps: false,
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:caps": { _attr: { "w:val": false } } }, { "w:smallCaps": { _attr: { "w:val": false } } }] }],
+            });
+        });
+
+        it("should only write small caps when both are on", () => {
+            const run = new Run({
+                allCaps: true,
+                smallCaps: true,
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:smallCaps": {} }] }],
+            });
+        });
     });
 
     describe("#strike()", () => {
@@ -535,6 +579,23 @@ describe("Run", () => {
             expect(tree).to.deep.equal({
                 "w:r": [{ "w:rPr": [{ "w:rtl": {} }] }],
             });
+        });
+    });
+
+    describe("#complexScript", () => {
+        it("should write w:cs between w:rtl and w:em", () => {
+            const run = new Run({ rightToLeft: false, complexScript: true, emphasisMark: {} });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [
+                    { "w:rPr": [{ "w:rtl": { _attr: { "w:val": false } } }, { "w:cs": {} }, { "w:em": { _attr: { "w:val": "dot" } } }] },
+                ],
+            });
+        });
+
+        it("should turn off what a style turns on", () => {
+            const tree = new Formatter().format(new Run({ complexScript: false }));
+            expect(tree).to.deep.equal({ "w:r": [{ "w:rPr": [{ "w:cs": { _attr: { "w:val": false } } }] }] });
         });
     });
 
@@ -1029,6 +1090,28 @@ describe("Run", () => {
                             ],
                         },
                     ],
+                });
+            });
+
+            it("should write kern when it is 0, to turn off kerning its style sets", () => {
+                const run = new Run({
+                    kern: 0,
+                });
+                const tree = new Formatter().format(run);
+                expect(tree).to.deep.equal({
+                    "w:r": [{ "w:rPr": [{ "w:kern": { _attr: { "w:val": 0 } } }] }],
+                });
+            });
+        });
+
+        describe("#characterSpacing", () => {
+            it("should write characterSpacing when it is 0, to turn off the spacing its style sets", () => {
+                const run = new Run({
+                    characterSpacing: 0,
+                });
+                const tree = new Formatter().format(run);
+                expect(tree).to.deep.equal({
+                    "w:r": [{ "w:rPr": [{ "w:spacing": { _attr: { "w:val": 0 } } }] }],
                 });
             });
         });
