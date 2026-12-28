@@ -110,6 +110,9 @@ const INLINE_DISPLAYS: ReadonlySet<string> = new Set([
     "ruby-text",
 ]);
 
+// The block containers whose children are items. Inline ones, such as badges in a line of text, are read as one line
+const ITEM_CONTAINERS: ReadonlySet<string> = new Set(["flex", "grid"]);
+
 // Elements that are a paragraph, an empty one if they have no content, as editors write empty lines
 const PARAGRAPHS: ReadonlySet<string> = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "dt", "dd"]);
 
@@ -294,6 +297,48 @@ const stateIn = (style: ComputedStyle, state: State, inline: State["inline"], fl
     depth: state.depth + 1,
 });
 
+/** Whether an element is in an `<svg>`, such as in a `<foreignObject>` of one */
+const isInSvg = (element: Element): boolean => {
+    let { parent } = element;
+    while (parent && !(isElement(parent) && parent.name === "svg")) {
+        ({ parent } = parent);
+    }
+    return parent !== null;
+};
+
+/** Whether a node has text, an input's value included, other than in an `<svg>`, whose text is part of its picture */
+const hasText = (node: ChildNode): boolean => {
+    const elements = isElement(node) ? descendantsOf(node) : [];
+    return (
+        textOf(node, new Set(elements.filter(({ name }) => name === "svg"))).trim() !== "" ||
+        elements.some(
+            (element) =>
+                element.name === "input" &&
+                !/^(?:checkbox|radio|hidden)$/i.test(element.attribs.type ?? "") &&
+                (element.attribs.value ?? "").trim() !== "" &&
+                !isInSvg(element),
+        )
+    );
+};
+
+/** Whether a node is an icon, a picture, a checkbox or a radio button, or an element with only those in it */
+const isIcon = (node: ChildNode): boolean =>
+    isElement(node) &&
+    !hasText(node) &&
+    descendantsOf(node).some(
+        ({ name, attribs }) => name === "img" || name === "svg" || (name === "input" && /^(?:checkbox|radio)$/i.test(attribs.type ?? "")),
+    );
+
+/** Whether what is before or after an element is an icon, as next to a label, but for white space and empty elements */
+const isNextToIcon = (element: Element): boolean =>
+    (["prev", "next"] as const).some((side) => {
+        let sibling = element[side];
+        while (sibling && !isIcon(sibling) && !hasText(sibling)) {
+            sibling = sibling[side];
+        }
+        return sibling !== null && isIcon(sibling);
+    });
+
 const readElement = (element: Element, parentState: State, conversion: Conversion): readonly Content[] => {
     // Links back from notes to their references, and what goes with them
     if (conversion.notes.hidden.has(element)) {
@@ -310,7 +355,20 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     const computed = computeStyle(cascaded, parentState.style, element.attribs.lang);
     // Word shows tracked changes as its own, without a browser's underline and line through
     const tracked = conversion.options.trackChanges !== undefined && (element.name === "ins" || element.name === "del");
-    const style = tracked ? { ...computed, decorations: parentState.style.decorations } : computed;
+    // CSS makes the items of a flex or grid container blocks: https://www.w3.org/TR/css-flexbox-1/#flex-items
+    // Ones with no text, such as icons, stay in line with the text next to them, and so do the labels next to those
+    const isItem =
+        ITEM_CONTAINERS.has(parentState.style.display) &&
+        INLINE_DISPLAYS.has(computed.display) &&
+        computed.display !== "contents" &&
+        hasText(element) &&
+        !isNextToIcon(element);
+    const style = {
+        ...computed,
+        ...(tracked ? { decorations: parentState.style.decorations } : {}),
+        // One that is an inline container is a flex or grid container as an item, so its own items are blocks too
+        ...(isItem ? { display: /^inline-(flex|grid)$/.exec(computed.display)?.[1] ?? "block" } : {}),
+    };
     if (element.name === "script" && /^math\/tex\b/i.test(element.attribs.type ?? "")) {
         return mathContent(element, style, parentState, conversion, () => latexToMath(textOf(element)), textOf(element));
     }
@@ -396,7 +454,9 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         return withBookmark(element, readStrayItem(element, style, state, conversion), conversion);
     }
     if (isBlockDisplay(style.display)) {
-        return withBookmark(element, readBlock(element, style, parentState, conversion), conversion);
+        // A link or a tracked change that is a block itself is still one. Its Word style is its paragraphs', not its text's
+        const inline = inlineOf(element, { ...style, wordStyle: undefined }, parentState, conversion, cascaded);
+        return withBookmark(element, readBlock(element, style, { ...parentState, inline }, conversion), conversion);
     }
     const inner = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
     return withBookmark(element, readNodes(element.children, inner, conversion), conversion);
@@ -443,14 +503,15 @@ const inlineOf = (
         style.verticalAlign === "super" || style.verticalAlign === "sub" || typeof style.verticalAlign === "object"
             ? style.verticalAlign
             : state.inline.script;
+    // A link that its CSS takes the underline off isn't underlined, though the Hyperlink style underlines it
+    const removeUnderline = link ? /\bnone\b/i.test(cascaded.values.get("text-decoration-line")?.[0] ?? "") : state.inline.removeUnderline;
     return {
         background: style.backgroundColor ?? state.inline.background,
         script,
         characterStyle: style.wordStyle ?? (link ? "Hyperlink" : state.inline.characterStyle),
         ...((link ?? state.inline.link) ? { link: link ?? state.inline.link } : {}),
         ...(revision ? { revision } : {}),
-        // A link that its CSS takes the underline off isn't underlined, though the Hyperlink style underlines it
-        ...(link && /\bnone\b/i.test(cascaded.values.get("text-decoration-line")?.[0] ?? "") ? { removeUnderline: true } : {}),
+        ...(removeUnderline ? { removeUnderline } : {}),
     };
 };
 
@@ -713,8 +774,8 @@ const readBlock = (
         borders: borders ?? state.flow.borders,
     };
     // A link and a tracked change go on into the blocks in them, as does the link's character style
-    const { link, revision, characterStyle } = state.inline;
-    const inner = stateIn(style, state, { link, revision, ...(link ? { characterStyle } : {}) }, flow);
+    const { link, revision, characterStyle, removeUnderline } = state.inline;
+    const inner = stateIn(style, state, { link, revision, ...(link ? { characterStyle, removeUnderline } : {}) }, flow);
     const contents = readChildren(element.children, inner, conversion);
 
     const heading =
