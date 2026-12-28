@@ -31736,7 +31736,7 @@ MAX: 9026 };
 				const json = toJson(decodeUtf8(value));
 				[...traverse(json).map((p) => p.text), ...findDrawings(json).flatMap(({ properties }) => altTextOf(properties))].flatMap((text) => {
 					var _text$match;
-					return (_text$match = text.match(pattern)) !== null && _text$match !== void 0 ? _text$match : [];
+					return placeholderDelimiters.start === placeholderDelimiters.end ? keysBetween(text, placeholderDelimiters.start) : (_text$match = text.match(pattern)) !== null && _text$match !== void 0 ? _text$match : [];
 				}).map((patch) => trimPlaceholders ? patch.trim() : patch).filter((patch) => patch !== "").forEach((patch) => patches.add(patch));
 			}
 			return Array.from(patches);
@@ -31754,7 +31754,26 @@ MAX: 9026 };
 	* @param delimiters - The delimiters, such as `{{` and `}}`
 	* @returns A pattern that matches every key in a text
 	*/
-	var placeholderPattern = ({ start, end }) => new RegExp(`(?<=${escapeRegExp(start)})(?:(?!${escapeRegExp(start)}).)+?(?=${escapeRegExp(end)})`, "gs");
+	var placeholderPattern = ({ start, end }) => {
+		const open = escapeRegExp(start);
+		const close = escapeRegExp(end);
+		return new RegExp(`(?<=${open})(?:(?!${open}|${close}).)+(?=${close})`, "gs");
+	};
+	/**
+	* The keys in a text whose placeholders start and end with the same delimiter, such as `%name%`. The delimiters are
+	* paired off from the first, so the text between two placeholders isn't a key. If that leaves one over, or gives a key
+	* that doesn't start and end with a letter, a number or a `_`, one may only be text, as in `Save 50% on %name%`. Which one
+	* can't be told, so the text between every two is a key then, as an extra key does less harm than a missing one.
+	*/
+	var keysBetween = (text, delimiter) => {
+		const groups = [[]];
+		for (const piece of text.split(delimiter).slice(1, -1)) if (piece === "") groups.push([]);
+		else groups[groups.length - 1].push(piece);
+		return groups.flatMap((pieces) => {
+			const keys = pieces.filter((_, index) => index % 2 === 0);
+			return pieces.length % 2 === 1 && keys.every((key) => new RegExp("^[\\p{L}\\p{N}_](?:.*[\\p{L}\\p{N}_])?$", "su").test(key)) ? keys : pieces;
+		});
+	};
 	// src/patcher/open-document-package.ts
 	var DOCUMENT_PATH = "word/document.xml";
 	var STYLES_PATH = "word/styles.xml";
