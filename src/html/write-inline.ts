@@ -26,17 +26,33 @@ const endsInWord = (text: string, inWord: boolean): boolean => {
     return /[\p{L}\p{N}]/u.test(words[words.length - 1]) || (inWord && words.length === 1);
 };
 
+/**
+ * The locale whose rules change the case of text. Only Turkish and Azerbaijani need one, as they have an i with a dot and
+ * one without. Others don't get one, as a `lang` that isn't valid, such as `en_US`, throws, and Greek loses its accents
+ */
+const caseLocaleOf = (language: string | undefined): string | undefined => /^(tr|az)(?=-|$)/i.exec(language ?? "")?.[0];
+
 /** Text with `text-transform`'s lowercase, or capitals at the start of words, the first of which may continue one before it */
-const transformed = (text: string, transform: "lowercase" | "capitalize" | undefined, inWord: boolean): string => {
+const transformed = (
+    text: string,
+    transform: "lowercase" | "capitalize" | undefined,
+    language: string | undefined,
+    inWord: boolean,
+): string => {
+    const locale = caseLocaleOf(language);
     if (transform === "lowercase") {
-        return text.toLowerCase();
+        return locale ? text.toLocaleLowerCase(locale) : text.toLowerCase();
     }
     return transform === "capitalize"
         ? text.replace(/[^\s\p{Pd}/]+/gu, (word, offset: number) =>
               offset === 0 && inWord
                   ? word
                   : // Its first letter, after any quote or bracket the word opens with
-                    word.replace(/^([^\p{L}\p{N}]*)(\p{L})/u, (_, opening: string, letter: string) => opening + letter.toUpperCase()),
+                    word.replace(
+                        /^([^\p{L}\p{N}]*)(\p{L})/u,
+                        (_, opening: string, letter: string) =>
+                            opening + (locale ? letter.toLocaleUpperCase(locale) : letter.toUpperCase()),
+                    ),
           )
         : text;
 };
@@ -71,7 +87,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
             // eslint-disable-next-line functional/immutable-data
             pieces.push({
                 type: "text",
-                text: transformed(text, item.transform, inWord),
+                text: transformed(text, item.transform, item.format.language?.value, inWord),
                 format: item.format,
                 link: item.link,
                 revision: item.revision,
