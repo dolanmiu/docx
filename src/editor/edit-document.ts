@@ -194,6 +194,19 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
         );
     }
 
+    const isLeft = ({ at }: LocatedParagraph): boolean => removalOf(at) === undefined;
+    const paragraphsLeft = paragraphs.filter(isLeft);
+
+    // Kept between edits, so many of them don't each read all of the document. An edit that changes a paragraph's text
+    // takes it out
+    const texts = new Map<XmlElement, string>();
+    const textAt = ({ element }: LocatedParagraph): string => {
+        const text = texts.get(element) ?? textOfParagraph(element);
+        // eslint-disable-next-line functional/immutable-data
+        texts.set(element, text);
+        return text;
+    };
+
     /** The paragraphs that an edit is made in, which none of the edits remove */
     const paragraphsAt = (index: number, at: string | undefined): readonly LocatedParagraph[] => {
         const scope = at === undefined ? undefined : find(index, at);
@@ -201,9 +214,7 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
         if (removal !== undefined) {
             throw fail(index, `edits[${removal}] removes ${at}`);
         }
-        const left = (scope ? withDescendants(scope).filter(isParagraph) : paragraphs).filter(
-            (paragraph) => removalOf(paragraph.at) === undefined,
-        );
+        const left = scope ? withDescendants(scope).filter(isParagraph).filter(isLeft) : paragraphsLeft;
         if (left.length === 0) {
             throw fail(index, `the other edits remove all of ${at ?? "the document's paragraphs"}`);
         }
@@ -221,7 +232,7 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
         }
         const scope = paragraphsAt(index, at);
         const places = scope
-            .map((paragraph) => ({ paragraph, ranges: rangesOf(paragraph.element, text) }))
+            .map((paragraph) => ({ paragraph, ranges: rangesOf(textAt(paragraph), text) }))
             .filter(({ ranges }) => ranges.length > 0);
         if (places.length === 0) {
             // The text of a paragraph shows why it isn't found, such as that its quotes are curly
@@ -236,9 +247,11 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
 
     const makeReplacement = (index: number, { at, find: text, replacement }: ReplaceTextEdit): void => {
         if (text !== undefined) {
-            placesOf(index, text, at).forEach(({ paragraph, ranges }) =>
-                replaceText(paragraph.element, ranges, replacement, paragraph.controls),
-            );
+            placesOf(index, text, at).forEach(({ paragraph, ranges }) => {
+                replaceText(paragraph.element, ranges, replacement, paragraph.controls);
+                // eslint-disable-next-line functional/immutable-data
+                texts.delete(paragraph.element);
+            });
             return;
         }
         const [whole] = at === undefined ? [] : paragraphsAt(index, at);
@@ -246,6 +259,8 @@ const makeEdits = ({ body, format, addComment }: DocumentPackage, edits: readonl
             throw fail(index, "without find, at has to be the address of a paragraph, whose text is all replaced");
         }
         replaceText(whole.element, [{ start: 0, end: textOfParagraph(whole.element).length }], replacement, whole.controls);
+        // eslint-disable-next-line functional/immutable-data
+        texts.delete(whole.element);
     };
 
     const formatFor = (index: number, children: readonly FileChild[]): readonly XmlElement[] => {
