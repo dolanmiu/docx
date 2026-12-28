@@ -10,6 +10,7 @@
 import type { FontOptions } from "@file/fonts/font-table";
 import type { ICommentsOptions } from "@file/paragraph/run/comment-run";
 import type { IHyphenationOptions } from "@file/settings";
+import type { CharacterSpacingControlType } from "@file/settings/character-spacing-control";
 import type { ICompatibilityOptions } from "@file/settings/compatibility";
 import type { IDocumentProtectionOptions } from "@file/settings/document-protection";
 import type { IMultiplePagesOptions } from "@file/settings/multiple-pages";
@@ -59,6 +60,7 @@ import type { IThemeOptions } from "../theme";
  * @property protection - What people can change in the document in Word, and the password that turns that protection off
  * @property bibliography - The sources the document's citations and bibliographies refer to
  * @property multiplePages - How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet
+ * @property characterSpacingControl - Whether the blank space of full-width punctuation is compressed to fit more on a line
  */
 export type IPropertiesOptions = {
     readonly sections: readonly ISectionOptions[];
@@ -129,6 +131,11 @@ export type IPropertiesOptions = {
      * not given
      */
     readonly multiplePages?: IMultiplePagesOptions;
+    /**
+     * Whether the blank space of full-width punctuation is compressed to fit more on a line, as Word's Character spacing
+     * control. Not compressed when not given
+     */
+    readonly characterSpacingControl?: (typeof CharacterSpacingControlType)[keyof typeof CharacterSpacingControlType];
 };
 
 /**

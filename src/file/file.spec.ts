@@ -599,6 +599,13 @@ describe("File", () => {
         });
     });
 
+    it("should write its characterSpacingControl option", () => {
+        const doc = new File({ characterSpacingControl: "compressPunctuation", sections: [] });
+
+        const tree = new Formatter().format(doc.Settings);
+        expect(tree["w:settings"]).to.deep.include({ "w:characterSpacingControl": { _attr: { "w:val": "compressPunctuation" } } });
+    });
+
     it("should print the pages as its multiplePages option says", () => {
         const doc = new File({
             sections: [],
