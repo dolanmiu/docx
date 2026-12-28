@@ -12045,7 +12045,7 @@ MAX: 9026 };
 			if (options.pageBreakBefore !== void 0) this.push(new OnOffElement("w:pageBreakBefore", options.pageBreakBefore));
 			if (options.frame) this.push(createFrameProperties(options.frame));
 			if (options.widowControl !== void 0) this.push(new OnOffElement("w:widowControl", options.widowControl));
-			if (options.bullet && options.numbering === void 0) this.push(new NumberProperties(listKey(BULLET_LIST_REFERENCE, 0), options.bullet.level));
+			if (options.bullet) this.push(new NumberProperties(listKey(BULLET_LIST_REFERENCE, 0), options.bullet.level));
 			if (options.numbering) {
 				const { reference: list, instance, level, restart } = options.numbering;
 				const reference = typeof list === "string" ? list : list.reference;

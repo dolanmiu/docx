@@ -7538,8 +7538,7 @@ export declare type IParagraphPropertiesOptionsBase = {
     readonly style?: string;
     /**
      * Bullet list configuration. The paragraph is given Word's built-in `ListParagraph` style, unless it has a `style` or a
-     * `heading` of its own, which it keeps, as a paragraph in a numbered list does. A paragraph is in one list, so with
-     * `numbering` too, the paragraph has that numbering, and none with `numbering: false`
+     * `heading` of its own, which it keeps, as a paragraph in a numbered list does
      */
     readonly bullet?: {
         /** Indentation level for the bullet (0-8) */
@@ -7597,7 +7596,7 @@ export declare type IParagraphStylePropertiesOptions = {
     readonly border?: IBordersOptions;
     /** Background shading/fill color for the paragraph */
     readonly shading?: IShadingAttributesProperties;
-    /** Numbering configuration for lists, or false to remove numbering. A paragraph is in one list, so this takes the place of `bullet` */
+    /** Numbering configuration for lists, or false to remove numbering */
     readonly numbering?: {
         /**
          * The list the paragraph is in: the reference of one of the document's `numbering` configs, or a list's
