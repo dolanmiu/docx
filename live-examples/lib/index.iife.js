@@ -4343,6 +4343,7 @@ DOT: "dot" };
 			if (options.subScript) this.push(createSubScript());
 			if (options.superScript) this.push(createSuperScript());
 			if (options.rightToLeft !== void 0) this.push(new OnOffElement("w:rtl", options.rightToLeft));
+			if (options.complexScript !== void 0) this.push(new OnOffElement("w:cs", options.complexScript));
 			if (options.emphasisMark) this.push(createEmphasisMark(options.emphasisMark.type));
 			if (options.language) this.push(createLanguageComponent(options.language));
 			if (options.eastAsianLayout) this.push(createEastAsianLayout(options.eastAsianLayout));
