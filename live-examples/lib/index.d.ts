@@ -13458,6 +13458,10 @@ export declare class SimpleField extends XmlComponent {
  * // Creates a merge field for "FirstName"
  * new SimpleMailMergeField("FirstName");
  * // Renders as: MERGEFIELD FirstName with placeholder «FirstName»
+ *
+ * // A name with spaces is put in quotes
+ * new SimpleMailMergeField("First Name");
+ * // Renders as: MERGEFIELD "First Name" with placeholder «First Name»
  * ```
  */
 export declare class SimpleMailMergeField extends SimpleField {
