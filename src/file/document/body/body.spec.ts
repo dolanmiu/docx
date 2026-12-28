@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Formatter } from "@export/formatter";
 import { Paragraph, TextRun } from "@file/paragraph";
 import { Table, TableCell, TableRow } from "@file/table";
+import { MoveFromRangeEnd, MoveToRangeEnd } from "@file/track-revision";
 
 import { Body } from "./body";
 import { sectionMarginDefaults } from "./section-properties";
@@ -97,6 +98,36 @@ describe("Body", () => {
                 expect(propertyNamesOf(elements[0])).to.deep.equal(["w:sectPr"]);
                 expect(childrenOf(elements[0]).map(nameOf)).to.deep.equal(["w:pPr", "w:r"]);
                 expect(propertyNamesOf(elements[1])).to.deep.equal([]);
+            });
+
+            it("puts the section properties into the last paragraph of the section when the ends of tracked moves are after it", () => {
+                body.addSection({});
+                body.push(new Paragraph("first section"));
+                body.push(new MoveFromRangeEnd(1));
+                body.push(new MoveToRangeEnd(2));
+                body.addSection({});
+                body.push(new Paragraph("second section"));
+
+                const elements = formatBody();
+
+                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveFromRangeEnd", "w:moveToRangeEnd", "w:p", "w:sectPr"]);
+                expect(propertyNamesOf(elements[0])).to.deep.equal(["w:sectPr"]);
+                expect(propertyNamesOf(elements[3])).to.deep.equal([]);
+            });
+
+            it("keeps a separate paragraph for the section properties of a section with only the end of a tracked move", () => {
+                body.addSection({});
+                body.push(new Paragraph("first section"));
+                body.addSection({});
+                body.push(new MoveFromRangeEnd(1));
+                body.addSection({});
+                body.push(new Paragraph("third section"));
+
+                const elements = formatBody();
+
+                expect(elements.map(nameOf)).to.deep.equal(["w:p", "w:moveFromRangeEnd", "w:p", "w:p", "w:sectPr"]);
+                expect(propertyNamesOf(elements[0])).to.deep.equal(["w:sectPr"]);
+                expect(propertyNamesOf(elements[2])).to.deep.equal(["w:sectPr"]);
             });
 
             it("keeps a separate paragraph for the section properties when the section ends with a table", () => {

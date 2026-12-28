@@ -7,6 +7,7 @@
  */
 import { Paragraph } from "@file/paragraph";
 import { HeadingBookmarkIds, fillTablesOfContents } from "@file/table-of-contents/heading-entries";
+import { MoveFromRangeEnd, MoveToRangeEnd } from "@file/track-revision/track-revision-components/move-range";
 import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 
 import { type PageNumberEstimator, fillPageNumbers, fillSequenceNumbers } from "./page-numbers";
@@ -214,13 +215,15 @@ export class Body extends XmlComponent {
      * written) or the paragraph that ends the section before, which has properties of its own.
      */
     private lastParagraphOfSection(): Paragraph | undefined {
-        const last = this.root[this.root.length - 1];
+        // The end of a tracked move goes after the paragraph that was moved, which still ends the section
+        let index = this.root.length - 1;
+        while (this.root[index] instanceof MoveFromRangeEnd || this.root[index] instanceof MoveToRangeEnd) {
+            index--;
+        }
+        const last = this.root[index];
         // A paragraph used more than once in the body would end a section in each place, so only one used once can
         const canHoldSection =
-            last instanceof Paragraph &&
-            last !== this.root[0] &&
-            !this.sectionParagraphs.has(last) &&
-            this.root.indexOf(last) === this.root.length - 1;
+            last instanceof Paragraph && last !== this.root[0] && !this.sectionParagraphs.has(last) && this.root.indexOf(last) === index;
         return canHoldSection ? last : undefined;
     }
 

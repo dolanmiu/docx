@@ -6,6 +6,7 @@ import { Column, PageOrientation, SectionType } from "@file/document/body/sectio
 import { AlignmentType, Paragraph, TextRun } from "@file/paragraph";
 import { NumberFormat } from "@file/shared/number-format";
 import { Table, TableCell, TableRow, WidthType } from "@file/table";
+import { MoveFromRangeEnd } from "@file/track-revision";
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 
 import { textOf, unzip, zip } from "../tests/zip";
@@ -84,6 +85,18 @@ describe("sections", () => {
                 { texts: ["Appendix"], properties: "<w:sectPr/>" },
             ]);
             expect(body.elements!.map((e) => e.name)).to.deep.equal(["w:p", "w:p", "w:p", "w:p", "w:sectPr"]);
+        });
+
+        it("should keep the section break in the patch's last paragraph when the end of a tracked move is after it", async () => {
+            const body = await patchBody(
+                paragraph("{{body}}", `<w:pPr>${TEMPLATE_SECTION}</w:pPr>`) + paragraph("After") + TEMPLATE_SECTION,
+                {
+                    body: { type: PatchType.DOCUMENT, children: [new Paragraph("Moved"), new MoveFromRangeEnd(1)] },
+                },
+            );
+
+            expect(body.elements!.map(({ name }) => name)).to.deep.equal(["w:p", "w:moveFromRangeEnd", "w:p", "w:sectPr"]);
+            expect(sectionsOf(body)[0]).to.deep.equal({ texts: ["Moved"], properties: TEMPLATE_SECTION });
         });
 
         it("should keep the section break in a paragraph of its own when the patch ends with a table, or is empty", async () => {
