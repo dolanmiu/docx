@@ -86,6 +86,8 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | characterSpacingControl    | `CharacterSpacingControlType`                          | Word's Character spacing control: `DO_NOT_COMPRESS`, the default, `COMPRESS_PUNCTUATION` or `COMPRESS_PUNCTUATION_AND_JAPANESE_KANA`                          |
 | pageNumbers                | `PageNumberEstimator`                                  | Writes the page numbers of tables of contents and page references, and the numbers of pages, with `estimatePageNumbers` from [`docx/layout`](usage/layout.md) |
 
+?> `characterSpacingControl` needs docx 9.22.0, which isn't released yet.
+
 ### Compatibility
 
 | Property                 | Type                    | Description                |
