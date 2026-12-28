@@ -18,7 +18,7 @@ export type RenumberBookmarks = (elements: readonly Element[]) => readonly Eleme
 type BookmarkIds = {
     /** Returns the elements with their bookmarks renumbered */
     readonly renumber: RenumberBookmarks;
-    /** Pairs the starts and ends of the bookmarks inserted into a part more than once, by the order they are in it */
+    /** Pairs the starts and ends of bookmarks that were inserted into a part apart, by the order they are in it */
     readonly pairInOrder: PairedCopies["pairInOrder"];
 };
 
@@ -42,8 +42,9 @@ export const findBookmarkIds = (element: Element): readonly number[] => {
 };
 
 /**
- * Chooses the ids of the bookmarks in content being inserted, so none takes an id the document already uses. Bookmark ids must be unique within a document, but a bookmark's id is chosen when it is created,
- * without knowing which ids the template has.
+ * Chooses the ids of the bookmarks in content being inserted, so none takes an id the document already uses.
+ * Bookmark ids must be unique within a document, but a bookmark's id is chosen when it is created, without knowing
+ * which ids the template has.
  *
  * Each bookmark gets the id after the highest one the document has, in the order the bookmarks are inserted, so the
  * ids don't depend on the bookmarks created before the patch. A bookmark's start and end still share one, even in
@@ -55,20 +56,27 @@ export const bookmarkIdsAvoiding = (idsInDocument: readonly number[]): BookmarkI
     // Always the highest id in use, so the one after it is free
     let highestId = idsInDocument.reduce((highest, id) => Math.max(highest, id), 0);
 
-    const { attributesFor, pairInOrder } = pairCopies(
+    const { attributesIn, pairInOrder } = pairCopies(
         "w:id",
-        (element) => (bookmarkIdOf(element) === undefined ? undefined : { kind: "bookmark", side: element.name! }),
+        (element) => {
+            const id = bookmarkIdOf(element);
+            return id === undefined ? undefined : { kind: "bookmark", side: element.name!, value: String(id) };
+        },
         () => {
             highestId++;
             return String(highestId);
         },
     );
 
-    const renumber = (element: Element): Element => ({
-        ...element,
-        ...(element.attributes === undefined ? {} : { attributes: { ...element.attributes, ...attributesFor(element) } }),
-        ...(element.elements === undefined ? {} : { elements: element.elements.map(renumber) }),
-    });
+    const renumber: RenumberBookmarks = (elements) => {
+        const attributesFor = attributesIn(elements);
+        const renumberElement = (element: Element): Element => ({
+            ...element,
+            ...(element.attributes === undefined ? {} : { attributes: { ...element.attributes, ...attributesFor(element) } }),
+            ...(element.elements === undefined ? {} : { elements: element.elements.map(renumberElement) }),
+        });
+        return elements.map(renumberElement);
+    };
 
-    return { renumber: (elements) => elements.map(renumber), pairInOrder };
+    return { renumber, pairInOrder };
 };

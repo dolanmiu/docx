@@ -7,29 +7,90 @@
 import type { XmlElement as Element } from "@util/xml";
 
 /**
- * Which side of a pair an element is, such as the start of a bookmark. Only pairs of the same kind go together.
+ * Which side of which pair an element is, such as the start of the bookmark with id 1.
  */
-type Side = { readonly kind: string; readonly side: string };
+type Side = {
+    /** Only sides of the same kind are a pair, as those of two kinds can have the same value */
+    readonly kind: string;
+    readonly side: string;
+    readonly value: string;
+};
 
 /**
- * The values that each copy of a pair gets.
+ * The values that the copies of pairs get.
  */
 export type PairedCopies = {
-    /** The attribute with its new value, for an element that is a side of a pair and is about to be inserted */
-    readonly attributesFor: (element: Element) => Element["attributes"];
-    /** Pairs the copies inserted into a part again, by the order they are in it, once they are all in */
+    /**
+     * Reads content that is about to be inserted, and returns a function that gives the attribute, with its new value, for
+     * each element in it that is a side of a pair, in order.
+     */
+    readonly attributesIn: (content: readonly Element[]) => (element: Element) => Element["attributes"];
+    /** Pairs the sides that were inserted into a part apart, by the order they are in it, once they are all in */
     readonly pairInOrder: (part: Element) => void;
+};
+
+/** Gives the first of each side of a pair the same new value, then the second of each side another, and so on */
+const pairInTurn = (create: (value: string) => string): ((side: Side) => string) => {
+    const pairs = new Map<string, { readonly copies: string[]; readonly counts: Map<string, number> }>();
+
+    return (found) => {
+        const { copies, counts } = pairs.get(keyOf(found)) ?? { copies: [], counts: new Map<string, number>() };
+        const count = counts.get(found.side) ?? 0;
+        if (count === copies.length) {
+            // eslint-disable-next-line functional/immutable-data
+            copies.push(create(found.value));
+        }
+        // eslint-disable-next-line functional/immutable-data
+        counts.set(found.side, count + 1);
+        // eslint-disable-next-line functional/immutable-data
+        pairs.set(keyOf(found), { copies, counts });
+        return copies[count];
+    };
+};
+
+const keyOf = ({ kind, value }: Pick<Side, "kind" | "value">): string => `${kind} ${value}`;
+
+/**
+ * Finds the sides of pairs in elements, at any depth.
+ *
+ * @returns For each pair, the elements that are its one side and those that are its other, both in order
+ */
+const findPairs = (
+    elements: readonly Element[],
+    pairOf: (element: Element) => { readonly pair: string; readonly side: string } | undefined,
+): readonly (readonly [readonly Element[], readonly Element[]])[] => {
+    const pairs = new Map<string, Map<string, Element[]>>();
+    const visit = (element: Element): void => {
+        const found = pairOf(element);
+        if (found) {
+            const sides = pairs.get(found.pair) ?? new Map<string, Element[]>();
+            const side = sides.get(found.side) ?? [];
+            // eslint-disable-next-line functional/immutable-data
+            side.push(element);
+            // eslint-disable-next-line functional/immutable-data
+            sides.set(found.side, side);
+            // eslint-disable-next-line functional/immutable-data
+            pairs.set(found.pair, sides);
+        }
+        element.elements?.forEach(visit);
+    };
+    elements.forEach(visit);
+    return [...pairs.values()].map((sides) => {
+        const [first, second = []] = [...sides.values()];
+        return [first, second];
+    });
 };
 
 /**
  * Gives each copy of a pair a value of its own, which both of its sides share.
  *
- * The sides can be inserted apart, such as a bookmark's start in one patch and its end in another, so they are paired by
- * how many of each side came before: the first start goes with the first end, the second start with the second end. Content
- * isn't inserted in the order it has in the document, so which came before is only known once it is all in.
+ * Sides in the same content are a pair. The sides can also be inserted apart, such as a bookmark's start in one patch and
+ * its end in another. Those are paired by how many of each side came before in the document: the first start goes with the
+ * first end, the second start with the second end. Content isn't inserted in the order it has in the document, so that is
+ * only known once it is all in.
  *
  * @param attribute - The attribute that holds the value, such as `w:id`
- * @param sideOf - Which side of a pair an element with the attribute is, if it is one
+ * @param sideOf - Which side of a pair an element is, if it is one
  * @param create - Makes the value of a new copy, which no other has, from the value that the content has
  */
 export const pairCopies = (
@@ -37,64 +98,43 @@ export const pairCopies = (
     sideOf: (element: Element) => Side | undefined,
     create: (value: string) => string,
 ): PairedCopies => {
-    const pairs = new Map<string, { readonly copies: string[]; readonly counts: Map<string, number> }>();
-    // The pair that each copy is of, by the copy's own kind and value. A copy of a copy, such as in a repeated row, is of
-    // the same pair as the first
-    const pairOfCopy = new Map<string, string>();
-    let hasCopies = false;
+    const chooseApart = pairInTurn(create);
+    // The pair that the content had, of each new value given to a side without its other side
+    const pairsApart = new Map<string, string>();
 
-    const keyOf = (kind: string, element: Element): string => `${kind} ${element.attributes![attribute]}`;
+    const attributesIn = (content: readonly Element[]): ((element: Element) => Element["attributes"]) => {
+        const chooseTogether = pairInTurn(create);
+        const pairs = findPairs(content, (element) => {
+            const found = sideOf(element);
+            return found && { pair: keyOf(found), side: found.side };
+        });
+        const apart = new Set(pairs.flatMap(([first, second]) => [...first.slice(second.length), ...second.slice(first.length)]));
 
-    const attributesFor = (element: Element): Element["attributes"] => {
-        const found = sideOf(element);
-        if (!found) {
-            return {};
-        }
-        const { kind, side } = found;
-        const key = keyOf(kind, element);
-        const { copies, counts } = pairs.get(key) ?? { copies: [], counts: new Map<string, number>() };
-        const count = counts.get(side) ?? 0;
-        const pair = pairOfCopy.get(key) ?? key;
-        if (count === copies.length) {
-            const value = create(String(element.attributes![attribute]));
+        return (element) => {
+            const found = sideOf(element);
+            if (!found) {
+                return {};
+            }
+            if (!apart.has(element)) {
+                return { [attribute]: chooseTogether(found) };
+            }
+            const value = chooseApart(found);
             // eslint-disable-next-line functional/immutable-data
-            copies.push(value);
-            // eslint-disable-next-line functional/immutable-data
-            pairOfCopy.set(`${kind} ${value}`, pair);
-        }
-        hasCopies ||= count > 0;
-        // eslint-disable-next-line functional/immutable-data
-        counts.set(side, count + 1);
-        // eslint-disable-next-line functional/immutable-data
-        pairs.set(key, { copies, counts });
-        return { [attribute]: copies[count] };
+            pairsApart.set(keyOf({ kind: found.kind, value }), keyOf(found));
+            return { [attribute]: value };
+        };
     };
 
     const pairInOrder = (part: Element): void => {
-        // A pair that is only in the document once is already right
-        if (!hasCopies) {
+        if (pairsApart.size === 0) {
             return;
         }
-        const sidesOfPairs = new Map<string, Map<string, Element[]>>();
-        const visit = (element: Element): void => {
+        const pairs = findPairs([part], (element) => {
             const found = sideOf(element);
-            const pair = found && pairOfCopy.get(keyOf(found.kind, element));
-            if (pair !== undefined) {
-                const sides = sidesOfPairs.get(pair) ?? new Map<string, Element[]>();
-                const elements = sides.get(found!.side) ?? [];
-                // eslint-disable-next-line functional/immutable-data
-                elements.push(element);
-                // eslint-disable-next-line functional/immutable-data
-                sides.set(found!.side, elements);
-                // eslint-disable-next-line functional/immutable-data
-                sidesOfPairs.set(pair, sides);
-            }
-            element.elements?.forEach(visit);
-        };
-        visit(part);
-
-        for (const sides of sidesOfPairs.values()) {
-            const [first, second = []] = [...sides.values()];
+            const pair = found && pairsApart.get(keyOf(found));
+            return pair === undefined ? undefined : { pair, side: found!.side };
+        });
+        for (const [first, second] of pairs) {
             const values = first.map(({ attributes }) => attributes![attribute]);
             second.slice(0, values.length).forEach((element, index) => {
                 // eslint-disable-next-line functional/immutable-data
@@ -103,5 +143,5 @@ export const pairCopies = (
         }
     };
 
-    return { attributesFor, pairInOrder };
+    return { attributesIn, pairInOrder };
 };

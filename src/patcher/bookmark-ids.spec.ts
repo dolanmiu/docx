@@ -80,6 +80,14 @@ describe("bookmark-ids", () => {
             expect([start, start, end, end].flatMap((xml) => bookmarkIdsIn(renumber(elementsOf(xml))))).to.deep.equal([4, 5, 4, 5]);
         });
 
+        it("should pair a start and end whose ids are the same number, written in different ways", () => {
+            const { renumber } = bookmarkIdsAvoiding([4]);
+
+            const content = renumber(elementsOf(`<w:bookmarkStart w:id="01" w:name="a"/><w:bookmarkEnd w:id="1"/>`));
+
+            expect(bookmarkIdsIn(content)).to.deep.equal([5, 5]);
+        });
+
         it("should not give a later bookmark an id it already gave to a renumbered one", () => {
             // 1 is taken by the template, so becomes 3. The bookmark that was 3 all along then needs a new id too
             const { renumber } = bookmarkIdsAvoiding([1, 2]);

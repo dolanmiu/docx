@@ -20,7 +20,7 @@ type TrackedChangeIds = {
     readonly renumber: RenumberTrackedChanges;
     /** An id that no tracked change has */
     readonly createId: () => number;
-    /** Pairs the sides of the ranges and moves inserted into a part more than once, by the order they are in it */
+    /** Pairs the sides of ranges and moves that were inserted into a part apart, by the order they are in it */
     readonly pairInOrder: PairedCopies["pairInOrder"];
 };
 
@@ -104,45 +104,45 @@ export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): Tr
         return chosen;
     };
 
-    // The start and end of each kind of range are paired on their own, as two kinds can have the same id
     const rangeIds = pairCopies(
         "w:id",
         (element) => {
-            const range = trackedChangeIdOf(element) === undefined ? undefined : RANGE.exec(element.name!);
-            return range ? { kind: range[1], side: range[2] } : undefined;
+            const id = trackedChangeIdOf(element);
+            const range = id === undefined ? undefined : RANGE.exec(element.name!);
+            return range ? { kind: range[1], side: range[2], value: String(id) } : undefined;
         },
         (id) => String(chooseId(Number(id))),
     );
     // The two places of a move are paired by the name of their starts
     const moveNames = pairCopies(
         "w:name",
-        (element) =>
-            element.attributes?.["w:name"] !== undefined && isMoveStart(element) ? { kind: "move", side: element.name! } : undefined,
+        (element) => {
+            const name = element.attributes?.["w:name"];
+            return name !== undefined && isMoveStart(element) ? { kind: "move", side: element.name!, value: String(name) } : undefined;
+        },
         chooseName,
     );
 
-    const attributesOf = (element: Element): Element["attributes"] => {
-        const { attributes } = element;
-        const id = trackedChangeIdOf(element);
-        if (id === undefined) {
-            return attributes;
-        }
-        return TRACKED_CHANGES.has(element.name)
-            ? { ...attributes, "w:id": String(chooseId(id)) }
-            : { ...attributes, ...rangeIds.attributesFor(element), ...moveNames.attributesFor(element) };
-    };
+    const renumber: RenumberTrackedChanges = (elements) => {
+        const rangeIdFor = rangeIds.attributesIn(elements);
+        const moveNameFor = moveNames.attributesIn(elements);
 
-    const renumber = (element: Element): Element => {
-        const attributes = attributesOf(element);
-        return {
-            ...element,
-            ...(attributes === undefined ? {} : { attributes }),
-            ...(element.elements === undefined ? {} : { elements: element.elements.map(renumber) }),
+        const attributesOf = (element: Element): Element["attributes"] => {
+            const id = trackedChangeIdOf(element);
+            return id !== undefined && TRACKED_CHANGES.has(element.name)
+                ? { "w:id": String(chooseId(id)) }
+                : { ...rangeIdFor(element), ...moveNameFor(element) };
         };
+        const renumberElement = (element: Element): Element => ({
+            ...element,
+            ...(element.attributes === undefined ? {} : { attributes: { ...element.attributes, ...attributesOf(element) } }),
+            ...(element.elements === undefined ? {} : { elements: element.elements.map(renumberElement) }),
+        });
+        return elements.map(renumberElement);
     };
 
     return {
-        renumber: (elements) => elements.map(renumber),
+        renumber,
         createId,
         pairInOrder: (part) => {
             rangeIds.pairInOrder(part);

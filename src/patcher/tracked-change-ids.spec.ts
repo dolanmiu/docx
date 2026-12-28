@@ -82,6 +82,31 @@ describe("tracked-change-ids", () => {
             ]);
         });
 
+        it("should keep each start with its own end in the copies of nested ranges, whatever ids the copies are given", () => {
+            // The first copy's outer range is given the id 2, which is the one the inner range has
+            const { renumber, pairInOrder } = trackedChangeIdsAvoiding(elementsOf('<w:ins w:id="1"/>'));
+            const nested =
+                '<w:customXmlInsRangeStart w:id="1"/><w:customXmlInsRangeStart w:id="2"/>' +
+                '<w:customXmlInsRangeEnd w:id="2"/><w:customXmlInsRangeEnd w:id="1"/>';
+            const copies = [nested, nested, nested].map((xml) => ({ name: "w:p", elements: [...renumber(elementsOf(xml))] }));
+
+            pairInOrder({ elements: copies });
+
+            const ids = copies.map(({ elements }) => elements.map(({ attributes }) => attributes!["w:id"]));
+            expect(ids).to.deep.equal([
+                ["2", "3", "3", "2"],
+                ["4", "5", "5", "4"],
+                ["6", "7", "7", "6"],
+            ]);
+        });
+
+        it("should pair a start and end whose ids are the same number, written in different ways", () => {
+            expect(renumbered("", '<w:moveToRangeStart w:id="01"/><w:moveToRangeEnd w:id="1"/>')).to.deep.equal([
+                "moveToRangeStart 1",
+                "moveToRangeEnd 1",
+            ]);
+        });
+
         it("should pair the sides of a tracked move that are inserted apart, such as in two patches used twice", () => {
             const names = renumbered("", MOVE_FROM, MOVE_FROM, MOVE_TO, MOVE_TO).filter((change) => change.includes("Start"));
 
@@ -231,6 +256,20 @@ describe("tracked-change-ids", () => {
                 expect(new Set(starts).size).to.be.at.least(2).and.to.equal(starts.length);
                 expect(idsOf("End")).to.deep.equal(starts.slice(0, 2));
             }
+        });
+
+        it("should keep each start with its own end in the copies of nested bookmarks", async () => {
+            // The inner bookmark is created first, so an id given to a copy of the outer one is the one the inner one had
+            const children = [new BookmarkStart("outer", 2), new BookmarkStart("inner", 1), new BookmarkEnd(1), new BookmarkEnd(2)];
+            const files = await patchBody(paragraph(placeholder("x")) + paragraph(placeholder("x")), {
+                x: { type: PatchType.PARAGRAPH, children: children as unknown as readonly ParagraphChild[] },
+            });
+
+            const sides = [...textOf(files, "word/document.xml")!.matchAll(/<w:bookmark(Start|End)[^>]* w:id="(\d+)"/g)];
+            expect(sides.map(([, side, id]) => `${side} ${id}`)).to.deep.equal([
+                ...["Start 3", "Start 4", "End 4", "End 3"],
+                ...["Start 1", "Start 2", "End 2", "End 1"],
+            ]);
         });
 
         it("should pair the two places of a tracked move by their order in the document when they are in patches of their own", async () => {
