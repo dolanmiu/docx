@@ -307,6 +307,66 @@ describe("tracked-change-ids", () => {
             expect(namesOf("moveTo")).to.deep.equal(["move_2", "move"]);
         });
 
+        describe("when the template has one side of a move, or of a range, and the patch has the other", () => {
+            const source = paragraph(MOVE_FROM);
+            const destination: PatchDocumentOptions["patches"] = {
+                x: {
+                    type: PatchType.DOCUMENT,
+                    children: [
+                        new Paragraph({ children: [new MoveToRangeStart({ id: 3, name: "move", ...change }), new MoveToRangeEnd(3)] }),
+                    ],
+                },
+            };
+            const startsOf = (files: ReadonlyMap<string, Uint8Array>): readonly string[] =>
+                changesOf(files).filter((side) => side.includes("Start"));
+
+            it("should keep the name of the move, also when the patch replaces the paragraph that had its destination", async () => {
+                const replaced = await patchBody(source + paragraph(MOVE_TO + placeholder("x")), destination);
+                const added = await patchBody(source + paragraph(placeholder("x")), destination);
+
+                expect(startsOf(replaced)).to.deep.equal(["moveFromRangeStart 1 move", "moveToRangeStart 5 move"]);
+                expect(startsOf(added)).to.deep.equal(["moveFromRangeStart 1 move", "moveToRangeStart 3 move"]);
+            });
+
+            it("should give the name of the move to the first copy only", async () => {
+                const files = await patchBody(source + paragraph(placeholder("x")) + paragraph(placeholder("x")), destination);
+
+                expect(startsOf(files)).to.deep.equal([
+                    "moveFromRangeStart 1 move",
+                    "moveToRangeStart 4 move",
+                    "moveToRangeStart 3 move_2",
+                ]);
+            });
+
+            it("should leave a move that has both of its sides in the template as it is", async () => {
+                const files = await patchBody(source + paragraph(MOVE_TO) + paragraph(placeholder("x")), destination);
+
+                expect(startsOf(files)).to.deep.equal([
+                    "moveFromRangeStart 1 move",
+                    "moveToRangeStart 3 move",
+                    "moveToRangeStart 5 move_2",
+                ]);
+            });
+
+            it("should not pair two starts", async () => {
+                const start = {
+                    type: PatchType.PARAGRAPH,
+                    children: [new MoveFromRangeStart({ id: 1, name: "move", ...change })],
+                } as const;
+                const files = await patchBody(`<w:moveFromRangeStart w:id="1"/>${paragraph(placeholder("x"))}`, { x: start });
+
+                expect(startsOf(files)).to.deep.equal(["moveFromRangeStart 1", "moveFromRangeStart 2 move"]);
+            });
+
+            it("should give the end of a range the id of its start", async () => {
+                const files = await patchBody(`<w:moveFromRangeStart w:id="1" w:name="move"/>${paragraph(placeholder("x"))}`, {
+                    x: { type: PatchType.PARAGRAPH, children: [new MoveFromRangeEnd(1)] },
+                });
+
+                expect(changesOf(files)).to.deep.equal(["moveFromRangeStart 1 move", "moveFromRangeEnd 1"]);
+            });
+        });
+
         it("should not give a tracked change of a later patch the id that one split around a link got", async () => {
             const files = await patchBody(
                 paragraph(`<w:ins w:id="1"><w:r><w:t>See {{link}} here</w:t></w:r></w:ins>`) + paragraph(placeholder("x")),

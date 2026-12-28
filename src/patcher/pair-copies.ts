@@ -16,6 +16,9 @@ type Side = {
     readonly value: string;
 };
 
+/** The elements that are the one side of a pair and those that are its other, both in order */
+type Sides = readonly [readonly Element[], readonly Element[]];
+
 /**
  * The values that the copies of pairs get.
  */
@@ -55,13 +58,11 @@ const keyOf = ({ kind, value }: Pick<Side, "kind" | "value">): string => `${kind
 
 /**
  * Finds the sides of pairs in elements, at any depth.
- *
- * @returns For each pair, the elements that are its one side and those that are its other, both in order
  */
 const findPairs = (
     elements: readonly Element[],
     pairOf: (element: Element) => { readonly pair: string; readonly side: string } | undefined,
-): readonly (readonly [readonly Element[], readonly Element[]])[] => {
+): readonly { readonly pair: string; readonly sides: Sides }[] => {
     const pairs = new Map<string, Map<string, Element[]>>();
     const visit = (element: Element): void => {
         const found = pairOf(element);
@@ -78,19 +79,25 @@ const findPairs = (
         element.elements?.forEach(visit);
     };
     elements.forEach(visit);
-    return [...pairs.values()].map((sides) => {
-        const [first, second = []] = [...sides.values()];
-        return [first, second];
+    return [...pairs].map(([pair, elementsOfSides]) => {
+        const [first, second = []] = [...elementsOfSides.values()];
+        return { pair, sides: [first, second] };
     });
 };
+
+/** The elements that have none to go with, when the first of one side goes with the first of the other, and so on */
+const withoutOther = ([first, second]: Sides): readonly Element[] => [...first.slice(second.length), ...second.slice(first.length)];
 
 /**
  * Gives each copy of a pair a value of its own, which both of its sides share.
  *
- * Sides in the same content are a pair, for good. The sides can also be inserted apart, such as a bookmark's start in one patch and
- * its end in another. Those are paired by how many of each side came before in the document: the first start goes with the
- * first end, the second start with the second end. Content isn't inserted in the order it has in the document, so that is
- * only known once it is all in.
+ * Sides in the same content are a pair, for good. The sides can also be inserted apart, such as a bookmark's start in one
+ * patch and its end in another. Those are paired by how many of each side came before in the document: the first start goes
+ * with the first end, the second start with the second end. Content isn't inserted in the order it has in the document, so
+ * that is only known once it is all in.
+ *
+ * A side that is left over then goes with one of the document's own that has the value it had, if that is without its other
+ * side, such as when a patch replaced the paragraph it was in.
  *
  * @param attribute - The attribute that holds the value, such as `w:id`
  * @param sideOf - Which side of a pair an element is, if it is one
@@ -115,7 +122,7 @@ export const pairCopies = (
             // Which side goes with which isn't known yet for those inserted apart, so a copy of them is apart too
             return found && !pairApartOf(found) ? { pair: keyOf(found), side: found.side } : undefined;
         });
-        const apart = new Set(pairs.flatMap(([first, second]) => [...first.slice(second.length), ...second.slice(first.length)]));
+        const apart = new Set(pairs.flatMap(({ sides }) => withoutOther(sides)));
 
         return (element) => {
             const found = sideOf(element);
@@ -137,17 +144,32 @@ export const pairCopies = (
         if (pairsApart.size === 0) {
             return;
         }
-        const pairs = findPairs([part], (element) => {
+        // The part's own sides that are without their other side, such as when a patch replaced the paragraph it was in
+        const ownSides = new Map<string, Element | undefined>(
+            findPairs([part], (element) => {
+                const found = sideOf(element);
+                return found && !pairsApart.has(keyOf(found)) ? { pair: `new ${keyOf(found)}`, side: found.side } : undefined;
+            }).map(({ pair, sides }) => [pair, withoutOther(sides)[0]]),
+        );
+        const giveValueOf = (from: Element, to: Element): void => {
+            // eslint-disable-next-line functional/immutable-data
+            to.attributes = { ...to.attributes, [attribute]: from.attributes![attribute] };
+        };
+
+        const inserted = findPairs([part], (element) => {
             const found = sideOf(element);
             const pair = found && pairsApart.get(keyOf(found));
             return pair === undefined ? undefined : { pair, side: found!.side };
         });
-        for (const [first, second] of pairs) {
-            const values = first.map(({ attributes }) => attributes![attribute]);
-            second.slice(0, values.length).forEach((element, index) => {
-                // eslint-disable-next-line functional/immutable-data
-                element.attributes = { ...element.attributes, [attribute]: values[index] };
-            });
+        for (const { pair, sides } of inserted) {
+            const [first, second] = sides;
+            second.slice(0, first.length).forEach((element, index) => giveValueOf(first[index], element));
+            // What is left over can be the other side of one that is in the part
+            const [other] = withoutOther(sides);
+            const own = ownSides.get(pair);
+            if (own && other && own.name !== other.name) {
+                giveValueOf(own, other);
+            }
         }
     };
 
