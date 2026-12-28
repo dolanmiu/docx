@@ -258,6 +258,8 @@ const doc = new Document({
 | footnoteProperties | `IFootnotePropertiesOptions`   | Where footnotes go and how they're numbered, see [Footnotes](usage/footnotes.md#position-and-numbering)         |
 | endnoteProperties  | `IEndnotePropertiesOptions`    | Where endnotes go and how they're numbered, with the same options as `footnoteProperties` and `EndnotePosition` |
 
+?> `bidirectional` needs docx 9.22.0, which isn't released yet.
+
 ## Related Topics
 
 - **[Page Layout](usage/page-layout.md)** - Page size, margins, and borders
