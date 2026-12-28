@@ -297,24 +297,31 @@ const stateIn = (style: ComputedStyle, state: State, inline: State["inline"], fl
     depth: state.depth + 1,
 });
 
-/** Whether an element has text, other than in an `<svg>`, whose text is part of its picture */
-const hasText = (element: Element): boolean =>
-    textOf(element, new Set(descendantsOf(element).filter(({ name }) => name === "svg"))).trim() !== "";
+/** Whether a node has text, an input's value included, other than in an `<svg>`, whose text is part of its picture */
+const hasText = (node: ChildNode): boolean => {
+    const elements = isElement(node) ? descendantsOf(node) : [];
+    return (
+        textOf(node, new Set(elements.filter(({ name }) => name === "svg"))).trim() !== "" ||
+        elements.some(
+            ({ name, attribs }) =>
+                name === "input" && !/^(?:checkbox|radio|hidden)$/i.test(attribs.type ?? "") && (attribs.value ?? "").trim() !== "",
+        )
+    );
+};
 
 /** Whether a node is an icon, a picture, a checkbox or a radio button, or an element with only those in it */
 const isIcon = (node: ChildNode): boolean =>
     isElement(node) &&
     !hasText(node) &&
     descendantsOf(node).some(
-        ({ name, attribs }) =>
-            name === "img" || name === "svg" || (name === "input" && /^(?:checkbox|radio)$/i.test(attribs.type?.trim() ?? "")),
+        ({ name, attribs }) => name === "img" || name === "svg" || (name === "input" && /^(?:checkbox|radio)$/i.test(attribs.type ?? "")),
     );
 
 /** Whether what is before or after an element is an icon, as next to a label, but for white space and empty elements */
 const isNextToIcon = (element: Element): boolean =>
     (["prev", "next"] as const).some((side) => {
         let sibling = element[side];
-        while (sibling && !isIcon(sibling) && textOf(sibling).trim() === "") {
+        while (sibling && !isIcon(sibling) && !hasText(sibling)) {
             sibling = sibling[side];
         }
         return sibling !== null && isIcon(sibling);
@@ -347,7 +354,8 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     const style = {
         ...computed,
         ...(tracked ? { decorations: parentState.style.decorations } : {}),
-        ...(isItem ? { display: "block" } : {}),
+        // One that is an inline container is a flex or grid container as an item, so its own items are blocks too
+        ...(isItem ? { display: /^inline-(flex|grid)$/.exec(computed.display)?.[1] ?? "block" } : {}),
     };
     if (element.name === "script" && /^math\/tex\b/i.test(element.attribs.type ?? "")) {
         return mathContent(element, style, parentState, conversion, () => latexToMath(textOf(element)), textOf(element));

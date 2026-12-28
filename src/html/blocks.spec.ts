@@ -121,12 +121,28 @@ describe("htmlToContent: blocks", () => {
             for (const items of [
                 '<input type="checkbox"><span>Task</span>',
                 '<input type="radio"> <!-- no text --> <span>Task</span>',
+                '<input type="checkbox"><input><span>Task</span>',
                 `${image}<i></i><span>Label</span>`,
                 `<span>${svg}</span><span>Label</span>`,
                 `<a href="https://example.com">More</a>${svg}`,
             ]) {
                 expect(html(`<div style="display: flex">${items}</div>`), items).toBe(html(`<div>${items}</div>`));
             }
+        });
+
+        it("writes the items of an inline container that is an item itself as blocks", () => {
+            for (const display of ["inline-flex", "inline-grid"]) {
+                expect(html(`<div style="display: flex"><span style="display: ${display}"><span>a</span><span>b</span></span></div>`)).toBe(
+                    paragraphs(paragraph("a"), paragraph("b")),
+                );
+            }
+        });
+
+        it("writes an item after an input's value as a block, though a checkbox is before the input", () => {
+            const inputs = '<input type="checkbox"><input value="Ada">';
+            const written = html(`<div>${inputs}</div><div>Total</div>`);
+            expect(html(`<div style="display: flex">${inputs}<span>Total</span></div>`)).toBe(written);
+            expect(html(`<div style="display: flex"><span>${inputs}</span><span>Total</span></div>`)).toBe(written);
         });
 
         it("writes the items after a label, and those next to other inputs, as blocks", () => {
