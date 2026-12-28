@@ -14,6 +14,7 @@ import type { PackagePart } from "@file/package-part";
 import type { IContext, XmlComponent } from "@file/xml-components";
 import {
     isRelationshipsPath,
+    isSamePart,
     pathIn,
     relationshipsPathOf,
     relativeTarget,
@@ -162,27 +163,41 @@ const RELATIONSHIPS_NAMESPACE = "http://schemas.openxmlformats.org/officeDocumen
 /**
  * The prefixes an element and its descendants give the relationships namespace, with "r", which Word uses.
  */
-const relationshipPrefixesIn = (element: Element): ReadonlySet<string> =>
-    new Set([
-        "r",
-        ...Object.entries(element.attributes ?? {}).flatMap(([name, value]) =>
-            name.startsWith("xmlns:") && value === RELATIONSHIPS_NAMESPACE ? [name.slice("xmlns:".length)] : [],
-        ),
-        ...(element.elements ?? []).flatMap((child) => [...relationshipPrefixesIn(child)]),
-    ]);
+const relationshipPrefixesIn = (element: Element): ReadonlySet<string> => {
+    // One set for all of them, as a set for each element of a long part, copied into its parent's, is slow
+    const prefixes = new Set(["r"]);
+    const visit = ({ attributes, elements }: Element): void => {
+        for (const name in attributes) {
+            if (attributes[name] === RELATIONSHIPS_NAMESPACE && name.startsWith("xmlns:")) {
+                // eslint-disable-next-line functional/immutable-data
+                prefixes.add(name.slice("xmlns:".length));
+            }
+        }
+        elements?.forEach(visit);
+    };
+    visit(element);
+    return prefixes;
+};
 
 /**
  * The ids of the relationships an element and its descendants refer to, such as a picture's `r:embed`.
  *
  * @param prefixes - The prefixes of the relationships namespace in the element's part
  */
-const relationshipIdsIn = (element: Element, prefixes: ReadonlySet<string>): ReadonlySet<string> =>
-    new Set([
-        ...Object.entries(element.attributes ?? {}).flatMap(([name, value]) =>
-            name.includes(":") && prefixes.has(name.slice(0, name.indexOf(":"))) ? [String(value)] : [],
-        ),
-        ...(element.elements ?? []).flatMap((child) => [...relationshipIdsIn(child, prefixes)]),
-    ]);
+const relationshipIdsIn = (element: Element, prefixes: ReadonlySet<string>): ReadonlySet<string> => {
+    const ids = new Set<string>();
+    const visit = ({ attributes, elements }: Element): void => {
+        for (const name in attributes) {
+            if (name.includes(":") && prefixes.has(name.slice(0, name.indexOf(":")))) {
+                // eslint-disable-next-line functional/immutable-data
+                ids.add(String(attributes[name]));
+            }
+        }
+        elements?.forEach(visit);
+    };
+    visit(element);
+    return ids;
+};
 
 /**
  * The template's parts and the relationships between them, as drawing patches read and change them.
@@ -238,21 +253,30 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
     const findRelationship = (from: string, id: string): Element | undefined =>
         relationshipsOf(parts.get(relationshipsPathFor(from))).find((relationship) => relationship.attributes?.Id === id);
 
-    const pathOf = (from: string, relationship: Element): string | undefined => {
+    // The path a relationship refers to inside the package, whether or not the package has a part there
+    const targetOf = (from: string, relationship: Element): string | undefined => {
         const target = relationship.attributes?.Target;
-        return relationship.attributes?.TargetMode === "External" || target === undefined
-            ? undefined
-            : findPath(resolveTarget(from, String(target)));
+        return relationship.attributes?.TargetMode === "External" || target === undefined ? undefined : resolveTarget(from, String(target));
+    };
+
+    const pathOf = (from: string, relationship: Element): string | undefined => {
+        const target = targetOf(from, relationship);
+        return target === undefined ? undefined : findPath(target);
     };
 
     const isReferenced = (path: string): boolean =>
-        [...parts].some(
-            ([relationshipsPath, relationships]) =>
-                isRelationshipsPath(relationshipsPath) &&
-                relationshipsOf(relationships).some(
-                    (relationship) => pathOf(sourceOfRelationships(relationshipsPath), relationship) === path,
-                ),
-        );
+        [...parts].some(([relationshipsPath, relationships]) => {
+            if (!isRelationshipsPath(relationshipsPath)) {
+                return false;
+            }
+            const source = sourceOfRelationships(relationshipsPath);
+            return relationshipsOf(relationships).some((relationship) => {
+                const target = targetOf(source, relationship);
+                // Finding a path goes through every part when none has it, as for the images put in place of others, which
+                // are added to the package later. Only one with escapes, or that differs in capitals alone, can be this part
+                return target !== undefined && (isSamePart(target, path) || target.includes("%")) && findPath(target) === path;
+            });
+        });
 
     // A relationships part kept as bytes, such as one in UTF-16, isn't read, so it may refer to any part
     const hasUnreadRelationships = (): boolean => [...binaryParts.keys()].some(isRelationshipsPath);
@@ -411,12 +435,18 @@ export const patchDrawings = (
         );
 
     const contents = contentsOf(parts, binaryParts);
-    for (const { drawing, patch } of found) {
-        const referenced = relationshipIdsIn(drawing.element, relationshipPrefixesIn(drawing.part.xml));
+    // Those in a part once a drawing in it is patched are those before the next one is
+    let prefixes: ReadonlySet<string> = new Set();
+    for (const [index, { drawing, patch }] of found.entries()) {
+        if (drawing.part.path !== found[index - 1]?.drawing.part.path) {
+            prefixes = relationshipPrefixesIn(drawing.part.xml);
+        }
+        const referenced = relationshipIdsIn(drawing.element, prefixes);
         patch.patch(drawing, createTemplatePackage(parts, contents, file, createContext(drawing.part.path)));
         // The relationships the drawing no longer refers to, such as to a picture's old image, unless something else in
         // its part does, such as another picture of the same image
-        const used = relationshipIdsIn(drawing.part.xml, relationshipPrefixesIn(drawing.part.xml));
+        prefixes = relationshipPrefixesIn(drawing.part.xml);
+        const used = relationshipIdsIn(drawing.part.xml, prefixes);
         contents.removeRelationships(drawing.part.path, new Set([...referenced].filter((id) => !used.has(id))));
     }
 };
