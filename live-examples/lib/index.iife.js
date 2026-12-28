@@ -28468,8 +28468,10 @@ MAX: 9026 };
 	* leaves out a comment on text in one when it opens the document. So are those in a plain text content control around
 	* whole paragraphs, as a comment's reference can't be outside a paragraph, and Word finds the document unreadable with
 	* it inside the control. Word itself moves such a control into its paragraph when it opens the document.
+	*
+	* @param texts - The texts known from earlier searches, which are added to
 	*/
-	var paragraphsWith = (body, text) => traverse(body).filter((paragraph) => paragraph.text.includes(text)).map(({ pathToParagraph }) => pathToParagraph.slice(1).reduce((chain, index) => [...chain, chain[chain.length - 1].elements[index]], [body])).filter((chain) => !chain.some((element) => element.name === "w:txbxContent" || isPlainTextControl(element))).map((chain) => chain[chain.length - 1]);
+	var paragraphsWith = (body, text, texts) => findLocationOfText(body, text, texts).map(({ pathToParagraph }) => pathToParagraph.slice(1).reduce((chain, index) => [...chain, chain[chain.length - 1].elements[index]], [body])).filter((chain) => !chain.some((element) => element.name === "w:txbxContent" || isPlainTextControl(element))).map((chain) => chain[chain.length - 1]);
 	var renderParagraph = (paragraph) => renderParagraphNode({
 		element: paragraph,
 		index: 0,
@@ -28590,7 +28592,8 @@ MAX: 9026 };
 		const bodyContext = helpers.createContext(BODY_PATH);
 		const nextId = commentIdsAfter(parts);
 		const commentOfId = /* @__PURE__ */ new Map();
-		for (const comment of comments) for (const paragraph of paragraphsWith(body, comment.text)) {
+		const texts = /* @__PURE__ */ new Map();
+		for (const comment of comments) for (const paragraph of paragraphsWith(body, comment.text, texts)) {
 			const rendered = renderParagraph(paragraph);
 			for (const start of startsOf(comment.text, rendered.text, breaksIn(paragraph, rendered))) {
 				const id = nextId();
