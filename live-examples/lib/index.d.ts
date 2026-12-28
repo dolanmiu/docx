@@ -891,6 +891,32 @@ export declare const CharacterSet: {
 };
 
 /**
+ * The choices of Word's Character spacing control: whether the blank space of full-width characters is compressed to fit
+ * more on a line.
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:simpleType name="ST_CharacterSpacing">
+ *   <xsd:restriction base="xsd:string">
+ *     <xsd:enumeration value="doNotCompress"/>
+ *     <xsd:enumeration value="compressPunctuation"/>
+ *     <xsd:enumeration value="compressPunctuationAndJapaneseKana"/>
+ *   </xsd:restriction>
+ * </xsd:simpleType>
+ * ```
+ *
+ * @publicApi
+ */
+export declare const CharacterSpacingControlType: {
+    /** Don't compress */
+    readonly DO_NOT_COMPRESS: "doNotCompress";
+    /** Compress only punctuation */
+    readonly COMPRESS_PUNCTUATION: "compressPunctuation";
+    /** Compress punctuation and Japanese kana */
+    readonly COMPRESS_PUNCTUATION_AND_JAPANESE_KANA: "compressPunctuationAndJapaneseKana";
+};
+
+/**
  * Represents an interactive checkbox in a WordprocessingML document.
  *
  * CheckBox creates a content control with checkbox functionality,
@@ -7696,6 +7722,7 @@ export declare type IPatch = ParagraphPatch | FilePatch;
  * @property protection - What people can change in the document in Word, and the password that turns that protection off
  * @property bibliography - The sources the document's citations and bibliographies refer to
  * @property multiplePages - How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet
+ * @property characterSpacingControl - Whether the blank space of full-width punctuation is compressed to fit more on a line
  */
 export declare type IPropertiesOptions = {
     readonly sections: readonly ISectionOptions[];
@@ -7766,6 +7793,11 @@ export declare type IPropertiesOptions = {
      * not given
      */
     readonly multiplePages?: IMultiplePagesOptions;
+    /**
+     * Whether the blank space of full-width punctuation is compressed to fit more on a line, as Word's Character spacing
+     * control. Not compressed when not given
+     */
+    readonly characterSpacingControl?: (typeof CharacterSpacingControlType)[keyof typeof CharacterSpacingControlType];
 };
 
 /**
@@ -8022,6 +8054,8 @@ declare type ISettingsOptions = {
     readonly multiplePages?: IMultiplePagesOptions;
     /** The languages whose fonts of the theme are used */
     readonly themeFontLanguage?: ILanguageOptions;
+    /** Whether the blank space of full-width punctuation is compressed to fit more on a line. Not compressed when not given */
+    readonly characterSpacingControl?: (typeof CharacterSpacingControlType)[keyof typeof CharacterSpacingControlType];
 };
 
 /**
@@ -13248,6 +13282,7 @@ export declare class SequentialIdentifier extends Run {
  *     <xsd:element name="bookFoldRevPrinting" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="bookFoldPrinting" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="bookFoldPrintingSheets" type="CT_DecimalNumber" minOccurs="0"/>
+ *     <xsd:element name="characterSpacingControl" type="CT_CharacterSpacing" minOccurs="0"/>
  *     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="updateFields" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="compat" type="CT_Compat" minOccurs="0"/>

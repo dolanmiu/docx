@@ -21656,6 +21656,7 @@ MAX: 9026 };
 	*     <xsd:element name="bookFoldRevPrinting" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="bookFoldPrinting" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="bookFoldPrintingSheets" type="CT_DecimalNumber" minOccurs="0"/>
+	*     <xsd:element name="characterSpacingControl" type="CT_CharacterSpacing" minOccurs="0"/>
 	*     <xsd:element name="printTwoOnOne" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="updateFields" type="CT_OnOff" minOccurs="0"/>
 	*     <xsd:element name="compat" type="CT_Compat" minOccurs="0"/>
@@ -21720,7 +21721,9 @@ MAX: 9026 };
 			if (((_options$hyphenation3 = options.hyphenation) === null || _options$hyphenation3 === void 0 ? void 0 : _options$hyphenation3.hyphenationZone) !== void 0) this.root.push(new NumberValueElement("w:hyphenationZone", wholeNumber(options.hyphenation.hyphenationZone)));
 			if (((_options$hyphenation4 = options.hyphenation) === null || _options$hyphenation4 === void 0 ? void 0 : _options$hyphenation4.doNotHyphenateCaps) !== void 0) this.root.push(new OnOffElement("w:doNotHyphenateCaps", options.hyphenation.doNotHyphenateCaps));
 			if (options.evenAndOddHeaders !== void 0) this.root.push(new OnOffElement("w:evenAndOddHeaders", options.evenAndOddHeaders));
-			this.root.push(...multiplePages.bookFold, ...multiplePages.twoPagesPerSheet);
+			this.root.push(...multiplePages.bookFold);
+			if (options.characterSpacingControl !== void 0) this.root.push(new StringValueElement("w:characterSpacingControl", options.characterSpacingControl));
+			this.root.push(...multiplePages.twoPagesPerSheet);
 			if (options.updateFields !== void 0) this.root.push(new OnOffElement("w:updateFields", options.updateFields));
 			this.root.push(new Compatibility(_objectSpread2(_objectSpread2({}, (_options$compatibilit = options.compatibility) !== null && _options$compatibilit !== void 0 ? _options$compatibilit : {}), {}, { version: (_ref = (_options$compatibilit2 = (_options$compatibilit3 = options.compatibility) === null || _options$compatibilit3 === void 0 ? void 0 : _options$compatibilit3.version) !== null && _options$compatibilit2 !== void 0 ? _options$compatibilit2 : options.compatibilityModeVersion) !== null && _ref !== void 0 ? _ref : 15 })));
 			if (options.themeFontLanguage !== void 0) this.root.push(createLanguageComponent(options.themeFontLanguage, "w:themeFontLang"));
@@ -24896,6 +24899,7 @@ MAX: 9026 };
 				defaultTabStop: options.defaultTabStop,
 				protection: options.protection,
 				multiplePages: options.multiplePages,
+				characterSpacingControl: options.characterSpacingControl,
 				themeFontLanguage: (_options$theme = options.theme) === null || _options$theme === void 0 ? void 0 : _options$theme.fontLanguage,
 				hyphenation: {
 					autoHyphenation: (_options$hyphenation = options.hyphenation) === null || _options$hyphenation === void 0 ? void 0 : _options$hyphenation.autoHyphenation,
@@ -26274,6 +26278,39 @@ MAX: 9026 };
 		prepForXml(context) {
 			return elementOf(context.stack[context.stack.length - 1]) === "w:p" ? this.run.prepForXml(context) : super.prepForXml(context);
 		}
+	};
+	// src/file/settings/character-spacing-control.ts
+	/**
+	* Character spacing control module for WordprocessingML documents.
+	*
+	* Reference: ISO/IEC 29500-1 17.15.1.18 (characterSpacingControl), 17.18.7 (ST_CharacterSpacing)
+	*
+	* @module
+	*/
+	/**
+	* The choices of Word's Character spacing control: whether the blank space of full-width characters is compressed to fit
+	* more on a line.
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:simpleType name="ST_CharacterSpacing">
+	*   <xsd:restriction base="xsd:string">
+	*     <xsd:enumeration value="doNotCompress"/>
+	*     <xsd:enumeration value="compressPunctuation"/>
+	*     <xsd:enumeration value="compressPunctuationAndJapaneseKana"/>
+	*   </xsd:restriction>
+	* </xsd:simpleType>
+	* ```
+	*
+	* @publicApi
+	*/
+	var CharacterSpacingControlType = {
+		/** Don't compress */
+		DO_NOT_COMPRESS: "doNotCompress",
+		/** Compress only punctuation */
+		COMPRESS_PUNCTUATION: "compressPunctuation",
+		/** Compress punctuation and Japanese kana */
+		COMPRESS_PUNCTUATION_AND_JAPANESE_KANA: "compressPunctuationAndJapaneseKana"
 	};
 	// src/file/fonts/obfuscate-ttf-to-odttf.ts
 	/**
@@ -31619,6 +31656,7 @@ MAX: 9026 };
 	exports.CellMerge = CellMerge;
 	exports.CellMergeAttributes = CellMergeAttributes;
 	exports.CharacterSet = CharacterSet;
+	exports.CharacterSpacingControlType = CharacterSpacingControlType;
 	exports.CheckBox = CheckBox;
 	exports.CheckBoxSymbolElement = CheckBoxSymbolElement;
 	exports.CheckBoxUtil = CheckBoxUtil;
