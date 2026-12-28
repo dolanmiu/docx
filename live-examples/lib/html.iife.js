@@ -164,7 +164,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 		whitesmoke: "f5f5f5",
 		yellow: "ffff00",
 		yellowgreen: "9acd32",
-		transparent: "00000000"
+		transparent: "00000000",
+		windowtext: "000000"
 	}));
 	var XYZ_TO_LINEAR_SRGB = [
 		[
@@ -520,13 +521,15 @@ var docxHtml = (function(exports, docx, docx_math) {
 	/**
 	* Reads a CSS colour value, as CSS Color 4 writes it: hex such as `#f80` or `#ff880080`, `rgb()`, `rgba()`, `hsl()`,
 	* `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()` in sRGB, linear sRGB, Display P3 or XYZ, the
-	* 148 named colours, and `transparent`. Case and the whitespace around it don't matter.
+	* 148 named colours, `transparent`, and `windowtext`, which is black, as Word's HTML has it for its automatic colour.
+	* Case and the whitespace around it don't matter.
 	*
 	* Colours outside sRGB are clipped to it.
 	*
 	* @param value - The value, such as `"rgb(255 128 0 / 50%)"`
 	* @returns The colour, `"currentcolor"` for the `currentcolor` keyword in any case, or undefined for anything it
-	* doesn't read as a colour, including `inherit`, `initial`, `unset`, `var(...)`, `color-mix(...)` and system colours
+	* doesn't read as a colour, including `inherit`, `initial`, `unset`, `var(...)`, `color-mix(...)` and the other system
+	* colours
 	*
 	* @example
 	* ```typescript
@@ -12473,7 +12476,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 	/**
 	* An attribute's colour, which HTML reads in its own way rather than as CSS does: a colour's name, or hex digits with or
 	* without a `#`, such as `bgcolor="eeeeee"`. It reads anything else as hex digits too, with a 0 for each character that
-	* isn't one, except `transparent` and an empty value, which are no colour.
+	* isn't one, except `transparent` and an empty value, which are no colour. The system colour `windowtext`, which CSS
+	* reads, isn't a colour's name here.
 	*
 	* @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-a-legacy-colour-value
 	*/
@@ -12481,7 +12485,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		var _exec$, _exec;
 		const text = (_exec$ = (_exec = /[^\t\n\f\r ](?:[^]*[^\t\n\f\r ])?/.exec(value !== null && value !== void 0 ? value : "")) === null || _exec === void 0 ? void 0 : _exec[0]) !== null && _exec$ !== void 0 ? _exec$ : "";
 		if (!value || /^transparent$/i.test(text)) return;
-		if (/^#[\da-f]{3}$/i.test(text) || /^[a-z]+$/i.test(text) && typeof parseColor(text) === "object") return text;
+		if (/^#[\da-f]{3}$/i.test(text) || /^(?!windowtext$)[a-z]+$/i.test(text) && typeof parseColor(text) === "object") return text;
 		const digits = text.replace(/[\u{10000}-\u{10ffff}]/gu, "00").slice(0, 128).replace(/^#/, "").replace(/[^\da-f]/gi, "0");
 		const third = Math.max(Math.ceil(digits.length / 3), 1);
 		const channels = [
