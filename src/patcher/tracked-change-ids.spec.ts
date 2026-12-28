@@ -100,6 +100,21 @@ describe("tracked-change-ids", () => {
             ]);
         });
 
+        it("should give an end that is left over an id that no other range has", () => {
+            const { renumber, pairInOrder } = trackedChangeIdsAvoiding([]);
+            const [start, firstEnd, secondEnd] = ["Start", "End", "End"].map((side) =>
+                renumber(elementsOf(`<w:moveFromRange${side} w:id="1"/>`)),
+            );
+            // The end that was inserted last comes first in the document, so the start goes with that one
+            const content = [...start, ...secondEnd, ...firstEnd];
+
+            pairInOrder({ elements: content });
+
+            const [startId, pairedId, leftOverId] = changesIn(content).map((side) => side.split(" ")[1]);
+            expect(pairedId).to.equal(startId);
+            expect(leftOverId).to.not.equal(startId);
+        });
+
         it("should not pair a copy of a side that is in the document with new sides that have the same id", () => {
             const start = '<w:moveToRangeStart w:id="1"/>';
             const { renumber, renumberCopy, pairInOrder } = trackedChangeIdsAvoiding(elementsOf(start));
@@ -309,14 +324,14 @@ describe("tracked-change-ids", () => {
 
         describe("when the template has one side of a move, or of a range, and the patch has the other", () => {
             const source = paragraph(MOVE_FROM);
-            const destination: PatchDocumentOptions["patches"] = {
+            const destination = {
                 x: {
                     type: PatchType.DOCUMENT,
                     children: [
                         new Paragraph({ children: [new MoveToRangeStart({ id: 3, name: "move", ...change }), new MoveToRangeEnd(3)] }),
                     ],
                 },
-            };
+            } satisfies PatchDocumentOptions["patches"];
             const startsOf = (files: ReadonlyMap<string, Uint8Array>): readonly string[] =>
                 changesOf(files).filter((side) => side.includes("Start"));
 
@@ -356,6 +371,40 @@ describe("tracked-change-ids", () => {
                 const files = await patchBody(`<w:moveFromRangeStart w:id="1"/>${paragraph(placeholder("x"))}`, { x: start });
 
                 expect(startsOf(files)).to.deep.equal(["moveFromRangeStart 1", "moveFromRangeStart 2 move"]);
+            });
+
+            it("should keep the move in each copy of a row together", async () => {
+                const cells = paragraph(MOVE_FROM + placeholder("rows.name")) + paragraph(MOVE_TO + placeholder("rows.x"));
+                const files = await patchBody(`<w:tbl><w:tr><w:tc>${cells}</w:tc></w:tr></w:tbl>`, {
+                    rows: {
+                        type: PatchType.TABLE_ROWS,
+                        rows: ["A", "B", "C"].map((name) => ({
+                            name: { type: PatchType.PARAGRAPH, children: [new TextRun(name)] },
+                            x: destination.x,
+                        })),
+                    },
+                });
+
+                const names = startsOf(files).map((side) => side.split(" ")[2]);
+                expect(names).to.have.length(6);
+                expect(names.filter((_, index) => index % 2 === 1)).to.deep.equal(names.filter((_, index) => index % 2 === 0));
+                expect(new Set(names).size).to.equal(3);
+            });
+
+            it("should not pair an end with the start of a range that another patch inserted", async () => {
+                const files = await patchBody(`<w:ins w:id="1"/>${paragraph(placeholder("x"))}`, {
+                    x: {
+                        type: PatchType.DOCUMENT,
+                        children: [
+                            new Paragraph({ children: [new MoveFromRangeStart({ id: 1, name: "move", ...change })] }),
+                            new Paragraph({ children: [new MoveFromRangeEnd(1), new TextRun("{{end}}")] }),
+                        ],
+                    },
+                    // It replaces the end of the range above, whose id is now 2
+                    end: { type: PatchType.DOCUMENT, children: [new Paragraph({ children: [new MoveFromRangeEnd(2)] })] },
+                });
+
+                expect(changesOf(files)).to.deep.equal(["ins 1", "moveFromRangeStart 2 move", "moveFromRangeEnd 3"]);
             });
 
             it("should give the end of a range the id of its start", async () => {

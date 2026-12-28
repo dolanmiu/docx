@@ -62,7 +62,7 @@ const keyOf = ({ kind, value }: Pick<Side, "kind" | "value">): string => `${kind
 const findPairs = (
     elements: readonly Element[],
     pairOf: (element: Element) => { readonly pair: string; readonly side: string } | undefined,
-): readonly { readonly pair: string; readonly sides: Sides }[] => {
+): readonly Sides[] => {
     const pairs = new Map<string, Map<string, Element[]>>();
     const visit = (element: Element): void => {
         const found = pairOf(element);
@@ -79,9 +79,9 @@ const findPairs = (
         element.elements?.forEach(visit);
     };
     elements.forEach(visit);
-    return [...pairs].map(([pair, elementsOfSides]) => {
-        const [first, second = []] = [...elementsOfSides.values()];
-        return { pair, sides: [first, second] };
+    return [...pairs.values()].map((sides) => {
+        const [first, second = []] = [...sides.values()];
+        return [first, second];
     });
 };
 
@@ -96,8 +96,8 @@ const withoutOther = ([first, second]: Sides): readonly Element[] => [...first.s
  * with the first end, the second start with the second end. Content isn't inserted in the order it has in the document, so
  * that is only known once it is all in.
  *
- * A side that is left over then goes with one of the document's own that has the value it had, if that is without its other
- * side, such as when a patch replaced the paragraph it was in.
+ * A side that is left over then goes with one of the document's own that had the same value, if that is without its other
+ * side, such as when a patch replaced the paragraph it was in. One that another patch inserted isn't the document's own.
  *
  * @param attribute - The attribute that holds the value, such as `w:id`
  * @param sideOf - Which side of a pair an element is, if it is one
@@ -112,6 +112,9 @@ export const pairCopies = (
     // The pair of each new value that was given to a side without its other side. It says whether the pair was in new content
     // or in the part, as the two can have the same value
     const pairsApart = new Map<string, string>();
+    // The value that the document itself had, for each new value given to a copy of it, or none for one given to new content
+    const ownValues = new Map<string, string | undefined>();
+    const ownValueOf = (key: string): string | undefined => (ownValues.has(key) ? ownValues.get(key) : key);
 
     const attributesIn = (content: readonly Element[], isFromPart = false): ((element: Element) => Element["attributes"]) => {
         const chooseTogether = pairInTurn(create);
@@ -122,7 +125,7 @@ export const pairCopies = (
             // Which side goes with which isn't known yet for those inserted apart, so a copy of them is apart too
             return found && !pairApartOf(found) ? { pair: keyOf(found), side: found.side } : undefined;
         });
-        const apart = new Set(pairs.flatMap(({ sides }) => withoutOther(sides)));
+        const apart = new Set(pairs.flatMap(withoutOther));
 
         return (element) => {
             const found = sideOf(element);
@@ -130,12 +133,14 @@ export const pairCopies = (
                 return {};
             }
             const pairApart = pairApartOf(found) ?? (apart.has(element) ? `${isFromPart ? "part" : "new"} ${keyOf(found)}` : undefined);
-            if (pairApart === undefined) {
-                return { [attribute]: chooseTogether(keyOf(found), found) };
-            }
-            const value = chooseApart(pairApart, found);
+            const value = pairApart === undefined ? chooseTogether(keyOf(found), found) : chooseApart(pairApart, found);
+            const key = keyOf({ kind: found.kind, value });
             // eslint-disable-next-line functional/immutable-data
-            pairsApart.set(keyOf({ kind: found.kind, value }), pairApart);
+            ownValues.set(key, isFromPart ? ownValueOf(keyOf(found)) : undefined);
+            if (pairApart !== undefined) {
+                // eslint-disable-next-line functional/immutable-data
+                pairsApart.set(key, pairApart);
+            }
             return { [attribute]: value };
         };
     };
@@ -144,33 +149,34 @@ export const pairCopies = (
         if (pairsApart.size === 0) {
             return;
         }
-        // The part's own sides that are without their other side, such as when a patch replaced the paragraph it was in
-        const ownSides = new Map<string, Element | undefined>(
+        const pairsBy = (pairOf: (key: string, element: Element) => string | undefined): readonly Sides[] =>
             findPairs([part], (element) => {
                 const found = sideOf(element);
-                return found && !pairsApart.has(keyOf(found)) ? { pair: `new ${keyOf(found)}`, side: found.side } : undefined;
-            }).map(({ pair, sides }) => [pair, withoutOther(sides)[0]]),
-        );
-        const giveValueOf = (from: Element, to: Element): void => {
-            // eslint-disable-next-line functional/immutable-data
-            to.attributes = { ...to.attributes, [attribute]: from.attributes![attribute] };
-        };
+                const pair = found && pairOf(keyOf(found), element);
+                return pair === undefined ? undefined : { pair, side: found!.side };
+            });
+        const shareValues = ([from, to]: Sides): void =>
+            to.slice(0, from.length).forEach((element, index) => {
+                // eslint-disable-next-line functional/immutable-data
+                element.attributes = { ...element.attributes, [attribute]: from[index].attributes![attribute] };
+            });
 
-        const inserted = findPairs([part], (element) => {
-            const found = sideOf(element);
-            const pair = found && pairsApart.get(keyOf(found));
-            return pair === undefined ? undefined : { pair, side: found!.side };
+        // Those of one side all have different values, so when it has more than the other, the ones left over keep theirs
+        pairsBy((key) => pairsApart.get(key)).forEach(([first, second]) =>
+            shareValues(first.length < second.length ? [second, first] : [first, second]),
+        );
+
+        // What is left over in new content can be the other side of one that the document has, such as when a patch replaced
+        // the paragraph it was in
+        const alone = new Set(pairsBy((key) => key).flatMap(withoutOther));
+        const isOwn = (element: Element): boolean => ownValueOf(keyOf(sideOf(element)!)) !== undefined;
+        pairsBy((key, element) => {
+            const own = ownValueOf(key);
+            return alone.has(element) ? (own === undefined ? pairsApart.get(key) : `new ${own}`) : undefined;
+        }).forEach(([first, second]) => {
+            shareValues([first.filter(isOwn), second.filter((element) => !isOwn(element))]);
+            shareValues([second.filter(isOwn), first.filter((element) => !isOwn(element))]);
         });
-        for (const { pair, sides } of inserted) {
-            const [first, second] = sides;
-            second.slice(0, first.length).forEach((element, index) => giveValueOf(first[index], element));
-            // What is left over can be the other side of one that is in the part
-            const [other] = withoutOther(sides);
-            const own = ownSides.get(pair);
-            if (own && other && own.name !== other.name) {
-                giveValueOf(own, other);
-            }
-        }
     };
 
     return { attributesIn, pairInOrder };
