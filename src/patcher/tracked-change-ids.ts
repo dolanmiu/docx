@@ -5,7 +5,7 @@
  */
 import type { XmlElement as Element } from "@util/xml";
 
-import { pairCopies } from "./pair-copies";
+import { type PairedCopies, pairCopies } from "./pair-copies";
 
 /**
  * Renumbers the tracked changes in content that is about to be inserted into a document.
@@ -20,6 +20,8 @@ type TrackedChangeIds = {
     readonly renumber: RenumberTrackedChanges;
     /** An id that no tracked change has */
     readonly createId: () => number;
+    /** Pairs the sides of the ranges and moves inserted into a part more than once, by the order they are in it */
+    readonly pairInOrder: PairedCopies["pairInOrder"];
 };
 
 // The elements that are one tracked change each: those whose type extends CT_TrackChange, but for w:comment, which has ids of
@@ -45,6 +47,8 @@ const TRACKED_CHANGES: ReadonlySet<string | undefined> = new Set([
 // The start and end of a range, which share an id: what was moved from one place, or to another, whose two starts share a
 // name, and custom XML that was inserted, deleted or moved
 const RANGE = /^w:(moveFrom|moveTo|customXmlIns|customXmlDel|customXmlMoveFrom|customXmlMoveTo)Range(Start|End)$/;
+
+const isMoveStart = ({ name }: Element): boolean => name === "w:moveFromRangeStart" || name === "w:moveToRangeStart";
 
 const trackedChangeIdOf = ({ name, attributes }: Element): number | undefined => {
     if (!TRACKED_CHANGES.has(name) && !RANGE.test(name ?? "")) {
@@ -76,7 +80,7 @@ export const findTrackedChanges = (element: Element): readonly Element[] => [
  */
 export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): TrackedChangeIds => {
     const ids = new Set(trackedChanges.map((trackedChange) => trackedChangeIdOf(trackedChange)!));
-    const names = new Set(trackedChanges.map(({ attributes }) => attributes?.["w:name"]));
+    const names = new Set(trackedChanges.map(({ attributes }) => String(attributes?.["w:name"])));
     let highestId = [...ids].reduce((highest, id) => Math.max(highest, id), 0);
     let copies = 1;
 
@@ -89,7 +93,7 @@ export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): Tr
     const createId = (): number => useId(highestId + 1);
     const chooseId = (id: number): number => (ids.has(id) ? createId() : useId(id));
 
-    const chooseName = (name: string | number): string | number => {
+    const chooseName = (name: string): string => {
         let chosen = name;
         while (names.has(chosen)) {
             copies++;
@@ -101,14 +105,21 @@ export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): Tr
     };
 
     // The start and end of each kind of range are paired on their own, as two kinds can have the same id
-    const rangeIds = new Map<string, ReturnType<typeof pairCopies<number>>>();
-    const chooseRangeId = (kind: string, side: string, id: number): number => {
-        const choose = rangeIds.get(kind) ?? pairCopies(chooseId);
-        // eslint-disable-next-line functional/immutable-data
-        rangeIds.set(kind, choose);
-        return choose(side, id);
-    };
-    const chooseMoveName = pairCopies(chooseName);
+    const rangeIds = pairCopies(
+        "w:id",
+        (element) => {
+            const range = trackedChangeIdOf(element) === undefined ? undefined : RANGE.exec(element.name!);
+            return range ? { kind: range[1], side: range[2] } : undefined;
+        },
+        (id) => String(chooseId(Number(id))),
+    );
+    // The two places of a move are paired by the name of their starts
+    const moveNames = pairCopies(
+        "w:name",
+        (element) =>
+            element.attributes?.["w:name"] !== undefined && isMoveStart(element) ? { kind: "move", side: element.name! } : undefined,
+        chooseName,
+    );
 
     const attributesOf = (element: Element): Element["attributes"] => {
         const { attributes } = element;
@@ -116,17 +127,9 @@ export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): Tr
         if (id === undefined) {
             return attributes;
         }
-        const range = RANGE.exec(element.name!);
-        if (!range) {
-            return { ...attributes, "w:id": String(chooseId(id)) };
-        }
-        const [, kind, side] = range;
-        const name = attributes!["w:name"];
-        return {
-            ...attributes,
-            "w:id": String(chooseRangeId(kind, side, id)),
-            ...(name === undefined ? {} : { "w:name": chooseMoveName(kind, name) }),
-        };
+        return TRACKED_CHANGES.has(element.name)
+            ? { ...attributes, "w:id": String(chooseId(id)) }
+            : { ...attributes, ...rangeIds.attributesFor(element), ...moveNames.attributesFor(element) };
     };
 
     const renumber = (element: Element): Element => {
@@ -138,5 +141,12 @@ export const trackedChangeIdsAvoiding = (trackedChanges: readonly Element[]): Tr
         };
     };
 
-    return { renumber: (elements) => elements.map(renumber), createId };
+    return {
+        renumber: (elements) => elements.map(renumber),
+        createId,
+        pairInOrder: (part) => {
+            rangeIds.pairInOrder(part);
+            moveNames.pairInOrder(part);
+        },
+    };
 };

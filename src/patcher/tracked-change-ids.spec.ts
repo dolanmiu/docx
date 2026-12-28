@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FootnoteReferenceRun } from "@file/footnotes";
-import { Bookmark, ExternalHyperlink, Paragraph, TextRun } from "@file/paragraph";
+import { Bookmark, BookmarkEnd, BookmarkStart, ExternalHyperlink, Paragraph, type ParagraphChild, TextRun } from "@file/paragraph";
 import {
     DeletedTextRun,
     InsertedTextRun,
@@ -194,6 +194,65 @@ describe("tracked-change-ids", () => {
                 "moveFromRangeStart 1 move",
                 "moveToRangeStart 3 move",
             ]);
+        });
+
+        // Placeholders are patched from the last paragraph to the first, those in tables before those outside, and each
+        // key after the other, so the sides aren't inserted in the order they have in the document
+        it.each([
+            ["the paragraphs have different numbers of them", ["{{start}} A", "{{end}} {{start}} B {{end}}"]],
+            ["one is in a table", ["{{start}} A", ["{{end}}"], "{{start}} B", "{{end}}"]],
+            ["a start has no end", ["{{start}} A {{end}}", "{{start}} B {{end}}", "{{start}}"]],
+        ])("should pair the starts and ends of a bookmark and of a move by their order in the document when %s", async (_, content) => {
+            const paragraphOf = (text: string): string => paragraph(`<w:r><w:t>${text}</w:t></w:r>`);
+            const body = content
+                .map((item) =>
+                    typeof item === "string"
+                        ? paragraphOf(item)
+                        : `<w:tbl><w:tr><w:tc>${item.map(paragraphOf).join("")}</w:tc></w:tr></w:tbl>`,
+                )
+                .join("");
+            const files = await patchBody(body, {
+                start: {
+                    type: PatchType.PARAGRAPH,
+                    children: [
+                        new BookmarkStart("mark", 1) as unknown as ParagraphChild,
+                        new MoveFromRangeStart({ id: 1, name: "move", ...change }),
+                    ],
+                },
+                end: { type: PatchType.PARAGRAPH, children: [new BookmarkEnd(1) as unknown as ParagraphChild, new MoveFromRangeEnd(1)] },
+            });
+
+            const document = textOf(files, "word/document.xml")!;
+            for (const kind of ["bookmark", "moveFromRange"]) {
+                const idsOf = (side: string): readonly string[] =>
+                    [...document.matchAll(new RegExp(`<w:${kind}${side}[^>]* w:id="(\\d+)"`, "g"))].map(([, id]) => id);
+                const starts = idsOf("Start");
+                expect(starts).to.have.length(document.split(`<w:${kind}Start`).length - 1);
+                expect(new Set(starts).size).to.be.at.least(2).and.to.equal(starts.length);
+                expect(idsOf("End")).to.deep.equal(starts.slice(0, 2));
+            }
+        });
+
+        it("should pair the two places of a tracked move by their order in the document when they are in patches of their own", async () => {
+            const files = await patchBody(
+                paragraph(placeholder("from")) + paragraph(placeholder("to") + placeholder("from") + placeholder("to")),
+                {
+                    from: {
+                        type: PatchType.PARAGRAPH,
+                        children: [new MoveFromRangeStart({ id: 1, name: "move", ...change }), new MoveFromRangeEnd(1)],
+                    },
+                    to: {
+                        type: PatchType.PARAGRAPH,
+                        children: [new MoveToRangeStart({ id: 2, name: "move", ...change }), new MoveToRangeEnd(2)],
+                    },
+                },
+            );
+
+            const starts = changesOf(files).filter((name) => name.includes("Start"));
+            const namesOf = (side: string): readonly string[] =>
+                starts.filter((start) => start.startsWith(side)).map((start) => start.split(" ")[2]);
+            expect(namesOf("moveFrom")).to.deep.equal(["move_2", "move"]);
+            expect(namesOf("moveTo")).to.deep.equal(["move_2", "move"]);
         });
 
         it("should not give a tracked change of a later patch the id that one split around a link got", async () => {

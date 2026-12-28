@@ -21,7 +21,7 @@ import { isRelationshipsPath, pathIn, relationshipsPathOf, relativeTarget } from
 import { type XmlElement as Element, stringifyElement } from "@util/xml";
 import { type ZipFileData, zipFiles } from "@util/zip";
 
-import { findBookmarkIds, renumberBookmarksAvoiding } from "./bookmark-ids";
+import { bookmarkIdsAvoiding, findBookmarkIds } from "./bookmark-ids";
 import { appendContentType, appendContentTypeOverride } from "./content-types-manager";
 import { readPart } from "./core-properties";
 import { findDrawingIds, renumberDrawingsAvoiding } from "./drawing-ids";
@@ -192,7 +192,7 @@ export const openPackage = (
     };
 
     // Bookmark ids must be unique within the document, so the bookmarks inserted are kept clear of the document's
-    const renumberBookmarks = renumberBookmarksAvoiding([...parts.values()].flatMap(findBookmarkIds));
+    const bookmarkIds = bookmarkIdsAvoiding([...parts.values()].flatMap(findBookmarkIds));
     // So are the ids of tracked changes, and the names that pair the two sides of tracked moves
     const trackedChangeIds = trackedChangeIdsAvoiding([...parts.values()].flatMap(findTrackedChanges));
     // So are the ids of drawings, even in different parts, so the drawings inserted get ids no drawing has
@@ -237,7 +237,7 @@ export const openPackage = (
         createContext,
         addContentTypeOverride,
         markChanged,
-        renumberBookmarks,
+        renumberBookmarks: bookmarkIds.renumber,
         renumberTrackedChanges: trackedChangeIds.renumber,
         createTrackedChangeId: trackedChangeIds.createId,
         renumberDrawings,
@@ -259,7 +259,7 @@ export const openPackage = (
             return styles.use(
                 lists.renumber(
                     notes.renumber(
-                        renumberFitText(renumberBookmarks(trackedChangeIds.renumber(renumberDrawings(removeShapeTypes(elements))))),
+                        renumberFitText(bookmarkIds.renumber(trackedChangeIds.renumber(renumberDrawings(removeShapeTypes(elements))))),
                     ),
                 ),
             );
@@ -312,6 +312,11 @@ export const openPackage = (
     };
 
     const writeReferences = (): void => {
+        // Content was put in a part in another order than it has there, so what was put in more than once is paired now
+        for (const part of parts.values()) {
+            bookmarkIds.pairInOrder(part);
+            trackedChangeIds.pairInOrder(part);
+        }
         notes.write();
         lists.write();
         styles.write();

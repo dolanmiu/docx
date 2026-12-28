@@ -5,12 +5,22 @@
  */
 import type { XmlElement as Element } from "@util/xml";
 
-import { pairCopies } from "./pair-copies";
+import { type PairedCopies, pairCopies } from "./pair-copies";
 
 /**
  * Renumbers the bookmarks in content that is about to be inserted into a document.
  */
 export type RenumberBookmarks = (elements: readonly Element[]) => readonly Element[];
+
+/**
+ * The ids that bookmarks inserted into a document get.
+ */
+type BookmarkIds = {
+    /** Returns the elements with their bookmarks renumbered */
+    readonly renumber: RenumberBookmarks;
+    /** Pairs the starts and ends of the bookmarks inserted into a part more than once, by the order they are in it */
+    readonly pairInOrder: PairedCopies["pairInOrder"];
+};
 
 const bookmarkIdOf = (element: Element): number | undefined => {
     if (element.name !== "w:bookmarkStart" && element.name !== "w:bookmarkEnd") {
@@ -32,8 +42,7 @@ export const findBookmarkIds = (element: Element): readonly number[] => {
 };
 
 /**
- * Creates a function that renumbers the bookmarks in content being inserted, so none takes an id the document
- * already uses. Bookmark ids must be unique within a document, but a bookmark's id is chosen when it is created,
+ * Chooses the ids of the bookmarks in content being inserted, so none takes an id the document already uses. Bookmark ids must be unique within a document, but a bookmark's id is chosen when it is created,
  * without knowing which ids the template has.
  *
  * Each bookmark gets the id after the highest one the document has, in the order the bookmarks are inserted, so the
@@ -41,25 +50,25 @@ export const findBookmarkIds = (element: Element): readonly number[] => {
  * separate patches, and each copy of a bookmark that is inserted more than once gets one of its own.
  *
  * @param idsInDocument - The ids of the bookmarks already in the document
- * @returns A function that returns the elements with their bookmarks renumbered
  */
-export const renumberBookmarksAvoiding = (idsInDocument: readonly number[]): RenumberBookmarks => {
+export const bookmarkIdsAvoiding = (idsInDocument: readonly number[]): BookmarkIds => {
     // Always the highest id in use, so the one after it is free
     let highestId = idsInDocument.reduce((highest, id) => Math.max(highest, id), 0);
 
-    const newIdFor = pairCopies<number>(() => {
-        highestId++;
-        return highestId;
+    const { attributesFor, pairInOrder } = pairCopies(
+        "w:id",
+        (element) => (bookmarkIdOf(element) === undefined ? undefined : { kind: "bookmark", side: element.name! }),
+        () => {
+            highestId++;
+            return String(highestId);
+        },
+    );
+
+    const renumber = (element: Element): Element => ({
+        ...element,
+        ...(element.attributes === undefined ? {} : { attributes: { ...element.attributes, ...attributesFor(element) } }),
+        ...(element.elements === undefined ? {} : { elements: element.elements.map(renumber) }),
     });
 
-    const renumber = (element: Element): Element => {
-        const id = bookmarkIdOf(element);
-        return {
-            ...element,
-            ...(id === undefined ? {} : { attributes: { ...element.attributes, "w:id": String(newIdFor(element.name!, id)) } }),
-            ...(element.elements === undefined ? {} : { elements: element.elements.map(renumber) }),
-        };
-    };
-
-    return (elements) => elements.map(renumber);
+    return { renumber: (elements) => elements.map(renumber), pairInOrder };
 };
