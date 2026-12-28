@@ -78,7 +78,7 @@ export const patchDetector = async ({
             .flatMap((text) =>
                 placeholderDelimiters.start === placeholderDelimiters.end
                     ? keysBetween(text, placeholderDelimiters.start)
-                    : Array.from(text.matchAll(pattern), ([, key]) => key),
+                    : (text.match(pattern) ?? []),
             )
             .map((patch) => (trimPlaceholders ? patch.trim() : patch))
             // A placeholder of only spaces has no key
@@ -103,15 +103,14 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 const placeholderPattern = ({ start, end }: { readonly start: string; readonly end: string }): RegExp => {
     const open = escapeRegExp(start);
     const close = escapeRegExp(end);
-    // The end isn't part of the match, as the next placeholder can start in it when the delimiters are such as `$` and `$$`
-    return new RegExp(`${open}((?:(?!${open}|${close}).)+)(?=${close})`, "gs");
+    return new RegExp(`(?<=${open})(?:(?!${open}|${close}).)+(?=${close})`, "gs");
 };
 
 /**
  * The keys in a text whose placeholders start and end with the same delimiter, such as `%name%`. The delimiters are
  * paired off from the first, so the text between two placeholders isn't a key. If that leaves one over, or gives a key
- * with white space around it, one may only be text, as in `Save 50% on %name%`. Which one can't be told, so the text
- * between every two is a key then, as an extra key does less harm than a missing one.
+ * that doesn't start and end with a letter, a number or a `_`, one may only be text, as in `Save 50% on %name%`. Which one
+ * can't be told, so the text between every two is a key then, as an extra key does less harm than a missing one.
  */
 const keysBetween = (text: string, delimiter: string): readonly string[] => {
     // Two delimiters with nothing between them aren't a placeholder, so the text either side of them is paired on its own
@@ -127,6 +126,6 @@ const keysBetween = (text: string, delimiter: string): readonly string[] => {
     }
     return groups.flatMap((pieces) => {
         const keys = pieces.filter((_, index) => index % 2 === 0);
-        return pieces.length % 2 === 1 && keys.every((key) => key === key.trim()) ? keys : pieces;
+        return pieces.length % 2 === 1 && keys.every((key) => /^[\p{L}\p{N}_](?:.*[\p{L}\p{N}_])?$/su.test(key)) ? keys : pieces;
     });
 };
