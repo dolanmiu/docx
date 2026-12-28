@@ -13952,6 +13952,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		"ruby-base",
 		"ruby-text"
 	]);
+	var ITEM_CONTAINERS = /* @__PURE__ */ new Set(["flex", "grid"]);
 	var PARAGRAPHS = /* @__PURE__ */ new Set([
 		"p",
 		"h1",
@@ -14105,8 +14106,33 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		format: runFormatOf(style, inline),
 		depth: state.depth + 1
 	});
+	/** Whether an element is in an `<svg>`, such as in a `<foreignObject>` of one */
+	var isInSvg = (element) => {
+		let { parent } = element;
+		while (parent && !(isElement(parent) && parent.name === "svg")) ({parent} = parent);
+		return parent !== null;
+	};
+	/** Whether a node has text, an input's value included, other than in an `<svg>`, whose text is part of its picture */
+	var hasText = (node) => {
+		const elements = isElement(node) ? descendantsOf(node) : [];
+		return textOf(node, new Set(elements.filter(({ name }) => name === "svg"))).trim() !== "" || elements.some((element) => {
+			var _element$attribs$type, _element$attribs$valu;
+			return element.name === "input" && !/^(?:checkbox|radio|hidden)$/i.test((_element$attribs$type = element.attribs.type) !== null && _element$attribs$type !== void 0 ? _element$attribs$type : "") && ((_element$attribs$valu = element.attribs.value) !== null && _element$attribs$valu !== void 0 ? _element$attribs$valu : "").trim() !== "" && !isInSvg(element);
+		});
+	};
+	/** Whether a node is an icon, a picture, a checkbox or a radio button, or an element with only those in it */
+	var isIcon = (node) => isElement(node) && !hasText(node) && descendantsOf(node).some(({ name, attribs }) => {
+		var _attribs$type;
+		return name === "img" || name === "svg" || name === "input" && /^(?:checkbox|radio)$/i.test((_attribs$type = attribs.type) !== null && _attribs$type !== void 0 ? _attribs$type : "");
+	});
+	/** Whether what is before or after an element is an icon, as next to a label, but for white space and empty elements */
+	var isNextToIcon = (element) => ["prev", "next"].some((side) => {
+		let sibling = element[side];
+		while (sibling && !isIcon(sibling) && !hasText(sibling)) sibling = sibling[side];
+		return sibling !== null && isIcon(sibling);
+	});
 	var readElement = (element, parentState, conversion) => {
-		var _element$attribs$type, _element$attribs$styl, _element$attribs$styl2;
+		var _exec$, _exec, _element$attribs$type2, _element$attribs$styl, _element$attribs$styl2;
 		if (conversion.notes.hidden.has(element)) return [];
 		if (parentState.depth >= 512) {
 			conversion.warn({
@@ -14117,8 +14143,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}
 		const cascaded = conversion.cascade(element, parentState.style.customProperties);
 		const computed = computeStyle(cascaded, parentState.style, element.attribs.lang);
-		const style = conversion.options.trackChanges !== void 0 && (element.name === "ins" || element.name === "del") ? _objectSpread2(_objectSpread2({}, computed), {}, { decorations: parentState.style.decorations }) : computed;
-		if (element.name === "script" && /^math\/tex\b/i.test((_element$attribs$type = element.attribs.type) !== null && _element$attribs$type !== void 0 ? _element$attribs$type : "")) return mathContent(element, style, parentState, conversion, () => (0, docx_math.latexToMath)(textOf(element)), textOf(element));
+		const tracked = conversion.options.trackChanges !== void 0 && (element.name === "ins" || element.name === "del");
+		const isItem = ITEM_CONTAINERS.has(parentState.style.display) && INLINE_DISPLAYS.has(computed.display) && computed.display !== "contents" && hasText(element) && !isNextToIcon(element);
+		const style = _objectSpread2(_objectSpread2(_objectSpread2({}, computed), tracked ? { decorations: parentState.style.decorations } : {}), isItem ? { display: (_exec$ = (_exec = /^inline-(flex|grid)$/.exec(computed.display)) === null || _exec === void 0 ? void 0 : _exec[1]) !== null && _exec$ !== void 0 ? _exec$ : "block" } : {});
+		if (element.name === "script" && /^math\/tex\b/i.test((_element$attribs$type2 = element.attribs.type) !== null && _element$attribs$type2 !== void 0 ? _element$attribs$type2 : "")) return mathContent(element, style, parentState, conversion, () => (0, docx_math.latexToMath)(textOf(element)), textOf(element));
 		if (style.display === "none" || /mso-list:\s*ignore/i.test((_element$attribs$styl = element.attribs.style) !== null && _element$attribs$styl !== void 0 ? _element$attribs$styl : "") || isMathRendering(element)) return [];
 		const { name } = element;
 		const state = _objectSpread2(_objectSpread2({}, parentState), {}, { style });
@@ -14194,7 +14222,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}
 		if (LISTS.has(name)) return withBookmark(element, readList(element, style, state, conversion), conversion);
 		if (name === "li" || /mso-list:\s*l\d+\s+level\d+/i.test((_element$attribs$styl2 = element.attribs.style) !== null && _element$attribs$styl2 !== void 0 ? _element$attribs$styl2 : "")) return withBookmark(element, readStrayItem(element, style, state, conversion), conversion);
-		if (isBlockDisplay(style.display)) return withBookmark(element, readBlock(element, style, parentState, conversion), conversion);
+		if (isBlockDisplay(style.display)) {
+			const inline = inlineOf(element, _objectSpread2(_objectSpread2({}, style), {}, { wordStyle: void 0 }), parentState, conversion, cascaded);
+			return withBookmark(element, readBlock(element, style, _objectSpread2(_objectSpread2({}, parentState), {}, { inline }), conversion), conversion);
+		}
 		const inner = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
 		return withBookmark(element, readNodes(element.children, inner, conversion), conversion);
 	};
@@ -14213,7 +14244,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** The inline formatting of an inline element's content: its link, background, script, character style and revision */
 	var inlineOf = (element, style, state, conversion, cascaded) => {
-		var _ref, _revisionDateOf, _style$backgroundColo, _style$wordStyle, _cascaded$values$get$, _cascaded$values$get;
+		var _ref, _revisionDateOf, _cascaded$values$get$, _cascaded$values$get, _style$backgroundColo, _style$wordStyle;
 		const link = element.name === "a" ? linkOf(element, conversion) : void 0;
 		const tracked = conversion.options.trackChanges;
 		const revision = tracked && (element.name === "ins" || element.name === "del") ? {
@@ -14222,11 +14253,12 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			date: (_ref = (_revisionDateOf = revisionDateOf(element.attribs.datetime)) !== null && _revisionDateOf !== void 0 ? _revisionDateOf : revisionDateOf(tracked.date)) !== null && _ref !== void 0 ? _ref : (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d+Z$/, "Z")
 		} : state.inline.revision;
 		const script = style.verticalAlign === "super" || style.verticalAlign === "sub" || typeof style.verticalAlign === "object" ? style.verticalAlign : state.inline.script;
+		const removeUnderline = link ? /\bnone\b/i.test((_cascaded$values$get$ = (_cascaded$values$get = cascaded.values.get("text-decoration-line")) === null || _cascaded$values$get === void 0 ? void 0 : _cascaded$values$get[0]) !== null && _cascaded$values$get$ !== void 0 ? _cascaded$values$get$ : "") : state.inline.removeUnderline;
 		return _objectSpread2(_objectSpread2(_objectSpread2({
 			background: (_style$backgroundColo = style.backgroundColor) !== null && _style$backgroundColo !== void 0 ? _style$backgroundColo : state.inline.background,
 			script,
 			characterStyle: (_style$wordStyle = style.wordStyle) !== null && _style$wordStyle !== void 0 ? _style$wordStyle : link ? "Hyperlink" : state.inline.characterStyle
-		}, (link !== null && link !== void 0 ? link : state.inline.link) ? { link: link !== null && link !== void 0 ? link : state.inline.link } : {}), revision ? { revision } : {}), link && /\bnone\b/i.test((_cascaded$values$get$ = (_cascaded$values$get = cascaded.values.get("text-decoration-line")) === null || _cascaded$values$get === void 0 ? void 0 : _cascaded$values$get[0]) !== null && _cascaded$values$get$ !== void 0 ? _cascaded$values$get$ : "") ? { removeUnderline: true } : {});
+		}, (link !== null && link !== void 0 ? link : state.inline.link) ? { link: link !== null && link !== void 0 ? link : state.inline.link } : {}), revision ? { revision } : {}), removeUnderline ? { removeUnderline } : {});
 	};
 	var DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?$/i;
 	/**
@@ -14379,8 +14411,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** A checkbox or radio button as a checkbox, and other inputs as their values */
 	var inputOf = (element, state) => {
-		var _element$attribs$type2, _element$attribs$valu;
-		const type = ((_element$attribs$type2 = element.attribs.type) !== null && _element$attribs$type2 !== void 0 ? _element$attribs$type2 : "text").toLowerCase();
+		var _element$attribs$type3, _element$attribs$valu2;
+		const type = ((_element$attribs$type3 = element.attribs.type) !== null && _element$attribs$type3 !== void 0 ? _element$attribs$type3 : "text").toLowerCase();
 		const checked = element.attribs.checked !== void 0;
 		if (type === "checkbox") return [atom(new docx.CheckBox({ checked }), state), textItem(" ", state)];
 		if (type === "radio") return [atom(new docx.CheckBox({
@@ -14394,7 +14426,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				font: "Segoe UI Symbol"
 			}
 		}), state), textItem(" ", state)];
-		const value = (_element$attribs$valu = element.attribs.value) !== null && _element$attribs$valu !== void 0 ? _element$attribs$valu : "";
+		const value = (_element$attribs$valu2 = element.attribs.value) !== null && _element$attribs$valu2 !== void 0 ? _element$attribs$valu2 : "";
 		return type === "hidden" || value === "" ? [] : [textItem(value, state)];
 	};
 	/** A horizontal rule: a paragraph with a line under it, of its CSS colour and thickness, or Word's own */
@@ -14434,11 +14466,14 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			background: box ? (_style$backgroundColo2 = style.backgroundColor) !== null && _style$backgroundColo2 !== void 0 ? _style$backgroundColo2 : state.flow.background : state.flow.background,
 			borders: borders !== null && borders !== void 0 ? borders : state.flow.borders
 		});
-		const { link, revision, characterStyle } = state.inline;
+		const { link, revision, characterStyle, removeUnderline } = state.inline;
 		const inner = stateIn(style, state, _objectSpread2({
 			link,
 			revision
-		}, link ? { characterStyle } : {}), flow);
+		}, link ? {
+			characterStyle,
+			removeUnderline
+		} : {}), flow);
 		const contents = readChildren(element.children, inner, conversion);
 		const heading = (_HEADINGS$element$nam = HEADINGS[element.name]) !== null && _HEADINGS$element$nam !== void 0 ? _HEADINGS$element$nam : element.attribs.role === "heading" ? HEADINGS[`h${(_element$attribs$aria = element.attribs["aria-level"]) !== null && _element$attribs$aria !== void 0 ? _element$attribs$aria : "2"}`] : void 0;
 		const format = _objectSpread2(_objectSpread2({}, paragraphFormatOf(style, flow, listIndentOf(flow))), style.wordStyle ? { style: style.wordStyle } : heading ? { heading } : {});
@@ -14499,8 +14534,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	];
 	/** The depth of an item of a list that Quill writes flat, with its classes for how far in it is */
 	var quillIndentOf = (item) => {
-		var _exec$, _exec, _item$attribs$class;
-		return Number((_exec$ = (_exec = /(?:^|\s)ql-indent-(\d+)(?:\s|$)/.exec((_item$attribs$class = item.attribs.class) !== null && _item$attribs$class !== void 0 ? _item$attribs$class : "")) === null || _exec === void 0 ? void 0 : _exec[1]) !== null && _exec$ !== void 0 ? _exec$ : 0);
+		var _exec$2, _exec2, _item$attribs$class;
+		return Number((_exec$2 = (_exec2 = /(?:^|\s)ql-indent-(\d+)(?:\s|$)/.exec((_item$attribs$class = item.attribs.class) !== null && _item$attribs$class !== void 0 ? _item$attribs$class : "")) === null || _exec2 === void 0 ? void 0 : _exec2[1]) !== null && _exec$2 !== void 0 ? _exec$2 : 0);
 	};
 	/**
 	* Reads a list: its items, each a list item of its own paragraphs, at the list's depth, numbered from its start,
@@ -14784,9 +14819,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width in pixels or points */
 	var columnWidthsOf = (children, width) => {
 		const widths = children.flatMap((child) => child.name === "colgroup" ? elementsOf(child).length > 0 ? elementsOf(child) : [child] : []).flatMap((column) => {
-			var _column$attribs$span, _ref3, _column$attribs$width, _exec2, _column$attribs$style;
+			var _column$attribs$span, _ref3, _column$attribs$width, _exec3, _column$attribs$style;
 			const span = Math.max(Number.parseInt((_column$attribs$span = column.attribs.span) !== null && _column$attribs$span !== void 0 ? _column$attribs$span : "1", 10) || 1, 1);
-			const pixels = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/.exec((_ref3 = (_column$attribs$width = column.attribs.width) !== null && _column$attribs$width !== void 0 ? _column$attribs$width : (_exec2 = /(?:^|;)\s*width\s*:\s*([^;]+)/i.exec((_column$attribs$style = column.attribs.style) !== null && _column$attribs$style !== void 0 ? _column$attribs$style : "")) === null || _exec2 === void 0 ? void 0 : _exec2[1]) !== null && _ref3 !== void 0 ? _ref3 : "");
+			const pixels = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/.exec((_ref3 = (_column$attribs$width = column.attribs.width) !== null && _column$attribs$width !== void 0 ? _column$attribs$width : (_exec3 = /(?:^|;)\s*width\s*:\s*([^;]+)/i.exec((_column$attribs$style = column.attribs.style) !== null && _column$attribs$style !== void 0 ? _column$attribs$style : "")) === null || _exec3 === void 0 ? void 0 : _exec3[1]) !== null && _ref3 !== void 0 ? _ref3 : "");
 			return Array.from({ length: span }, () => pixels ? twips(Number(pixels[1]) * .75) : void 0);
 		});
 		return widths.length === width && widths.every((value) => value !== void 0) ? widths : void 0;
