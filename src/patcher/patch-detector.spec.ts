@@ -445,6 +445,17 @@ describe("patch-detector", () => {
             expect(await patchDetector({ data, placeholderDelimiters: { start: "%", end: "%" } })).toEqual(["name"]);
         });
 
+        it.each([
+            ["Save 50% on %product%", ["product"]],
+            ["100% of %a% and %b%", ["a", "b"]],
+            ["Save 50% on %a% or 20% off", ["a"]],
+            ["% a % and % b %", [" a ", " b "]],
+        ])("should find every placeholder in %j, where a delimiter may only be text", async (text, keys) => {
+            const data = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph(text)] }] }));
+
+            expect(await patchDetector({ data, placeholderDelimiters: { start: "%", end: "%" } })).toEqual(expect.arrayContaining(keys));
+        });
+
         it("should skip an empty placeholder without reading past its end", async () => {
             const data = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph("{{}} then }} and {{city}}")] }] }));
 
