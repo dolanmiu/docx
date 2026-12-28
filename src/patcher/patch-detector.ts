@@ -103,7 +103,8 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 const placeholderPattern = ({ start, end }: { readonly start: string; readonly end: string }): RegExp => {
     const open = escapeRegExp(start);
     const close = escapeRegExp(end);
-    return new RegExp(`${open}((?:(?!${open}|${close}).)+)${close}`, "gs");
+    // The end isn't part of the match, as the next placeholder can start in it when the delimiters are such as `$` and `$$`
+    return new RegExp(`${open}((?:(?!${open}|${close}).)+)(?=${close})`, "gs");
 };
 
 /**
