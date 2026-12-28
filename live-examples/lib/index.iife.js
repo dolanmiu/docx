@@ -15376,8 +15376,9 @@ MAX: 9026 };
 		*
 		* Creates a new section by moving the previous section's properties into the last
 		* paragraph of that section, and then adding the new section as the current section.
-		* When that section doesn't end with a paragraph of its own (it ends with a table, or
-		* it is empty), an empty paragraph is added to hold its properties.
+		* When that section doesn't end with a paragraph of its own that stays in the document (it
+		* ends with a table or with a paragraph tracked as deleted, or it is empty), an empty
+		* paragraph is added to hold its properties.
 		*
 		* According to the OOXML specification:
 		* - Section properties for all sections except the last must be stored in a paragraph's
@@ -15454,15 +15455,17 @@ MAX: 9026 };
 		/**
 		* The paragraph the current section ends with, which can hold its properties.
 		*
-		* There is none when the section ends with something other than a paragraph, or is empty:
+		* There is none when the section ends with something other than a paragraph, or with one that
+		* is tracked as deleted or moved elsewhere. There is none either when the section is empty:
 		* its last child is then the placeholder at the start of the body (removed when the body is
 		* written) or the paragraph that ends the section before, which has properties of its own.
 		*/
 		lastParagraphOfSection() {
+			var _last$options$run, _last$options$run2;
 			let index = this.root.length - 1;
 			while (this.root[index] instanceof MoveToRangeEnd) index--;
 			const last = this.root[index];
-			return last instanceof Paragraph && last !== this.root[0] && !this.sectionParagraphs.has(last) && this.root.indexOf(last) === index ? last : void 0;
+			return last instanceof Paragraph && !((_last$options$run = last.options.run) === null || _last$options$run === void 0 ? void 0 : _last$options$run.deletion) && !((_last$options$run2 = last.options.run) === null || _last$options$run2 === void 0 ? void 0 : _last$options$run2.moveFrom) && last !== this.root[0] && !this.sectionParagraphs.has(last) && this.root.indexOf(last) === index ? last : void 0;
 		}
 		/**
 		* An empty paragraph to end a section that has no paragraph of its own to end it. The section's
@@ -30530,7 +30533,7 @@ MAX: 9026 };
 			const properties = propertiesOfPiece(void 0);
 			const previousIndex = lastBeforeMoveEnd(elements.slice(0, index));
 			const previous = elements[previousIndex];
-			if (previous.name === "w:p") elements[previousIndex] = withSectionProperties(previous, properties);
+			if (canHoldSectionBreak(previous)) elements[previousIndex] = withSectionProperties(previous, properties);
 			else before.push(withSectionProperties({
 				type: "element",
 				name: "w:p",
@@ -30575,19 +30578,29 @@ MAX: 9026 };
 	};
 	/**
 	* Where the last of some elements is, but for the end of a tracked move after a paragraph moved to there. It is past them
-	* all when there is none. The end of a move away from there isn't left out, as Word removes the paragraph before it, and
-	* a section break in it, when the move is accepted.
+	* all when there is none. The end of a move away from there isn't left out, as the paragraph before it can't hold a
+	* section break either.
 	*/
 	var lastBeforeMoveEnd = (elements) => elements.length - 1 - [...elements].reverse().findIndex(({ name }) => name !== "w:moveToRangeEnd");
 	/**
+	* Whether an element is a paragraph that a section break can go in. One whose mark is tracked as deleted or moved elsewhere
+	* can't hold it, as Word removes the paragraph, and the section break in it, when the change is accepted.
+	*/
+	var canHoldSectionBreak = (element) => {
+		var _element$elements2, _mark$elements;
+		if ((element === null || element === void 0 ? void 0 : element.name) !== "w:p") return false;
+		const mark = (_element$elements2 = element.elements) === null || _element$elements2 === void 0 || (_element$elements2 = _element$elements2.find((e) => e.name === "w:pPr")) === null || _element$elements2 === void 0 || (_element$elements2 = _element$elements2.elements) === null || _element$elements2 === void 0 ? void 0 : _element$elements2.find((e) => e.name === "w:rPr");
+		return !(mark === null || mark === void 0 || (_mark$elements = mark.elements) === null || _mark$elements === void 0 ? void 0 : _mark$elements.some(({ name }) => name === "w:del" || name === "w:moveFrom"));
+	};
+	/**
 	* Elements, such as a patch's content, made to end a section with these properties. They go in the last element, as
-	* Word puts them in the last paragraph of a section, or in an empty paragraph after it when it isn't a paragraph, such
-	* as a table. The end of a move after a paragraph moved to there stays after it.
+	* Word puts them in the last paragraph of a section, or in an empty paragraph after it when it can't hold them, such as
+	* a table. The end of a move after a paragraph moved to there stays after it.
 	*/
 	var endingSection = (elements, sectionProperties) => {
 		const index = lastBeforeMoveEnd(elements);
 		const last = elements[index];
-		return (last === null || last === void 0 ? void 0 : last.name) === "w:p" ? [
+		return canHoldSectionBreak(last) ? [
 			...elements.slice(0, index),
 			withSectionProperties(last, sectionProperties),
 			...elements.slice(index + 1)
@@ -30672,9 +30685,9 @@ MAX: 9026 };
 	* position of footnotes when only their numbering is given. The options write only what they give, so theirs win.
 	*/
 	var mergedWith = (templateElement, element) => {
-		var _element$elements2, _CHILD_ORDER$String, _templateElement$elem;
+		var _element$elements3, _CHILD_ORDER$String, _templateElement$elem;
 		if (!templateElement || WRITTEN_WHOLE.has(element.name)) return element;
-		const written = (_element$elements2 = element.elements) !== null && _element$elements2 !== void 0 ? _element$elements2 : [];
+		const written = (_element$elements3 = element.elements) !== null && _element$elements3 !== void 0 ? _element$elements3 : [];
 		const names = new Set(written.map((e) => e.name));
 		const order = (_CHILD_ORDER$String = CHILD_ORDER[String(element.name)]) !== null && _CHILD_ORDER$String !== void 0 ? _CHILD_ORDER$String : [];
 		const rank = (e) => order.includes(String(e.name)) ? order.indexOf(String(e.name)) : order.length;

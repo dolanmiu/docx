@@ -410,8 +410,9 @@ declare class Body_2 extends XmlComponent {
      *
      * Creates a new section by moving the previous section's properties into the last
      * paragraph of that section, and then adding the new section as the current section.
-     * When that section doesn't end with a paragraph of its own (it ends with a table, or
-     * it is empty), an empty paragraph is added to hold its properties.
+     * When that section doesn't end with a paragraph of its own that stays in the document (it
+     * ends with a table or with a paragraph tracked as deleted, or it is empty), an empty
+     * paragraph is added to hold its properties.
      *
      * According to the OOXML specification:
      * - Section properties for all sections except the last must be stored in a paragraph's
@@ -447,7 +448,8 @@ declare class Body_2 extends XmlComponent {
     /**
      * The paragraph the current section ends with, which can hold its properties.
      *
-     * There is none when the section ends with something other than a paragraph, or is empty:
+     * There is none when the section ends with something other than a paragraph, or with one that
+     * is tracked as deleted or moved elsewhere. There is none either when the section is empty:
      * its last child is then the placeholder at the start of the body (removed when the body is
      * written) or the paragraph that ends the section before, which has properties of its own.
      */
