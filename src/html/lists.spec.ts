@@ -253,6 +253,7 @@ describe("htmlToContent: lists", () => {
         it("writes list-style's type, and the type of <ul type> and <li type>", async () => {
             expect((await lists('<ul style="list-style: square inside"><li>a</li></ul>')).levels[0][0].text).toBe("▪");
             expect((await lists('<ul style="list-style: none"><li>a</li></ul>')).levels[0][0].text).toBe("");
+            expect((await lists('<ul style="list-style: inside"><li>a</li></ul>')).levels[0][0].text).toBe("•");
             expect((await lists('<ul type="circle"><li>a</li></ul>')).levels[0][0].text).toBe("◦");
             expect((await lists('<ul><li type="SQUARE">a</li></ul>')).levels[0][0].text).toBe("▪");
         });
