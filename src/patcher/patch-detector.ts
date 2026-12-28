@@ -75,7 +75,11 @@ export const patchDetector = async ({
         const json = toJson(decodeUtf8(value));
         const texts = [...traverse(json).map((p) => p.text), ...findDrawings(json).flatMap(({ properties }) => altTextOf(properties))];
         const keys = texts
-            .flatMap((text) => text.match(pattern) ?? [])
+            .flatMap((text) =>
+                placeholderDelimiters.start === placeholderDelimiters.end
+                    ? keysBetween(text, placeholderDelimiters.start)
+                    : (text.match(pattern) ?? []),
+            )
             .map((patch) => (trimPlaceholders ? patch.trim() : patch))
             // A placeholder of only spaces has no key
             .filter((patch) => patch !== "");
@@ -96,5 +100,32 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
  * @param delimiters - The delimiters, such as `{{` and `}}`
  * @returns A pattern that matches every key in a text
  */
-const placeholderPattern = ({ start, end }: { readonly start: string; readonly end: string }): RegExp =>
-    new RegExp(`(?<=${escapeRegExp(start)})(?:(?!${escapeRegExp(start)}).)+?(?=${escapeRegExp(end)})`, "gs");
+const placeholderPattern = ({ start, end }: { readonly start: string; readonly end: string }): RegExp => {
+    const open = escapeRegExp(start);
+    const close = escapeRegExp(end);
+    return new RegExp(`(?<=${open})(?:(?!${open}|${close}).)+(?=${close})`, "gs");
+};
+
+/**
+ * The keys in a text whose placeholders start and end with the same delimiter, such as `%name%`. The delimiters are
+ * paired off from the first, so the text between two placeholders isn't a key. If that leaves one over, or gives a key
+ * that doesn't start and end with a letter, a number or a `_`, one may only be text, as in `Save 50% on %name%`. Which one
+ * can't be told, so the text between every two is a key then, as an extra key does less harm than a missing one.
+ */
+const keysBetween = (text: string, delimiter: string): readonly string[] => {
+    // Two delimiters with nothing between them aren't a placeholder, so the text either side of them is paired on its own
+    const groups: string[][] = [[]];
+    for (const piece of text.split(delimiter).slice(1, -1)) {
+        if (piece === "") {
+            // eslint-disable-next-line functional/immutable-data
+            groups.push([]);
+        } else {
+            // eslint-disable-next-line functional/immutable-data
+            groups[groups.length - 1].push(piece);
+        }
+    }
+    return groups.flatMap((pieces) => {
+        const keys = pieces.filter((_, index) => index % 2 === 0);
+        return pieces.length % 2 === 1 && keys.every((key) => /^[\p{L}\p{N}_](?:.*[\p{L}\p{N}_])?$/su.test(key)) ? keys : pieces;
+    });
+};
