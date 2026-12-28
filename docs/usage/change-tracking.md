@@ -114,7 +114,7 @@ const doc = new Document({
 
 Text moved with change tracking on is in the document twice: a `MovedFromTextRun` where it was, and a `MovedToTextRun` where it is now. Each goes between the start and the end of a range, and the `name` of the ranges pairs the two. An end has the `id` of its start.
 
-?> `MovedFromTextRun`, `MovedToTextRun` and their ranges need docx 9.22.0, which isn't released yet.
+?> `MovedFromTextRun`, `MovedToTextRun` and their ranges need docx 9.22.0.
 
 ```ts live
 import {
