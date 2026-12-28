@@ -9015,14 +9015,54 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* Reads the style rules of a style sheet, in order, with those in `@media` blocks for print, and in `@supports` and
 	* `@layer` blocks. Other at-rules, such as `@import`, `@font-face` and `@page`, are left out, as are rules whose
 	* selectors are empty and the HTML comment marks a style sheet in a `<style>` can have.
+	*
+	* Where a layer is named first decides its importance, even without rules in it, so each `@layer` also gives a rule
+	* without selectors for each of its layers.
 	*/
-	var parseStyleSheet = (css) => rulesOf(withoutComments(css));
-	var rulesOf = (css) => {
+	var parseStyleSheet = (css) => rulesOf(withoutComments(css), []);
+	/** CSS's keywords that every property takes, and that can't be names */
+	var CSS_WIDE_KEYWORD = /^(?:inherit|initial|unset|revert|revert-layer)$/i;
+	var ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([^]))/gi;
+	/**
+	* Text with its CSS escapes read, such as `\5B8B\4F53` for the font 宋体 and `Segoe\ UI`. The code of no character is
+	* U+FFFD: https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point
+	*/
+	var readAllEscapes = (text) => text.replace(ESCAPE, (_, hex, newLine, character) => {
+		if (hex === void 0) return newLine === void 0 ? character : "";
+		const code = Number.parseInt(hex, 16);
+		return code === 0 || code > 1114111 || code >= 55296 && code <= 57343 ? "�" : String.fromCodePoint(code);
+	});
+	/** Whether a layer's name is an identifier other than CSS's keywords. An escape in it stands for a character of it */
+	var isLayerName = (name) => /^(?:--|-?[a-z_\u0080-\uffff])[\w\u0080-\uffff-]*$/i.test(name.replace(/\\(?:[0-9a-f]{1,6}(?:\r\n|[ \t\r\n\f])?|[^\r\n\f])/gi, "x")) && !CSS_WIDE_KEYWORD.test(readAllEscapes(name));
+	/** Text without CSS's white space around it, but with a space at its end that a backslash escapes */
+	var trimUnescaped = (text) => {
+		const started = text.replace(/^[ \t\r\n\f]+/, "");
+		const trimmed = started.replace(new RegExp("(?<![ \\t\\r\\n\\f])[ \\t\\r\\n\\f]+$", ""), "");
+		return new RegExp("(?<!\\\\)(?:\\\\\\\\)*\\\\$", "").test(trimmed) ? started.slice(0, trimmed.length + 1) : trimmed;
+	};
+	/**
+	* The layers an `@layer` names, such as `base, components.buttons`, in the layer it is in. There are none when it
+	* isn't valid: one with a block has one name at most, and one without a block has at least one
+	*/
+	var layersOf = (names, parent, hasBlock) => {
+		if (hasBlock && names === "") return [[...parent, Symbol("layer")]];
+		const paths = splitTopLevel(names, ",").map((path) => splitTopLevel(trimUnescaped(path), "."));
+		return paths.flat().every(isLayerName) && !(hasBlock && paths.length > 1) ? paths.map((path) => [...parent, ...path]) : [];
+	};
+	var rulesOf = (css, layer) => {
 		const rules = [];
 		let index = 0;
 		while (index < css.length) {
 			const blockStart = indexOfTopLevel(css, index, "{;");
-			const prelude = css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" ").trim();
+			const prelude = trimUnescaped(css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" "));
+			const atRule = /^@([a-z-]+)(?![\w\u0080-\uffff\\-])[ \t\r\n\f]*([^]*)$/i.exec(prelude);
+			const isLayer = (atRule === null || atRule === void 0 ? void 0 : atRule[1].toLowerCase()) === "layer";
+			const layers = isLayer ? layersOf(atRule[2], layer, css[blockStart] === "{") : [];
+			for (const named of layers) rules.push({
+				layer: named,
+				selectors: "",
+				declarations: []
+			});
 			if (css[blockStart] !== "{") {
 				index = blockStart + 1;
 				continue;
@@ -9030,11 +9070,15 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const blockEnd = indexOfTopLevel(css, blockStart + 1, "}");
 			const block = css.slice(blockStart + 1, blockEnd);
 			index = blockEnd + 1;
-			const atRule = /^@([a-z-]+)\s*([^]*)$/i.exec(prelude);
 			if (atRule) {
 				const [, name, condition] = atRule;
-				if (GROUPING_RULES.has(name.toLowerCase()) && (name.toLowerCase() !== "media" || isForPrint(condition))) rules.push(...rulesOf(block));
+				const isUsed = isLayer ? layers.length > 0 : name.toLowerCase() !== "media" || isForPrint(condition);
+				if (GROUPING_RULES.has(name.toLowerCase()) && isUsed) {
+					var _layers$;
+					for (const rule of rulesOf(block, (_layers$ = layers[0]) !== null && _layers$ !== void 0 ? _layers$ : layer)) rules.push(rule);
+				}
 			} else if (prelude !== "") rules.push({
+				layer,
 				selectors: prelude,
 				declarations: parseDeclarations(block)
 			});
@@ -9195,17 +9239,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}
 	};
 	/** Whether a value is one of CSS's keywords that every property takes */
-	var isCssWideKeyword = (value) => /^(?:inherit|initial|unset|revert|revert-layer)$/i.test(value.trim());
-	var ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([^]))/gi;
-	/**
-	* Text with its CSS escapes read, such as `\5B8B\4F53` for the font 宋体 and `Segoe\ UI`, without the characters XML
-	* doesn't allow that they stand for. The code of no character is U+FFFD: https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point
-	*/
-	var readEscapes = (text) => withoutInvalidCharacters(text.replace(ESCAPE, (_, hex, newLine, character) => {
-		if (hex === void 0) return newLine === void 0 ? character : "";
-		const code = Number.parseInt(hex, 16);
-		return code === 0 || code > 1114111 || code >= 55296 && code <= 57343 ? "�" : String.fromCodePoint(code);
-	}));
+	var isCssWideKeyword = (value) => CSS_WIDE_KEYWORD.test(value.trim());
+	/** Text with its CSS escapes read, without the characters XML doesn't allow that they stand for */
+	var readEscapes = (text) => withoutInvalidCharacters(readAllEscapes(text));
 	/** A string's text without its quotes, or the value as it is when it isn't a string, with its escapes read */
 	var unquote = (value) => {
 		const text = value.trim();
@@ -12250,11 +12286,28 @@ var docxHtml = (function(exports, docx, docx_math) {
 			default: return total;
 		}
 	}, 0);
+	/** A layer's rank, which adds the layer, and those it is in, after the ones named before it */
+	var rankOf = (path, outermost) => {
+		let siblings = outermost;
+		return path.map((written) => {
+			var _siblings$get;
+			const name = typeof written === "string" ? readAllEscapes(written) : written;
+			const layer = (_siblings$get = siblings.get(name)) !== null && _siblings$get !== void 0 ? _siblings$get : {
+				index: siblings.size,
+				layers: /* @__PURE__ */ new Map()
+			};
+			siblings.set(name, layer);
+			siblings = layer.layers;
+			return layer.index;
+		});
+	};
 	/** Compiles the style rules of style sheets, in order, each selector of a rule on its own, as each has a specificity */
 	var compileRules = (styleSheets, firstOrder) => {
 		let order = firstOrder;
-		return styleSheets.flatMap(({ css, origin }) => parseStyleSheet(css).flatMap(({ selectors, declarations }) => {
+		const layers = /* @__PURE__ */ new Map();
+		return styleSheets.flatMap(({ css, origin }) => parseStyleSheet(css).flatMap(({ layer: path, selectors, declarations }) => {
 			order++;
+			const layer = rankOf(path, layers);
 			const ruleOrder = order;
 			return splitTopLevel(selectors, ",").flatMap((text) => {
 				try {
@@ -12263,6 +12316,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 					return [{
 						matches: compile([selector], { xmlMode: false }),
 						origin,
+						layer,
 						specificity: specificityOf(selector),
 						order: ruleOrder,
 						declarations
@@ -12274,8 +12328,17 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}));
 	};
 	var DECLARATIONS = 1e5;
-	/** Whether a candidate is more important than another: `!important`, then its origin, its specificity and its order */
-	var compareCandidates = (a, b) => Number(b.declaration.important) - Number(a.declaration.important) || b.origin - a.origin || b.specificity - a.specificity || b.order - a.order;
+	/**
+	* Whether a layer is more important than another: a later layer is, and what is in no layer, or not in one of the
+	* layers inside a layer, is more important than what is
+	*/
+	var compareLayers = (a, b) => {
+		var _b$depth, _a$depth;
+		const depth = Array.from({ length: Math.max(a.length, b.length) }).findIndex((_, index) => a[index] !== b[index]);
+		return depth === -1 ? 0 : ((_b$depth = b[depth]) !== null && _b$depth !== void 0 ? _b$depth : 1e400) - ((_a$depth = a[depth]) !== null && _a$depth !== void 0 ? _a$depth : 1e400);
+	};
+	/** Whether a candidate is more important than another: `!important`, then its origin, layer, specificity and order */
+	var compareCandidates = (a, b) => Number(b.declaration.important) - Number(a.declaration.important) || b.origin - a.origin || (a.declaration.important ? compareLayers(b.layer, a.layer) : compareLayers(a.layer, b.layer)) || b.specificity - a.specificity || b.order - a.order;
 	var LONGEST_VALUE = 65536;
 	var DEEPEST_REFERENCE = 256;
 	var DEEPEST_FALLBACK = 32;
@@ -12356,21 +12419,24 @@ var docxHtml = (function(exports, docx, docx_math) {
 		return (element, inherited) => {
 			var _element$attribs$styl;
 			const candidates = [
-				...rules.filter((rule) => rule.matches(element)).flatMap(({ declarations, origin, specificity, order }) => declarations.map((declaration, index) => ({
+				...rules.filter((rule) => rule.matches(element)).flatMap(({ declarations, origin, layer, specificity, order }) => declarations.map((declaration, index) => ({
 					declaration,
 					origin,
+					layer,
 					specificity,
 					order: order + index / DECLARATIONS
 				}))),
 				...presentationalHints(element).map((declaration, order) => ({
 					declaration,
 					origin: Origin.Presentational,
+					layer: [],
 					specificity: 0,
 					order
 				})),
 				...parseDeclarations((_element$attribs$styl = element.attribs.style) !== null && _element$attribs$styl !== void 0 ? _element$attribs$styl : "").map((declaration, order) => ({
 					declaration,
 					origin: Origin.Inline,
+					layer: [],
 					specificity: 0,
 					order
 				}))
