@@ -281,6 +281,15 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("writes a calc() of line-height that comes to a number as a multiple, as Tailwind's text sizes have", () => {
+            const css = ".text-sm { font-size: 0.875rem; line-height: var(--leading, calc(1.25 / 0.875)) }";
+            expect(html(`<style>${css}</style><p class="text-sm">a</p>`)).toBe(
+                html(`<p style="font-size: 0.875rem; line-height: ${1.25 / 0.875}">a</p>`),
+            );
+            expect(html('<p style="line-height: calc(3 / 2)">a</p>')).toBe(html('<p style="line-height: 1.5">a</p>'));
+            expect(html('<p style="line-height: calc(3 / 2)">a</p>')).not.toBe(html("<p>a</p>"));
+        });
+
         it("writes a length of line-height as at least that line height", () => {
             expect(html('<p style="line-height: 24px">a</p><p style="line-height: normal">c</p>')).toBe(
                 paragraphs(paragraph("a", { spacing: { line: 360, lineRule: LineRuleType.AT_LEAST } }), paragraph("c")),

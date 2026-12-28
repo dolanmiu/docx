@@ -36,6 +36,11 @@ const LARGEST = 2 ** 25;
 /** A number no larger than the largest one, as browsers read larger ones, or undefined for one too big for JavaScript, such as `1e999` */
 const clamped = (value: number): number | undefined => (Number.isFinite(value) ? Math.min(Math.max(value, -LARGEST), LARGEST) : undefined);
 
+const CALC = /^calc\(([^]*)\)$/;
+
+// How many brackets of a `calc()` can be in each other, as in Chromium, so a long chain of them can't run out of stack
+const DEEPEST_CALC = 100;
+
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 
 /** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
@@ -45,10 +50,13 @@ export const wordsOf = (value: string): readonly string[] => splitTopLevel(value
 export const listOf = (value: string): readonly string[] => splitTopLevel(value, ",").map((item) => item.trim());
 
 /**
- * Reads a number, such as `1.5` or `-2e3`, or undefined for anything else.
+ * Reads a number, such as `1.5` or `-2e3`, or a `calc()` of numbers, such as `calc(1.25 / 0.875)`, or undefined for
+ * anything else.
  */
 export const parseNumber = (value: string): number | undefined => {
-    const amount = readNumber(value);
+    const calc = CALC.exec(value.trim().toLowerCase());
+    const result = calc ? calculate(calc[1]) : undefined;
+    const amount = result?.unit === "" ? result.value : readNumber(value);
     return amount === undefined ? undefined : clamped(amount);
 };
 
@@ -71,7 +79,7 @@ export const parseLength = (value: string): Length | undefined => {
 /** A length of any size, as the lengths in a `calc()` can be larger than what it comes to */
 const readLength = (value: string): Length | undefined => {
     const text = value.trim().toLowerCase();
-    const calc = /^calc\(([^]*)\)$/.exec(text);
+    const calc = CALC.exec(text);
     if (calc) {
         const result = calculate(calc[1]);
         return result?.unit === "" ? undefined : result;
@@ -103,14 +111,20 @@ type Amount = Length | { readonly unit: ""; readonly value: number };
 /**
  * Works out `calc()`: sums and differences of numbers or of lengths of one kind, and products and quotients of them
  * with numbers, in brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing
- * what they are relative to, and are undefined, as is anything else.
+ * what they are relative to, and are undefined, as is anything else, and brackets too deep in each other.
+ *
+ * @param expression - What is in the brackets
+ * @param depth - How many brackets the expression is in, with the `calc()`'s own
  */
-const calculate = (expression: string): Amount | undefined => {
+const calculate = (expression: string, depth = 1): Amount | undefined => {
+    if (depth > DEEPEST_CALC) {
+        return undefined;
+    }
     const terms = splitTopLevel(expression.replace(/\s([+-])\s/g, "\u0000$1"), "\u0000");
     let total: Amount | undefined;
     for (const term of terms) {
         const [, sign, rest] = /^([+-]?)([^]*)$/.exec(term.trim())!;
-        const amount = product(rest);
+        const amount = product(rest, depth);
         if (amount === undefined || (total !== undefined && total.unit !== amount.unit)) {
             return undefined;
         }
@@ -122,7 +136,7 @@ const calculate = (expression: string): Amount | undefined => {
 };
 
 /** Amounts multiplied or divided by numbers, such as `2 * 3em / 4`, or an amount in brackets */
-const product = (term: string): Amount | undefined => {
+const product = (term: string, depth: number): Amount | undefined => {
     const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "\u0001$1"), "\u0001");
     let length: Length | undefined;
     let multiplier = 1;
@@ -135,7 +149,7 @@ const product = (term: string): Amount | undefined => {
             scalar !== undefined
                 ? { unit: "", value: scalar }
                 : bracketed
-                  ? calculate(bracketed[1].replaceAll("\u0001", ""))
+                  ? calculate(bracketed[1].replaceAll("\u0001", ""), depth + 1)
                   : readLength(text);
         if (amount?.unit === "") {
             multiplier = divide ? multiplier / amount.value : multiplier * amount.value;

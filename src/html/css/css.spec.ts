@@ -116,6 +116,10 @@ describe("CSS", () => {
             expect(parseNumber("-.5e2")).toBe(-50);
             expect(parseNumber("1px")).toBeUndefined();
             expect(parseNumber("x")).toBeUndefined();
+            expect(parseNumber("calc(1.5 / 1)")).toBe(1.5);
+            expect(parseNumber(" CALC(2 * (1 + 0.5)) ")).toBe(3);
+            expect(parseNumber("calc(1px * 2)")).toBeUndefined();
+            expect(parseNumber("calc(x)")).toBeUndefined();
         });
 
         it.each([
@@ -182,6 +186,16 @@ describe("CSS", () => {
             "calc(1e999em - 1e999em)",
         ])("doesn't work out %s", (value) => {
             expect(parseLength(value)).toBeUndefined();
+        });
+
+        it("reads a calc() with brackets as deep as browsers do, and none deeper", () => {
+            const nested = (value: string, depth: number): string => `calc(${"(".repeat(depth)}${value}${")".repeat(depth)})`;
+            expect(parseLength(nested("1pt", 99))).toEqual({ unit: "pt", value: 1 });
+            expect(parseNumber(nested("400", 99))).toBe(400);
+            for (const depth of [100, 5000]) {
+                expect(parseLength(nested("1pt", depth))).toBeUndefined();
+                expect(parseNumber(nested("400", depth))).toBeUndefined();
+            }
         });
 
         it("turns lengths into points", () => {
