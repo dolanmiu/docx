@@ -12179,11 +12179,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 			["text-decoration-color", colors.length === 0 ? "currentcolor" : colors.join(" ")]
 		];
 	};
-	/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out */
+	/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out. It is `disc` for one without */
 	var listStyle = (value) => {
 		var _ref, _words$find;
 		const words = wordsOf(value).filter((word) => !/^(?:inside|outside|url\(.*\))$/i.test(word));
-		return [["list-style-type", (_ref = (_words$find = words.find((word) => word.toLowerCase() !== "none")) !== null && _words$find !== void 0 ? _words$find : words[0]) !== null && _ref !== void 0 ? _ref : "none"]];
+		return [["list-style-type", (_ref = (_words$find = words.find((word) => word.toLowerCase() !== "none")) !== null && _words$find !== void 0 ? _words$find : words[0]) !== null && _ref !== void 0 ? _ref : "disc"]];
 	};
 	var PAGE_BREAKS = {
 		always: "page",
