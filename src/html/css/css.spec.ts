@@ -345,6 +345,18 @@ describe("CSS", () => {
             expect(expandShorthand("border-width", "1px 2px 3px 4px")?.[3]).toEqual(["border-left-width", "4px"]);
         });
 
+        it.each([
+            ["calc(12pt / 2) serif", "calc(12pt / 2)", "normal", "serif"],
+            ["calc(12pt/2) serif", "calc(12pt/2)", "normal", "serif"],
+            ["calc(12pt / 2) / 1.5 serif", "calc(12pt / 2)", "1.5", "serif"],
+            ["12pt/calc(3 / 2) serif", "12pt", "calc(3 / 2)", "serif"],
+            ["12pt 'Either / Or'", "12pt", "normal", "'Either / Or'"],
+        ])("reads the size, line height and families of the font %j, whose brackets or quotes have a slash", (font, ...expected) => {
+            const properties = new Map(expandShorthand("font", font));
+
+            expect(["font-size", "line-height", "font-family"].map((property) => properties.get(property))).toEqual(expected);
+        });
+
         it("expands font, with its style, variant and weight in any order, its size and line height, and its families", () => {
             expect(expandShorthand("font", "italic small-caps 600 12px / 1.5 'Open Sans', sans-serif")).toEqual([
                 ["font-style", "italic"],

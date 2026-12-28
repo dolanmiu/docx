@@ -673,6 +673,10 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("reads a font shorthand whose size is a calc() that divides", () => {
+            expect(html('<p style="font: calc(12pt / 2) Georgia">a</p>')).toBe(html('<p style="font: 6pt Georgia">a</p>'));
+        });
+
         it("reads the style of Word's HTML: its classes, and its font shorthand", () => {
             const css =
                 'p.MsoNormal { margin: 0in; font-size: 11.0pt; font-family: "Calibri", sans-serif; } span.Strong { font: italic bold 12pt/18pt Georgia, serif }';
