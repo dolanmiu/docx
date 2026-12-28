@@ -6,6 +6,7 @@
  * @module
  */
 import { parseColor } from "./css-color";
+import { splitTopLevel } from "./css-syntax";
 import { isCssWideKeyword, listOf, parseLength, wordsOf } from "./css-values";
 
 /** A property and its value */
@@ -106,13 +107,21 @@ const FONT_SIZES: ReadonlySet<string> = new Set([
  * known.
  */
 const font = (value: string): readonly PropertyValue[] | undefined => {
-    const words = wordsOf(value.replace(/\s*\/\s*/, "/"));
-    const sizeIndex = words.findIndex((word) => FONT_SIZES.has(word.split("/")[0].toLowerCase()) || parseLength(word.split("/")[0]));
+    // A slash in brackets, as in `calc(12pt / 2)`, divides, rather than coming before the line height
+    const words = wordsOf(
+        splitTopLevel(value, "/")
+            .map((part) => part.trim())
+            .join("/"),
+    );
+    const sizeIndex = words.findIndex((word) => {
+        const [fontSize] = splitTopLevel(word, "/");
+        return FONT_SIZES.has(fontSize.toLowerCase()) || parseLength(fontSize);
+    });
     if (sizeIndex === -1 || sizeIndex === words.length - 1) {
         return undefined;
     }
     const before = words.slice(0, sizeIndex).map((word) => word.toLowerCase());
-    const [size, lineHeight] = words[sizeIndex].split("/");
+    const [size, lineHeight] = splitTopLevel(words[sizeIndex], "/");
     const style = before.find((word) => FONT_STYLES.has(word) && word !== "normal");
     const variant = before.find((word) => FONT_VARIANTS.has(word));
     const weight = before.find((word) => FONT_WEIGHTS.has(word) || /^\d+$/.test(word));

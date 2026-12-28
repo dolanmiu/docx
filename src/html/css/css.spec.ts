@@ -365,6 +365,18 @@ describe("CSS", () => {
             expect(expandShorthand("font", "normal bolder 1em/2em a")?.[2]).toEqual(["font-weight", "bolder"]);
         });
 
+        it.each([
+            ["calc(12pt / 2) serif", "calc(12pt / 2)", "normal"],
+            ["calc(12pt / 2) / 1.5 serif", "calc(12pt / 2)", "1.5"],
+            ["12pt / calc(36pt / 2) serif", "12pt", "calc(36pt / 2)"],
+        ])("reads a slash in the brackets of a calc() in font: %s as a division", (value, size, lineHeight) => {
+            expect(expandShorthand("font", value)?.slice(3)).toEqual([
+                ["font-size", size],
+                ["line-height", lineHeight],
+                ["font-family", "serif"],
+            ]);
+        });
+
         it("doesn't expand a font without a size and a family, or a system font", () => {
             expect(expandShorthand("font", "bold Arial")).toBeUndefined();
             expect(expandShorthand("font", "12px")).toBeUndefined();
