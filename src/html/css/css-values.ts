@@ -36,6 +36,8 @@ const LARGEST = 2 ** 25;
 /** A number no larger than the largest one, as browsers read larger ones, or undefined for one too big for JavaScript, such as `1e999` */
 const clamped = (value: number): number | undefined => (Number.isFinite(value) ? Math.min(Math.max(value, -LARGEST), LARGEST) : undefined);
 
+const CALC = /^calc\(([^]*)\)$/;
+
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 
 /** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
@@ -45,10 +47,13 @@ export const wordsOf = (value: string): readonly string[] => splitTopLevel(value
 export const listOf = (value: string): readonly string[] => splitTopLevel(value, ",").map((item) => item.trim());
 
 /**
- * Reads a number, such as `1.5` or `-2e3`, or undefined for anything else.
+ * Reads a number, such as `1.5` or `-2e3`, or a `calc()` of numbers, such as `calc(1.25 / 0.875)`, or undefined for
+ * anything else.
  */
 export const parseNumber = (value: string): number | undefined => {
-    const amount = readNumber(value);
+    const calc = CALC.exec(value.trim().toLowerCase());
+    const result = calc ? calculate(calc[1]) : undefined;
+    const amount = result?.unit === "" ? result.value : readNumber(value);
     return amount === undefined ? undefined : clamped(amount);
 };
 
@@ -71,7 +76,7 @@ export const parseLength = (value: string): Length | undefined => {
 /** A length of any size, as the lengths in a `calc()` can be larger than what it comes to */
 const readLength = (value: string): Length | undefined => {
     const text = value.trim().toLowerCase();
-    const calc = /^calc\(([^]*)\)$/.exec(text);
+    const calc = CALC.exec(text);
     if (calc) {
         const result = calculate(calc[1]);
         return result?.unit === "" ? undefined : result;

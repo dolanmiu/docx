@@ -116,6 +116,10 @@ describe("CSS", () => {
             expect(parseNumber("-.5e2")).toBe(-50);
             expect(parseNumber("1px")).toBeUndefined();
             expect(parseNumber("x")).toBeUndefined();
+            expect(parseNumber("calc(1.5 / 1)")).toBe(1.5);
+            expect(parseNumber(" CALC(2 * (1 + 0.5)) ")).toBe(3);
+            expect(parseNumber("calc(1px * 2)")).toBeUndefined();
+            expect(parseNumber("calc(x)")).toBeUndefined();
         });
 
         it.each([
