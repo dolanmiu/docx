@@ -44,4 +44,9 @@ describe("InsertedMath", () => {
             ],
         });
     });
+
+    it("should write only its attributes with no equations", () => {
+        const tree = new Formatter().format(new InsertedMath({ ...change, children: [] }));
+        expect(tree).to.deep.equal({ "w:ins": attributes });
+    });
 });

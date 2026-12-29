@@ -71,7 +71,8 @@ export class MathTrackChange extends XmlComponent {
 
     public prepForXml(context: IContext): IXmlableObject | undefined {
         const element = super.prepForXml(context)!;
-        const [attributes] = element[this.rootKey];
-        return markStructures(element, { [this.rootKey]: attributes });
+        const content = element[this.rootKey];
+        // With no equations, the content is the attributes alone, rather than in an array
+        return Array.isArray(content) ? markStructures(element, { [this.rootKey]: content[0] }) : element;
     }
 }
