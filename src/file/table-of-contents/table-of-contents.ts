@@ -80,6 +80,7 @@ export class TableOfContents extends FileChild {
             tabLeader = LeaderType.DOT,
             ...properties
         }: ITableOfContentsOptions & {
+            /** What is shown until Word updates the table, such as placeholder entries. A string is written as a paragraph. */
             readonly contentChildren?: readonly (XmlComponent | string)[];
             /**
              * Use this to provide pre-generated entries for the Table of Contents.
@@ -162,7 +163,7 @@ export class TableOfContents extends FileChild {
             content.addChildElement(beginParagraph);
 
             for (const child of contentChildren) {
-                content.addChildElement(child);
+                content.addChildElement(typeof child === "string" ? new Paragraph(child) : child);
             }
 
             const endParagraph = new Paragraph({
