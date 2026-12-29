@@ -38,16 +38,16 @@ type ITextboxOptions = Omit<IParagraphOptions, "style" | "children"> & {
  * anywhere on the page. Unlike regular paragraphs, textboxes support absolute positioning,
  * custom dimensions, and text wrapping control.
  *
- * The textbox is implemented as a paragraph with a run containing a picture element (w:pict)
+ * A standalone textbox is a paragraph with a run containing a picture element (w:pict)
  * with a VML shape (v:shape) that contains a VML textbox (v:textbox) with the actual content.
- * In a paragraph's children, the textbox is only the run, in that paragraph, and its own
- * paragraph options, such as its alignment, don't apply.
+ * As a child of a paragraph or hyperlink, the textbox is written as a run and its own
+ * paragraph options, such as alignment, are ignored.
  *
  * @publicApi
  *
  * ## XSD Schema
  * The Textbox combines multiple OOXML elements:
- * - w:p (paragraph container)
+ * - w:p (paragraph container for a standalone textbox)
  * - w:r (run containing the picture)
  * - w:pict (picture element containing VML)
  * - v:shape (VML shape with styling)
@@ -121,8 +121,9 @@ export class Textbox extends FileChild {
     }
 
     public prepForXml(context: IContext): IXmlableObject | undefined {
-        // A paragraph can't contain another, so in a paragraph's children, the textbox is only its run. The paragraph is
-        // known by its element, so in another copy of docx's paragraph, the textbox isn't written as a `w:p` inside it
-        return elementOf(context.stack[context.stack.length - 1]) === "w:p" ? this.run.prepForXml(context) : super.prepForXml(context);
+        // Both w:p and w:hyperlink take EG_PContent, which allows a run but no paragraph.
+        // Checking the element name also works for parents from another copy of docx.
+        const parent = elementOf(context.stack[context.stack.length - 1]);
+        return parent === "w:p" || parent === "w:hyperlink" ? this.run.prepForXml(context) : super.prepForXml(context);
     }
 }
