@@ -12,7 +12,7 @@ import { FileChild } from "@file/file-child";
 import { InternalHyperlink, LeaderType, Paragraph, type TabStopDefinition } from "@file/paragraph";
 import { Run, Tab } from "@file/paragraph/run";
 import { createEnd, createSeparate } from "@file/paragraph/run/field";
-import { Text } from "@file/paragraph/run/run-components/text";
+import { Text, textWithBreaks } from "@file/paragraph/run/run-components/text";
 import { DEFAULT_AVAILABLE_WIDTH } from "@file/table/column-widths";
 import type { IContext, IXmlableObject, XmlComponent } from "@file/xml-components";
 
@@ -216,6 +216,12 @@ export class TableOfContents extends FileChild {
     }
 
     private buildCachedContentRun(entry: ToCEntry, properties?: ITableOfContentsOptions): Run {
+        // \p: what separates the title from the page number, instead of a tab
+        const separator =
+            entry.page !== undefined && properties?.entryAndPageNumberSeparator
+                ? textWithBreaks(properties.entryAndPageNumberSeparator, (line) => new Text(line))
+                : [new Tab()];
+
         return new Run({
             // TODO: The IndexLink style might always need to be set regardless of the hyperlink property. This needs to be verified.
             style: properties?.hyperlink && entry.href !== undefined ? "IndexLink" : undefined,
@@ -223,7 +229,7 @@ export class TableOfContents extends FileChild {
                 new Text({
                     text: entry.title,
                 }),
-                new Tab(),
+                ...separator,
                 new Text({
                     text: entry.page?.toString() ?? "",
                 }),
