@@ -494,7 +494,7 @@ describe("htmlToContent: math", () => {
         expect(html('<p>so <script type="math/tex">x</script> is</p>')).toBe(
             formatted([new Paragraph({ children: [text("so "), formula(), text(" is")] })]),
         );
-        for (const type of ["math/tex; mode=display", "math/tex;mode=display"]) {
+        for (const type of ["math/tex; mode=display", "math/tex;mode=display", "math/tex; MODE = DISPLAY"]) {
             expect(html(`<p>so <script type="${type}">x</script> is</p>`), type).toBe(
                 formatted([
                     new Paragraph({ children: [text("so")] }),
