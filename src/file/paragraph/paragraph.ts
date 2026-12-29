@@ -13,6 +13,7 @@ import { type IContext, type IXmlableObject, elementOf } from "@file/xml-compone
 import { uniqueId } from "@util/convenience-functions";
 
 import type { CheckBox } from "../checkbox";
+import type { ContentControl } from "../content-control";
 import { TargetModeType } from "../relationships/relationship/relationship";
 import type {
     DeletedTextRun,
@@ -77,6 +78,7 @@ export type ParagraphChild =
     | EditableRangeStart
     | EditableRangeEnd
     | CheckBox
+    | ContentControl
     | Textbox;
 
 /**

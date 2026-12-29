@@ -51,6 +51,7 @@
     - [Captions and Cross-references](usage/captions.md)
     - [Citations and Bibliography](usage/bibliography.md)
     - [Checkboxes](usage/checkboxes.md)
+    - [Content Controls](usage/content-controls.md)
     - [Text Box](usage/text-box.md)
     - [WPS Text Box](usage/wps-text-box.md)
 
