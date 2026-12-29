@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
 import { Body } from "@file/document";
-import { Paragraph, TextRun } from "@file/paragraph";
+import { File } from "@file/file";
+import { Bookmark, ExternalHyperlink, InternalHyperlink, Paragraph, TextRun } from "@file/paragraph";
 
 import { Textbox } from "./textbox";
 
@@ -58,6 +59,49 @@ describe("VmlTextbox", () => {
         const afterText = new Formatter().format(new Paragraph({ children: [new TextRun("Hello"), createTextbox()] }));
         expect(afterText).toStrictEqual({
             "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "Hello"] }] }, TEXTBOX_RUN],
+        });
+    });
+
+    it("should be only a run in an internal hyperlink in a paragraph", () => {
+        const paragraph = new Paragraph({
+            children: [new InternalHyperlink({ anchor: "target", children: [createTextbox()] })],
+        });
+
+        expect(new Formatter().format(paragraph)).toStrictEqual({
+            "w:p": [{ "w:hyperlink": [{ _attr: { "w:anchor": "target", "w:history": 1 } }, TEXTBOX_RUN] }],
+        });
+    });
+
+    it("should be only a run in an external hyperlink in a paragraph", () => {
+        const paragraph = new Paragraph({
+            children: [new ExternalHyperlink({ link: "https://example.com", children: [createTextbox()] })],
+        });
+        const file = new File({ sections: [{ children: [paragraph] }] });
+
+        expect(new Formatter().format(paragraph, { file, viewWrapper: file.Document, stack: [] })).toStrictEqual({
+            "w:p": [{ "w:hyperlink": [{ _attr: { "r:id": expect.stringMatching(/^rId.+$/), "w:history": 1 } }, TEXTBOX_RUN] }],
+        });
+    });
+
+    it("should write a bookmarked textbox as a run between the bookmark markers in a hyperlink", () => {
+        const bookmark = new Bookmark({ id: "box", children: [createTextbox()] });
+        const paragraph = new Paragraph({
+            children: [new InternalHyperlink({ anchor: "target", children: [bookmark] })],
+        });
+        const formatter = new Formatter();
+        const id = formatter.format(bookmark.start)["w:bookmarkStart"]._attr["w:id"];
+
+        expect(formatter.format(paragraph)).toStrictEqual({
+            "w:p": [
+                {
+                    "w:hyperlink": [
+                        { _attr: { "w:anchor": "target", "w:history": 1 } },
+                        { "w:bookmarkStart": { _attr: { "w:id": id, "w:name": "box" } } },
+                        TEXTBOX_RUN,
+                        { "w:bookmarkEnd": { _attr: { "w:id": id } } },
+                    ],
+                },
+            ],
         });
     });
 
