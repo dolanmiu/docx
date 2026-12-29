@@ -7,7 +7,7 @@
 
 import { type ElementTree, fillBodyFields, fillPartFields } from "@file/document/body/page-number-fields";
 import type { EstimatedPageNumbers } from "@file/document/body/page-numbers";
-import { isRelationshipsPath, relationshipsPathOf, resolveTarget, sourceOfRelationships } from "@util/package-paths";
+import { isRelationshipsPath, pathIn, relationshipsPathOf, resolveTarget, sourceOfRelationships } from "@util/package-paths";
 import type { XmlElement as Element } from "@util/xml";
 import { unzipFiles } from "@util/zip";
 
@@ -159,10 +159,10 @@ export const fillTemplatePageNumbers = async (
     const estimate = estimator({ parts, binaryParts, ...(importedDocuments.size > 0 ? { importedDocuments } : {}) });
     const partPageCounts = fillBodyFields(PARSED, document, estimate, { blank: true });
     // The headers and footers the document refers to
-    const relationships = rootOf(parts.get(relationshipsPathOf(documentPath)))?.elements ?? [];
+    const relationships = rootOf(parts.get(pathIn(relationshipsPathOf(documentPath), parts)))?.elements ?? [];
     for (const { attributes = {} } of relationships) {
         const part = /\/(header|footer)$/.test(String(attributes.Type))
-            ? rootOf(parts.get(resolveTarget(documentPath, String(attributes.Target))))
+            ? rootOf(parts.get(pathIn(resolveTarget(documentPath, String(attributes.Target)), parts)))
             : undefined;
         if (part) {
             fillPartFields(PARSED, part, estimate, { blank: true, sectionPageCount: partPageCounts.get(String(attributes.Id)) });

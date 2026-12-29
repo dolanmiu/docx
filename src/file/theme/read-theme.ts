@@ -5,7 +5,7 @@
  * @module
  */
 // cspell:ignore hlink Hlink purl oclc thmx dotm
-import { isSamePart, relationshipsPathOf, resolveTarget } from "@util/package-paths";
+import { isSamePart, pathIn, relationshipsPathOf, resolveTarget } from "@util/package-paths";
 import { type XmlElement, parseXml } from "@util/xml";
 import { unzipFiles } from "@util/zip";
 
@@ -79,7 +79,8 @@ const defined = <T extends object>(object: T): T =>
  * itself (`""`) refers to.
  */
 const relatedPart = (files: ReadonlyMap<string, Uint8Array>, from: string, types: ReadonlySet<string>): string | undefined => {
-    const relationships = files.get(relationshipsPathOf(from));
+    // Found without regard to case, as the part's own path can be from a relationship's target, in other case than the package's
+    const relationships = files.get(pathIn(relationshipsPathOf(from), files));
     const relationship =
         relationships &&
         childElements(child(parseXml(decode(relationships)), "Relationships")).find((item) => types.has(attribute(item, "Type") ?? ""));

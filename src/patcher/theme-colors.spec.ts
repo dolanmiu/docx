@@ -69,6 +69,21 @@ describe("readThemeColors", () => {
         expect(readThemeColors(zip)?.accent1).to.equal("4F81BD");
     });
 
+    it("should read the theme of a document whose body its relationship names in other case", () => {
+        const zip = createZip([
+            [
+                "_rels/.rels",
+                RELATIONSHIPS("docProps/app.xml")
+                    .replace("relationships/styles", "relationships/officeDocument")
+                    .replace("styles.xml", "WORD/DOCUMENT.XML"),
+            ],
+            ["word/_rels/document.xml.rels", RELATIONSHIPS("theme/theme1.xml")],
+            ["word/theme/theme1.xml", THEME(OFFICE_2007_SCHEME)],
+        ]);
+
+        expect(readThemeColors(zip)?.accent1).to.equal("4F81BD");
+    });
+
     it("should read every color of the document's theme, in capitals", () => {
         const zip = createZip([
             ["word/_rels/document.xml.rels", RELATIONSHIPS("theme/theme1.xml")],

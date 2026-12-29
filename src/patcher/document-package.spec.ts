@@ -114,6 +114,18 @@ describe("patchDocument with a document whose body isn't in word/document.xml", 
         expect(textOf(output, "word/header1.xml")).toContain(">3<");
         expect([...relationshipTargetsOf(output, "word/_rels/document2.xml.rels").values()].flat()).toContain("comments.xml");
     });
+
+    it("should write the page numbers of headers whose names differ in case from what refers to them", async () => {
+        const template = files(`<w:fldSimple w:instr="NUMPAGES">${textRun("9")}</w:fldSimple>`);
+        const { "word/_rels/document.xml.rels": relationships, ...parts } = template;
+
+        const output = await patch(
+            { ...parts, "word/_rels/Document.xml.rels": relationships.replace("header1.xml", "Header1.xml") },
+            { patches: {}, pageNumbers: () => ({ bookmarks: new Map(), pageCount: 3 }) },
+        );
+
+        expect(textOf(output, "word/header1.xml")).toContain(">3<");
+    });
 });
 
 describe("patchDocument with a part that changes without content being put in it", () => {
