@@ -14788,6 +14788,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					placedCells.push({
 						row: rowNumber,
 						column,
+						groupStyle: groupState.style,
 						element: cell,
 						state: cellState,
 						columns,
@@ -14806,11 +14807,16 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}
 		if (width === 0) return captionBlocks;
 		const cellBlockOf = (cell) => {
-			var _ref2, _cellStyle$background;
+			var _ref2, _ref3, _cellStyle$background;
 			const cellStyle = cell.state.style;
 			const rowStyle = rowStates[cell.row].state.style;
-			const background = (_ref2 = (_cellStyle$background = cellStyle.backgroundColor) !== null && _cellStyle$background !== void 0 ? _cellStyle$background : rowStyle.backgroundColor) !== null && _ref2 !== void 0 ? _ref2 : style.backgroundColor;
-			const verticalAlign = [cellStyle.verticalAlign, rowStyle.verticalAlign].find((align) => align === "top" || align === "middle" || align === "bottom");
+			const { groupStyle } = cell;
+			const background = (_ref2 = (_ref3 = (_cellStyle$background = cellStyle.backgroundColor) !== null && _cellStyle$background !== void 0 ? _cellStyle$background : rowStyle.backgroundColor) !== null && _ref3 !== void 0 ? _ref3 : groupStyle.backgroundColor) !== null && _ref2 !== void 0 ? _ref2 : style.backgroundColor;
+			const verticalAlign = [
+				cellStyle.verticalAlign,
+				rowStyle.verticalAlign,
+				groupStyle.verticalAlign
+			].find((align) => align === "top" || align === "middle" || align === "bottom");
 			const { padding } = cellStyle;
 			const cellBorders = SIDES.filter((side) => cellStyle.border[side]);
 			return {
@@ -14887,9 +14893,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width in pixels or points */
 	var columnWidthsOf = (children, width) => {
 		const widths = children.flatMap((child) => child.name === "colgroup" ? elementsOf(child).length > 0 ? elementsOf(child) : [child] : []).flatMap((column) => {
-			var _column$attribs$span, _ref3, _column$attribs$width, _exec3, _column$attribs$style;
+			var _column$attribs$span, _ref4, _column$attribs$width, _exec3, _column$attribs$style;
 			const span = Math.max(Number.parseInt((_column$attribs$span = column.attribs.span) !== null && _column$attribs$span !== void 0 ? _column$attribs$span : "1", 10) || 1, 1);
-			const pixels = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/.exec((_ref3 = (_column$attribs$width = column.attribs.width) !== null && _column$attribs$width !== void 0 ? _column$attribs$width : (_exec3 = /(?:^|;)\s*width\s*:\s*([^;]+)/i.exec((_column$attribs$style = column.attribs.style) !== null && _column$attribs$style !== void 0 ? _column$attribs$style : "")) === null || _exec3 === void 0 ? void 0 : _exec3[1]) !== null && _ref3 !== void 0 ? _ref3 : "");
+			const pixels = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/.exec((_ref4 = (_column$attribs$width = column.attribs.width) !== null && _column$attribs$width !== void 0 ? _column$attribs$width : (_exec3 = /(?:^|;)\s*width\s*:\s*([^;]+)/i.exec((_column$attribs$style = column.attribs.style) !== null && _column$attribs$style !== void 0 ? _column$attribs$style : "")) === null || _exec3 === void 0 ? void 0 : _exec3[1]) !== null && _ref4 !== void 0 ? _ref4 : "");
 			return Array.from({ length: span }, () => pixels ? twips(Number(pixels[1]) * .75) : void 0);
 		});
 		return widths.length === width && widths.every((value) => value !== void 0) ? widths : void 0;
