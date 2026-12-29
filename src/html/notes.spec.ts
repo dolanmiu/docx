@@ -376,6 +376,13 @@ a second line. <a href="#user-content-fnref-note" data-footnote-backref="" aria-
             expect(footnotes).toEqual(["FootnoteText: # {n1}Note"]);
         });
 
+        it("puts the bookmark of an anchor alone in a footnote at its start", () => {
+            const { footnotes } = convert(
+                `<p>A<sup id="r1"><a href="#n1">1</a></sup> and <a href="#x">the note</a></p><ol><li id="n1"><a name="x"></a><a href="#r1">↩</a></li></ol>`,
+            );
+            expect(footnotes).toEqual(["FootnoteText: # {x}"]);
+        });
+
         it("writes a note's references in a table's cells and in a list", () => {
             expect(
                 convert(

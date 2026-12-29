@@ -28,6 +28,7 @@ import { latexToMath } from "docx/math";
 
 import {
     type Block,
+    type BookmarkInline,
     type CellBlock,
     type Content,
     type Inline,
@@ -215,11 +216,13 @@ const hasContent = (content: readonly Inline[]): boolean =>
 /**
  * Groups content into blocks: blocks as they are, and the inline content between them in paragraphs of the format
  * given. Bookmarks in inline content with nothing else go in the next paragraph, or the last if there is none after.
+ *
+ * @returns The blocks, and the bookmarks after them if there is no paragraph for them to go in
  */
-const toBlocks = (contents: readonly Content[], format: ParagraphFormat): readonly Block[] => {
+const toBlocks = (contents: readonly Content[], format: ParagraphFormat): readonly (Block | BookmarkInline)[] => {
     const blocks: Block[] = [];
     let inline: Inline[] = [];
-    let bookmarks: readonly Inline[] = [];
+    let bookmarks: readonly BookmarkInline[] = [];
     const flush = (): void => {
         if (hasContent(inline)) {
             // eslint-disable-next-line functional/immutable-data
@@ -256,10 +259,19 @@ const toBlocks = (contents: readonly Content[], format: ParagraphFormat): readon
             const paragraph = blocks[last] as ParagraphBlock;
             // eslint-disable-next-line functional/immutable-data
             blocks[last] = { ...paragraph, content: [...paragraph.content, ...bookmarks] };
+            bookmarks = [];
         }
     }
-    return blocks;
+    return [...blocks, ...bookmarks];
 };
+
+/** Blocks, and the bookmarks after them that have no paragraph to go in, apart */
+const withoutBookmarks = (
+    contents: readonly (Block | BookmarkInline)[],
+): { readonly blocks: readonly Block[]; readonly bookmarks: readonly BookmarkInline[] } => ({
+    blocks: contents.filter((content) => content.type !== "bookmark"),
+    bookmarks: contents.filter((content) => content.type === "bookmark"),
+});
 
 /** The indent of a list's text at a depth in lists, in twips, or nothing out of lists */
 const listIndentOf = (flow: Flow): number => (flow.listDepth === undefined ? 0 : LIST_INDENT * (flow.listDepth + 1));
@@ -677,17 +689,17 @@ const readNote = (element: Element, style: ComputedStyle, state: State, conversi
         return false;
     }
     const textStyle = note.kind === "endnote" ? "EndnoteText" : "FootnoteText";
-    const blocks = blocksOfNote(
+    const { blocks: read, bookmarks } = withoutBookmarks(
         readBlock(element, style, { ...state, inline: {}, flow: { indentLeft: 0, indentRight: 0 } }, conversion, { box: false }),
-        textStyle,
     );
+    const blocks = blocksOfNote(read, textStyle);
     const written: readonly (ParagraphBlock | TableBlock)[] = [
         ...(blocks[0]?.type === "paragraph" ? [] : [emptyParagraph(textStyle)]),
         ...blocks,
         ...(blocks[blocks.length - 1]?.type === "table" ? [emptyParagraph(textStyle)] : []),
     ];
     // A link to the note, other than its references, goes to the start of the footnote
-    const bookmark = withBookmark(element, [], conversion) as readonly Inline[];
+    const bookmark = withBookmark(element, bookmarks, conversion) as readonly Inline[];
     const space: Inline = { type: "text", text: " ", format: {}, whiteSpaceCollapse: "preserve" };
     // eslint-disable-next-line functional/immutable-data
     note.content = written.map((block, index) => {
@@ -840,7 +852,8 @@ const paragraphBordersOf = (style: ComputedStyle): ParagraphFormat["border"] | u
 
 /**
  * Reads a block: its content, in paragraphs of its format, with the indents of its margins and padding, its
- * background and its borders, its margins above and below it, and its page breaks.
+ * background and its borders, its margins above and below it, and its page breaks. Bookmarks that it has no paragraph
+ * for are after its blocks, to go in the next paragraph after it.
  *
  * @param box - Whether the block's own margins, padding, background and borders are its paragraphs', which a table
  * cell's aren't, as the cell has them
@@ -856,7 +869,7 @@ const readBlock = (
         readChildren = readNodes,
         padding = true,
     }: { readonly box?: boolean; readonly readChildren?: typeof readNodes; readonly padding?: boolean } = {},
-): readonly Block[] => {
+): readonly (Block | BookmarkInline)[] => {
     const borders = box ? paragraphBordersOf(style) : undefined;
     // Padding inside a border is the space between it and the text, rather than an indent
     const inset = (side: "left" | "right"): number =>
@@ -879,9 +892,10 @@ const readBlock = (
         ...paragraphFormatOf(style, flow, listIndentOf(flow)),
         ...(style.wordStyle ? { style: style.wordStyle } : heading ? { heading } : {}),
     };
-    let blocks = toBlocks(contents, format);
+    let { blocks, bookmarks } = withoutBookmarks(toBlocks(contents, format));
     if (blocks.length === 0 && PARAGRAPHS.has(element.name)) {
-        blocks = [{ type: "paragraph", format, content: contents.filter((content) => content.type === "bookmark") }];
+        blocks = [{ type: "paragraph", format, content: bookmarks }];
+        bookmarks = [];
     }
 
     if (box) {
@@ -901,6 +915,7 @@ const readBlock = (
         ...(style.breakBefore ? [{ type: "block-break", kind: style.breakBefore } as const] : []),
         ...blocks,
         ...(style.breakAfter ? [{ type: "block-break", kind: style.breakAfter } as const] : []),
+        ...bookmarks,
     ];
 };
 
@@ -948,7 +963,7 @@ const quillIndentOf = (item: Element): number => Number(/(?:^|\s)ql-indent-(\d+)
  * or the other way for a reversed list. Quill's lists, which are flat, have their items' depths from their classes,
  * and each item's kind from its `data-list`.
  */
-const readList = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly Block[] => {
+const readList = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly (Block | BookmarkInline)[] => {
     const depth = Math.min(state.flow.listDepth === undefined ? 0 : state.flow.listDepth + 1, DEEPEST_LEVEL);
     const items = elementsOf(element).filter((child) => child.name === "li");
     const ordered = element.name === "ol";
@@ -1026,7 +1041,7 @@ const readItem = (
         ...(checkbox === undefined ? [] : [atom(new CheckBox({ checked: checkbox }), inner), textItem(" ", inner)]),
         ...readNodes(children, inner, conversion),
     ];
-    const blocks = readBlock(element, style, state, conversion, { readChildren });
+    const { blocks, bookmarks } = withoutBookmarks(readBlock(element, style, state, conversion, { readChildren }));
     const firstIndex = blocks.findIndex((block) => block.type !== "block-break");
     const first = blocks[firstIndex] as Block | undefined;
     // The item's paragraph is indented by its list's level, unless it is in an indented block, which adds to it
@@ -1051,7 +1066,7 @@ const readItem = (
     };
     return first?.type === "paragraph"
         ? [...blocks.slice(0, firstIndex), marked(first), ...blocks.slice(firstIndex + 1)]
-        : [marked({ type: "paragraph", format: paragraphFormatOf(style, state.flow, 0), content: [] }), ...blocks];
+        : [marked({ type: "paragraph", format: paragraphFormatOf(style, state.flow, 0), content: bookmarks }), ...blocks];
 };
 
 /** Reads an item that isn't in a list, such as an `<li>` on its own, or a paragraph that Word's HTML puts in a list */
@@ -1311,7 +1326,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     : {}),
                 ...cellBordersOf(cellBorders),
             },
-            content: readBlock(
+            content: readCell(
                 cell.element,
                 cellStyle,
                 {
@@ -1322,7 +1337,6 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     flow: { indentLeft: 0, indentRight: 0 },
                 },
                 conversion,
-                { box: false },
             ),
         };
     };
@@ -1394,6 +1408,18 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         ...(isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]),
         ...(style.breakAfter ? [{ type: "block-break", kind: style.breakAfter } as const] : []),
     ];
+};
+
+/**
+ * Reads a cell's blocks. Bookmarks that have no paragraph to go in are given the empty one that Word needs at the end of a
+ * cell with none, which docx adds otherwise. Breaks after the cell's last table are left out, as they aren't written either.
+ */
+const readCell = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly Block[] => {
+    const { blocks, bookmarks } = withoutBookmarks(readBlock(element, style, state, conversion, { box: false }));
+    const end = blocks.map((block) => block.type).lastIndexOf("table") + 1;
+    return bookmarks.length === 0
+        ? blocks
+        : [...blocks.slice(0, end), { type: "paragraph", format: {}, content: bookmarks, isCellEnd: true }];
 };
 
 /** A cell's borders, with none on the sides that have none, so they don't have the table's */
@@ -1490,5 +1516,6 @@ export const readHtml = (html: string, options: HtmlOptions): readonly Block[] =
         return [];
     }
     const state = stateIn(bodyStyle, rootState, {});
-    return toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0));
+    // Bookmarks are left out when the document has no paragraph for them to go in
+    return withoutBookmarks(toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0))).blocks;
 };

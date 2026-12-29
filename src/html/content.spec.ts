@@ -366,6 +366,64 @@ describe("htmlToContent: links", () => {
             );
         });
 
+        it("writes the bookmarks of anchors alone in blocks, in each other or not, in the paragraph after them", () => {
+            const links = '<p><a href="#x">a</a><a href="#y">b</a></p>';
+            const anchors = '<a name="x"></a><a name="y"></a>';
+            const expected = html(`${links}<h2>${anchors}c</h2>`);
+            expect(expected).toMatch(/w:name="x".*w:name="y"/);
+            expect(html(`${links}<div>${anchors}</div><h2>c</h2>`)).toBe(expected);
+            expect(html(`${links}<div><a name="x"></a></div> <div id="y"></div><h2>c</h2>`)).toBe(expected);
+            expect(html(`${links}<div><section><div><a name="x"></a></div></section></div><ul><a name="y"></a></ul><h2>c</h2>`)).toBe(
+                expected,
+            );
+            expect(html(`${links}<div>${anchors}</div>c`)).toBe(html(`${links}<p>${anchors}c</p>`));
+        });
+
+        it("writes the bookmark of an anchor alone in the last block after the last paragraph", () => {
+            expect(html('<p><a href="#x">a</a></p><p>b</p><div><div><a name="x"></a></div></div>')).toBe(
+                html('<p><a href="#x">a</a></p><p>b<a name="x"></a></p>'),
+            );
+        });
+
+        it("writes the bookmark of an anchor alone before a table, or in its caption, in the paragraph after the table", () => {
+            const table = (caption = ""): string => `<table>${caption}<tr><td>b</td></tr></table>`;
+            const expected = html(`<p><a href="#x">a</a></p>${table()}<p><a name="x"></a>c</p>`);
+            expect(html(`<p><a href="#x">a</a></p><div><a name="x"></a>${table()}</div><p>c</p>`)).toBe(expected);
+            expect(html(`<p><a href="#x">a</a></p>${table('<caption><a name="x"></a></caption>')}<p>c</p>`)).toBe(expected);
+        });
+
+        it("writes the bookmark of an anchor alone in a list item in the item, which keeps its bullet", () => {
+            const item = (content: string): string => html(`<p><a href="#x">a</a></p><ul><li>${content}</li><li>b</li></ul>`);
+            const bookmarked = /<\/w:numPr><\/w:pPr><w:bookmarkStart w:name="x" w:id="0"\/><w:bookmarkEnd w:id="0"\/><\/w:p>/;
+            expect(item('<a name="x"></a>')).toMatch(bookmarked);
+            for (const content of [
+                '<a name="x"></a>',
+                '<div><a name="x"></a></div>',
+                '<a name="x"></a><table><tr><td>c</td></tr></table>',
+            ]) {
+                const without = item(content.replace('<a name="x"></a>', ""));
+                expect(item(content), content).toMatch(bookmarked);
+                expect(item(content).replace(/<w:bookmark[^>]*>/g, ""), content).toBe(without.replace("<w:p/>", "<w:p></w:p>"));
+            }
+        });
+
+        it("writes the bookmark of an anchor alone in a cell in the paragraph that ends the cell", () => {
+            const cell = (content: string): string =>
+                html(`<p><a href="#x">a</a></p><table><tr><td>${content}</td><td>b</td></tr></table>`);
+            const end = '<w:p><w:bookmarkStart w:name="x" w:id="0"/><w:bookmarkEnd w:id="0"/></w:p></w:tc>';
+            const nested = "<table><tr><td>c</td></tr></table>";
+            const pageBreak = '<div style="break-after: page"></div>';
+            for (const [content, without] of [
+                ['<a name="x"></a>', ""],
+                ['<div><a name="x"></a></div>', ""],
+                [`<a name="x"></a>${nested}`, nested],
+                [`<div><a name="x"></a></div>${pageBreak}`, ""],
+            ]) {
+                expect(cell(content), content).toContain(end);
+                expect(cell(content).replace(end, "<w:p/></w:tc>"), content).toBe(cell(without));
+            }
+        });
+
         it("writes a bookmark at a block that starts with a table at the start of the paragraph after it", () => {
             expect(html('<p><a href="#t">a</a></p><div id="t"><table><tr><td>x</td></tr></table></div><p>b</p>')).toMatch(
                 /<\/w:tbl><w:p><w:bookmarkStart w:name="t" w:id="0"\/><w:bookmarkEnd w:id="0"\/><w:r><w:t xml:space="preserve">b<\/w:t>/,
@@ -601,6 +659,21 @@ describe("htmlToRuns", () => {
 
     it("writes nothing for empty HTML", () => {
         expect(htmlToRuns("")).toEqual([]);
+    });
+
+    it("keeps the bookmarks of anchors alone in cells, without lines for them", () => {
+        const breaksIn = (written: string): number => written.split("<w:br/>").length - 1;
+        const row = (first: string, last: string): string =>
+            runs(`<p><a href="#x">a</a></p><table><tr><td>${first}</td><td>${last}</td></tr></table>`);
+        const anchor = '<a name="x"></a>';
+        for (const [written, without] of [
+            [row(anchor, "b"), row("", "b")],
+            [row("b", anchor), row("b", "")],
+            [row("<p></p>", anchor), row("<p></p>", "")],
+        ]) {
+            expect(written).toContain('<w:bookmarkStart w:name="x"');
+            expect(breaksIn(written), written).toBe(breaksIn(without));
+        }
     });
 
     it("writes a break after a paragraph with no text in the paragraph's formatting", () => {
