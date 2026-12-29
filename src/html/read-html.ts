@@ -1055,6 +1055,8 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     const placedCells: {
         readonly row: number;
         readonly column: number;
+        /** The style of its row's group */
+        readonly groupStyle: ComputedStyle;
         readonly element: Element;
         readonly state: State;
         readonly columns: number;
@@ -1100,7 +1102,15 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     }
                 }
                 // eslint-disable-next-line functional/immutable-data
-                placedCells.push({ row: rowNumber, column, element: cell, state: cellState, columns, rows: spannedRows });
+                placedCells.push({
+                    row: rowNumber,
+                    column,
+                    groupStyle: groupState.style,
+                    element: cell,
+                    state: cellState,
+                    columns,
+                    rows: spannedRows,
+                });
                 column += columns;
                 width = Math.max(width, column);
             }
@@ -1123,8 +1133,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     const cellBlockOf = (cell: (typeof placedCells)[number]): CellBlock => {
         const cellStyle = cell.state.style;
         const rowStyle = rowStates[cell.row].state.style;
-        const background = cellStyle.backgroundColor ?? rowStyle.backgroundColor ?? style.backgroundColor;
-        const verticalAlign = [cellStyle.verticalAlign, rowStyle.verticalAlign].find(
+        const { groupStyle } = cell;
+        const background = cellStyle.backgroundColor ?? rowStyle.backgroundColor ?? groupStyle.backgroundColor ?? style.backgroundColor;
+        const verticalAlign = [cellStyle.verticalAlign, rowStyle.verticalAlign, groupStyle.verticalAlign].find(
             (align) => align === "top" || align === "middle" || align === "bottom",
         );
         const { padding } = cellStyle;
