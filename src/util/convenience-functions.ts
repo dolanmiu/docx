@@ -13,6 +13,14 @@ import { customAlphabet, nanoid } from "nanoid/non-secure";
 import { sha1 } from "./sha";
 
 /**
+ * Rounds a number of twips down to a whole one.
+ *
+ * Decimals can't be worked out exactly: 0.3 inches comes to 431.99999999999994 twips, which is 432, not 431. So a
+ * billionth of a twip is added first, which is more than such errors and far less than any measurement.
+ */
+const wholeTwips = (twips: number): number => Math.floor(twips + 1e-9);
+
+/**
  * Converts millimeters to TWIP (twentieths of a point).
  *
  * TWIP is a common unit in Office Open XML where 1 inch = 1440 TWIP.
@@ -27,7 +35,7 @@ import { sha1 } from "./sha";
  *
  * @publicApi
  */
-export const convertMillimetersToTwip = (millimeters: number): number => Math.floor((millimeters / 25.4) * 72 * 20);
+export const convertMillimetersToTwip = (millimeters: number): number => wholeTwips((millimeters / 25.4) * 72 * 20);
 
 /**
  * Converts inches to TWIP (twentieths of a point).
@@ -44,7 +52,7 @@ export const convertMillimetersToTwip = (millimeters: number): number => Math.fl
  *
  * @publicApi
  */
-export const convertInchesToTwip = (inches: number): number => Math.floor(inches * 72 * 20);
+export const convertInchesToTwip = (inches: number): number => wholeTwips(inches * 72 * 20);
 
 /**
  * A function that generates unique sequential numeric IDs.
