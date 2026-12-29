@@ -25539,11 +25539,12 @@ MAX: 9026 };
 		}
 		buildCachedContentRun(entry, properties) {
 			var _entry$page$toString, _entry$page;
+			const separator = entry.page !== void 0 && (properties === null || properties === void 0 ? void 0 : properties.entryAndPageNumberSeparator) ? textWithBreaks(properties.entryAndPageNumberSeparator, (line) => new Text(line)) : [new Tab()];
 			return new Run({
 				style: (properties === null || properties === void 0 ? void 0 : properties.hyperlink) && entry.href !== void 0 ? "IndexLink" : void 0,
 				children: [
 					new Text({ text: entry.title }),
-					new Tab(),
+					...separator,
 					new Text({ text: (_entry$page$toString = (_entry$page = entry.page) === null || _entry$page === void 0 ? void 0 : _entry$page.toString()) !== null && _entry$page$toString !== void 0 ? _entry$page$toString : "" })
 				]
 			});
