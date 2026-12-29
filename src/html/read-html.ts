@@ -58,7 +58,7 @@ import { presentationalHints } from "./css/presentational-hints";
 import { USER_AGENT_STYLES } from "./css/user-agent-styles";
 import { decodeFragment, descendantsOf, elementsOf, hasClass, hrefOf, isElement, parseHtml, textOf, withoutInvalidCharacters } from "./dom";
 import { type Flow, type InlineFormat, borderOf, indentsOf, paragraphFormatOf, runFormatOf, twips } from "./formats";
-import { imageOf, resolveUrl, svgImageOf } from "./images";
+import { DEFAULT_MAX_IMAGE_WIDTH, type Room, imageOf, resolveUrl, roomIn, svgImageOf } from "./images";
 import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
 import { editorLatexOf, isMathRendering, mathOf } from "./math";
 import { type Notes, notesOf } from "./notes";
@@ -92,6 +92,8 @@ type State = {
     readonly format: ReturnType<typeof runFormatOf>;
     readonly inline: InlineFormat & { readonly link?: Link; readonly revision?: Revision };
     readonly flow: Flow;
+    /** The room there is for its images */
+    readonly room: Room;
     /** How many `<q>` it is in */
     readonly quotes: number;
     /** How many elements it is in */
@@ -329,6 +331,7 @@ const stateIn = (style: ComputedStyle, state: State, inline: State["inline"], fl
     style,
     inline,
     flow,
+    room: roomIn(style, state.style, state.room),
     format: runFormatOf(style, inline),
     depth: state.depth + 1,
     wrappers: style.display === "contents" ? state.wrappers + 1 : 0,
@@ -479,11 +482,11 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         case "wbr":
             return [textItem("\u200B", parentState)];
         case "img": {
-            const image = imageOf(element, style, conversion);
+            const image = imageOf(element, style, { ...conversion, room: parentState.room });
             return image === undefined ? [] : placed(atom(image, parentState), style, parentState);
         }
         case "svg":
-            return placed(atom(svgImageOf(element, style, conversion.options), parentState), style, parentState);
+            return placed(atom(svgImageOf(element, style, parentState.room), parentState), style, parentState);
         case "math":
             return mathContent(element, style, parentState, conversion, () => mathOf(element), textOf(element));
         case "input":
@@ -1306,6 +1309,8 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         );
         const { padding } = cellStyle;
         const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border)] as const);
+        // A table's only column is as wide as the table, unless it is the column that gives the table its width
+        const fillsTable = width === 1 && cellStyle.width !== undefined && (style.width !== undefined || "percent" in cellStyle.width);
         return {
             options: {
                 ...(cell.columns > 1 ? { columnSpan: cell.columns } : {}),
@@ -1328,11 +1333,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
             },
             content: readCell(
                 cell.element,
-                cellStyle,
+                fillsTable ? { ...cellStyle, width: undefined } : cellStyle,
                 {
                     ...cell.state,
                     style: rowStyle,
                     // The cell's state counts the cell already, and readBlock counts it again
+                    room: rowStates[cell.row].state.room,
                     wrappers: rowStates[cell.row].state.wrappers,
                     flow: { indentLeft: 0, indentRight: 0 },
                 },
@@ -1517,11 +1523,14 @@ export const readHtml = (html: string, options: HtmlOptions): readonly Block[] =
         wordLists: new Map(),
     };
 
+    const pageWidth = options.maxImageWidth ?? DEFAULT_MAX_IMAGE_WIDTH;
+    const rootStyle = computeStyle(cascade(root, new Map()), ROOT_STYLE, root.attribs.lang);
     const rootState: State = {
-        style: computeStyle(cascade(root, new Map()), ROOT_STYLE, root.attribs.lang),
+        style: rootStyle,
         format: {},
         inline: {},
         flow: { indentLeft: 0, indentRight: 0 },
+        room: roomIn(rootStyle, ROOT_STYLE, { boxWidth: pageWidth, pageWidth }),
         quotes: 0,
         depth: 0,
         wrappers: 0,

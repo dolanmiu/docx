@@ -170,8 +170,101 @@ describe("htmlToContent: images", () => {
             expect(extentsOf(html(`<p><img src="${pngDataUrl(200, 100)}" ${attributes}></p>`))).toEqual([size]);
         });
 
+        describe("in a box with a width", () => {
+            const picture = (attributes = 'style="width: 100%"'): string => `<img src="${pngDataUrl(800, 400)}" ${attributes}>`;
+            const sizeIn = (box: string, attributes?: string): string => extentsOf(html(box.replace("IMG", picture(attributes)))).join();
+
+            it.each([
+                ['<div style="width: 50%">IMG</div>', "301x150"],
+                ['<div style="width: 200px">IMG</div>', "200x100"],
+                ['<div style="max-width: 300px">IMG</div>', "300x150"],
+                ['<div style="width: 10%; min-width: 120px">IMG</div>', "120x60"],
+                ['<div style="width: 80%; max-width: 25%">IMG</div>', "150x75"],
+                ['<div style="width: 400px"><section><div style="width: 50%">IMG</div></section></div>', "200x100"],
+                ['<div style="width: 200px"><p>a <a href="https://docx.js.org">IMG</a></p></div>', "200x100"],
+                ['<div style="width: 200px"><div style="width: 300px">IMG</div></div>', "300x150"],
+                ['<span style="display: inline-block; width: 200px">IMG</span>', "200x100"],
+            ])("takes an image's percentages of the width of the box it is in: %s", (box, size) => {
+                expect(sizeIn(box)).toBe(size);
+                expect(sizeIn(box, 'style="max-width: 100%"')).toBe(size);
+                expect(sizeIn(box, 'width="100%"')).toBe(size);
+            });
+
+            it("does the same for an <svg>", () => {
+                const svg = '<svg width="40" height="20" style="width: 100%"></svg>';
+                expect(extentsOf(html(`<div style="width: 200px">${svg}</div>`))).toEqual(["200x100"]);
+            });
+
+            it("doesn't take the width of an element with no box of its own, such as a <span>, unless it is a block", () => {
+                const span = (css: string): string => `<span style="width: 200px; ${css}">IMG</span>`;
+                expect(sizeIn(span(""))).toBe("601x301");
+                expect(sizeIn(span("display: contents"))).toBe("601x301");
+                expect(sizeIn("<ruby style='width: 200px'>IMG</ruby>")).toBe("601x301");
+                expect(sizeIn(span("float: left"))).toBe("200x100");
+                expect(sizeIn(span("position: absolute"))).toBe("200x100");
+                expect(sizeIn(`<div style="display: flex">${span("")}</div>`)).toBe("200x100");
+            });
+
+            it("takes a box wider than the page as wide as it, as its lines end there in Word", () => {
+                expect(sizeIn('<div style="width: 1200px">IMG</div>', 'style="width: 50%"')).toBe("301x150");
+                expect(sizeIn('<div style="min-width: 1200px">IMG</div>', 'style="width: 50%"')).toBe("301x150");
+            });
+
+            it("takes the widths of the <html> and the <body>", () => {
+                expect(sizeIn('<html style="width: 300px"><body>IMG</body></html>')).toBe("300x150");
+                expect(sizeIn('<html><body style="width: 300px">IMG</body></html>')).toBe("300x150");
+            });
+
+            it("sizes an image by its minimum in a box with no width", () => {
+                expect(sizeIn('<div style="width: 0">IMG</div>', 'style="width: 100%; min-width: 20px"')).toBe("20x10");
+                expect(sizeIn('<div style="width: 0">IMG</div>')).toBe("1x1");
+                expect(sizeIn("IMG", 'style="height: 0; min-height: 20px"')).toBe("40x20");
+            });
+
+            it("keeps the shape of an image with a side under a pixel", () => {
+                const thin = (css: string): string => extentsOf(html(`<img src="${pngDataUrl(2, 800)}" style="${css}">`)).join();
+                expect(thin("width: 0.5px")).toBe("1x200");
+                expect(thin("height: 0.5px; min-height: 100px")).toBe("1x100");
+            });
+
+            it("doesn't take the width of a table's rows, which CSS gives none", () => {
+                expect(sizeIn('<table width="100%"><tr style="width: 50%"><td>IMG</td></tr></table>')).toBe("601x301");
+                expect(sizeIn('<table width="100%"><tbody style="width: 50%"><tr><td>IMG</td></tr></tbody></table>')).toBe("601x301");
+                expect(sizeIn('<table width="100%"><thead style="width: 50%"><tr><td>IMG</td></tr></thead></table>')).toBe("601x301");
+            });
+
+            it("takes the width of a table and of its cells", () => {
+                expect(sizeIn('<table width="400"><tr><td width="50%">IMG</td><td>a</td></tr></table>')).toBe("200x100");
+                expect(sizeIn('<table><tr><td width="200">IMG</td><td>a</td></tr></table>')).toBe("200x100");
+                expect(sizeIn('<table width="400"><tr><td>IMG</td><td>a</td></tr></table>')).toBe("400x200");
+            });
+
+            it("takes a table's only column as wide as the table, unless it gives the table its width", () => {
+                expect(sizeIn('<table width="400"><tr><td width="50%">IMG</td></tr></table>')).toBe("400x200");
+                expect(sizeIn('<table width="400"><tr><td width="200">IMG</td></tr></table>')).toBe("400x200");
+                expect(sizeIn('<table><tr><td width="50%">IMG</td></tr></table>')).toBe("601x301");
+                expect(sizeIn('<table><tr><td width="200">IMG</td></tr></table>')).toBe("200x100");
+            });
+        });
+
+        it("sizes the images that CKEditor 5 has resized as it shows them, whose width is on their <figure> or on them", () => {
+            const picture = (width: number, height: number, attributes = ""): string =>
+                `<img src="${pngDataUrl(width, height)}" width="${width}" height="${height}" ${attributes}>`;
+            const resized = (content: string, css = "width: 50%"): readonly string[] =>
+                extentsOf(html(`<figure class="image image_resized" style="${css}">${content}</figure>`));
+            expect(resized(picture(800, 400))).toEqual(["301x150"]);
+            expect(resized(picture(800, 400), "width: 200px")).toEqual(["200x100"]);
+            expect(resized(picture(80, 40))).toEqual(["301x150"]);
+            expect(resized(`<a href="https://docx.js.org">${picture(800, 400)}</a><figcaption>a</figcaption>`)).toEqual(["301x150"]);
+            expect(extentsOf(html(`<p>a ${picture(800, 400, 'class="image_resized" style="width: 50%"')}</p>`))).toEqual(["301x150"]);
+            // Only an image's height is that of the image before it
+            const rowOf = (attributes: string): string => html(`<table><tr><td height="40"${attributes}>a</td></tr></table>`);
+            expect(rowOf(' class="image_resized"')).toBe(rowOf(""));
+        });
+
         it("scales images down to maxImageWidth", () => {
             expect(extentsOf(html(`<p><img src="${pngDataUrl(800, 400)}"></p>`, { maxImageWidth: 200 }))).toEqual(["200x100"]);
+            expect(extentsOf(html(`<p><img src="${pngDataUrl(800, 400)}" width="50%"></p>`, { maxImageWidth: 200 }))).toEqual(["100x50"]);
             expect(DEFAULT_MAX_IMAGE_WIDTH).toBe(601);
         });
 

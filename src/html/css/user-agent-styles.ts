@@ -75,6 +75,7 @@ img.image-style-align-left, .image-style-align-left img { float: left; }
 figure.image { text-align: -webkit-center; }
 .image.image-style-block-align-left { text-align: -webkit-left; }
 .image.image-style-block-align-right { text-align: -webkit-right; }
+.image_resized img { min-width: 100%; max-width: 100%; }
 figure.table, .table.table-style-align-center { margin-left: auto; margin-right: auto; }
 figure.layout-table { margin-left: 0; margin-right: 0; }
 .table.table-style-align-left { float: left; }
