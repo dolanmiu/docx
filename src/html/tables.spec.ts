@@ -170,6 +170,18 @@ describe("htmlToContent: tables", () => {
         );
     });
 
+    it("writes a caption after the table when its caption-side, or its table's, is bottom", () => {
+        const below = formatted([
+            new Table({ rows: [row(cell("a"))] }),
+            new Paragraph({ alignment: AlignmentType.CENTER, children: [text("Results")] }),
+        ]);
+        expect(html('<table style="caption-side: bottom"><caption>Results</caption><tr><td>a</td></tr></table>')).toBe(below);
+        expect(html('<table><caption style="caption-side: bottom">Results</caption><tr><td>a</td></tr></table>')).toBe(below);
+        expect(
+            html('<table style="caption-side: bottom"><caption style="caption-side: top">Results</caption><tr><td>a</td></tr></table>'),
+        ).toBe(html("<table><caption>Results</caption><tr><td>a</td></tr></table>"));
+    });
+
     it("writes each cell with at least one paragraph, as Word needs, however empty it is", () => {
         expect(html("<table><tr><td></td><td> </td></tr></table>")).toBe(formatted([new Table({ rows: [row(cell(""), cell(""))] })]));
     });

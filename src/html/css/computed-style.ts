@@ -67,6 +67,8 @@ export type ComputedStyle = {
     readonly whiteSpace: "normal" | "pre" | "nowrap" | "pre-wrap" | "pre-line" | "break-spaces";
     readonly direction?: "ltr" | "rtl";
     readonly listStyleType?: string;
+    /** The side of its table a caption is on */
+    readonly captionSide?: "top" | "bottom";
     readonly hidden: boolean;
     /** The text's language, from the `lang` attribute */
     readonly language?: string;
@@ -456,6 +458,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             "normal",
         ),
         direction,
+        captionSide: inheritedFrom("caption-side", keywordOf("top", "bottom"), parent.captionSide),
         listStyleType: inheritedFrom(
             "list-style-type",
             (value) =>
