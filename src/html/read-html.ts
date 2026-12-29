@@ -1112,6 +1112,14 @@ const hasBorders = (cascaded: CascadedStyle): boolean =>
         cascaded.values.get(`border-${side}-style`)?.some((value) => borderStyleOf(value) !== undefined || isCssWideKeyword(value)),
     );
 
+/** The side of the page that a box's `float` or its `auto` margins put it on, or undefined if they put it on none */
+const sideOf = ({ float, margin: { left, right } }: ComputedStyle): "left" | "center" | "right" | undefined =>
+    float ?? (left === "auto" ? (right === "auto" ? "center" : "right") : right === "auto" ? "left" : undefined);
+
+/** Whether a table is in the `<figure class="table">` that CKEditor 5 writes around each one */
+const isInTableFigure = ({ parent }: Element): boolean =>
+    parent !== null && isElement(parent) && parent.name === "figure" && /(?:^|\s)table(?:\s|$)/.test(parent.attribs.class ?? "");
+
 /**
  * Reads a table, with the cells of its rows placed as HTML places them: each in the first column of its row that a
  * cell above doesn't span, spanning the columns and rows it says, within its rows' group. Rows with fewer cells are
@@ -1335,17 +1343,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         };
     });
 
-    const { left, right } = style.margin;
-    // The side of the page the table is on: a block's `align`, or a `<center>`, aligns the tables in it that have no
-    // alignment of their own
-    const tableAlign =
-        left === "auto"
-            ? right === "auto"
-                ? "center"
-                : "right"
-            : right === "auto" || /^\s*left\s*$/i.test(element.attribs.align ?? "")
-              ? "left"
-              : state.style.blockAlign;
+    // The side of the page the table is on: its own, or that of the <figure> CKEditor 5 puts it in, which its styles are on,
+    // or else that of a block's `align`, or a `<center>`, which align the tables in them
+    const tableAlign = sideOf(style) ?? (isInTableFigure(element) ? sideOf(state.style) : undefined) ?? state.style.blockAlign;
     const indent = twips(indentsOf(state.flow, rightToLeft).start + points(style.margin[pageSides.left])) + listIndentOf(state.flow);
     const tableBorderOf = (side: (typeof SIDES)[number]): IBorderOptions => {
         const border = style.border[pageSides[side]];

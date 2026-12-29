@@ -804,6 +804,15 @@ describe("CSS", () => {
             expect(style("float: none").float).toBeUndefined();
         });
 
+        it("reads float's logical values in the direction of the block the element is in, not its own", () => {
+            const rightToLeft = style("direction: rtl");
+            expect(style("float: inline-start", rightToLeft).float).toBe("right");
+            expect(style("float: inline-end", rightToLeft).float).toBe("left");
+            expect(style("float: inline-start; direction: ltr", rightToLeft).float).toBe("right");
+            expect(style("float: inline-start; direction: rtl").float).toBe("left");
+            expect(style("float: left", rightToLeft).float).toBe("left");
+        });
+
         it("reads vertical-align's keywords for text, and raises by percentages of the line", () => {
             expect(style("vertical-align: text-top").verticalAlign).toBe("top");
             expect(style("vertical-align: text-bottom").verticalAlign).toBe("bottom");

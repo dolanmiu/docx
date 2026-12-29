@@ -697,6 +697,76 @@ describe("htmlToContent: tables", () => {
             expect(inCenter('align="left"')).not.toMatch(/<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc/);
         });
 
+        describe("on the side of the page it is on in a browser", () => {
+            const alignmentOf = (source: string): string | undefined =>
+                /<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc w:val="(\w+)"\/>/.exec(html(source))?.[1];
+
+            it.each([
+                // As TinyMCE 5 writes it
+                ['style="float: right"', "right", undefined],
+                ['style="float: left"', undefined, "right"],
+                ['style="float: inline-end"', "right", "right"],
+                ['style="float: none"', undefined, undefined],
+                // As Word writes it, and emails: `align` floats it, whatever its margins
+                ['align="right" style="margin-left: 6.75pt; margin-right: 6.75pt"', "right", undefined],
+                ['align="right" style="margin: 0"', "right", undefined],
+                ['align="left" style="margin: 0 auto"', undefined, "right"],
+                ['align="center" style="margin: 0"', undefined, undefined],
+            ])("writes a table with %s", (attributes, leftToRight, rightToLeft) => {
+                const table = `<table ${attributes}><tr><td>a</td></tr></table>`;
+                expect(alignmentOf(table)).toBe(leftToRight);
+                // Word reads right as the end of a right-to-left table, which is on the left of the page
+                expect(alignmentOf(`<div dir="rtl">${table}</div>`)).toBe(rightToLeft);
+            });
+
+            it.each([
+                // Its alignments, in its styles and in its classes, and the one it has with neither
+                ['class="table"', "center", "center"],
+                ['class="table" style="float:left;margin-right:var(--ck-content-table-style-spacing, 1.5em);"', undefined, "right"],
+                ['class="table" style="float:right;margin-left:var(--ck-content-table-style-spacing, 1.5em);"', "right", undefined],
+                ['class="table" style="margin-left:auto;margin-right:auto;"', "center", "center"],
+                ['class="table" style="margin-left:0;margin-right:auto;"', undefined, "right"],
+                ['class="table" style="margin-left:auto;margin-right:0;"', "right", undefined],
+                ['class="table table-style-align-left"', undefined, "right"],
+                ['class="table table-style-align-right"', "right", undefined],
+                ['class="table table-style-align-center"', "center", "center"],
+                ['class="table table-style-block-align-left"', undefined, "right"],
+                ['class="table table-style-block-align-right"', "right", undefined],
+                // Its layout tables are only centred when they say so
+                ['class="table layout-table"', undefined, undefined],
+                ['class="table layout-table table-style-align-center"', "center", "center"],
+                ['class="table layout-table" style="float:right"', "right", undefined],
+            ])("writes the table in CKEditor 5's <figure %s>", (attributes, leftToRight, rightToLeft) => {
+                const figure = `<figure ${attributes}><table><tbody><tr><td>a</td></tr></tbody></table></figure>`;
+                expect(alignmentOf(figure)).toBe(leftToRight);
+                expect(alignmentOf(`<div dir="rtl">${figure}</div>`)).toBe(rightToLeft);
+            });
+
+            it("writes a table in a CKEditor 5 figure with its own alignment, and those in its cells with theirs", () => {
+                const figure = (table: string): string => `<figure class="table" style="float: right">${table}</figure>`;
+                expect(alignmentOf(figure('<table style="margin: 0 auto"><tr><td>a</td></tr></table>'))).toBe("center");
+                expect(
+                    html(figure("<table><tr><td>a<table><tr><td>b</td></tr></table></td></tr></table>")).match(/<w:jc w:val="right"\/>/g),
+                ).toHaveLength(1);
+            });
+
+            it("doesn't move a table for another block around it, which the table may be narrower than", () => {
+                const table = "<table><tr><td>a</td></tr></table>";
+                expect(alignmentOf(`<figure style="margin: 0 auto">${table}</figure>`)).toBeUndefined();
+                expect(alignmentOf(`<div class="table" style="margin: 0 auto">${table}</div>`)).toBeUndefined();
+                expect(alignmentOf(`<figure class="tables" style="margin: 0 auto">${table}</figure>`)).toBeUndefined();
+            });
+        });
+
+        it("writes the width of CKEditor 5's tables, which is on the <figure> around them", () => {
+            const widthOf = (figure: string, table = ""): string | undefined =>
+                /<w:tblW [^>]*>/.exec(html(`<figure class="table" ${figure}><table ${table}><tr><td>a</td></tr></table></figure>`))?.[0];
+            expect(widthOf('style="width:50%;"')).toBe('<w:tblW w:type="pct" w:w="50%"/>');
+            expect(widthOf('style="width:300px;"')).toBe('<w:tblW w:type="dxa" w:w="4500"/>');
+            expect(widthOf('style="width:50%;"', 'style="width:300px"')).toBe('<w:tblW w:type="dxa" w:w="4500"/>');
+            expect(widthOf("")).toBe('<w:tblW w:type="auto" w:w="100"/>');
+        });
+
         it("indents a table by its margin and the blocks it is in", () => {
             expect(html('<blockquote><table style="margin-left: 10pt"><tr><td>a</td></tr></table></blockquote>')).toBe(
                 formatted([new Table({ indent: { size: 920, type: WidthType.DXA }, rows: [row(cell("a"))] })]),

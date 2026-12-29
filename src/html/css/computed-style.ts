@@ -420,6 +420,8 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     };
     const breakBefore = own("break-before", breakOf, parent.breakBefore);
     const breakAfter = own("break-after", breakOf, parent.breakAfter);
+    // The start and end that an element floats to are those of the block it is in
+    const [startSide, endSide] = parent.direction === "rtl" ? (["right", "left"] as const) : (["left", "right"] as const);
     const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
     const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
     const verticalAlign = own(
@@ -562,7 +564,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         minWidth: size("minWidth", "min-width", ["auto"]),
         minHeight: size("minHeight", "min-height", ["auto"]),
         verticalAlign: verticalAlign === "baseline" ? undefined : verticalAlign,
-        float: float === "left" || float === "inline-start" ? "left" : float === "right" || float === "inline-end" ? "right" : undefined,
+        float: float === "none" ? undefined : float === "inline-start" ? startSide : float === "inline-end" ? endSide : float,
         position: position === "absolute" || position === "fixed" ? position : undefined,
         breakBefore: breakBefore === "auto" ? undefined : breakBefore,
         breakAfter: breakAfter === "auto" ? undefined : breakAfter,
