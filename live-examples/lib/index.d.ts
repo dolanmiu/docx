@@ -7888,7 +7888,9 @@ export declare type IRunStylePropertiesOptions = {
     readonly allCaps?: boolean;
     readonly strike?: boolean;
     readonly doubleStrike?: boolean;
+    /** Lowers the text as subscript (`w:vertAlign`); `false` puts it on the baseline even where a style raises or lowers it */
     readonly subScript?: boolean;
+    /** Raises the text as superscript (`w:vertAlign`); `false` puts it on the baseline even where a style raises or lowers it */
     readonly superScript?: boolean;
     /**
      * The font: a font name, a font for each character set, or one of the fonts of the document's theme, such as

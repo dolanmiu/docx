@@ -4044,6 +4044,12 @@ DOT: "dot" };
 	* formulas and footnote references.
 	*/
 	var createSubScript = () => createVerticalAlignRun("subscript");
+	/**
+	* Creates text on the baseline, neither raised nor lowered.
+	*
+	* Turns off the superscript or subscript that the text's style sets.
+	*/
+	var createBaselineScript = () => createVerticalAlignRun("baseline");
 	// src/file/paragraph/run/underline.ts
 	/**
 	* Underline module for WordprocessingML documents.
@@ -4353,6 +4359,7 @@ DOT: "dot" };
 			if (options.fitText) this.push(createFitText(options.fitText));
 			if (options.subScript) this.push(createSubScript());
 			if (options.superScript) this.push(createSuperScript());
+			if (!options.subScript && !options.superScript && (options.subScript === false || options.superScript === false)) this.push(createBaselineScript());
 			if (options.rightToLeft !== void 0) this.push(new OnOffElement("w:rtl", options.rightToLeft));
 			if (options.complexScript !== void 0) this.push(new OnOffElement("w:cs", options.complexScript));
 			if (options.emphasisMark) this.push(createEmphasisMark(options.emphasisMark.type));
