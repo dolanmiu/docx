@@ -5,12 +5,12 @@
  *
  * @module
  */
-import { type BaseXmlComponent, XmlComponent } from "@file/xml-components";
+import { type BaseXmlComponent, XmlComponent, elementOf } from "@file/xml-components";
 
 import { createBreak } from "../../paragraph/run/break";
 import { createBegin, createEnd, createSeparate } from "../../paragraph/run/field";
 import { RunProperties } from "../../paragraph/run/properties";
-import { type IRunOptions, PageNumber, Run } from "../../paragraph/run/run";
+import { type IRunOptions, PageNumber, type Run } from "../../paragraph/run/run";
 import { textWithBreaks } from "../../paragraph/run/run-components/text";
 import { ChangeAttributes, type IChangedAttributesProperties } from "../track-revision";
 import { DeletedNumberOfPages, DeletedNumberOfPagesSection, DeletedPage } from "./deleted-page-number";
@@ -126,12 +126,12 @@ class DeletedTextRunWrapper extends XmlComponent {
 
         if (options.children) {
             for (const [index, child] of options.children.entries()) {
-                if (child instanceof Run) {
+                if (elementOf(child) === "w:r") {
                     // A run can't be inside another, so this run ends before it, and the children after it go in a run
-                    // with this run's properties
+                    // with this run's properties. The run is known by its element, as in Run, as an ImageRun isn't a Run
                     const rest = options.children.slice(index + 1);
                     this.following = [
-                        child,
+                        child as Run,
                         ...(rest.length > 0 ? [new DeletedTextRunWrapper({ ...options, break: undefined, children: rest })] : []),
                     ];
                     break;

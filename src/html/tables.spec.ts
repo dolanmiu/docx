@@ -141,6 +141,39 @@ describe("htmlToContent: tables", () => {
         expect(written.match(/<w:tblHeader\/>/g)).toHaveLength(2);
     });
 
+    it("writes the background and vertical alignment of a row group on its cells, under those of its rows and cells", () => {
+        const shaded = (fill: string): Pick<ConstructorParameters<typeof TableCell>[0], "shading"> => ({
+            shading: { type: ShadingType.CLEAR, fill, color: "auto" },
+        });
+        expect(
+            html(
+                '<table style="background: #ddd"><tbody style="background: #eee; vertical-align: bottom"><tr><td>a</td><td style="background: #fff; vertical-align: top">b</td></tr><tr style="background: #ccc"><td>c</td><td>d</td></tr></tbody><tfoot><tr><td>e</td><td>f</td></tr></tfoot></table>',
+            ),
+        ).toBe(
+            formatted([
+                new Table({
+                    rows: [
+                        row(
+                            cell("a", { ...shaded("EEEEEE"), verticalAlign: VerticalAlignTable.BOTTOM }),
+                            cell("b", { ...shaded("FFFFFF"), verticalAlign: VerticalAlignTable.TOP }),
+                        ),
+                        row(
+                            cell("c", { ...shaded("CCCCCC"), verticalAlign: VerticalAlignTable.BOTTOM }),
+                            cell("d", { ...shaded("CCCCCC"), verticalAlign: VerticalAlignTable.BOTTOM }),
+                        ),
+                        row(cell("e", shaded("DDDDDD")), cell("f", shaded("DDDDDD"))),
+                    ],
+                }),
+            ]),
+        );
+    });
+
+    it("writes the bgcolor and valign attributes of a <thead> on its cells", () => {
+        expect(html('<table><thead bgcolor="#eeeeee" valign="middle"><tr><td>a</td></tr></thead></table>')).toMatch(
+            /<w:tcPr>.*<w:shd w:fill="EEEEEE" w:color="auto" w:val="clear"\/>.*<w:vAlign w:val="center"\/><\/w:tcPr>/,
+        );
+    });
+
     it("writes nothing for a table with no cells, and its caption", () => {
         expect(html("<table></table>")).toBe("");
         expect(html("<table><tr></tr></table>")).toBe("");
@@ -168,6 +201,18 @@ describe("htmlToContent: tables", () => {
                 new Table({ rows: [row(cell("a"))] }),
             ]),
         );
+    });
+
+    it("writes a caption after the table when its caption-side, or its table's, is bottom", () => {
+        const below = formatted([
+            new Table({ rows: [row(cell("a"))] }),
+            new Paragraph({ alignment: AlignmentType.CENTER, children: [text("Results")] }),
+        ]);
+        expect(html('<table style="caption-side: bottom"><caption>Results</caption><tr><td>a</td></tr></table>')).toBe(below);
+        expect(html('<table><caption style="caption-side: bottom">Results</caption><tr><td>a</td></tr></table>')).toBe(below);
+        expect(
+            html('<table style="caption-side: bottom"><caption style="caption-side: top">Results</caption><tr><td>a</td></tr></table>'),
+        ).toBe(html("<table><caption>Results</caption><tr><td>a</td></tr></table>"));
     });
 
     it("writes each cell with at least one paragraph, as Word needs, however empty it is", () => {
@@ -533,6 +578,27 @@ describe("htmlToContent: tables", () => {
             expect(html('<table><col width="50%"><col><tr><td>a</td><td>b</td></tr></table>')).toBe(
                 html("<table><tr><td>a</td><td>b</td></tr></table>"),
             );
+        });
+
+        it("writes the widths of <col>s in any of CSS's absolute or font-relative units, from their style or a style sheet", () => {
+            const columns = (cols: string, css = ""): string =>
+                html(`<style>${css}</style><table>${cols}<tr><td>a</td><td>b</td></tr></table>`);
+            expect(columns('<col style="width: 72pt"><col style="width: 2in">')).toContain(
+                '<w:gridCol w:w="1440"/><w:gridCol w:w="2880"/>',
+            );
+            expect(columns('<col style="width: 2.54cm"><col style="width: 5em">')).toContain(
+                '<w:gridCol w:w="1440"/><w:gridCol w:w="1200"/>',
+            );
+            expect(columns('<col class="a"><col class="b">', ".a { width: 100px } .b { width: 200px }")).toContain(
+                '<w:gridCol w:w="1500"/><w:gridCol w:w="3000"/>',
+            );
+            expect(columns('<colgroup style="font-size: 20pt"><col style="width: 5em"><col style="width: 5em"></colgroup>')).toContain(
+                '<w:gridCol w:w="2000"/><w:gridCol w:w="2000"/>',
+            );
+            // As in Excel's HTML, whose style is more important than its attribute
+            expect(
+                columns('<col width="64" style="mso-width-source: userset; width: 48pt"><col width="10" style="width: 96pt">'),
+            ).toContain('<w:gridCol w:w="960"/><w:gridCol w:w="1920"/>');
         });
 
         it("puts a page break before a table in its first cell, and one after it in the next paragraph", () => {
