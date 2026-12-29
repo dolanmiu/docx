@@ -502,6 +502,7 @@ describe("htmlToContent: links", () => {
             expect(reference('<div id="x"><table><tr><td>1</td></tr></table></div>')).toBe("a{x}b¶");
             expect(reference('<table><tr><td>1</td><td><p id="x">2</p></td></tr></table>')).toBe("a{x}b¶");
             expect(reference('<div id="x">1</div>')).toBe("a{x}b¶");
+            expect(reference('<div id="x" style="break-before: page">1</div>')).toBe("a{x}b¶");
         });
 
         it("leaves out a bookmark with no paragraph to go in", () => {
