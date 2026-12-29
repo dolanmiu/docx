@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
 import { FootnoteReferenceRun } from "@file/footnotes";
-import { PageNumber, PageReference, SequentialIdentifier, Tab } from "@file/paragraph";
+import { PageNumber, PageReference, SequentialIdentifier, Tab, TextRun } from "@file/paragraph";
 
 import { DeletedTextRun } from "./deleted-text-run";
 
@@ -273,6 +273,19 @@ describe("DeletedTextRun", () => {
                     { _attr: { "w:author": "Author", "w:date": "123", "w:id": 0 } },
                     { "w:r": [{ "w:tab": {} }, { "w:delText": [{ _attr: { "xml:space": "preserve" } }, "A"] }] },
                 ],
+            });
+        });
+
+        it("should write the text of a run in the children as deleted, with the run's own formatting", () => {
+            const deletedTextRun = new DeletedTextRun({
+                children: [new TextRun({ text: "A", bold: true })],
+                id: 0,
+                date: "123",
+                author: "Author",
+            });
+            const [, , run] = new Formatter().format(deletedTextRun)["w:del"];
+            expect(run).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:b": {} }, { "w:bCs": {} }] }, { "w:delText": [{ _attr: { "xml:space": "preserve" } }, "A"] }],
             });
         });
 
