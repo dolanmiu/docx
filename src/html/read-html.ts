@@ -47,7 +47,7 @@ import { isCssWideKeyword } from "./css/css-values";
 import { presentationalHints } from "./css/presentational-hints";
 import { USER_AGENT_STYLES } from "./css/user-agent-styles";
 import { decodeFragment, descendantsOf, elementsOf, hrefOf, isElement, parseHtml, textOf, withoutInvalidCharacters } from "./dom";
-import { type Flow, type InlineFormat, borderOf, paragraphFormatOf, runFormatOf, twips } from "./formats";
+import { type Flow, type InlineFormat, borderOf, indentsOf, paragraphFormatOf, runFormatOf, twips } from "./formats";
 import { imageOf, resolveUrl, svgImageOf } from "./images";
 import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
 import { editorLatexOf, isMathRendering, mathOf } from "./math";
@@ -935,18 +935,18 @@ const readItem = (
     const firstIndex = blocks.findIndex((block) => block.type !== "block-break");
     const first = blocks[firstIndex] as Block | undefined;
     // The item's paragraph is indented by its list's level, unless it is in an indented block, which adds to it
-    const indentLeft = twips(state.flow.indentLeft);
     const marked = (paragraph: ParagraphBlock): ParagraphBlock => {
         const { indent, ...format } = paragraph.format;
+        const indentStart = twips(indentsOf(state.flow, format.bidirectional === true).start);
         return {
             ...paragraph,
             format:
-                indentLeft === 0 && !indent?.right
+                indentStart === 0 && !indent?.right
                     ? format
                     : {
                           ...format,
                           indent: {
-                              left: indentLeft + LIST_INDENT * (item.depth + 1),
+                              left: indentStart + LIST_INDENT * (item.depth + 1),
                               hanging: HANGING,
                               ...(indent?.right ? { right: indent.right } : {}),
                           },
@@ -1181,7 +1181,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     });
 
     const { left, right } = style.margin;
-    const indent = twips(state.flow.indentLeft + points(left)) + listIndentOf(state.flow);
+    const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
     const columnWidths = columnWidthsOf(children, width);
     const table: Block = {
         type: "table",
