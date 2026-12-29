@@ -381,22 +381,31 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     // CSS makes the items of a flex or grid container blocks: https://www.w3.org/TR/css-flexbox-1/#flex-items
     // Ones with no text, such as icons, stay in line with the text next to them, and so do the labels next to those
     const isItem =
-        ITEM_CONTAINERS.has(parentState.style.display) &&
+        ITEM_CONTAINERS.has(parentState.style.itemContainer ?? "") &&
         INLINE_DISPLAYS.has(computed.display) &&
         computed.display !== "contents" &&
         hasText(element) &&
         !isNextToIcon(element);
     // The lines of a container are drawn on its items, as they are blocks, unlike inline blocks. That includes the items read
     // as inline here, which are those next to icons and those of inline containers, such as a link with an icon
-    const isInContainer = /^(?:inline-)?(?:flex|grid)$/.test(parentState.style.display);
+    const isInContainer = parentState.style.itemContainer !== undefined;
+    // One that is an inline container is a flex or grid container as an item, so its own items are blocks too
+    const itemDisplay = !isItem
+        ? undefined
+        : computed.display === "inline-flex"
+          ? "flex"
+          : computed.display === "inline-grid"
+            ? "grid"
+            : "block";
+    const itemContainer: ComputedStyle["itemContainer"] = itemDisplay === "flex" || itemDisplay === "grid" ? itemDisplay : undefined;
     const style = {
         ...computed,
         decorations: {
             ...(isInContainer || !isInlineBlock(computed.display) ? parentState.style.decorations : {}),
             ...(tracked ? {} : computed.decorations),
         },
-        // One that is an inline container is a flex or grid container as an item, so its own items are blocks too
-        ...(isItem ? { display: /^inline-(flex|grid)$/.exec(computed.display)?.[1] ?? "block" } : {}),
+        ...(itemDisplay ? { display: itemDisplay } : {}),
+        ...(itemContainer ? { itemContainer } : {}),
     };
     if (style.hidden && isHiddenWhole(element)) {
         // It keeps its place, so one that is a block, such as an <hr>, still ends the line
@@ -505,7 +514,7 @@ const isBeside = (style: ComputedStyle, parentState: State): boolean =>
     style.float !== undefined ||
     style.position !== undefined ||
     style.display.startsWith("inline-") ||
-    ITEM_CONTAINERS.has(parentState.style.display);
+    ITEM_CONTAINERS.has(parentState.style.itemContainer ?? "");
 
 /** The content of an inline element, read in the state inside it */
 const readInline = (

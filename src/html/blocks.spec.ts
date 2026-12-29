@@ -155,9 +155,9 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
-        it("writes the items of a container's child with display: contents in line", () => {
+        it("writes the items of a container's child with display: contents as blocks", () => {
             expect(html('<div style="display: flex"><span style="display: contents">a<b>b</b></span></div>')).toBe(
-                paragraphs(new Paragraph({ children: [text("a"), text("b", { bold: true })] })),
+                paragraphs(paragraph("a"), new Paragraph({ children: [text("b", { bold: true })] })),
             );
         });
 

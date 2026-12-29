@@ -80,6 +80,11 @@ export type ComputedStyle = {
     readonly customProperties: ReadonlyMap<string, string>;
     // Not inherited
     readonly display: string;
+    /**
+     * The flex or grid container whose items the element's children are: its own display, or the container around
+     * it when its display is `contents`.
+     */
+    readonly itemContainer?: "flex" | "grid" | "inline-flex" | "inline-grid";
     readonly margin: {
         readonly top?: number | "auto";
         readonly right?: number | "auto";
@@ -378,9 +383,16 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         ...(decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {}),
     };
     const display = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display) ?? "inline";
+    const itemContainer =
+        display === "flex" || display === "grid" || display === "inline-flex" || display === "inline-grid"
+            ? display
+            : display === "contents"
+              ? parent.itemContainer
+              : undefined;
     const decorations: Decorations = {
-        // Lines aren't drawn on the inline blocks in an element: https://www.w3.org/TR/css-text-decor-3/#line-decoration
-        ...(isInlineBlock(display) ? {} : parent.decorations),
+        // Lines aren't drawn on the inline blocks in an element, unless the inline block is an item of a flex or
+        // grid container, which makes it a block: https://www.w3.org/TR/css-text-decor-3/#line-decoration
+        ...(isInlineBlock(display) && !parent.itemContainer ? {} : parent.decorations),
         ...(decorationLines?.includes("underline") ? { underline: decoration } : {}),
         ...(decorationLines?.includes("line-through") ? { lineThrough: decoration } : {}),
         ...(decorationLines?.includes("overline") ? { overline: decoration } : {}),
@@ -514,6 +526,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         decorations,
         customProperties: cascaded.customProperties,
         display,
+        ...(itemContainer ? { itemContainer } : {}),
         margin: {
             top: lengthWithAuto("margin-top", parent.margin.top),
             right: lengthWithAuto("margin-right", parent.margin.right),
