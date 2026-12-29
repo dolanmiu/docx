@@ -1027,7 +1027,8 @@ const hasBorders = (cascaded: CascadedStyle): boolean =>
 /**
  * Reads a table, with the cells of its rows placed as HTML places them: each in the first column of its row that a
  * cell above doesn't span, spanning the columns and rows it says, within its rows' group. Rows with fewer cells are
- * given empty ones, so each row has as many columns as the table. Its caption is a paragraph before it.
+ * given empty ones, so each row has as many columns as the table. Its caption is a paragraph before it, or after it when its
+ * `caption-side` is `bottom`.
  */
 const readTable = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly Content[] => {
     const inner = stateIn(style, state, {}, { indentLeft: 0, indentRight: 0 });
@@ -1038,9 +1039,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     };
 
     const caption = children.find((child) => child.name === "caption");
-    const captionBlocks = caption
-        ? readBlock(caption, styleOf(caption, inner).style, inner, conversion).map((block) =>
-              block.type === "paragraph" ? { ...block, format: { ...block.format, keepNext: true } } : block,
+    const captionStyle = caption && styleOf(caption, inner).style;
+    const isBelow = captionStyle?.captionSide === "bottom";
+    const captionBlocks = captionStyle
+        ? readBlock(caption, captionStyle, inner, conversion).map((block) =>
+              // A caption above the table is kept on its page
+              block.type === "paragraph" && !isBelow ? { ...block, format: { ...block.format, keepNext: true } } : block,
           )
         : [];
 
@@ -1225,8 +1229,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     };
     return [
         ...(style.breakBefore ? [{ type: "block-break", kind: style.breakBefore } as const] : []),
-        ...captionBlocks,
-        table,
+        ...(isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]),
         ...(style.breakAfter ? [{ type: "block-break", kind: style.breakAfter } as const] : []),
     ];
 };
