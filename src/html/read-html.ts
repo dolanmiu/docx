@@ -40,7 +40,7 @@ import {
     type TableBlock,
     isBlock,
 } from "./content";
-import { type ComputedStyle, ROOT_STYLE, type Size, WORD_STYLE, borderStyleOf, computeStyle } from "./css/computed-style";
+import { type BorderSide, type ComputedStyle, ROOT_STYLE, type Size, WORD_STYLE, borderStyleOf, computeStyle } from "./css/computed-style";
 import { type CascadedStyle, compileUserAgentStyleSheet, createCascade } from "./css/css-cascade";
 import { isForPrint } from "./css/css-syntax";
 import { isCssWideKeyword } from "./css/css-values";
@@ -1060,7 +1060,13 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         readonly columns: number;
         readonly rows: number;
     }[] = [];
-    const rowStates: { readonly state: State; readonly header: boolean; readonly cells: number }[] = [];
+    const rowStates: {
+        readonly state: State;
+        readonly header: boolean;
+        readonly cells: number;
+        /** The row group's style, and the first and last of its rows */
+        readonly group: { readonly style: ComputedStyle; readonly first: number; readonly last: number };
+    }[] = [];
     const taken = new Set<string>();
     let width = 0;
 
@@ -1074,8 +1080,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
             .map((row) => ({ row, state: styleOf(row, groupState) }))
             .filter((row) => row.state.style.display !== "none");
         const firstRow = rowStates.length;
+        const groupOfRows = { style: groupState.style, first: firstRow, last: firstRow + groupRows.length - 1 };
+        // Rows and row groups have no borders unless the table's are collapsed
+        borders = borders || (style.bordersCollapse && hasBorders(conversion.cascade(group, inner.style.customProperties)));
         for (const [rowIndex, { row, state: rowState }] of groupRows.entries()) {
             const rowNumber = firstRow + rowIndex;
+            borders = borders || (style.bordersCollapse && hasBorders(conversion.cascade(row, groupState.style.customProperties)));
             let column = 0;
             const cells = elementsOf(row).filter((cell) => cell.name === "td" || cell.name === "th");
             for (const cell of cells) {
@@ -1112,13 +1122,31 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     cells.every((cell) => cell.name === "th") &&
                     rowStates.every((other) => other.header));
             // eslint-disable-next-line functional/immutable-data
-            rowStates.push({ state: rowState, header, cells: cells.length });
+            rowStates.push({ state: rowState, header, cells: cells.length, group: groupOfRows });
         }
     }
 
     if (width === 0) {
         return captionBlocks;
     }
+
+    /**
+     * A cell's border on a side: its own, or that of the row or row group whose edge the side is on, if that is wider, when
+     * the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
+     */
+    const cellBorderOf = (cell: (typeof placedCells)[number], side: (typeof SIDES)[number]): BorderSide | undefined => {
+        const own = cell.state.style.border[side];
+        if (!style.bordersCollapse) {
+            return own;
+        }
+        const row = side === "bottom" ? cell.row + cell.rows - 1 : cell.row;
+        const { state: rowState, group } = rowStates[row];
+        const isRowEdge = side === "left" ? cell.column === 0 : side === "right" ? cell.column + cell.columns === width : true;
+        const isGroupEdge = side === "top" ? row === group.first : side === "bottom" ? row === group.last : isRowEdge;
+        return [own, isRowEdge ? rowState.style.border[side] : undefined, isGroupEdge ? group.style.border[side] : undefined].reduce(
+            (widest, border) => (border && border.width > (widest?.width ?? 0) ? border : widest),
+        );
+    };
 
     const cellBlockOf = (cell: (typeof placedCells)[number]): CellBlock => {
         const cellStyle = cell.state.style;
@@ -1128,7 +1156,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
             (align) => align === "top" || align === "middle" || align === "bottom",
         );
         const { padding } = cellStyle;
-        const cellBorders = SIDES.filter((side) => cellStyle.border[side]);
+        const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side)] as const);
         return {
             options: {
                 ...(cell.columns > 1 ? { columnSpan: cell.columns } : {}),
@@ -1146,12 +1174,8 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                           },
                       }
                     : {}),
-                ...(cellBorders.length > 0
-                    ? {
-                          borders: Object.fromEntries(
-                              SIDES.map((side) => [side, cellStyle.border[side] ? borderOf(cellStyle.border[side]!) : NO_BORDER]),
-                          ),
-                      }
+                ...(cellBorders.some(([, border]) => border)
+                    ? { borders: Object.fromEntries(cellBorders.map(([side, border]) => [side, border ? borderOf(border) : NO_BORDER])) }
                     : {}),
             },
             content: readBlock(

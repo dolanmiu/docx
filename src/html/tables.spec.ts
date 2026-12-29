@@ -4,6 +4,7 @@ import {
     AlignmentType,
     BorderStyle,
     HeightRule,
+    type IBorderOptions,
     Paragraph,
     ShadingType,
     Table,
@@ -292,6 +293,49 @@ describe("htmlToContent: tables", () => {
                         rows: [row(cell("a", { borders: { top: NONE, right: NONE, bottom: rule, left: NONE } }))],
                     }),
                 ]),
+            );
+        });
+
+        it("writes the borders of rows and row groups on their cells when the table's borders are collapsed", () => {
+            const line = (color: string, size = 6): IBorderOptions => ({ style: BorderStyle.SINGLE, size, color, space: 0 });
+            const borders = { top: NONE, right: NONE, bottom: NONE, left: NONE };
+            const inner = { top: NONE, right: NONE, bottom: NONE, left: NONE, insideHorizontal: NONE, insideVertical: NONE };
+            expect(
+                html(
+                    '<table style="border-collapse: collapse"><tbody style="border-top: 2px solid #f00"><tr style="border-bottom: 1px solid #00f"><td>a</td><td>b</td></tr><tr style="border-left: 1px solid #0f0; border-right: 1px solid #0f0"><td>c</td><td style="border-right: 2px solid #000">d</td></tr></tbody></table>',
+                ),
+            ).toBe(
+                formatted([
+                    new Table({
+                        borders: inner,
+                        rows: [
+                            row(
+                                cell("a", { borders: { ...borders, top: line("FF0000", 12), bottom: line("0000FF") } }),
+                                cell("b", { borders: { ...borders, top: line("FF0000", 12), bottom: line("0000FF") } }),
+                            ),
+                            row(
+                                cell("c", { borders: { ...borders, left: line("00FF00") } }),
+                                cell("d", { borders: { ...borders, right: line("000000", 12) } }),
+                            ),
+                        ],
+                    }),
+                ]),
+            );
+        });
+
+        it("writes the wider of a cell's and its row's borders, and a border below a merged cell from the last row it spans", () => {
+            const written = html(
+                '<table style="border-collapse: collapse"><tr style="border-bottom: 3px solid #f00"><td style="border-bottom: 1px solid #000">a</td><td rowspan="2">b</td></tr><tr style="border-bottom: 1px solid #00f"><td>c</td></tr></table>',
+            );
+            const bottoms = [...written.matchAll(/<w:tcBorders>.*?<w:bottom ([^>]*)\/>/g)].map(
+                ([, bottom]) => /w:color="(\w+)"/.exec(bottom)![1],
+            );
+            expect(bottoms.slice(0, 3)).toEqual(["FF0000", "0000FF", "0000FF"]);
+        });
+
+        it("leaves out the borders of rows when the table's borders are separate, as a browser does", () => {
+            expect(html('<table><tr style="border-bottom: 1px solid red"><td>a</td></tr></table>')).toBe(
+                html("<table><tr><td>a</td></tr></table>"),
             );
         });
 
