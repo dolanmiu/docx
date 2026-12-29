@@ -4,9 +4,10 @@ import { Formatter } from "@export/formatter";
 import { Paragraph, TextRun } from "@file/paragraph";
 import { Table, TableCell, TableRow } from "@file/table";
 import { MoveFromRangeEnd, MoveToRangeEnd } from "@file/track-revision";
+import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 
 import { Body } from "./body";
-import { sectionMarginDefaults } from "./section-properties";
+import { SectionProperties, sectionMarginDefaults } from "./section-properties";
 
 describe("Body", () => {
     let body: Body;
@@ -382,6 +383,86 @@ describe("Body", () => {
 
             expect(body.getSectionPropertiesFor()?.AvailableTextWidth).to.equal(FIRST_PAGE_WIDTH - 2880);
             expect(body.getSectionPropertiesFor(new Paragraph("orphan"))?.AvailableTextWidth).to.equal(FIRST_PAGE_WIDTH - 2880);
+        });
+
+        it("returns the same sections while the body is written", () => {
+            body.addSection({ page: { size: { width: FIRST_PAGE_WIDTH, height: 10000 } } });
+            const first = new Paragraph("first section");
+            body.push(first);
+            body.addSection({ page: { size: { width: SECOND_PAGE_WIDTH, height: 10000 } } });
+            const widths: (number | undefined)[] = [];
+            class Probe extends XmlComponent {
+                public prepForXml(context: IContext): IXmlableObject | undefined {
+                    // eslint-disable-next-line functional/immutable-data
+                    widths.push(
+                        body.getSectionPropertiesFor(first)?.AvailableTextWidth,
+                        body.getSectionPropertiesFor(this)?.AvailableTextWidth,
+                        body.getSectionPropertiesFor(new Paragraph("orphan"))?.AvailableTextWidth,
+                    );
+                    return super.prepForXml(context);
+                }
+            }
+            body.push(new Probe("w:p"));
+
+            new Formatter().format(body);
+
+            expect(widths).to.deep.equal([FIRST_PAGE_WIDTH - 2880, SECOND_PAGE_WIDTH - 2880, FIRST_PAGE_WIDTH - 2880]);
+        });
+
+        describe("tables written in the body", () => {
+            const table = (): Table =>
+                new Table({
+                    rows: [
+                        new TableRow({
+                            children: [
+                                new TableCell({ children: [new Paragraph("a")] }),
+                                new TableCell({ children: [new Paragraph("b")] }),
+                            ],
+                        }),
+                    ],
+                });
+            type GridColumn = { readonly "w:gridCol": { readonly _attr: { readonly "w:w": number } } };
+            // The width of each grid column of each table in the written body
+            const gridWidths = (tree: Record<string, readonly Record<string, unknown>[]>): number[][] =>
+                tree["w:body"]
+                    .filter((child) => child["w:tbl"])
+                    .map((tableTree) => {
+                        const parts = tableTree["w:tbl"] as readonly Record<string, readonly GridColumn[]>[];
+                        const grid = parts.find((part) => part["w:tblGrid"])?.["w:tblGrid"] ?? [];
+                        return grid.map((column) => column["w:gridCol"]._attr["w:w"]);
+                    });
+
+            it("writes a table used in two sections with the width of the first one", () => {
+                const shared = table();
+                body.addSection({ page: { size: { width: FIRST_PAGE_WIDTH, height: 10000 } } });
+                body.push(shared);
+                body.addSection({ page: { size: { width: SECOND_PAGE_WIDTH, height: 10000 } } });
+                body.push(table());
+                body.push(shared);
+
+                expect(gridWidths(new Formatter().format(body))).to.deep.equal([
+                    [(FIRST_PAGE_WIDTH - 2880) / 2, (FIRST_PAGE_WIDTH - 2880) / 2],
+                    [(SECOND_PAGE_WIDTH - 2880) / 2, (SECOND_PAGE_WIDTH - 2880) / 2],
+                    [(FIRST_PAGE_WIDTH - 2880) / 2, (FIRST_PAGE_WIDTH - 2880) / 2],
+                ]);
+            });
+
+            it("writes the tables with the sections of a body changed while it is written", () => {
+                class AddsSection extends XmlComponent {
+                    public prepForXml(context: IContext): IXmlableObject | undefined {
+                        body.push(table());
+                        body.push(new SectionProperties({ page: { size: { width: SECOND_PAGE_WIDTH, height: 10000 } } }));
+                        return super.prepForXml(context);
+                    }
+                }
+                body.push(new AddsSection("w:p"));
+                body.push(table());
+
+                expect(gridWidths(new Formatter().format(body))).to.deep.equal([
+                    [(SECOND_PAGE_WIDTH - 2880) / 2, (SECOND_PAGE_WIDTH - 2880) / 2],
+                    [(SECOND_PAGE_WIDTH - 2880) / 2, (SECOND_PAGE_WIDTH - 2880) / 2],
+                ]);
+            });
         });
     });
 });
