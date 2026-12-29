@@ -31,6 +31,7 @@ import {
     type BookmarkInline,
     type CellBlock,
     type Content,
+    type EmptyBlock,
     type Inline,
     type Link,
     type ListItem,
@@ -275,6 +276,14 @@ const withoutBookmarks = (
     bookmarks: contents.filter((content) => content.type === "bookmark"),
 });
 
+/** The bookmarks in a block, which are kept where the block itself is left out */
+const bookmarksIn = (block: Block | EmptyBlock): readonly BookmarkInline[] =>
+    block.type === "paragraph"
+        ? block.content.filter((item) => item.type === "bookmark")
+        : block.type === "table"
+          ? block.rows.flatMap(({ cells }) => cells.flatMap(({ content }) => content.flatMap(bookmarksIn)))
+          : [];
+
 /** The indent of a list's text at a depth in lists, in twips, or nothing out of lists */
 const listIndentOf = (flow: Flow): number => (flow.listDepth === undefined ? 0 : LIST_INDENT * (flow.listDepth + 1));
 
@@ -448,8 +457,6 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     if (style.display === "none" || /mso-list:\s*ignore/i.test(element.attribs.style ?? "") || isMathRendering(element)) {
         return [];
     }
-    const { name } = element;
-    const state: State = { ...parentState, style };
 
     if (readNote(element, style, parentState, conversion)) {
         return [];
@@ -463,8 +470,24 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     if (note) {
         // A note's reference, which is written as it is in the HTML if the note isn't read, such as when it's hidden
         const inLink = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-        return [{ type: "note", note, fallback: readNodes(element.children, inLink, conversion).filter((item) => !isBlock(item)) }];
+        const fallback = readNodes(element.children, inLink, conversion).flatMap((item): readonly Inline[] =>
+            isBlock(item) ? bookmarksIn(item) : [item],
+        );
+        return [{ type: "note", note, fallback }];
     }
+    return withBookmark(element, readShown(element, style, parentState, conversion, cascaded), conversion);
+};
+
+/** Reads an element that is shown where it is, without its bookmark */
+const readShown = (
+    element: Element,
+    style: ComputedStyle,
+    parentState: State,
+    conversion: Conversion,
+    cascaded: CascadedStyle,
+): readonly Content[] => {
+    const { name } = element;
+    const state: State = { ...parentState, style };
 
     const latex = editorLatexOf(element);
     if (latex !== undefined) {
@@ -522,19 +545,18 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
             break;
     }
     if (LISTS.has(name)) {
-        return endingLine(withBookmark(element, readList(element, style, state, conversion), conversion), style, parentState);
+        return endingLine(readList(element, style, state, conversion), style, parentState);
     }
     if (name === "li" || /mso-list:\s*l\d+\s+level\d+/i.test(element.attribs.style ?? "")) {
-        return withBookmark(element, readStrayItem(element, style, state, conversion), conversion);
+        return readStrayItem(element, style, state, conversion);
     }
     if (isBlockDisplay(style.display)) {
         // A link or a tracked change that is a block itself is still one. Its Word style is its paragraphs', not its text's
         const inline = inlineOf(element, { ...style, wordStyle: undefined }, parentState, conversion, cascaded);
-        const blocks = readBlock(element, style, { ...parentState, inline }, conversion);
-        return endingLine(withBookmark(element, blocks, conversion), style, parentState);
+        return endingLine(readBlock(element, style, { ...parentState, inline }, conversion), style, parentState);
     }
     const inner = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-    return withBookmark(element, readInline(element, style, parentState, inner, conversion), conversion);
+    return readInline(element, style, parentState, inner, conversion);
 };
 
 /**
@@ -565,19 +587,30 @@ const endingLine = (content: readonly Content[], style: ComputedStyle, parentSta
         ? content
         : [{ type: "empty-block" }, ...content];
 
-/** Content with a bookmark at its start, when a link in the HTML goes to the element */
-const withBookmark = (element: Element, content: readonly Content[], conversion: Conversion): readonly Content[] => {
+/** An element's bookmark, when a link in the HTML goes to it */
+const bookmarkOf = (element: Element, conversion: Conversion): readonly BookmarkInline[] => {
     const id = element.attribs.id ?? (element.name === "a" ? element.attribs.name : undefined);
     const name = id === undefined ? undefined : conversion.bookmarks.get(id);
     // Word has its own bookmark at the top of the document
-    if (name === undefined || name === "_top") {
+    return name === undefined || name === "_top" ? [] : [{ type: "bookmark", name }];
+};
+
+/** An element's content with its bookmark before the first text, image or block to show in it, or at the end if there is none */
+const withBookmark = <T extends Content>(
+    element: Element,
+    content: readonly T[],
+    conversion: Conversion,
+): readonly (T | Block | BookmarkInline)[] => {
+    const bookmark = bookmarkOf(element, conversion);
+    if (bookmark.length === 0) {
         return content;
     }
-    const bookmark: Inline = { type: "bookmark", name };
-    const first = content[0] as Content | undefined;
-    return first?.type === "paragraph"
-        ? [{ ...first, content: [bookmark, ...first.content] }, ...content.slice(1)]
-        : [bookmark, ...content];
+    const start = content.findIndex((item) => (isBlock(item) ? item.type === "paragraph" || item.type === "table" : hasContent([item])));
+    const index = start === -1 ? content.length : start;
+    const first = content[index] as Content | undefined;
+    return first?.type === "paragraph" || first?.type === "table"
+        ? [...content.slice(0, index), bookmarkedBlock(first, bookmark), ...content.slice(index + 1)]
+        : [...content.slice(0, index), ...bookmark, ...content.slice(index)];
 };
 
 /** The inline formatting of an inline element's content: its link, background, script, character style and revision */
@@ -702,7 +735,7 @@ const readNote = (element: Element, style: ComputedStyle, state: State, conversi
         ...(blocks[blocks.length - 1]?.type === "table" ? [emptyParagraph(textStyle)] : []),
     ];
     // A link to the note, other than its references, goes to the start of the footnote
-    const bookmark = withBookmark(element, bookmarks, conversion) as readonly Inline[];
+    const start = [...bookmarkOf(element, conversion), ...bookmarks];
     const space: Inline = { type: "text", text: " ", format: {}, whiteSpaceCollapse: "preserve" };
     // eslint-disable-next-line functional/immutable-data
     note.content = written.map((block, index) => {
@@ -711,7 +744,7 @@ const readNote = (element: Element, style: ComputedStyle, state: State, conversi
         }
         const started = index === 0 ? trimmed(block.content, "start") : block.content;
         const content = index === written.length - 1 ? trimmed(started, "end") : started;
-        return { ...block, content: index === 0 ? [space, ...bookmark, ...content] : content };
+        return { ...block, content: index === 0 ? [space, ...start, ...content] : content };
     });
     return true;
 };
@@ -987,7 +1020,8 @@ const readList = (element: Element, style: ComputedStyle, state: State, conversi
             }
             if (isListWrapper(child)) {
                 // An item with only lists in it, as Lexical writes a list in a list, has no number or bullet of its own
-                return readBlock(child, itemStyle, { ...inner, flow: { ...inner.flow, listDepth: depth } }, conversion);
+                const wrapped = readBlock(child, itemStyle, { ...inner, flow: { ...inner.flow, listDepth: depth } }, conversion);
+                return withBookmark(child, wrapped, conversion);
             }
             const value = Number.parseInt(child.attribs.value ?? "", 10);
             // Lexical gives every item its value, which only starts the list again where it isn't the next number
@@ -1172,7 +1206,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     const captionStyle = caption && styleOf(caption, inner).style;
     const isBelow = captionStyle?.captionSide === "bottom";
     const captionBlocks = captionStyle
-        ? readBlock(caption, captionStyle, inner, conversion).map((block) =>
+        ? withBookmark(caption, readBlock(caption, captionStyle, inner, conversion), conversion).map((block) =>
               // A caption above the table is kept on its page
               block.type === "paragraph" && !isBelow ? { ...block, format: { ...block.format, keepNext: true } } : block,
           )
@@ -1195,6 +1229,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         readonly state: State;
         readonly columns: number;
         readonly rows: number;
+        readonly bookmarks: readonly BookmarkInline[];
     }[] = [];
     const rowStates: {
         readonly state: State;
@@ -1205,12 +1240,15 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     }[] = [];
     const taken = new Set<string>();
     let width = 0;
+    // The bookmarks of column groups, row groups and rows, which go in the next cell
+    let bookmarks = children.filter(({ name }) => name === "colgroup").flatMap((group) => bookmarkOf(group, conversion));
 
     for (const group of ordered) {
         const groupState = styleOf(group, inner);
         if (groupState.style.display === "none") {
             continue;
         }
+        bookmarks = [...bookmarks, ...bookmarkOf(group, conversion)];
         const groupRows = elementsOf(group)
             .filter((child) => child.name === "tr")
             .map((row) => ({ row, state: styleOf(row, groupState) }))
@@ -1221,6 +1259,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         borders = borders || (style.bordersCollapse && hasBorders(conversion.cascade(group, inner.style.customProperties)));
         for (const [rowIndex, { row, state: rowState }] of groupRows.entries()) {
             const rowNumber = firstRow + rowIndex;
+            bookmarks = [...bookmarks, ...bookmarkOf(row, conversion)];
             borders = borders || (style.bordersCollapse && hasBorders(conversion.cascade(row, groupState.style.customProperties)));
             let column = 0;
             const cells = elementsOf(row).filter((cell) => cell.name === "td" || cell.name === "th");
@@ -1254,7 +1293,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     state: cellState,
                     columns,
                     rows: spannedRows,
+                    bookmarks: [...bookmarks, ...bookmarkOf(cell, conversion)],
                 });
+                bookmarks = [];
                 column += columns;
                 width = Math.max(width, column);
             }
@@ -1271,7 +1312,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     }
 
     if (width === 0) {
-        return captionBlocks;
+        return [...captionBlocks, ...bookmarks];
     }
 
     // The <col>s after the last column have none
@@ -1353,6 +1394,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     flow: { indentLeft: 0, indentRight: 0 },
                 },
                 conversion,
+                cell.bookmarks,
             ),
         };
     };
@@ -1422,13 +1464,21 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         ...(style.breakBefore ? [{ type: "block-break", kind: style.breakBefore } as const] : []),
         ...(isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]),
         ...(style.breakAfter ? [{ type: "block-break", kind: style.breakAfter } as const] : []),
+        ...bookmarks,
     ];
 };
 
-/** Reads a cell's blocks, with the bookmarks that have no paragraph to go in at their start */
-const readCell = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly Block[] => {
+/** Reads a cell's blocks, with its own bookmarks at their start, and then those that have no paragraph to go in */
+const readCell = (
+    element: Element,
+    style: ComputedStyle,
+    state: State,
+    conversion: Conversion,
+    own: readonly BookmarkInline[],
+): readonly Block[] => {
     const { blocks, bookmarks } = withoutBookmarks(readBlock(element, style, state, conversion, { box: false }));
-    return bookmarks.length === 0 ? blocks : bookmarkedCell(blocks, bookmarks);
+    const start = [...own, ...bookmarks];
+    return start.length === 0 ? blocks : bookmarkedCell(blocks, start);
 };
 
 /**
@@ -1439,17 +1489,21 @@ const readCell = (element: Element, style: ComputedStyle, state: State, conversi
 const bookmarkedCell = (blocks: readonly Block[], bookmarks: readonly BookmarkInline[]): readonly Block[] => {
     const index = blocks.findIndex((block) => block.type !== "block-break");
     const first = blocks[index] as ParagraphBlock | TableBlock | undefined;
-    if (first === undefined) {
-        // Breaks with nothing after them aren't written
-        return [{ type: "paragraph", format: {}, content: bookmarks, isCellEnd: true }];
+    // Breaks with nothing after them aren't written
+    return first === undefined
+        ? [{ type: "paragraph", format: {}, content: bookmarks, isCellEnd: true }]
+        : [...blocks.slice(0, index), bookmarkedBlock(first, bookmarks), ...blocks.slice(index + 1)];
+};
+
+/** A paragraph with bookmarks at its start, or a table with them at the start of its first cell */
+const bookmarkedBlock = (block: ParagraphBlock | TableBlock, bookmarks: readonly BookmarkInline[]): ParagraphBlock | TableBlock => {
+    if (block.type === "paragraph") {
+        return { ...block, content: [...bookmarks, ...block.content] };
     }
-    if (first.type === "paragraph") {
-        return [...blocks.slice(0, index), { ...first, content: [...bookmarks, ...first.content] }, ...blocks.slice(index + 1)];
-    }
-    const [row, ...rows] = first.rows;
+    const [row, ...rows] = block.rows;
     const [cell, ...cells] = row.cells;
     const marked = { ...cell, content: bookmarkedCell(cell.content, bookmarks) };
-    return [...blocks.slice(0, index), { ...first, rows: [{ ...row, cells: [marked, ...cells] }, ...rows] }, ...blocks.slice(index + 1)];
+    return { ...block, rows: [{ ...row, cells: [marked, ...cells] }, ...rows] };
 };
 
 /** A cell's borders, with none on the sides that have none, so they don't have the table's */
@@ -1561,6 +1615,7 @@ export const readHtml = (html: string, options: HtmlOptions): readonly Block[] =
         return [];
     }
     const state = stateIn(bodyStyle, rootState, {});
+    const blocks = toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0));
     // Bookmarks are left out when the document has no paragraph for them to go in
-    return withoutBookmarks(toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0))).blocks;
+    return withoutBookmarks(withBookmark(body, blocks, conversion)).blocks;
 };
