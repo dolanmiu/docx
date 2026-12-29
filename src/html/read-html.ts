@@ -216,6 +216,9 @@ const toBlocks = (contents: readonly Content[], format: ParagraphFormat): readon
             continue;
         }
         flush();
+        if (content.type === "empty-block") {
+            continue;
+        }
         if (content.type === "paragraph" && bookmarks.length > 0) {
             // eslint-disable-next-line functional/immutable-data
             blocks.push({ ...content, content: [...bookmarks, ...content.content] });
@@ -426,18 +429,19 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         case "hr":
             return [{ type: "paragraph", format: horizontalRuleOf(style, parentState), content: [] }];
         case "table":
-            return readTable(element, style, parentState, conversion);
+            return endingLine(readTable(element, style, parentState, conversion), style, parentState);
         case "q": {
             const [open, close] = QUOTES[parentState.quotes % 2];
             const insideQuote = {
                 ...stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded)),
                 quotes: parentState.quotes + 1,
             };
-            return [textItem(open, insideQuote), ...readNodes(element.children, insideQuote, conversion), textItem(close, insideQuote)];
+            const content = readInline(element, style, parentState, insideQuote, conversion);
+            return [textItem(open, insideQuote), ...content, textItem(close, insideQuote)];
         }
         case "rt": {
             const insideRuby = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-            const content = readNodes(element.children, insideRuby, conversion);
+            const content = readInline(element, style, parentState, insideRuby, conversion);
             const parentHasRp =
                 element.parent &&
                 "children" in element.parent &&
@@ -448,7 +452,7 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
             break;
     }
     if (LISTS.has(name)) {
-        return withBookmark(element, readList(element, style, state, conversion), conversion);
+        return endingLine(withBookmark(element, readList(element, style, state, conversion), conversion), style, parentState);
     }
     if (name === "li" || /mso-list:\s*l\d+\s+level\d+/i.test(element.attribs.style ?? "")) {
         return withBookmark(element, readStrayItem(element, style, state, conversion), conversion);
@@ -456,11 +460,40 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     if (isBlockDisplay(style.display)) {
         // A link or a tracked change that is a block itself is still one. Its Word style is its paragraphs', not its text's
         const inline = inlineOf(element, { ...style, wordStyle: undefined }, parentState, conversion, cascaded);
-        return withBookmark(element, readBlock(element, style, { ...parentState, inline }, conversion), conversion);
+        const blocks = readBlock(element, style, { ...parentState, inline }, conversion);
+        return endingLine(withBookmark(element, blocks, conversion), style, parentState);
     }
     const inner = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-    return withBookmark(element, readNodes(element.children, inner, conversion), conversion);
+    return withBookmark(element, readInline(element, style, parentState, inner, conversion), conversion);
 };
+
+/**
+ * Whether an element is a box that can be beside the text around it: one that floats or is positioned, an item of a flex
+ * or grid container, or an inline block, such as a button. With nothing to write, neither it nor a block in it ends the line
+ */
+const isBeside = (style: ComputedStyle, parentState: State): boolean =>
+    style.float !== undefined ||
+    style.position !== undefined ||
+    style.display.startsWith("inline-") ||
+    ITEM_CONTAINERS.has(parentState.style.display);
+
+/** The content of an inline element, read in the state inside it */
+const readInline = (
+    element: Element,
+    style: ComputedStyle,
+    parentState: State,
+    inner: State,
+    conversion: Conversion,
+): readonly Content[] => {
+    const content = readNodes(element.children, inner, conversion);
+    return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
+};
+
+/** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
+const endingLine = (content: readonly Content[], style: ComputedStyle, parentState: State): readonly Content[] =>
+    content.some(isBlock) || !isBlockDisplay(style.display) || isBeside(style, parentState)
+        ? content
+        : [{ type: "empty-block" }, ...content];
 
 /** Content with a bookmark at its start, when a link in the HTML goes to the element */
 const withBookmark = (element: Element, content: readonly Content[], conversion: Conversion): readonly Content[] => {
