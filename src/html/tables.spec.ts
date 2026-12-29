@@ -434,7 +434,7 @@ describe("htmlToContent: tables", () => {
             expect(table(`${start}; ${end}`, "", "", "")).toBe(expected);
         });
 
-        // Word reads the left of a right-to-left table, and of its cells, as its start, which is on the right of the page
+        // Word reads the left border of a right-to-left table, and of its cells, as its start, which is on the right of the page
         it.each([
             ["a cell's", (css: string) => `<table dir="rtl"><tr><td style="${css}">a</td><td>b</td></tr></table>`],
             [
@@ -538,11 +538,12 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        // Word keeps the left margin of a cell on the left of the page in a right-to-left table, where it swaps its borders
         it("writes the left and right padding of a right-to-left table's cells on those sides of the page", () => {
             const table = (css: string): string => html(`<table dir="rtl"><tr><td style="${css}">a</td></tr></table>`);
             const written = table("padding: 0 40px 0 20px");
-            expect(written).toContain('<w:left w:type="dxa" w:w="600"/>');
-            expect(written).toContain('<w:right w:type="dxa" w:w="300"/>');
+            expect(written).toContain('<w:left w:type="dxa" w:w="300"/>');
+            expect(written).toContain('<w:right w:type="dxa" w:w="600"/>');
             expect(table("padding-inline: 40px 20px")).toBe(written);
         });
 

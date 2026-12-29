@@ -1098,8 +1098,8 @@ const hasBorders = (cascaded: CascadedStyle): boolean =>
 const readTable = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly Content[] => {
     const inner = stateIn(style, state, {}, { indentLeft: 0, indentRight: 0 });
     const children = elementsOf(element);
-    // Word reads the left and right of a table, and of its cells, as its start and end, which are on the right and the left
-    // of the page when the table is right-to-left (ECMA-376 17.4.1)
+    // Word reads the left and right of a table's alignment, indent and borders, and of its cells' borders, as its start and
+    // end, which are on the right and the left of the page when the table is right-to-left (ECMA-376 17.4.1)
     const rightToLeft = style.direction === "rtl";
     const pageSides = {
         top: "top",
@@ -1262,11 +1262,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                 ...(cellStyle.width ? { width: widthOf(cellStyle.width) } : {}),
                 ...(SIDES.some((side) => padding[side] > 0)
                     ? {
+                          // Unlike the borders, Word keeps these on their sides of the page in a right-to-left table
                           margins: {
                               top: twips(padding.top),
-                              right: twips(padding[pageSides.right]),
+                              right: twips(padding.right),
                               bottom: twips(padding.bottom),
-                              left: twips(padding[pageSides.left]),
+                              left: twips(padding.left),
                           },
                       }
                     : {}),
