@@ -64,6 +64,22 @@ const doc = new Document({
 });
 ```
 
+To show text that one author inserted and another deleted, give the `InsertedTextRun` a `deletion`:
+
+```ts
+new InsertedTextRun({
+    text: "inserted, then deleted",
+    id: 0,
+    author: "First Author",
+    date: "2020-10-06T09:00:00Z",
+    deletion: {
+        id: 1,
+        author: "Second Author",
+        date: "2020-10-07T09:00:00Z",
+    },
+});
+```
+
 In addition to marking text as inserted or deleted, change tracking can also be added via the document settings. This will enable new changes to be tracked as well.
 
 ```ts live

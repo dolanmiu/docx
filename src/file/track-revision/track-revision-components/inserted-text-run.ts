@@ -9,6 +9,7 @@ import { XmlComponent } from "@file/xml-components";
 
 import { type IRunOptions, TextRun } from "../../index";
 import { ChangeAttributes, type IChangedAttributesProperties } from "../track-revision";
+import { DeletedTextRun } from "./deleted-text-run";
 
 /**
  * Options for creating an inserted text run.
@@ -18,8 +19,9 @@ import { ChangeAttributes, type IChangedAttributesProperties } from "../track-re
  * @property id - Unique identifier for this insertion
  * @property author - Name of the author who inserted the text
  * @property date - Date and time when the insertion was made (ISO 8601 format)
+ * @property deletion - Marks the text as inserted and then deleted, such as by another author
  */
-type IInsertedRunOptions = IChangedAttributesProperties & IRunOptions;
+type IInsertedRunOptions = IChangedAttributesProperties & IRunOptions & { readonly deletion?: IChangedAttributesProperties };
 
 /**
  * Represents an inserted text run in a tracked changes document.
@@ -73,6 +75,8 @@ export class InsertedTextRun extends XmlComponent {
                 date: options.date,
             }),
         );
-        this.addChildElement(new TextRun(options as IRunOptions));
+        this.addChildElement(
+            options.deletion ? new DeletedTextRun({ ...options, ...options.deletion }) : new TextRun(options as IRunOptions),
+        );
     }
 }
