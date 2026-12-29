@@ -821,6 +821,25 @@ describe("CSS", () => {
             expect(style("float: inline-start", style("display: inline-block; direction: rtl")).float).toBe("right");
         });
 
+        it("reads float's logical values in the direction of an inline element that is a block, as it floats or is positioned", () => {
+            const floatIn = (declarations: string, parent = style("display: block")): string | undefined =>
+                style("float: inline-start", style(`display: inline; direction: rtl; ${declarations}`, parent)).float;
+            for (const declarations of ["float: right", "position: absolute", "position: fixed"]) {
+                expect(floatIn(declarations), declarations).toBe("right");
+            }
+            for (const declarations of ["float: none", "position: relative", "position: static"]) {
+                expect(floatIn(declarations), declarations).toBe("left");
+            }
+            // The items of a flex or grid container are blocks as well, and those in an element with no box in it
+            for (const display of ["flex", "inline-grid"]) {
+                const container = style(`display: ${display}`);
+                expect(floatIn("", container), display).toBe("right");
+                expect(floatIn("", style("display: contents", container)), display).toBe("right");
+            }
+            // An element with no box doesn't float
+            expect(floatIn("display: contents; float: right")).toBe("left");
+        });
+
         it("reads vertical-align's keywords for text, and raises by percentages of the line", () => {
             expect(style("vertical-align: text-top").verticalAlign).toBe("top");
             expect(style("vertical-align: text-bottom").verticalAlign).toBe("bottom");

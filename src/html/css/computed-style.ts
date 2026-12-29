@@ -407,7 +407,6 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             : display === "contents"
               ? parent.itemContainer
               : undefined;
-    const blockDirection = display === "inline" || display === "contents" ? parent.blockDirection : direction;
     const decorations: Decorations = {
         // Lines aren't drawn on the inline blocks in an element, unless the inline block is an item of a flex or
         // grid container, which makes it a block: https://www.w3.org/TR/css-text-decor-3/#line-decoration
@@ -430,6 +429,15 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const [startSide, endSide] = parent.blockDirection === "rtl" ? (["right", "left"] as const) : (["left", "right"] as const);
     const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
     const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
+    // An inline element that floats or is positioned, or is an item of a flex or grid container, is a block:
+    // https://www.w3.org/TR/css-display-3/#blockify
+    const isInline =
+        display === "inline" &&
+        !parent.itemContainer &&
+        (float === undefined || float === "none") &&
+        position !== "absolute" &&
+        position !== "fixed";
+    const blockDirection = isInline || display === "contents" ? parent.blockDirection : direction;
     const verticalAlign = own(
         "vertical-align",
         (value): ComputedStyle["verticalAlign"] | "baseline" | undefined => {
