@@ -14701,7 +14701,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		if (blocks.length === 0 && PARAGRAPHS.has(element.name)) blocks = [{
 			type: "paragraph",
 			format,
-			content: []
+			content: contents.filter((content) => content.type === "bookmark")
 		}];
 		if (box) {
 			const before = twips(Math.max(points(style.margin.top) + (style.border.top ? 0 : style.padding.top), 0));
