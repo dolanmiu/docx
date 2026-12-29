@@ -19028,6 +19028,24 @@ MAX: 9026 };
 			this.root.push(new Seperator());
 		}
 	};
+	// src/file/footnotes/separator-ids.ts
+	/** The first id from `id` down that no note has */
+	var freeIdFrom = (id, taken) => {
+		let free = id;
+		while (taken.has(free)) free--;
+		return free;
+	};
+	/**
+	* The ids of the separator and the continuation separator that a document's footnotes or endnotes start with: -1 and 0,
+	* or the next ones below that no note has, where the document has a note with that id.
+	*
+	* @param noteIds - The ids of the document's notes
+	*/
+	var separatorIdsBeside = (noteIds) => {
+		const taken = new Set(noteIds);
+		const separatorId = freeIdFrom(-1, taken);
+		return [separatorId, taken.has(0) ? freeIdFrom(separatorId - 1, taken) : 0];
+	};
 	// src/file/footnotes/footnote/note-paragraph.ts
 	/**
 	* The first paragraph of a footnote or endnote, which starts with the note's number.
@@ -19139,10 +19157,14 @@ MAX: 9026 };
 	};
 	// src/file/endnotes/endnotes.ts
 	var Endnotes = class extends XmlComponent {
-		constructor() {
+		/**
+		* @param noteIds - The ids of the endnotes to be added, which the separators don't take
+		*/
+		constructor(noteIds = []) {
 			super("w:endnotes");
 			_defineProperty(this, "ownNotes", /* @__PURE__ */ new Map());
 			_defineProperty(this, "highestId", 0);
+			const [separatorId, continuationSeparatorId] = separatorIdsBeside(noteIds);
 			this.root.push(new EndnotesAttributes({
 				wpc: "http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas",
 				mc: "http://schemas.openxmlformats.org/markup-compatibility/2006",
@@ -19163,7 +19185,7 @@ MAX: 9026 };
 				Ignorable: "w14 w15 wp14"
 			}));
 			const begin = new Endnote({
-				id: -1,
+				id: separatorId,
 				type: EndnoteType.SEPARATOR,
 				children: [new Paragraph({
 					spacing: {
@@ -19176,7 +19198,7 @@ MAX: 9026 };
 			});
 			this.root.push(begin);
 			const spacing = new Endnote({
-				id: 0,
+				id: continuationSeparatorId,
 				type: EndnoteType.CONTINUATION_SEPARATOR,
 				children: [new Paragraph({
 					spacing: {
@@ -19229,10 +19251,10 @@ MAX: 9026 };
 	};
 	// src/file/endnotes-wrapper.ts
 	var EndnotesWrapper = class {
-		constructor() {
+		constructor(noteIds) {
 			_defineProperty(this, "endnotes", void 0);
 			_defineProperty(this, "relationships", void 0);
-			this.endnotes = new Endnotes();
+			this.endnotes = new Endnotes(noteIds);
 			this.relationships = new Relationships();
 		}
 		get View() {
@@ -19651,10 +19673,14 @@ MAX: 9026 };
 	* ```
 	*/
 	var FootNotes = class extends XmlComponent {
-		constructor() {
+		/**
+		* @param noteIds - The ids of the footnotes to be added, which the separators don't take
+		*/
+		constructor(noteIds = []) {
 			super("w:footnotes");
 			_defineProperty(this, "ownNotes", /* @__PURE__ */ new Map());
 			_defineProperty(this, "highestId", 0);
+			const [separatorId, continuationSeparatorId] = separatorIdsBeside(noteIds);
 			this.root.push(new FootnotesAttributes({
 				wpc: "http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas",
 				mc: "http://schemas.openxmlformats.org/markup-compatibility/2006",
@@ -19675,7 +19701,7 @@ MAX: 9026 };
 				Ignorable: "w14 w15 wp14"
 			}));
 			const begin = new Footnote({
-				id: -1,
+				id: separatorId,
 				type: FootnoteType.SEPERATOR,
 				children: [new Paragraph({
 					spacing: {
@@ -19688,7 +19714,7 @@ MAX: 9026 };
 			});
 			this.root.push(begin);
 			const spacing = new Footnote({
-				id: 0,
+				id: continuationSeparatorId,
 				type: FootnoteType.CONTINUATION_SEPERATOR,
 				children: [new Paragraph({
 					spacing: {
@@ -19760,10 +19786,10 @@ MAX: 9026 };
 	* ```
 	*/
 	var FootnotesWrapper = class {
-		constructor() {
+		constructor(noteIds) {
 			_defineProperty(this, "footnotess", void 0);
 			_defineProperty(this, "relationships", void 0);
-			this.footnotess = new FootNotes();
+			this.footnotess = new FootNotes(noteIds);
 			this.relationships = new Relationships();
 		}
 		get View() {
@@ -25008,6 +25034,12 @@ MAX: 9026 };
 	*
 	* @module
 	*/
+	/** The notes of the `footnotes` or `endnotes` option, with their ids */
+	var notesIn = (notes) => {
+		const list = [];
+		for (const key in notes) list.push([parseFloat(key), notes[key].children]);
+		return list;
+	};
 	var COMPOUND_FILE_SIGNATURE = [
 		208,
 		207,
@@ -25152,8 +25184,10 @@ MAX: 9026 };
 			this.fileRelationships = new Relationships();
 			this.customProperties = new CustomProperties((_options$customProper = options.customProperties) !== null && _options$customProper !== void 0 ? _options$customProper : []);
 			this.appProperties = new AppProperties();
-			this.footnotesWrapper = new FootnotesWrapper();
-			this.endnotesWrapper = new EndnotesWrapper();
+			const footnotes = notesIn(options.footnotes);
+			const endnotes = notesIn(options.endnotes);
+			this.footnotesWrapper = new FootnotesWrapper(footnotes.map(([id]) => id));
+			this.endnotesWrapper = new EndnotesWrapper(endnotes.map(([id]) => id));
 			this.contentTypes = new ContentTypes({ macros: this.macros !== void 0 });
 			if (((_this$macros = this.macros) === null || _this$macros === void 0 ? void 0 : _this$macros.events) !== void 0) this.contentTypes.addOverride("application/vnd.ms-word.vbaData+xml", "/word/vbaData.xml");
 			if (options.bibliography !== void 0) {
@@ -25216,8 +25250,8 @@ MAX: 9026 };
 			}
 			this.addDefaultRelationships();
 			for (const section of options.sections) this.addSection(section);
-			if (options.footnotes) for (const key in options.footnotes) this.footnotesWrapper.View.createFootNote(parseFloat(key), options.footnotes[key].children);
-			if (options.endnotes) for (const key in options.endnotes) this.endnotesWrapper.View.createEndnote(parseFloat(key), options.endnotes[key].children);
+			for (const [id, children] of footnotes) this.footnotesWrapper.View.createFootNote(id, children);
+			for (const [id, children] of endnotes) this.endnotesWrapper.View.createEndnote(id, children);
 			this.fontWrapper = new FontWrapper((_options$fonts2 = options.fonts) !== null && _options$fonts2 !== void 0 ? _options$fonts2 : []);
 			this.theme = new Theme(options.theme);
 			this.documentWrapper.Relationships.addRelationship(this.currentRelationshipId++, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme", "theme/theme1.xml");

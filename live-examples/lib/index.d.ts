@@ -4001,7 +4001,10 @@ export declare class EndnoteReferenceRunAttributes extends XmlAttributeComponent
 export declare class Endnotes extends XmlComponent {
     private readonly ownNotes;
     private highestId;
-    constructor();
+    /**
+     * @param noteIds - The ids of the endnotes to be added, which the separators don't take
+     */
+    constructor(noteIds?: readonly number[]);
     createEndnote(id: number, paragraph: NoteContent["children"]): void;
     /**
      * The id of the endnote that a reference run brings with it, which is added to the endnotes the first time the run
@@ -4025,7 +4028,7 @@ export declare class Endnotes extends XmlComponent {
 declare class EndnotesWrapper implements IViewWrapper {
     private readonly endnotes;
     private readonly relationships;
-    constructor();
+    constructor(noteIds?: readonly number[]);
     get View(): Endnotes;
     get Relationships(): Relationships;
 }
@@ -4701,7 +4704,10 @@ export declare class FootNoteReferenceRunAttributes extends XmlAttributeComponen
 export declare class FootNotes extends XmlComponent {
     private readonly ownNotes;
     private highestId;
-    constructor();
+    /**
+     * @param noteIds - The ids of the footnotes to be added, which the separators don't take
+     */
+    constructor(noteIds?: readonly number[]);
     /**
      * Creates and adds a new footnote to the collection.
      *
@@ -4744,7 +4750,7 @@ export declare class FootNotes extends XmlComponent {
 declare class FootnotesWrapper implements IViewWrapper {
     private readonly footnotess;
     private readonly relationships;
-    constructor();
+    constructor(noteIds?: readonly number[]);
     get View(): FootNotes;
     get Relationships(): Relationships;
 }
