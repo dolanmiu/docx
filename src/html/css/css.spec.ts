@@ -19,19 +19,13 @@ import { presentationalHints } from "./presentational-hints";
 const style = (css: string, parent: ComputedStyle = ROOT_STYLE, language?: string): ComputedStyle => {
     const declarations = [...parseDeclarations(css)].reverse();
     const properties = [...new Set(declarations.map(({ property }) => property))];
-    return computeStyle(
-        {
-            values: new Map(
-                properties.map((property) => [
-                    property,
-                    declarations.filter((declaration) => declaration.property === property).map(({ value }) => value),
-                ]),
-            ),
-            customProperties: new Map(),
-        },
-        parent,
-        language,
+    const values = new Map(
+        properties.map((property) => [
+            property,
+            declarations.filter((declaration) => declaration.property === property).map(({ value }) => value),
+        ]),
     );
+    return computeStyle({ values, rightToLeftValues: values, customProperties: new Map() }, parent, language);
 };
 
 /** The elements of parsed HTML by their ids */
@@ -506,6 +500,28 @@ describe("CSS", () => {
         it("expands shorthands with var() in them after working them out", () => {
             const { element, cascade } = cascadeOf('<p id="a" style="--w: 3px; border: var(--w) solid">x</p>');
             expect(cascade(element("a"), new Map()).values.get("border-top-width")).toEqual(["3px"]);
+        });
+
+        it("gives the logical properties of a right-to-left element the other sides, in the order of the others", () => {
+            const { element, cascade } = cascadeOf(
+                '<p id="a" style="padding-inline-start: 1px; padding-right: 2px; padding-inline: 3px 4px; border-inline-end: 5px solid">x</p>',
+            );
+            const { values, rightToLeftValues } = cascade(element("a"), new Map());
+            expect(values.get("padding-left")).toEqual(["3px", "1px"]);
+            expect(values.get("padding-right")).toEqual(["4px", "2px"]);
+            expect(values.get("border-right-width")).toEqual(["5px"]);
+            expect(rightToLeftValues.get("padding-left")).toEqual(["4px"]);
+            expect(rightToLeftValues.get("padding-right")).toEqual(["3px", "2px", "1px"]);
+            expect(rightToLeftValues.get("border-left-width")).toEqual(["5px"]);
+            expect(rightToLeftValues.get("color")).toEqual(["gray"]);
+        });
+
+        it("keeps the sides of a right-to-left table's logical properties, and its cells'", () => {
+            const { element, cascade } = cascadeOf(
+                '<table id="a" style="margin-inline-start: 1px"><tr><td id="b" style="padding-inline-start: 2px">x</td></tr></table>',
+            );
+            expect(cascade(element("a"), new Map()).rightToLeftValues.get("margin-left")).toEqual(["1px"]);
+            expect(cascade(element("b"), new Map()).rightToLeftValues.get("padding-left")).toEqual(["2px"]);
         });
 
         it("replaces each var() in a value, its fallbacks' too, and none it can't", () => {

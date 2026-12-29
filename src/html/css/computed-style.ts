@@ -295,8 +295,10 @@ const turnedOnOrOff = (on: boolean | undefined, parent: boolean | undefined): bo
 export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, language?: string): ComputedStyle => {
     const inheritedFrom = <T>(property: string, read: (value: string) => T | undefined, inherited: T, initial?: T): T =>
         valueOf(cascaded, property, read, { inherited, initial: initial as T, inherits: true });
+    const direction = inheritedFrom("direction", keywordOf("ltr", "rtl"), parent.direction);
+    const directed = direction === "rtl" ? { ...cascaded, values: cascaded.rightToLeftValues } : cascaded;
     const own = <T>(property: string, read: (value: string) => T | undefined, inherited: T): T | undefined =>
-        valueOf<T | undefined>(cascaded, property, read, { inherited, initial: undefined, inherits: false });
+        valueOf<T | undefined>(directed, property, read, { inherited, initial: undefined, inherits: false });
 
     const fontSize = inheritedFrom(
         "font-size",
@@ -453,7 +455,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             parent.whiteSpace,
             "normal",
         ),
-        direction: inheritedFrom("direction", keywordOf("ltr", "rtl"), parent.direction),
+        direction,
         listStyleType: inheritedFrom(
             "list-style-type",
             (value) =>

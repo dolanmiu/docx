@@ -432,6 +432,55 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        // Word reads the left and right of a right-to-left paragraph's indent as its start, on the right, and its end
+        it.each([
+            ["padding-right: 40px", { left: 600 }],
+            ["margin-right: 40px", { left: 600 }],
+            ["padding-left: 40px", { right: 600 }],
+            ["margin: 0 40px 0 20px", { left: 600, right: 300 }],
+            ["margin-inline-start: 40px", { left: 600 }],
+            ["padding-inline: 40px 20px", { left: 600, right: 300 }],
+            ["padding-right: 40px; padding-inline-start: 20px", { left: 300 }],
+            ["padding-inline-start: 20px; padding-right: 40px", { left: 600 }],
+            ["margin-right: 40px; text-indent: -20px", { left: 600, hanging: 300 }],
+            ["margin-right: 40px; text-indent: 20px", { left: 600, firstLine: 300 }],
+        ] as const)("indents a right-to-left block with %s from its start and end", (css, indent) => {
+            expect(html(`<p dir="rtl" style="${css}">a</p>`)).toBe(
+                paragraphs(new Paragraph({ bidirectional: true, indent, children: [text("a", { rightToLeft: true })] })),
+            );
+        });
+
+        it("indents a block on the side of the page that the blocks it is in are indented on, whatever its direction", () => {
+            expect(html('<div dir="rtl" style="padding-right: 40px"><p>a</p><p dir="ltr">b</p></div>')).toBe(
+                paragraphs(
+                    new Paragraph({ bidirectional: true, indent: { left: 600 }, children: [text("a", { rightToLeft: true })] }),
+                    paragraph("b", { indent: { right: 600 } }),
+                ),
+            );
+            expect(html('<div style="margin-left: 40px"><p dir="rtl">a</p><p>b</p></div>')).toBe(
+                paragraphs(
+                    new Paragraph({ bidirectional: true, indent: { right: 600 }, children: [text("a", { rightToLeft: true })] }),
+                    paragraph("b", { indent: { left: 600 } }),
+                ),
+            );
+        });
+
+        it("indents a right-to-left <dd>, and Quill's right-to-left paragraphs, from the right", () => {
+            expect(html('<dl dir="rtl"><dd>a</dd></dl><p class="ql-direction-rtl ql-indent-1">b</p>')).toBe(
+                paragraphs(
+                    new Paragraph({ bidirectional: true, indent: { left: 720 }, children: [text("a", { rightToLeft: true })] }),
+                    new Paragraph({ bidirectional: true, indent: { left: 720 }, children: [text("b", { rightToLeft: true })] }),
+                ),
+            );
+        });
+
+        it("writes the border at the start of a right-to-left block on its right, with its padding inside it", () => {
+            const border = { right: { style: BorderStyle.SINGLE, size: 24, color: "DDDDDD", space: 12 } };
+            expect(html('<p dir="rtl" style="border-inline-start: 4px solid #ddd; padding-inline-start: 1em">a</p>')).toBe(
+                paragraphs(new Paragraph({ bidirectional: true, border, children: [text("a", { rightToLeft: true })] })),
+            );
+        });
+
         it("keeps a block's paragraphs together with break-inside: avoid, leaving its tables as they are", () => {
             expect(html('<div style="break-inside: avoid"><table><tr><td>a</td></tr></table><p>b</p></div>')).toMatch(
                 /<\/w:tbl><w:p><w:pPr><w:keepLines\/><\/w:pPr><w:r><w:t xml:space="preserve">b<\/w:t>/,

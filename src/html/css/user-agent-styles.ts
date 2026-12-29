@@ -47,7 +47,7 @@ center { text-align: center; }
 th { font-weight: bold; text-align: center; }
 caption { text-align: center; }
 blockquote { margin-left: 0.5in; margin-right: 0.5in; }
-dd { margin-left: 0.5in; }
+dd { margin-inline-start: 0.5in; }
 ul { list-style-type: disc; }
 ol { list-style-type: decimal; }
 ul ul, ol ul, menu ul, ul menu, ol menu { list-style-type: circle; }
@@ -83,14 +83,14 @@ figure.table > table { margin-left: auto; margin-right: auto; }
 .ql-size-huge { font-size: 2.5em; }
 .ql-font-serif { font-family: Georgia, "Times New Roman", serif; }
 .ql-font-monospace { font-family: Monaco, "Courier New", monospace; }
-.ql-indent-1:not(li) { padding-left: 3em; }
-.ql-indent-2:not(li) { padding-left: 6em; }
-.ql-indent-3:not(li) { padding-left: 9em; }
-.ql-indent-4:not(li) { padding-left: 12em; }
-.ql-indent-5:not(li) { padding-left: 15em; }
-.ql-indent-6:not(li) { padding-left: 18em; }
-.ql-indent-7:not(li) { padding-left: 21em; }
-.ql-indent-8:not(li) { padding-left: 24em; }
+.ql-indent-1:not(li) { padding-inline-start: 3em; }
+.ql-indent-2:not(li) { padding-inline-start: 6em; }
+.ql-indent-3:not(li) { padding-inline-start: 9em; }
+.ql-indent-4:not(li) { padding-inline-start: 12em; }
+.ql-indent-5:not(li) { padding-inline-start: 15em; }
+.ql-indent-6:not(li) { padding-inline-start: 18em; }
+.ql-indent-7:not(li) { padding-inline-start: 21em; }
+.ql-indent-8:not(li) { padding-inline-start: 24em; }
 .ql-ui { display: none; }
 br.Apple-interchange-newline { display: none; }
 .ql-code-block-container { font-family: monospace; white-space: pre-wrap; }

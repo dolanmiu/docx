@@ -452,6 +452,13 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it("indents a right-to-left table from its start, on the right, by the blocks it is in", () => {
+            const table = '<table style="margin-inline-start: 10pt"><tr><td>a</td></tr></table>';
+            const written = html(`<div dir="rtl" style="padding: 0 40px 0 20px">${table}</div>`);
+            expect(written).toContain("<w:tblPr><w:bidiVisual/>");
+            expect(written).toContain('<w:tblInd w:type="dxa" w:w="800"/>');
+        });
+
         it("writes table-layout: fixed, a right-to-left table, and the column widths of its <col>s", () => {
             expect(
                 html(
