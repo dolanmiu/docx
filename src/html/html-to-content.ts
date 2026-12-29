@@ -5,7 +5,7 @@
  */
 import type { Paragraph, ParagraphChild, Table } from "docx";
 
-import type { Block, Inline } from "./content";
+import type { Block, Inline, ParagraphBlock } from "./content";
 import type { HtmlOptions } from "./options";
 import { readHtml } from "./read-html";
 import { withNotes, writeBlocks } from "./write-blocks";
@@ -53,11 +53,11 @@ const nextRevisionId = (): number => ++revisions;
 export const htmlToContent = (html: string, options: HtmlOptions = {}): readonly (Paragraph | Table)[] =>
     writeBlocks(readHtml(html, options), nextRevisionId);
 
-/** The content of blocks, with a line break between each block's and the next's, and tables' cells' in order */
-const flatten = (blocks: readonly Block[]): readonly (readonly Inline[])[] =>
+/** The paragraphs of blocks, with those of tables' cells in order */
+const flatten = (blocks: readonly Block[]): readonly ParagraphBlock[] =>
     blocks.flatMap((block) => {
         if (block.type === "paragraph") {
-            return [block.content];
+            return [block];
         }
         return block.type === "table" ? block.rows.flatMap((row) => row.cells.flatMap((cell) => flatten(cell.content))) : [];
     });
@@ -86,14 +86,18 @@ export const htmlToRuns = (html: string, options: HtmlOptions = {}): readonly Pa
             message: "A paragraph can't have the HTML's tables and lists, so their content is kept without them",
         });
     }
-    const lines = flatten(blocks);
+    const paragraphs = flatten(blocks);
+    // A paragraph that only ends its cell isn't a line
+    const lastLine = paragraphs.map((paragraph) => paragraph.isCellEnd === true).lastIndexOf(false);
     const breakAfter = (line: readonly Inline[]): Inline => {
         const last = [...line].reverse().find((item): item is Extract<Inline, { readonly type: "text" }> => item.type === "text");
         return { type: "break", format: last?.format ?? {} };
     };
     return writeInline(
         withNotes(
-            lines.flatMap((line, index) => (index === lines.length - 1 ? line : [...line, breakAfter(line)])),
+            paragraphs.flatMap(({ content, isCellEnd }, index) =>
+                index === lastLine || isCellEnd ? content : [...content, breakAfter(content)],
+            ),
             nextRevisionId,
         ),
         nextRevisionId,

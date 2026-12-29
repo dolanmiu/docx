@@ -57,6 +57,9 @@ export type Inline =
     /** A note's reference, with what it is written as if the note isn't read */
     | { readonly type: "note"; readonly note: Note; readonly fallback: readonly Inline[] };
 
+/** The start of an element that a link in the HTML goes to */
+export type BookmarkInline = Extract<Inline, { readonly type: "bookmark" }>;
+
 /** A paragraph's content, with its notes' references written as the references or as they are in the HTML */
 export type WrittenInline = Exclude<Inline, { readonly type: "note" }>;
 
@@ -87,6 +90,8 @@ export type ParagraphBlock = {
     readonly content: readonly Inline[];
     /** The list item the paragraph starts, if it is the first of one */
     readonly item?: ListItem;
+    /** Whether it is only the paragraph Word needs at the end of a cell, for a bookmark, rather than a line of the HTML */
+    readonly isCellEnd?: boolean;
 };
 
 /** A cell of a table, with what it spans */
