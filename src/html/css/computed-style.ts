@@ -179,6 +179,9 @@ const BORDER_WIDTHS: Readonly<Record<string, number>> = { thin: 0.75, medium: 2.
 const OBLIQUE_ANGLE = /^oblique\s+([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i;
 const DEGREES: Readonly<Record<string, number>> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 
+/** Whether an element is a block in a line of text */
+export const isInlineBlock = (display: string): boolean => /^inline-(?:block|flex|grid|table)$/.test(display);
+
 /** A side of a box */
 type Side = "top" | "right" | "bottom" | "left";
 
@@ -374,14 +377,15 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         style: decorationStyle,
         ...(decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {}),
     };
+    const display = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display) ?? "inline";
     const decorations: Decorations = {
-        ...parent.decorations,
+        // Lines aren't drawn on the inline blocks in an element: https://www.w3.org/TR/css-text-decor-3/#line-decoration
+        ...(isInlineBlock(display) ? {} : parent.decorations),
         ...(decorationLines?.includes("underline") ? { underline: decoration } : {}),
         ...(decorationLines?.includes("line-through") ? { lineThrough: decoration } : {}),
         ...(decorationLines?.includes("overline") ? { overline: decoration } : {}),
     };
 
-    const display = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display) ?? "inline";
     const breakOf = (value: string): "page" | "column" | "auto" | undefined => {
         const keyword = value.trim().toLowerCase();
         if (["page", "left", "right", "recto", "verso", "always", "all"].includes(keyword)) {

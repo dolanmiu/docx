@@ -40,7 +40,16 @@ import {
     type TableBlock,
     isBlock,
 } from "./content";
-import { type BorderSide, type ComputedStyle, ROOT_STYLE, type Size, WORD_STYLE, borderStyleOf, computeStyle } from "./css/computed-style";
+import {
+    type BorderSide,
+    type ComputedStyle,
+    ROOT_STYLE,
+    type Size,
+    WORD_STYLE,
+    borderStyleOf,
+    computeStyle,
+    isInlineBlock,
+} from "./css/computed-style";
 import { type CascadedStyle, compileUserAgentStyleSheet, createCascade } from "./css/css-cascade";
 import { isForPrint } from "./css/css-syntax";
 import { isCssWideKeyword } from "./css/css-values";
@@ -377,9 +386,15 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         computed.display !== "contents" &&
         hasText(element) &&
         !isNextToIcon(element);
+    // The lines of a container are drawn on its items, as they are blocks, unlike inline blocks. That includes the items read
+    // as inline here, which are those next to icons and those of inline containers, such as a link with an icon
+    const isInContainer = /^(?:inline-)?(?:flex|grid)$/.test(parentState.style.display);
     const style = {
         ...computed,
-        ...(tracked ? { decorations: parentState.style.decorations } : {}),
+        decorations: {
+            ...(isInContainer || !isInlineBlock(computed.display) ? parentState.style.decorations : {}),
+            ...(tracked ? {} : computed.decorations),
+        },
         // One that is an inline container is a flex or grid container as an item, so its own items are blocks too
         ...(isItem ? { display: /^inline-(flex|grid)$/.exec(computed.display)?.[1] ?? "block" } : {}),
     };
