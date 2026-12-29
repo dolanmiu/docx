@@ -407,21 +407,30 @@ describe("htmlToContent: links", () => {
             }
         });
 
-        it("writes the bookmark of an anchor alone in a cell in the paragraph that ends the cell", () => {
+        it("writes the bookmark of an anchor alone in a cell in the empty paragraph the cell has", () => {
             const cell = (content: string): string =>
                 html(`<p><a href="#x">a</a></p><table><tr><td>${content}</td><td>b</td></tr></table>`);
             const end = '<w:p><w:bookmarkStart w:name="x" w:id="0"/><w:bookmarkEnd w:id="0"/></w:p></w:tc>';
-            const nested = "<table><tr><td>c</td></tr></table>";
-            const pageBreak = '<div style="break-after: page"></div>';
-            for (const [content, without] of [
-                ['<a name="x"></a>', ""],
-                ['<div><a name="x"></a></div>', ""],
-                [`<a name="x"></a>${nested}`, nested],
-                [`<div><a name="x"></a></div>${pageBreak}`, ""],
+            for (const content of [
+                '<a name="x"></a>',
+                '<div><a name="x"></a></div>',
+                '<div><a name="x"></a></div><div style="break-after: page"></div>',
             ]) {
                 expect(cell(content), content).toContain(end);
-                expect(cell(content).replace(end, "<w:p/></w:tc>"), content).toBe(cell(without));
+                expect(cell(content).replace(end, "<w:p/></w:tc>"), content).toBe(cell(""));
             }
+        });
+
+        it("writes the bookmark of an anchor alone in a cell with a table at the start of that table", () => {
+            const cell = (content: string): string => html(`<p><a href="#x">a</a></p><table><tr><td>${content}</td></tr></table>`);
+            const table = (content: string): string => `<table><tr><td>${content}</td><td>d</td></tr><tr><td>e</td><td>f</td></tr></table>`;
+            const anchor = '<a name="x"></a>';
+            expect(cell(anchor + table("c"))).toBe(cell(table(`${anchor}c`)));
+            expect(cell(`<div>${anchor}</div>${table("")}`)).toBe(cell(table(anchor)));
+            expect(cell(anchor + table(table("c")))).toBe(cell(table(table(`${anchor}c`))));
+            // The page break before the table is still written
+            const broken = `<div style="break-before: page">${table("c")}</div>`;
+            expect(cell(anchor + broken).replace(/<w:bookmark[^>]*>/g, "")).toBe(cell(broken));
         });
 
         it("writes a bookmark at a block that starts with a table at the start of the paragraph after it", () => {

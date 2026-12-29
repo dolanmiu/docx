@@ -1410,16 +1410,31 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     ];
 };
 
-/**
- * Reads a cell's blocks. Bookmarks that have no paragraph to go in are given the empty one that Word needs at the end of a
- * cell with none, which docx adds otherwise. Breaks after the cell's last table are left out, as they aren't written either.
- */
+/** Reads a cell's blocks, with the bookmarks that have no paragraph to go in at their start */
 const readCell = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly Block[] => {
     const { blocks, bookmarks } = withoutBookmarks(readBlock(element, style, state, conversion, { box: false }));
-    const end = blocks.map((block) => block.type).lastIndexOf("table") + 1;
-    return bookmarks.length === 0
-        ? blocks
-        : [...blocks.slice(0, end), { type: "paragraph", format: {}, content: bookmarks, isCellEnd: true }];
+    return bookmarks.length === 0 ? blocks : bookmarkedCell(blocks, bookmarks);
+};
+
+/**
+ * A cell's blocks with bookmarks at their start: in the first paragraph, or in the first cell of a table that starts them.
+ * They aren't in the paragraph that Word needs after that table, as LibreOffice shows it as an empty line if it has any.
+ * A cell with nothing in it has them in the empty paragraph that Word needs there, which docx adds otherwise.
+ */
+const bookmarkedCell = (blocks: readonly Block[], bookmarks: readonly BookmarkInline[]): readonly Block[] => {
+    const index = blocks.findIndex((block) => block.type !== "block-break");
+    const first = blocks[index] as ParagraphBlock | TableBlock | undefined;
+    if (first === undefined) {
+        // Breaks with nothing after them aren't written
+        return [{ type: "paragraph", format: {}, content: bookmarks, isCellEnd: true }];
+    }
+    if (first.type === "paragraph") {
+        return [...blocks.slice(0, index), { ...first, content: [...bookmarks, ...first.content] }, ...blocks.slice(index + 1)];
+    }
+    const [row, ...rows] = first.rows;
+    const [cell, ...cells] = row.cells;
+    const marked = { ...cell, content: bookmarkedCell(cell.content, bookmarks) };
+    return [...blocks.slice(0, index), { ...first, rows: [{ ...row, cells: [marked, ...cells] }, ...rows] }, ...blocks.slice(index + 1)];
 };
 
 /** A cell's borders, with none on the sides that have none, so they don't have the table's */
