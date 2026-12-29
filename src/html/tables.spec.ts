@@ -750,6 +750,15 @@ describe("htmlToContent: tables", () => {
                 ).toHaveLength(1);
             });
 
+            it("aligns a table in a <p> with align, which a table can be in when the HTML has no doctype, but not in a heading", () => {
+                const table = "<table><tr><td>a</td></tr></table>";
+                for (const align of ["center", "right"]) {
+                    expect(alignmentOf(`<p align="${align}">${table}</p>`)).toBe(align);
+                    expect(alignmentOf(`<h1 align="${align}">${table}</h1>`)).toBeUndefined();
+                }
+                expect(alignmentOf(`<p style="text-align: center">${table}</p>`)).toBeUndefined();
+            });
+
             it("doesn't move a table for another block around it, which the table may be narrower than", () => {
                 const table = "<table><tr><td>a</td></tr></table>";
                 expect(alignmentOf(`<figure style="margin: 0 auto">${table}</figure>`)).toBeUndefined();

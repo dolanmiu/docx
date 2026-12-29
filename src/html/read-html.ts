@@ -752,15 +752,22 @@ const trimmed = (content: readonly Inline[], edge: "start" | "end"): readonly In
     return edge === "start" ? kept : [...kept].reverse();
 };
 
-/** An image, or other content of its own, inline, or in a paragraph of its own when it is a block */
-const placed = (content: Inline, style: ComputedStyle, state: State): readonly Content[] => {
+/**
+ * An image, or other content of its own, inline, or in a paragraph of its own when it is a block. Its `auto` margins align
+ * it, or else what aligns the blocks in the block it is in, which is `align` or a `<center>`. CSS's `text-align` and
+ * `text-indent` are only for the lines of text, which a block isn't in
+ */
+const placed = (
+    content: Inline,
+    style: ComputedStyle,
+    state: State,
+    align: ComputedStyle["textAlign"] = state.style.blockAlign,
+): readonly Content[] => {
     if (!isBlockDisplay(style.display) || style.float) {
         return [content];
     }
-    const { left, right } = style.margin;
-    const alignment = left === "auto" && right === "auto" ? AlignmentType.CENTER : left === "auto" ? AlignmentType.RIGHT : undefined;
-    const format = paragraphFormatOf(state.style, state.flow, listIndentOf(state.flow));
-    return [{ type: "paragraph", format: alignment ? { ...format, alignment } : format, content: [content] }];
+    const blockStyle = { ...state.style, textAlign: sideOf(style) ?? align, textIndent: undefined };
+    return [{ type: "paragraph", format: paragraphFormatOf(blockStyle, state.flow, listIndentOf(state.flow)), content: [content] }];
 };
 
 /** Math, as a Word equation, or its text, with a warning, if it can't be read */
@@ -775,8 +782,8 @@ const mathContent = (
     try {
         const equation = atom(new MathElement({ children: read() }), state);
         return element.attribs.display === "block"
-            ? placed(equation, { ...style, display: "block" }, state)
-            : placed(equation, style, state);
+            ? placed(equation, { ...style, display: "block" }, state, state.style.textAlign)
+            : placed(equation, style, state, state.style.textAlign);
     } catch (error) {
         conversion.warn({
             code: "invalid-math",

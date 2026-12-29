@@ -165,7 +165,7 @@ export const presentationalHints = (element: Element): readonly Declaration[] =>
     // Browsers read `middle` as `center` for text, but not for a table
     const textAlign = align === "middle" ? "center" : align;
     // On these, it aligns the blocks in them as well as their text, which browsers have values of their own for
-    const alignsBlocks = textAlign !== "justify" && (name === "div" || TABLE_PARTS.has(name));
+    const alignsBlocks = textAlign !== "justify" && (name === "div" || name === "p" || TABLE_PARTS.has(name));
     const table = name === "td" || name === "th" ? tableOf(element) : undefined;
     return [
         ...hint(

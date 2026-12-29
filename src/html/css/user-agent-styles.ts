@@ -72,9 +72,9 @@ mark { background-color: yellow; }
 .text-huge { font-size: 1.8em; }
 img.image-style-side, img.image-style-align-right, .image-style-side img, .image-style-align-right img { float: right; }
 img.image-style-align-left, .image-style-align-left img { float: left; }
-figure.image { text-align: center; }
-.image-style-block-align-left { text-align: left; }
-.image-style-block-align-right { text-align: right; }
+figure.image { text-align: -webkit-center; }
+.image.image-style-block-align-left { text-align: -webkit-left; }
+.image.image-style-block-align-right { text-align: -webkit-right; }
 figure.table, .table.table-style-align-center { margin-left: auto; margin-right: auto; }
 figure.layout-table { margin-left: 0; margin-right: 0; }
 .table.table-style-align-left { float: left; }

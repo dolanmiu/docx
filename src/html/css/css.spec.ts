@@ -717,10 +717,10 @@ describe("CSS", () => {
         });
 
         it.each([
-            ["p", "center"],
             ["h1", "center"],
             ["caption", "center"],
-            // A <div> centres the blocks in it too
+            // A <p> and a <div> centre the blocks in them too
+            ["p", "-webkit-center"],
             ["div", "-webkit-center"],
         ])("centres the text of a <%s> for align=middle, as browsers do", (name, value) => {
             expect(presentationalHints(new DomElement(name, { align: "Middle" }))).toEqual([
