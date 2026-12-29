@@ -9416,7 +9416,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 			initial,
 			inherits: true
 		});
-		const own = (property, read, inherited) => valueOf(cascaded, property, read, {
+		const direction = inheritedFrom("direction", keywordOf("ltr", "rtl"), parent.direction);
+		const directed = direction === "rtl" ? _objectSpread2(_objectSpread2({}, cascaded), {}, { values: cascaded.rightToLeftValues }) : cascaded;
+		const own = (property, read, inherited) => valueOf(directed, property, read, {
 			inherited,
 			initial: void 0,
 			inherits: false
@@ -9528,7 +9530,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			textAlign,
 			textIndent: inheritedFrom("text-indent", (value) => pointsOf(wordsOf(value)[0], baseFontSize, rootFontSize), parent.textIndent),
 			whiteSpace: inheritedFrom("white-space", keywordOf("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"), parent.whiteSpace, "normal"),
-			direction: inheritedFrom("direction", keywordOf("ltr", "rtl"), parent.direction),
+			direction,
 			listStyleType: inheritedFrom("list-style-type", (value) => /^["']/.test(value.trim()) ? value.trim() : /^[a-z-]+$/i.test(value.trim()) ? value.trim().toLowerCase() : void 0, parent.listStyleType),
 			hidden: inheritedFrom("visibility", (value) => {
 				const keyword = keywordOf("visible", "hidden", "collapse")(value);
@@ -12460,16 +12462,25 @@ var docxHtml = (function(exports, docx, docx_math) {
 			for (const { declaration } of candidates) if (declaration.property.startsWith("--") && !custom.has(declaration.property)) custom.set(declaration.property, declaration.value);
 			const customProperties = customPropertiesOf(custom, inherited);
 			const values = /* @__PURE__ */ new Map();
+			const rightToLeftValues = /* @__PURE__ */ new Map();
+			const isTable = [
+				"table",
+				"td",
+				"th"
+			].includes(element.name);
 			for (const { declaration } of candidates) {
 				var _ref;
 				const value = declaration.property.startsWith("--") ? void 0 : substituteVariables(declaration.value, (name) => customProperties.get(name));
 				for (const [property, longhandValue] of (_ref = (value === null || value === void 0 ? void 0 : value.trim()) ? expandShorthand(declaration.property, value) : void 0) !== null && _ref !== void 0 ? _ref : []) {
-					var _values$get;
+					var _values$get, _rightToLeftValues$ge;
 					values.set(property, [...(_values$get = values.get(property)) !== null && _values$get !== void 0 ? _values$get : [], longhandValue]);
+					const rightToLeftProperty = declaration.property.includes("-inline") && !isTable ? property.replace(/left|right/, (side) => side === "left" ? "right" : "left") : property;
+					rightToLeftValues.set(rightToLeftProperty, [...(_rightToLeftValues$ge = rightToLeftValues.get(rightToLeftProperty)) !== null && _rightToLeftValues$ge !== void 0 ? _rightToLeftValues$ge : [], longhandValue]);
 				}
 			}
 			return {
 				values,
+				rightToLeftValues,
 				customProperties
 			};
 		};
@@ -12692,7 +12703,7 @@ center { text-align: center; }
 th { font-weight: bold; text-align: center; }
 caption { text-align: center; }
 blockquote { margin-left: 0.5in; margin-right: 0.5in; }
-dd { margin-left: 0.5in; }
+dd { margin-inline-start: 0.5in; }
 ul { list-style-type: disc; }
 ol { list-style-type: decimal; }
 ul ul, ol ul, menu ul, ul menu, ol menu { list-style-type: circle; }
@@ -12728,14 +12739,14 @@ figure.table > table { margin-left: auto; margin-right: auto; }
 .ql-size-huge { font-size: 2.5em; }
 .ql-font-serif { font-family: Georgia, "Times New Roman", serif; }
 .ql-font-monospace { font-family: Monaco, "Courier New", monospace; }
-.ql-indent-1:not(li) { padding-left: 3em; }
-.ql-indent-2:not(li) { padding-left: 6em; }
-.ql-indent-3:not(li) { padding-left: 9em; }
-.ql-indent-4:not(li) { padding-left: 12em; }
-.ql-indent-5:not(li) { padding-left: 15em; }
-.ql-indent-6:not(li) { padding-left: 18em; }
-.ql-indent-7:not(li) { padding-left: 21em; }
-.ql-indent-8:not(li) { padding-left: 24em; }
+.ql-indent-1:not(li) { padding-inline-start: 3em; }
+.ql-indent-2:not(li) { padding-inline-start: 6em; }
+.ql-indent-3:not(li) { padding-inline-start: 9em; }
+.ql-indent-4:not(li) { padding-inline-start: 12em; }
+.ql-indent-5:not(li) { padding-inline-start: 15em; }
+.ql-indent-6:not(li) { padding-inline-start: 18em; }
+.ql-indent-7:not(li) { padding-inline-start: 21em; }
+.ql-indent-8:not(li) { padding-inline-start: 24em; }
 .ql-ui { display: none; }
 br.Apple-interchange-newline { display: none; }
 .ql-code-block-container { font-family: monospace; white-space: pre-wrap; }
@@ -12840,6 +12851,17 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		start: docx.AlignmentType.START,
 		end: docx.AlignmentType.END
 	};
+	/**
+	* How far a paragraph or a table is indented from its start and its end by the blocks it is in, in points. Its start is
+	* on the right when it is right-to-left, and is what `w:ind`'s `left` and `w:tblInd` are from (ECMA-376 17.3.1.12, 17.4.50)
+	*/
+	var indentsOf = ({ indentLeft, indentRight }, rightToLeft) => rightToLeft ? {
+		start: indentRight,
+		end: indentLeft
+	} : {
+		start: indentLeft,
+		end: indentRight
+	};
 	/** A paragraph's line spacing. A multiple is of a browser's normal line height, 1.2 times the font size, as Word's single spacing is about the same */
 	var lineSpacingOf = (lineHeight) => {
 		if ("points" in lineHeight) return {
@@ -12860,8 +12882,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* @param listIndent - The indent of a list's text at the paragraph's depth, in twips
 	*/
 	var paragraphFormatOf = (style, flow, listIndent) => {
-		const left = twips(flow.indentLeft) + listIndent;
-		const right = twips(flow.indentRight);
+		const { start, end } = indentsOf(flow, style.direction === "rtl");
+		const left = twips(start) + listIndent;
+		const right = twips(end);
 		const textIndent = style.textIndent === void 0 ? 0 : twips(style.textIndent);
 		const indent = _objectSpread2(_objectSpread2(_objectSpread2({}, left !== 0 ? { left } : {}), right !== 0 ? { right } : {}), textIndent > 0 ? { firstLine: textIndent } : textIndent < 0 ? { hanging: -textIndent } : {});
 		const format = {
@@ -14602,12 +14625,12 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const blocks = readBlock(element, style, state, conversion, { readChildren });
 		const firstIndex = blocks.findIndex((block) => block.type !== "block-break");
 		const first = blocks[firstIndex];
-		const indentLeft = twips(state.flow.indentLeft);
 		const marked = (paragraph) => {
 			const _paragraph$format = paragraph.format, { indent } = _paragraph$format, format = _objectWithoutProperties(_paragraph$format, _excluded);
+			const indentStart = twips(indentsOf(state.flow, format.bidirectional === true).start);
 			return _objectSpread2(_objectSpread2({}, paragraph), {}, {
-				format: indentLeft === 0 && !(indent === null || indent === void 0 ? void 0 : indent.right) ? format : _objectSpread2(_objectSpread2({}, format), {}, { indent: _objectSpread2({
-					left: indentLeft + 720 * (item.depth + 1),
+				format: indentStart === 0 && !(indent === null || indent === void 0 ? void 0 : indent.right) ? format : _objectSpread2(_objectSpread2({}, format), {}, { indent: _objectSpread2({
+					left: indentStart + 720 * (item.depth + 1),
 					hanging: 360
 				}, (indent === null || indent === void 0 ? void 0 : indent.right) ? { right: indent.right } : {}) }),
 				item
@@ -14793,7 +14816,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			};
 		});
 		const { left, right } = style.margin;
-		const indent = twips(state.flow.indentLeft + points(left)) + listIndentOf(state.flow);
+		const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
 		const columnWidths = columnWidthsOf(children, width);
 		const table = {
 			type: "table",
