@@ -353,7 +353,12 @@ export class Table extends FileChild {
     private cellsAround(row: TableRow, cell: TableCell): readonly TableCell[] {
         const places = this.rows.filter((candidate) => candidate === row || (candidate instanceof RowInTable && candidate.isOf(row)));
         const written = places.filter((place) => place instanceof RowInTable && place.isBeingWritten);
-        return [...written, ...places].map(({ cells }) => cells).find((cells) => cells.includes(cell)) ?? row.cells;
+        for (const { cells } of [...written, ...places]) {
+            if (cells.includes(cell)) {
+                return cells;
+            }
+        }
+        return row.cells;
     }
 
     /**
