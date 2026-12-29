@@ -9286,6 +9286,12 @@ var docxHtml = (function(exports, docx, docx_math) {
 			bottom: 0,
 			left: 0
 		},
+		borderColor: {
+			top: "currentcolor",
+			right: "currentcolor",
+			bottom: "currentcolor",
+			left: "currentcolor"
+		},
 		border: {}
 	};
 	var FONT_SIZE_KEYWORDS = /* @__PURE__ */ new Map([
@@ -9414,7 +9420,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param language - Its `lang` attribute, if it has one
 	*/
 	var computeStyle = (cascaded, parent, language) => {
-		var _own2, _own3, _own4, _own5, _own6, _own7, _own8, _cascaded$values$get2;
+		var _own3, _own4, _own5, _own6, _own7, _own8, _own9, _cascaded$values$get2;
 		const inheritedFrom = (property, read, inherited, initial) => valueOf(cascaded, property, read, {
 			inherited,
 			initial,
@@ -9443,19 +9449,29 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const ownWeight = cascaded.values.has("font-weight") ? fontWeight >= 600 : void 0;
 		const italic = inheritedFrom("font-style", fontStyleOf, void 0, "normal");
 		const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), void 0, "normal");
+		const borderColorOf = (side) => {
+			var _own;
+			return (_own = own(`border-${side}-color`, (value) => colorOf$1(value, "currentcolor"), parent.borderColor[side])) !== null && _own !== void 0 ? _own : "currentcolor";
+		};
+		const borderColor = {
+			top: borderColorOf("top"),
+			right: borderColorOf("right"),
+			bottom: borderColorOf("bottom"),
+			left: borderColorOf("left")
+		};
 		const borderOf = (side) => {
-			var _parent$border$side, _own, _parent$border$side2, _parent$border$side3, _ref;
+			var _parent$border$side, _own2, _parent$border$side2;
 			const style = own(`border-${side}-style`, borderStyleOf, (_parent$border$side = parent.border[side]) === null || _parent$border$side === void 0 ? void 0 : _parent$border$side.style);
 			if (style === void 0 || style === "none" || style === "hidden") return;
-			const width = (_own = own(`border-${side}-width`, (value) => {
+			const width = (_own2 = own(`border-${side}-width`, (value) => {
 				var _BORDER_WIDTHS$value$;
 				return (_BORDER_WIDTHS$value$ = BORDER_WIDTHS$1[value.trim().toLowerCase()]) !== null && _BORDER_WIDTHS$value$ !== void 0 ? _BORDER_WIDTHS$value$ : pointsOf(value, baseFontSize, rootFontSize);
-			}, (_parent$border$side2 = parent.border[side]) === null || _parent$border$side2 === void 0 ? void 0 : _parent$border$side2.width)) !== null && _own !== void 0 ? _own : BORDER_WIDTHS$1.medium;
-			const sideColor = own(`border-${side}-color`, (value) => colorOf$1(value, currentColor, "000000"), (_parent$border$side3 = parent.border[side]) === null || _parent$border$side3 === void 0 ? void 0 : _parent$border$side3.color);
+			}, (_parent$border$side2 = parent.border[side]) === null || _parent$border$side2 === void 0 ? void 0 : _parent$border$side2.width)) !== null && _own2 !== void 0 ? _own2 : BORDER_WIDTHS$1.medium;
+			const sideColor = borderColor[side];
 			return width <= 0 || sideColor === "transparent" ? void 0 : {
 				style,
 				width,
-				color: (_ref = sideColor !== null && sideColor !== void 0 ? sideColor : currentColor) !== null && _ref !== void 0 ? _ref : "000000"
+				color: sideColor === "currentcolor" ? currentColor !== null && currentColor !== void 0 ? currentColor : "000000" : sideColor
 			};
 		};
 		const lengthWithAuto = (property, inherited) => own(property, (value) => value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, rootFontSize), inherited);
@@ -9473,10 +9489,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 				"blink"
 			].includes(word)) ? words : void 0;
 		}, void 0);
-		const decorationStyle = (_own2 = own("text-decoration-style", keywordOf("solid", "double", "dotted", "dashed", "wavy"), void 0)) !== null && _own2 !== void 0 ? _own2 : "solid";
+		const decorationStyle = (_own3 = own("text-decoration-style", keywordOf("solid", "double", "dotted", "dashed", "wavy"), void 0)) !== null && _own3 !== void 0 ? _own3 : "solid";
 		const decorationColor = own("text-decoration-color", (value) => colorOf$1(value, currentColor), void 0);
 		const decoration = _objectSpread2({ style: decorationStyle }, decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {});
-		const display = (_own3 = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display)) !== null && _own3 !== void 0 ? _own3 : "inline";
+		const display = (_own4 = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display)) !== null && _own4 !== void 0 ? _own4 : "inline";
 		const decorations = _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, isInlineBlock(display) ? {} : parent.decorations), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("underline")) ? { underline: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("line-through")) ? { lineThrough: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("overline")) ? { overline: decoration } : {});
 		const breakOf = (value) => {
 			const keyword = value.trim().toLowerCase();
@@ -9564,11 +9580,12 @@ var docxHtml = (function(exports, docx, docx_math) {
 				left: lengthWithAuto("margin-left", parent.margin.left)
 			},
 			padding: {
-				top: (_own4 = own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.top)) !== null && _own4 !== void 0 ? _own4 : 0,
-				right: (_own5 = own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.right)) !== null && _own5 !== void 0 ? _own5 : 0,
-				bottom: (_own6 = own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom)) !== null && _own6 !== void 0 ? _own6 : 0,
-				left: (_own7 = own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left)) !== null && _own7 !== void 0 ? _own7 : 0
+				top: (_own5 = own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.top)) !== null && _own5 !== void 0 ? _own5 : 0,
+				right: (_own6 = own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.right)) !== null && _own6 !== void 0 ? _own6 : 0,
+				bottom: (_own7 = own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom)) !== null && _own7 !== void 0 ? _own7 : 0,
+				left: (_own8 = own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left)) !== null && _own8 !== void 0 ? _own8 : 0
 			},
+			borderColor,
 			border: {
 				top: borderOf("top"),
 				right: borderOf("right"),
@@ -9587,7 +9604,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			position: position === "absolute" || position === "fixed" ? position : void 0,
 			breakBefore: breakBefore === "auto" ? void 0 : breakBefore,
 			breakAfter: breakAfter === "auto" ? void 0 : breakAfter,
-			breakInside: ((_own8 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own8 === void 0 ? void 0 : _own8.startsWith("avoid")) ? "avoid" : void 0,
+			breakInside: ((_own9 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own9 === void 0 ? void 0 : _own9.startsWith("avoid")) ? "avoid" : void 0,
 			tableLayout: own("table-layout", keywordOf("fixed", "auto"), parent.tableLayout) === "fixed" ? "fixed" : void 0,
 			wordStyle: (_cascaded$values$get2 = cascaded.values.get("-docx-word-style")) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.map(unquote)[0]
 		};
@@ -12672,7 +12689,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* The declarations an element's presentational attributes stand for.
 	*/
 	var presentationalHints = (element) => {
-		var _attribs$align;
+		var _attribs$align, _tableBorderOf;
 		const { name, attribs } = element;
 		const align = (_attribs$align = attribs.align) === null || _attribs$align === void 0 ? void 0 : _attribs$align.trim().toLowerCase();
 		const textAlign = align === "middle" ? "center" : align;
@@ -12694,7 +12711,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 			...hint("height", HEIGHTS.has(name) && dimensionOf(attribs.height)),
 			...hint("white-space", (name === "td" || name === "th") && attribs.nowrap !== void 0 && "nowrap"),
 			...name === "table" ? borderHint(tableBorderOf(element), `${tableBorderOf(element)}px`) : [],
+			...hint("border-color", name === "table" && colorOf(attribs.bordercolor)),
 			...table ? borderHint(tableBorderOf(table), "1px") : [],
+			...hint("border-color", table && ((_tableBorderOf = tableBorderOf(table)) !== null && _tableBorderOf !== void 0 ? _tableBorderOf : 0) > 0 && "inherit"),
 			...hint("padding", table && dimensionOf(table.attribs.cellpadding)),
 			...hint("color", name === "font" && colorOf(attribs.color)),
 			...hint("font-family", name === "font" && attribs.face),
@@ -12732,6 +12751,7 @@ colgroup, col { display: none; }
 thead, tbody, tfoot { display: table-row-group; }
 tr { display: table-row; }
 td, th { display: table-cell; }
+thead, tbody, tfoot, tr { border-color: inherit; }
 area, base, basefont, datalist, head, link, meta, noembed, noframes, param, script, style, template, title,
 noscript, [hidden], dialog:not([open]) {
     display: none;
