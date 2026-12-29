@@ -618,6 +618,32 @@ describe("Table", () => {
                 expect(xml.slice(xml.lastIndexOf("w:tblGrid"))).to.contain('"w:w":5000');
             });
 
+            it("gives the cells of a row that is in the table twice the widths of their columns at each place", () => {
+                const row = new TableRow({ children: [cell("e")] });
+                const left = new TableRow({ children: [cell("a", 2), cell("b")] });
+                const right = new TableRow({ children: [cell("c"), cell("d", 2)] });
+                const table = new Table({ rows: [left, row, right, row], columnWidths: [1000, 3000] });
+                const widths = JSON.stringify(new Formatter().format(table))
+                    .split('"w:tr":')
+                    .slice(1)
+                    .map((written) => [...written.matchAll(/"w:tcW":\{"_attr":\{[^}]*"w:w":(\d+)/g)].map(([, width]) => Number(width)));
+
+                expect(widths).to.deep.equal([
+                    [1000, 3000],
+                    [1000, 3000],
+                    [1000, 3000],
+                    [1000, 3000],
+                ]);
+            });
+
+            it("writes a cell added to a row that is in the table twice, after the table is made", () => {
+                const row = new TableRow({ children: [cell("a")] });
+                const table = new Table({ rows: [row, row] });
+                row.addCellToIndex(cell("b"), 1);
+
+                expect(cellCounts(table)).to.deep.equal([2, 2]);
+            });
+
             it("gives a row below a merged cell its cell however the row holds its cells", () => {
                 class ReplacingRow extends TableRow {
                     public addCellToIndex(added: TableCell, index: number): void {

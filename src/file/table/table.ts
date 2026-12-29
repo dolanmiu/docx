@@ -71,19 +71,36 @@ export type ITableOptions = {
     readonly revision?: ITablePropertiesChangeOptions;
 };
 
+/** Gives each cell without a width of its own the width of the columns it spans, multiplied by the scale */
+const setColumnWidths = (cells: readonly TableCell[], columnWidths: readonly number[], scale: number): void => {
+    let column = 0;
+    for (const cell of cells) {
+        const span = cell.options.columnSpan || 1;
+        const spanned = columnWidths.slice(column, column + span);
+        const cellWidth = Math.round(spanned.reduce((sum, columnWidth) => sum + columnWidth, 0) * scale);
+        if (spanned.length === span && cellWidth > 0) {
+            cell.setColumnWidth(cellWidth);
+        }
+        column += span;
+    }
+};
+
 /**
- * A row as it is in one table, with the cells the table adds to it below a cell with a `rowSpan`.
+ * A row as it is at one place in a table, with the cells the table adds to it below a cell with a `rowSpan`.
  *
- * The row can be in other tables too, or in the same one again, so it only holds those cells while this reads or writes
- * it. It isn't copied, as a copy of a row of a class that extends `TableRow` wouldn't have the class's private fields.
+ * The row can be in other tables too, or in the same one again, so it only holds those cells, and its cells only have the
+ * widths of their columns here, while this reads or writes it. It isn't copied, as a copy of a row of a class that extends
+ * `TableRow` wouldn't have the class's private fields.
  */
 class RowInTable extends XmlComponent {
     private readonly row: { root: unknown[] } & Pick<TableRow, "addCellToColumnIndex" | "cells" | "prepForXml" | "writtenAs">;
+    /** Whether the table has added cells to the row here. Without any, it is the row as it is, with what is added to it later */
+    private hasAddedCells = false;
+    private setWidths: (() => void) | undefined;
 
     public constructor(row: TableRow) {
         super("w:tr");
         this.row = row as unknown as RowInTable["row"];
-        this.root = [...this.row.root];
     }
 
     public get cells(): readonly TableCell[] {
@@ -91,11 +108,24 @@ class RowInTable extends XmlComponent {
     }
 
     public addCellToColumnIndex(cell: TableCell, columnIndex: number): void {
+        if (!this.hasAddedCells) {
+            this.root = [...this.row.root];
+            // eslint-disable-next-line functional/immutable-data
+            this.hasAddedCells = true;
+        }
         this.withCells(() => this.row.addCellToColumnIndex(cell, columnIndex));
+    }
+
+    public setColumnWidths(columnWidths: readonly number[], scale: number): void {
+        // eslint-disable-next-line functional/immutable-data
+        this.setWidths = () => setColumnWidths(this.row.cells, columnWidths, scale);
+        this.withCells(this.setWidths);
     }
 
     public prepForXml(context: IContext): IXmlableObject | undefined {
         return this.withCells(() => {
+            // The cells have the widths of the last place they were given them for
+            this.setWidths?.();
             const parts = this.row.writtenAs;
             // An array is written as each of its items
             return parts ? (parts.map((part) => part.prepForXml(context)) as unknown as IXmlableObject) : this.row.prepForXml(context);
@@ -107,6 +137,9 @@ class RowInTable extends XmlComponent {
     }
 
     private withCells<T>(use: () => T): T {
+        if (!this.hasAddedCells) {
+            return use();
+        }
         // The row's own array is filled and put back, rather than replaced, so this works for a frozen row too
         const { root } = this.row;
         const given = [...root];
@@ -191,7 +224,13 @@ export class Table extends FileChild {
     }: ITableOptions) {
         super("w:tbl");
 
-        const rows: (TableRow | RowInTable)[] = [...givenRows];
+        const usedOnce = new Set<TableRow>();
+        const usedAgain = new Set<TableRow>();
+        for (const row of givenRows) {
+            // eslint-disable-next-line functional/immutable-data
+            (usedOnce.has(row) ? usedAgain : usedOnce).add(row);
+        }
+        const rows = givenRows.map((row): TableRow | RowInTable => (usedAgain.has(row) ? new RowInTable(row) : row));
         this.rows = rows;
         this.width = width ?? { size: 100 };
         // They are added up for the cells that span them, which strings would be joined by
@@ -345,15 +384,10 @@ export class Table extends FileChild {
         const tableWidth = resolvePreferredWidth(this.width, availableWidth) ?? 0;
         const scale = total > 0 && tableWidth > total ? tableWidth / total : 1;
         for (const row of this.rows) {
-            let column = 0;
-            for (const cell of row.cells) {
-                const span = cell.options.columnSpan || 1;
-                const spanned = this.columnWidths.slice(column, column + span);
-                const cellWidth = Math.round(spanned.reduce((sum, columnWidth) => sum + columnWidth, 0) * scale);
-                if (spanned.length === span && cellWidth > 0) {
-                    cell.setColumnWidth(cellWidth);
-                }
-                column += span;
+            if (row instanceof RowInTable) {
+                row.setColumnWidths(this.columnWidths, scale);
+            } else {
+                setColumnWidths(row.cells, this.columnWidths, scale);
             }
         }
     }
