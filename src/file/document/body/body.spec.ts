@@ -408,5 +408,44 @@ describe("Body", () => {
 
             expect(widths).to.deep.equal([FIRST_PAGE_WIDTH - 2880, SECOND_PAGE_WIDTH - 2880, FIRST_PAGE_WIDTH - 2880]);
         });
+
+        describe("tables written in the body", () => {
+            const table = (): Table =>
+                new Table({
+                    rows: [
+                        new TableRow({
+                            children: [
+                                new TableCell({ children: [new Paragraph("a")] }),
+                                new TableCell({ children: [new Paragraph("b")] }),
+                            ],
+                        }),
+                    ],
+                });
+            type GridColumn = { readonly "w:gridCol": { readonly _attr: { readonly "w:w": number } } };
+            // The width of each grid column of each table in the written body
+            const gridWidths = (tree: Record<string, readonly Record<string, unknown>[]>): number[][] =>
+                tree["w:body"]
+                    .filter((child) => child["w:tbl"])
+                    .map((tableTree) => {
+                        const parts = tableTree["w:tbl"] as readonly Record<string, readonly GridColumn[]>[];
+                        const grid = parts.find((part) => part["w:tblGrid"])?.["w:tblGrid"] ?? [];
+                        return grid.map((column) => column["w:gridCol"]._attr["w:w"]);
+                    });
+
+            it("writes a table used in two sections with the width of the first one", () => {
+                const shared = table();
+                body.addSection({ page: { size: { width: FIRST_PAGE_WIDTH, height: 10000 } } });
+                body.push(shared);
+                body.addSection({ page: { size: { width: SECOND_PAGE_WIDTH, height: 10000 } } });
+                body.push(table());
+                body.push(shared);
+
+                expect(gridWidths(new Formatter().format(body))).to.deep.equal([
+                    [(FIRST_PAGE_WIDTH - 2880) / 2, (FIRST_PAGE_WIDTH - 2880) / 2],
+                    [(SECOND_PAGE_WIDTH - 2880) / 2, (SECOND_PAGE_WIDTH - 2880) / 2],
+                    [(FIRST_PAGE_WIDTH - 2880) / 2, (FIRST_PAGE_WIDTH - 2880) / 2],
+                ]);
+            });
+        });
     });
 });
