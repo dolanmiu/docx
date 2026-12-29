@@ -178,13 +178,17 @@ const underOverOf = (element: Element, [base, first, second]: readonly Element[]
     return over ? [new MathLimitUpper({ children: withUnder, limit: argumentOf(over) })] : withUnder;
 };
 
+/** Math, with a zero-width space when it is empty, as Word shows a dotted box in its place and LibreOffice can't read the equation */
+const orSpace = (children: readonly MathComponent[]): readonly MathComponent[] =>
+    children.length === 0 ? [new MathRun("\u200B")] : children;
+
 /** The scripts of an `<mmultiscripts>` as pairs of a subscript and a superscript, from left to right */
 const scriptPairsOf = (
     scripts: readonly Element[],
 ): readonly { readonly subScript: readonly MathComponent[]; readonly superScript: readonly MathComponent[] }[] =>
     Array.from({ length: Math.ceil(scripts.length / 2) }, (_, pair) => ({
-        subScript: argumentOf(scripts[pair * 2]),
-        superScript: argumentOf(scripts[pair * 2 + 1]),
+        subScript: orSpace(argumentOf(scripts[pair * 2])),
+        superScript: orSpace(argumentOf(scripts[pair * 2 + 1])),
     }));
 
 /** An `<mmultiscripts>`: a base with pairs of scripts after it and, after an `<mprescripts>`, before it, as in an isotope */
@@ -194,7 +198,7 @@ const multiScriptsOf = ([base, ...scripts]: readonly Element[]): readonly MathCo
     const before = scriptPairsOf(split === -1 ? [] : scripts.slice(split + 1));
     const withAfter = after.reduce<readonly MathComponent[]>(
         (children, pair) => [new MathSubSuperScript({ children, ...pair })],
-        argumentOf(base),
+        orSpace(argumentOf(base)),
     );
     return before.reduceRight<readonly MathComponent[]>((children, pair) => [new MathPreSubSuperScript({ children, ...pair })], withAfter);
 };
