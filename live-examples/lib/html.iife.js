@@ -9327,6 +9327,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 		rad: 180 / Math.PI,
 		turn: 360
 	};
+	/** Whether an element is a block in a line of text */
+	var isInlineBlock = (display) => /^inline-(?:block|flex|grid|table)$/.test(display);
 	/** The value a property has in its first cascaded value that `read` reads, `inherit` for the parent's, or the default */
 	var valueOf = (cascaded, property, read, { inherited, initial, inherits }) => {
 		var _cascaded$values$get;
@@ -9474,8 +9476,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const decorationStyle = (_own2 = own("text-decoration-style", keywordOf("solid", "double", "dotted", "dashed", "wavy"), void 0)) !== null && _own2 !== void 0 ? _own2 : "solid";
 		const decorationColor = own("text-decoration-color", (value) => colorOf$1(value, currentColor), void 0);
 		const decoration = _objectSpread2({ style: decorationStyle }, decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {});
-		const decorations = _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, parent.decorations), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("underline")) ? { underline: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("line-through")) ? { lineThrough: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("overline")) ? { overline: decoration } : {});
 		const display = (_own3 = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display)) !== null && _own3 !== void 0 ? _own3 : "inline";
+		const decorations = _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, isInlineBlock(display) ? {} : parent.decorations), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("underline")) ? { underline: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("line-through")) ? { lineThrough: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("overline")) ? { overline: decoration } : {});
 		const breakOf = (value) => {
 			const keyword = value.trim().toLowerCase();
 			if ([
@@ -14274,7 +14276,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const computed = computeStyle(cascaded, parentState.style, element.attribs.lang);
 		const tracked = conversion.options.trackChanges !== void 0 && (element.name === "ins" || element.name === "del");
 		const isItem = ITEM_CONTAINERS.has(parentState.style.display) && INLINE_DISPLAYS.has(computed.display) && computed.display !== "contents" && hasText(element) && !isNextToIcon(element);
-		const style = _objectSpread2(_objectSpread2(_objectSpread2({}, computed), tracked ? { decorations: parentState.style.decorations } : {}), isItem ? { display: (_exec$ = (_exec = /^inline-(flex|grid)$/.exec(computed.display)) === null || _exec === void 0 ? void 0 : _exec[1]) !== null && _exec$ !== void 0 ? _exec$ : "block" } : {});
+		const isInContainer = /^(?:inline-)?(?:flex|grid)$/.test(parentState.style.display);
+		const style = _objectSpread2(_objectSpread2({}, computed), {}, { decorations: _objectSpread2(_objectSpread2({}, isInContainer || !isInlineBlock(computed.display) ? parentState.style.decorations : {}), tracked ? {} : computed.decorations) }, isItem ? { display: (_exec$ = (_exec = /^inline-(flex|grid)$/.exec(computed.display)) === null || _exec === void 0 ? void 0 : _exec[1]) !== null && _exec$ !== void 0 ? _exec$ : "block" } : {});
 		if (style.hidden && isHiddenWhole(element)) return style.display === "none" ? [] : endingLine([], style, parentState);
 		if (element.name === "script" && /^math\/tex\b/i.test((_element$attribs$type2 = element.attribs.type) !== null && _element$attribs$type2 !== void 0 ? _element$attribs$type2 : "")) return mathContent(element, style, parentState, conversion, () => (0, docx_math.latexToMath)(textOf(element)), textOf(element));
 		if (style.display === "none" || /mso-list:\s*ignore/i.test((_element$attribs$styl = element.attribs.style) !== null && _element$attribs$styl !== void 0 ? _element$attribs$styl : "") || isMathRendering(element)) return [];
