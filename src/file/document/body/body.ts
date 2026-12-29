@@ -21,6 +21,11 @@ export type IBodyOptions = {
     readonly pageNumbers?: PageNumberEstimator;
 };
 
+type ChildSections = {
+    readonly ofChild: ReadonlyMap<unknown, SectionProperties | undefined>;
+    readonly first: SectionProperties | undefined;
+};
+
 /**
  * Represents the document body in a WordprocessingML document.
  *
@@ -73,6 +78,8 @@ export class Body extends XmlComponent {
      */
     private readonly sectionParagraphs = new Map<Paragraph, SectionProperties>();
     private readonly headingBookmarkIds = new HeadingBookmarkIds();
+    /** The section of each child while the body is written, found in one pass rather than once for each table */
+    private childSections?: ChildSections;
     private readonly pageNumbers?: PageNumberEstimator;
 
     public constructor({ pageNumbers }: IBodyOptions = {}) {
@@ -93,6 +100,11 @@ export class Body extends XmlComponent {
      * @returns The governing section properties, or undefined if the body has no sections
      */
     public getSectionPropertiesFor(child?: XmlComponent): SectionProperties | undefined {
+        if (this.childSections) {
+            const { ofChild, first } = this.childSections;
+            return ofChild.has(child) ? ofChild.get(child) : first;
+        }
+
         // The paragraph that ends a section has that section's properties, so the search starts at the child itself
         const start = child ? Math.max(this.root.indexOf(child), 0) : 0;
         for (let i = start; i < this.root.length; i++) {
@@ -169,9 +181,13 @@ export class Body extends XmlComponent {
             paragraph.addSectionProperties(section);
         }
         let xml: IXmlableObject;
+        // eslint-disable-next-line functional/immutable-data
+        this.childSections = this.findChildSections();
         try {
             xml = super.prepForXml(context) as IXmlableObject;
         } finally {
+            // eslint-disable-next-line functional/immutable-data
+            this.childSections = undefined;
             for (const [paragraph, section] of this.sectionParagraphs) {
                 paragraph.removeSectionProperties(section);
             }
@@ -210,6 +226,21 @@ export class Body extends XmlComponent {
             this.sectionParagraphs.set(sectionParagraph, section);
         }
         this.root.push(component);
+    }
+
+    private findChildSections(): ChildSections {
+        // A section's properties come after its content, so a backward pass finds the section of each child. A child used
+        // more than once gets the section of its first use, as getSectionPropertiesFor finds the first one
+        const ofChild = new Map<unknown, SectionProperties | undefined>();
+        let section = this.sections[this.sections.length - 1];
+        for (let i = this.root.length - 1; i >= 0; i--) {
+            const component = this.root[i];
+            section = component instanceof SectionProperties ? component : (this.sectionParagraphs.get(component as Paragraph) ?? section);
+            // eslint-disable-next-line functional/immutable-data
+            ofChild.set(component, section);
+        }
+        // After the pass, section is the one found from the start of the body, for a component that isn't a child
+        return { ofChild, first: section };
     }
 
     /**

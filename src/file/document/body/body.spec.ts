@@ -4,6 +4,7 @@ import { Formatter } from "@export/formatter";
 import { Paragraph, TextRun } from "@file/paragraph";
 import { Table, TableCell, TableRow } from "@file/table";
 import { MoveFromRangeEnd, MoveToRangeEnd } from "@file/track-revision";
+import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 
 import { Body } from "./body";
 import { sectionMarginDefaults } from "./section-properties";
@@ -382,6 +383,30 @@ describe("Body", () => {
 
             expect(body.getSectionPropertiesFor()?.AvailableTextWidth).to.equal(FIRST_PAGE_WIDTH - 2880);
             expect(body.getSectionPropertiesFor(new Paragraph("orphan"))?.AvailableTextWidth).to.equal(FIRST_PAGE_WIDTH - 2880);
+        });
+
+        it("returns the same sections while the body is written", () => {
+            body.addSection({ page: { size: { width: FIRST_PAGE_WIDTH, height: 10000 } } });
+            const first = new Paragraph("first section");
+            body.push(first);
+            body.addSection({ page: { size: { width: SECOND_PAGE_WIDTH, height: 10000 } } });
+            const widths: (number | undefined)[] = [];
+            class Probe extends XmlComponent {
+                public prepForXml(context: IContext): IXmlableObject | undefined {
+                    // eslint-disable-next-line functional/immutable-data
+                    widths.push(
+                        body.getSectionPropertiesFor(first)?.AvailableTextWidth,
+                        body.getSectionPropertiesFor(this)?.AvailableTextWidth,
+                        body.getSectionPropertiesFor(new Paragraph("orphan"))?.AvailableTextWidth,
+                    );
+                    return super.prepForXml(context);
+                }
+            }
+            body.push(new Probe("w:p"));
+
+            new Formatter().format(body);
+
+            expect(widths).to.deep.equal([FIRST_PAGE_WIDTH - 2880, SECOND_PAGE_WIDTH - 2880, FIRST_PAGE_WIDTH - 2880]);
         });
     });
 });
