@@ -433,10 +433,64 @@ describe("htmlToContent: links", () => {
             expect(cell(anchor + broken).replace(/<w:bookmark[^>]*>/g, "")).toBe(cell(broken));
         });
 
-        it("writes a bookmark at a block that starts with a table at the start of the paragraph after it", () => {
-            expect(html('<p><a href="#t">a</a></p><div id="t"><table><tr><td>x</td></tr></table></div><p>b</p>')).toMatch(
-                /<\/w:tbl><w:p><w:bookmarkStart w:name="t" w:id="0"\/><w:bookmarkEnd w:id="0"\/><w:r><w:t xml:space="preserve">b<\/w:t>/,
+        /** What HTML is written as, in short: `{x}` is a bookmark, `¶` the end of a paragraph, and `|` the end of a cell */
+        const outline = (source: string): string =>
+            [
+                ...html(source).matchAll(
+                    /<w:bookmarkStart w:name="([^"]*)"|<w:t [^>]*>([^<]*)<|(<(?:w:drawing|m:oMath|w:br)\b)|<\/w:p>|(<\/w:tc>)/g,
+                ),
+            ]
+                .map(([, bookmark, value, element, cell]) =>
+                    bookmark ? `{${bookmark}}` : (value ?? (element ? `${element}>` : cell ? "|" : "¶")),
+                )
+                .join("");
+
+        it.each([
+            ["an image", '<p>a<img id="x" src="data:image/png;base64,iVBORw0KGgo=" width="9" height="9"></p>', "a{x}<w:drawing>¶"],
+            ["an image that can't be read", '<p>a<img id="x"></p>', "a{x}¶"],
+            ["an SVG image that is a block", '<p>a</p><svg id="x" width="9" height="9" style="display: block"></svg>', "a¶{x}<w:drawing>¶"],
+            ["a formula", '<p>a<math id="x"><mi>b</mi></math></p>', "a{x}<m:oMath>¶"],
+            ["an input", '<p>a<input id="x" value="b"></p>', "a{x}b¶"],
+            ["a quote", '<p>a<q id="x">b</q></p>', "a{x}“b”¶"],
+            ["a line break", '<p>a<br id="x">b</p>', "a{x}<w:br>b¶"],
+            ["a page break", '<p>a</p><br id="x" style="break-before: page"><p>b</p>', "a¶{x}b¶"],
+            ["a rule", '<p>a</p><hr id="x">', "a¶{x}¶"],
+            ["an element that is left out", '<p>a<video id="x"></video>b</p>', "a{x}b¶"],
+            ["an empty block", 'a<div id="x"></div>b', "a¶{x}b¶"],
+            ["an item with only a list in it", '<ul><li id="x"><ul><li>a</li></ul></li></ul>', "{x}a¶"],
+            ["the body", '<body id="x"><p>a</p></body>', "{x}a¶"],
+            ["a table", 'a<table id="x"><tr><td>b</td><td>c</td></tr></table>', "a¶{x}b¶|c¶|"],
+            ["a table on a new page", '<table id="x" style="break-before: page"><tr><td>a</td></tr></table>', "{x}a¶|"],
+            ["a table with a caption", '<table id="x"><caption>a</caption><tr><td>b</td></tr></table>', "{x}a¶b¶|"],
+            ["a block that starts with a table", '<div id="x"><table><tr><td>a</td></tr></table></div><p>b</p>', "{x}a¶|b¶"],
+            ["an anchor with a space before its table", '<a name="x"> <table><tr><td>a</td></tr></table></a><p>b</p>', "{x}a¶|b¶"],
+            [
+                "a table with only an anchor in its caption",
+                '<table id="x"><caption><a id="y" href="#y"></a></caption><tr><td>a</td></tr></table><p>b</p>',
+                "{x}a¶|{y}b¶",
+            ],
+            ["a caption", '<table><caption id="x">a</caption><tr><td>b</td></tr></table>', "{x}a¶b¶|"],
+            ["a row group", '<table><tr><td>a</td></tr><tbody id="x"><tr><td>b</td></tr></tbody></table>', "a¶|{x}b¶|"],
+            ["a row", '<table><tr><td>a</td></tr><tr id="x"><td>b</td><td>c</td></tr></table>', "a¶||{x}b¶|c¶|"],
+            ["a cell", '<table><tr><td>a</td><td id="x">b</td></tr></table>', "a¶|{x}b¶|"],
+            ["a cell with nothing in it", '<table><tr><td>a</td><th id="x"></th></tr></table>', "a¶|{x}¶|"],
+            ["a cell that starts with a table", '<table><tr><td id="x"><table><tr><td>a</td></tr></table></td></tr></table>', "{x}a¶||"],
+        ])("writes a bookmark at %s", (_, source, expected) => {
+            expect(outline(`${source}<p><a href="#x"></a></p>`)).toBe(expected);
+        });
+
+        it("writes the bookmarks of a table and its parts in the first cell, in their order", () => {
+            const links = '<p><a href="#a"></a><a href="#b"></a><a href="#c"></a><a href="#d"></a></p>';
+            expect(outline(`<table id="a"><tbody id="b"><tr id="c"><td id="d">e</td></tr></tbody></table>${links}`)).toBe(
+                "{a}{b}{c}{d}e¶|",
             );
+        });
+
+        it("writes the bookmark of a row with no cells in the next row, or after the table", () => {
+            const spanned = '<tr><td rowspan="2">a</td></tr><tr id="x"></tr>';
+            expect(outline(`<table>${spanned}<tr><td>b</td></tr></table><p><a href="#x"></a></p>`)).toBe("a¶||{x}b¶|");
+            expect(outline(`<table>${spanned}</table><p><a href="#x"></a></p>`)).toBe("a¶||{x}¶");
+            expect(outline('<table><tbody id="x"></tbody></table><p><a href="#x"></a></p>')).toBe("{x}¶");
         });
 
         it("leaves out a bookmark with no paragraph to go in", () => {
