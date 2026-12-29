@@ -149,6 +149,19 @@ describe("htmlToContent: lists", () => {
             );
         });
 
+        it("writes a right-to-left list in an indented block with its paragraphs indented from the right by the block too", () => {
+            expect(formatted(htmlToContent('<div dir="rtl" style="padding: 0 40px 0 20px"><ul><li>a</li></ul></div>'))).toBe(
+                formatted([
+                    new Paragraph({
+                        numbering: { reference: "list", level: 0 },
+                        bidirectional: true,
+                        indent: { left: 1320, hanging: 360, right: 300 },
+                        children: [new TextRun({ rightToLeft: true, children: ["a"] })],
+                    }),
+                ]),
+            );
+        });
+
         it("leaves out a list's padding, as Word's levels indent its items", () => {
             expect(formatted(htmlToContent('<ul style="padding-left: 40px; padding-inline-start: 48px"><li>a</li></ul>'))).toBe(
                 formatted(htmlToContent("<ul><li>a</li></ul>")),
