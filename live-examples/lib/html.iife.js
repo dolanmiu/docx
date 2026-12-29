@@ -14860,7 +14860,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		});
 		const { left, right } = style.margin;
 		const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
-		const columnWidths = columnWidthsOf(children, width);
+		const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
 		const table = {
 			type: "table",
 			options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, style.width ? { width: widthOf(style.width) } : {}), left === "auto" && right === "auto" ? { alignment: docx.AlignmentType.CENTER } : left === "auto" ? { alignment: docx.AlignmentType.RIGHT } : {}), indent > 0 ? { indent: {
@@ -14893,13 +14893,23 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		size: 0,
 		color: "auto"
 	};
-	/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width in pixels or points */
-	var columnWidthsOf = (children, width) => {
-		const widths = children.flatMap((child) => child.name === "colgroup" ? elementsOf(child).length > 0 ? elementsOf(child) : [child] : []).flatMap((column) => {
-			var _column$attribs$span, _ref4, _column$attribs$width, _exec3, _column$attribs$style;
+	/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width that isn't a percentage */
+	var columnWidthsOf = (children, width, styleOf) => {
+		const widths = children.filter(({ name }) => name === "colgroup").flatMap((group) => {
+			const groupState = styleOf(group);
+			const inGroup = elementsOf(group).map((column) => ({
+				column,
+				style: styleOf(column, groupState).style
+			}));
+			return inGroup.length > 0 ? inGroup : [{
+				column: group,
+				style: groupState.style
+			}];
+		}).flatMap(({ column, style }) => {
+			var _column$attribs$span;
 			const span = Math.max(Number.parseInt((_column$attribs$span = column.attribs.span) !== null && _column$attribs$span !== void 0 ? _column$attribs$span : "1", 10) || 1, 1);
-			const pixels = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/.exec((_ref4 = (_column$attribs$width = column.attribs.width) !== null && _column$attribs$width !== void 0 ? _column$attribs$width : (_exec3 = /(?:^|;)\s*width\s*:\s*([^;]+)/i.exec((_column$attribs$style = column.attribs.style) !== null && _column$attribs$style !== void 0 ? _column$attribs$style : "")) === null || _exec3 === void 0 ? void 0 : _exec3[1]) !== null && _ref4 !== void 0 ? _ref4 : "");
-			return Array.from({ length: span }, () => pixels ? twips(Number(pixels[1]) * .75) : void 0);
+			const size = style.width;
+			return Array.from({ length: span }, () => size && "points" in size ? twips(size.points) : void 0);
 		});
 		return widths.length === width && widths.every((value) => value !== void 0) ? widths : void 0;
 	};
