@@ -54,7 +54,7 @@ const doc = new Document({
                 }),
                 new Paragraph({
                     text: "Indented 10mm",
-                    indent: { left: convertMillimetersToTwip(10) }, // returns 567
+                    indent: { left: convertMillimetersToTwip(10) }, // returns 566
                 }),
             ],
         },
@@ -188,9 +188,9 @@ const doc = new Document({
 | Millimeters | Twips |
 | ----------- | ----- |
 | 5           | 283   |
-| 10          | 567   |
+| 10          | 566   |
 | 15          | 850   |
-| 20          | 1134  |
+| 20          | 1133  |
 | 25          | 1417  |
 | 50          | 2834  |
 
