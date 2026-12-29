@@ -61,6 +61,8 @@ export type ComputedStyle = {
      * as Word writes its line spacing in HTML and reads it back; or a length in points
      */
     readonly lineHeight?: { readonly multiple: number } | { readonly lines: number } | { readonly points: number };
+    /** How tables in it are aligned, by `align` or `<center>`, which align blocks as well as text, unlike `text-align` */
+    readonly blockAlign?: "left" | "center" | "right";
     readonly textAlign?: "left" | "right" | "center" | "justify" | "start" | "end";
     /** The first line's indent, in points */
     readonly textIndent?: number;
@@ -72,6 +74,8 @@ export type ComputedStyle = {
     readonly hidden: boolean;
     /** The text's language, from the `lang` attribute */
     readonly language?: string;
+    /** Whether a table's borders are collapsed, so its rows and row groups can have borders */
+    readonly bordersCollapse: boolean;
     readonly decorations: Decorations;
     readonly customProperties: ReadonlyMap<string, string>;
     // Not inherited
@@ -127,6 +131,7 @@ export const ROOT_STYLE: ComputedStyle = {
     fontWeight: 400,
     whiteSpace: "normal",
     hidden: false,
+    bordersCollapse: false,
     decorations: {},
     customProperties: new Map(),
     display: "block",
@@ -174,6 +179,9 @@ const BORDER_WIDTHS: Readonly<Record<string, number>> = { thin: 0.75, medium: 2.
 const OBLIQUE_ANGLE = /^oblique\s+([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i;
 const DEGREES: Readonly<Record<string, number>> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 
+/** Whether an element is a block in a line of text */
+export const isInlineBlock = (display: string): boolean => /^inline-(?:block|flex|grid|table)$/.test(display);
+
 /** A side of a box */
 type Side = "top" | "right" | "bottom" | "left";
 
@@ -203,6 +211,8 @@ const keywordOf =
         const keyword = value.trim().toLowerCase();
         return keywords.find((candidate) => candidate === keyword);
     };
+
+const TEXT_ALIGN = keywordOf("left", "right", "center", "justify", "start", "end");
 
 /** A border's style, or undefined for what isn't one */
 export const borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
@@ -367,14 +377,15 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         style: decorationStyle,
         ...(decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {}),
     };
+    const display = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display) ?? "inline";
     const decorations: Decorations = {
-        ...parent.decorations,
+        // Lines aren't drawn on the inline blocks in an element: https://www.w3.org/TR/css-text-decor-3/#line-decoration
+        ...(isInlineBlock(display) ? {} : parent.decorations),
         ...(decorationLines?.includes("underline") ? { underline: decoration } : {}),
         ...(decorationLines?.includes("line-through") ? { lineThrough: decoration } : {}),
         ...(decorationLines?.includes("overline") ? { overline: decoration } : {}),
     };
 
-    const display = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display) ?? "inline";
     const breakOf = (value: string): "page" | "column" | "auto" | undefined => {
         const keyword = value.trim().toLowerCase();
         if (["page", "left", "right", "recto", "verso", "always", "all"].includes(keyword)) {
@@ -423,9 +434,22 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
                 .trim()
                 .toLowerCase()
                 .replace(/^-(?:webkit|moz)-/, "");
-            return keyword === "match-parent" ? parent.textAlign : keywordOf("left", "right", "center", "justify", "start", "end")(keyword);
+            return keyword === "match-parent" ? parent.textAlign : TEXT_ALIGN(keyword);
         },
         parent.textAlign,
+    );
+    // Browsers have values of their own for `align`, such as `-webkit-center`, as CSS's align only text
+    const blockAlign = inheritedFrom(
+        "text-align",
+        (value): ComputedStyle["blockAlign"] | "none" => {
+            const prefixed = /^\s*-(?:webkit|moz)-(left|center|right)\s*$/i.exec(value);
+            if (prefixed) {
+                return keywordOf("left", "center", "right")(prefixed[1]);
+            }
+            // CSS's own values align only text, and ones that aren't valid are left out
+            return keywordOf("match-parent")(value) ? (parent.blockAlign ?? "none") : TEXT_ALIGN(value) && "none";
+        },
+        parent.blockAlign,
     );
     const backgroundColor = own("background-color", (value) => colorOf(value, currentColor, "000000"), parent.backgroundColor);
 
@@ -447,6 +471,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         ),
         lineHeight: lineHeight === "normal" ? undefined : lineHeight,
         textAlign,
+        blockAlign: blockAlign === "none" ? undefined : blockAlign,
         textIndent: inheritedFrom(
             "text-indent",
             // Its first word: `hanging` and `each-line`, after it, aren't Word's
@@ -477,6 +502,15 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             false,
         ),
         language: language ?? parent.language,
+        bordersCollapse: inheritedFrom(
+            "border-collapse",
+            (value) => {
+                const keyword = keywordOf("collapse", "separate")(value);
+                return keyword && keyword === "collapse";
+            },
+            parent.bordersCollapse,
+            false,
+        ),
         decorations,
         customProperties: cascaded.customProperties,
         display,

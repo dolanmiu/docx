@@ -7,10 +7,11 @@
 
 import { type ElementTree, fillBodyFields, fillPartFields } from "@file/document/body/page-number-fields";
 import type { EstimatedPageNumbers } from "@file/document/body/page-numbers";
-import { isRelationshipsPath, relationshipsPathOf, resolveTarget, sourceOfRelationships } from "@util/package-paths";
+import { isRelationshipsPath, pathIn, relationshipsPathOf, resolveTarget, sourceOfRelationships } from "@util/package-paths";
 import type { XmlElement as Element } from "@util/xml";
 import { unzipFiles } from "@util/zip";
 
+import { documentPathOf } from "./relationship-manager";
 import { decodeUtf8, toJson } from "./util";
 
 /**
@@ -69,9 +70,6 @@ const PARSED: ElementTree<Element> = {
         element.elements = [{ type: "element", name: "w:r", elements: [PARSED.textElement(text)] }];
     },
 };
-
-// The part patchDocument patches as the document's body
-const DOCUMENT = "word/document.xml";
 
 // The type of the relationship of a part to a document it imports (`w:altChunk`)
 const IMPORT = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk";
@@ -152,7 +150,8 @@ export const fillTemplatePageNumbers = async (
     estimator: TemplatePageNumberEstimator,
     binaryParts: ReadonlyMap<string, Uint8Array> = new Map(),
 ): Promise<void> => {
-    const document = rootOf(parts.get(DOCUMENT));
+    const documentPath = documentPathOf(parts);
+    const document = rootOf(parts.get(documentPath));
     if (!document) {
         return;
     }
@@ -160,10 +159,10 @@ export const fillTemplatePageNumbers = async (
     const estimate = estimator({ parts, binaryParts, ...(importedDocuments.size > 0 ? { importedDocuments } : {}) });
     const partPageCounts = fillBodyFields(PARSED, document, estimate, { blank: true });
     // The headers and footers the document refers to
-    const relationships = rootOf(parts.get(relationshipsPathOf(DOCUMENT)))?.elements ?? [];
+    const relationships = rootOf(parts.get(pathIn(relationshipsPathOf(documentPath), parts)))?.elements ?? [];
     for (const { attributes = {} } of relationships) {
         const part = /\/(header|footer)$/.test(String(attributes.Type))
-            ? rootOf(parts.get(resolveTarget(DOCUMENT, String(attributes.Target))))
+            ? rootOf(parts.get(pathIn(resolveTarget(documentPath, String(attributes.Target)), parts)))
             : undefined;
         if (part) {
             fillPartFields(PARSED, part, estimate, { blank: true, sectionPageCount: partPageCounts.get(String(attributes.Id)) });

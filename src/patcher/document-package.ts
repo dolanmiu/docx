@@ -28,7 +28,7 @@ import { findDrawingIds, renumberDrawingsAvoiding } from "./drawing-ids";
 import { findFitTextIds, renumberFitTextAvoiding } from "./fit-text-ids";
 import { type NotesHelpers, type PatchNotes, patchNotes } from "./notes";
 import { patchNumbering } from "./numbering";
-import { appendRelationship, createRelationshipFile, getNextRelationshipIndex } from "./relationship-manager";
+import { appendRelationship, createRelationshipFile, documentPathOf, getNextRelationshipIndex } from "./relationship-manager";
 import { patchStyles } from "./styles";
 import { readThemeColors } from "./theme-colors";
 import { findTrackedChanges, trackedChangeIdsAvoiding } from "./tracked-change-ids";
@@ -91,8 +91,6 @@ export type OpenedPackage = {
 const imageReplacer = new ImageReplacer();
 const UTF16LE = new Uint8Array([0xff, 0xfe]);
 const UTF16BE = new Uint8Array([0xfe, 0xff]);
-
-const DOCUMENT_PATH = "word/document.xml";
 
 // The root elements of the parts content is put in, which are given the namespaces of docx's content
 const CONTENT_PART_ROOTS: ReadonlySet<string> = new Set(["w:document", "w:hdr", "w:ftr", "w:footnotes", "w:endnotes", "w:comments"]);
@@ -181,6 +179,7 @@ export const openPackage = (
             parts.set(path, toJson(decodeUtf8(bytes)));
         }
     }
+    const documentPath = documentPathOf(parts);
     // The parts that were parsed, whose bytes are kept for those that nothing changes
     const parsedPaths: ReadonlySet<string> = new Set(parts.keys());
     // The parts known to have changed, such as those content has been put in. A part can change without being here, such
@@ -250,7 +249,7 @@ export const openPackage = (
     const notes = patchNotes({ footnotes, endnotes }, parts, helpers);
     // Word has notes only in a document's body, so a reference run with its own note is left out of other parts
     const carryNote = (kind: "footnotes" | "endnotes", reference: object, note: NoteContent, context: IContext): number | undefined =>
-        context.viewWrapper === viewWrapperOf(DOCUMENT_PATH) ? notes.carry(kind, reference, note) : undefined;
+        context.viewWrapper === viewWrapperOf(documentPath) ? notes.carry(kind, reference, note) : undefined;
 
     const prepareContentFor: OpenedPackage["prepareContentFor"] = (path) => {
         // The VML shape types the part has, such as the picture frame embedded files are drawn in, aren't inserted again

@@ -93,6 +93,41 @@ describe("patchDocument with parts that nothing changes", () => {
     });
 });
 
+describe("patchDocument with a document whose body isn't in word/document.xml", () => {
+    it("should put comments on its text, and write the page numbers of its body and headers", async () => {
+        const field = `<w:fldSimple w:instr="NUMPAGES">${textRun("9")}</w:fldSimple>`;
+        const template = Object.fromEntries(
+            Object.entries({
+                ...files(field),
+                "_rels/.rels": `<Relationships xmlns="${RELATIONSHIPS}"><Relationship Id="rId1" Type="${OFFICE_RELATIONSHIPS}/officeDocument" Target="/word/document.xml"/></Relationships>`,
+                "word/document.xml": `<w:document xmlns:w="${W}"><w:body><w:p>${textRun("Name")}${field}</w:p></w:body></w:document>`,
+            }).map(([path, content]) => [path.replace("document.xml", "document2.xml"), content.replace("document.xml", "document2.xml")]),
+        );
+
+        const output = await patch(template, {
+            patches: {},
+            comments: [{ text: "Name", children: [new Paragraph("Who?")] }],
+            pageNumbers: () => ({ bookmarks: new Map(), pageCount: 3 }),
+        });
+
+        expect(textOf(output, "word/document2.xml")).toMatch(/<w:commentReference .*>3</);
+        expect(textOf(output, "word/header1.xml")).toContain(">3<");
+        expect([...relationshipTargetsOf(output, "word/_rels/document2.xml.rels").values()].flat()).toContain("comments.xml");
+    });
+
+    it("should write the page numbers of headers whose names differ in case from what refers to them", async () => {
+        const template = files(`<w:fldSimple w:instr="NUMPAGES">${textRun("9")}</w:fldSimple>`);
+        const { "word/_rels/document.xml.rels": relationships, ...parts } = template;
+
+        const output = await patch(
+            { ...parts, "word/_rels/Document.xml.rels": relationships.replace("header1.xml", "Header1.xml") },
+            { patches: {}, pageNumbers: () => ({ bookmarks: new Map(), pageCount: 3 }) },
+        );
+
+        expect(textOf(output, "word/header1.xml")).toContain(">3<");
+    });
+});
+
 describe("patchDocument with a part that changes without content being put in it", () => {
     it("should write a part a drawing patch changes in place, which nothing says has changed", async () => {
         class RenameDrawing extends DrawingPatch {

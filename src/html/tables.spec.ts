@@ -4,6 +4,7 @@ import {
     AlignmentType,
     BorderStyle,
     HeightRule,
+    type IBorderOptions,
     Paragraph,
     ShadingType,
     Table,
@@ -340,6 +341,68 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it("writes the borders of rows and row groups on their cells when the table's borders are collapsed", () => {
+            const line = (color: string, size = 6): IBorderOptions => ({ style: BorderStyle.SINGLE, size, color, space: 0 });
+            const borders = { top: NONE, right: NONE, bottom: NONE, left: NONE };
+            const inner = { top: NONE, right: NONE, bottom: NONE, left: NONE, insideHorizontal: NONE, insideVertical: NONE };
+            expect(
+                html(
+                    '<table style="border-collapse: collapse"><tbody style="border-top: 2px solid #f00"><tr style="border-bottom: 1px solid #00f"><td>a</td><td>b</td></tr><tr style="border-left: 1px solid #0f0; border-right: 1px solid #0f0"><td>c</td><td style="border-right: 2px solid #000">d</td></tr></tbody></table>',
+                ),
+            ).toBe(
+                formatted([
+                    new Table({
+                        borders: inner,
+                        rows: [
+                            row(
+                                cell("a", { borders: { ...borders, top: line("FF0000", 12), bottom: line("0000FF") } }),
+                                cell("b", { borders: { ...borders, top: line("FF0000", 12), bottom: line("0000FF") } }),
+                            ),
+                            row(
+                                cell("c", { borders: { ...borders, left: line("00FF00") } }),
+                                cell("d", { borders: { ...borders, right: line("000000", 12) } }),
+                            ),
+                        ],
+                    }),
+                ]),
+            );
+        });
+
+        it("writes the wider of a cell's and its row's borders, and a border below a merged cell from the last row it spans", () => {
+            const written = html(
+                '<table style="border-collapse: collapse"><tr style="border-bottom: 3px solid #f00"><td style="border-bottom: 1px solid #000">a</td><td rowspan="2">b</td></tr><tr style="border-bottom: 1px solid #00f"><td>c</td></tr></table>',
+            );
+            const bottoms = [...written.matchAll(/<w:tcBorders>.*?<w:bottom ([^>]*)\/>/g)].map(([, bottom]) =>
+                ["color", "sz"].map((name) => new RegExp(`w:${name}="(\\w+)"`).exec(bottom)![1]).join(" "),
+            );
+            expect(bottoms).toEqual(["FF0000 18", "0000FF 6", "0000FF 6", "0000FF 6"]);
+        });
+
+        it("writes the borders of a row on the empty cells it is given", () => {
+            const table = (cells: string): string =>
+                html(
+                    `<table style="border-collapse: collapse"><tr style="border: 1px solid red">${cells}</tr><tr><td>b</td><td>c</td></tr></table>`,
+                );
+            expect(table("<td>a</td>")).toBe(table("<td>a</td><td></td>"));
+        });
+
+        it("writes the borders at the start and end of a right-to-left row, or its group, on the cells there", () => {
+            const table = (groupCss: string, rowCss: string, firstCss: string, lastCss: string): string =>
+                html(
+                    `<table dir="rtl" style="border-collapse: collapse"><tbody style="${groupCss}"><tr style="${rowCss}"><td style="${firstCss}">a</td><td style="${lastCss}">b</td></tr></tbody></table>`,
+                );
+            const [start, end] = ["border-inline-start: 1px solid red", "border-inline-end: 2px solid blue"];
+            const expected = table("", "", start, end);
+            expect(table("", `${start}; ${end}`, "", "")).toBe(expected);
+            expect(table(`${start}; ${end}`, "", "", "")).toBe(expected);
+        });
+
+        it("leaves out the borders of rows when the table's borders are separate, as a browser does", () => {
+            expect(html('<table><tr style="border-bottom: 1px solid red"><td>a</td></tr></table>')).toBe(
+                html("<table><tr><td>a</td></tr></table>"),
+            );
+        });
+
         it("keeps a merged cell's borders on the rows it spans", () => {
             const written = html('<table border="1"><tr><td rowspan="2">a</td><td>b</td></tr><tr><td>c</td></tr></table>');
             const continuation = /<w:tc><w:tcPr><w:vMerge w:val="continue"\/><w:tcBorders><w:top w:val="single"/.exec(written);
@@ -489,6 +552,49 @@ describe("htmlToContent: tables", () => {
                     new Table({ alignment: AlignmentType.RIGHT, rows: [row(cell("c"))] }),
                 ]),
             );
+        });
+
+        it("aligns a table in a block with align=center or align=right, or in a <center>, but not in CSS's text-align", () => {
+            const table = "<table><tr><td>a</td></tr></table>";
+            const alignmentOf = (source: string): string | undefined =>
+                /<w:tblPr>.*?<w:jc w:val="(\w+)"\/>.*?<\/w:tblPr>/.exec(html(source))?.[1];
+            expect(alignmentOf(`<div align="center">${table}</div>`)).toBe("center");
+            expect(alignmentOf(`<div align="middle">${table}</div>`)).toBe("center");
+            expect(alignmentOf(`<div align="right"><section>${table}</section></div>`)).toBe("right");
+            expect(alignmentOf(`<center>${table}</center>`)).toBe("center");
+            // A cell of a table used for layout, as in emails
+            expect(
+                html(`<table><tr><td align="center">${table}</td></tr></table>`).match(
+                    /<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc w:val="center"\/>/g,
+                ),
+            ).toHaveLength(1);
+            expect(alignmentOf(`<div style="text-align: center">${table}</div>`)).toBeUndefined();
+            expect(alignmentOf(`<div align="center"><div style="text-align: left">${table}</div></div>`)).toBeUndefined();
+            expect(alignmentOf(`<div align="left">${table}</div>`)).toBeUndefined();
+            expect(alignmentOf(`<div align="center"><div style="text-align: match-parent">${table}</div></div>`)).toBe("center");
+            expect(alignmentOf(`<div style="text-align: match-parent">${table}</div>`)).toBeUndefined();
+            // Values that aren't valid are left out
+            expect(alignmentOf(`<div align="center" style="text-align: sideways">${table}</div>`)).toBe("center");
+            expect(alignmentOf(`<div style="text-align: -webkit-right-side">${table}</div>`)).toBeUndefined();
+        });
+
+        it("aligns a right-to-left table in a block with align on the side of the page it says", () => {
+            const alignmentOf = (align: string): string | undefined =>
+                /<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc w:val="(\w+)"\/>/.exec(
+                    html(`<div dir="rtl" align="${align}"><table><tr><td>a</td></tr></table></div>`),
+                )?.[1];
+            // Word reads right as the table's end, which is on the left. With no alignment, it is at its start, on the right
+            expect(alignmentOf("right")).toBeUndefined();
+            expect(alignmentOf("left")).toBe("right");
+            expect(alignmentOf("center")).toBe("center");
+        });
+
+        it("keeps a table's own alignment in a block with align=center", () => {
+            const inCenter = (attributes: string): string =>
+                html(`<div align="center"><table ${attributes}><tr><td>a</td></tr></table></div>`);
+            expect(inCenter('align="right"')).toMatch(/<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc w:val="right"\/>/);
+            expect(inCenter('style="margin-left: auto"')).toMatch(/<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc w:val="right"\/>/);
+            expect(inCenter('align="left"')).not.toMatch(/<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc/);
         });
 
         it("indents a table by its margin and the blocks it is in", () => {

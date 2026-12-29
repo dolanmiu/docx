@@ -9,11 +9,11 @@ import { createDefaultStyles } from "@file/styles/factory";
 import type { IContext } from "@file/xml-components";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
+import { stylesPathOf } from "./relationship-manager";
 import { getFirstLevelElements, toJson } from "./util";
 
 const formatter = new Formatter();
 
-const STYLES_PATH = "word/styles.xml";
 // The elements that refer to a style by its id: a paragraph's, run's or table's style, and the styles that a style is
 // based on, followed by or linked to
 const REFERENCES = new Set(["w:pStyle", "w:rStyle", "w:tblStyle", "w:basedOn", "w:next", "w:link"]);
@@ -83,13 +83,14 @@ const formatDefaultStyles = (context: IContext, normalSize: number | undefined):
  * @param createContext - Creates a context to format content for a part with
  */
 export const patchStyles = (parts: Map<string, Element>, createContext: (path: string) => IContext): StylesPatcher => {
-    const templateElements = getFirstLevelElements(parts.get(STYLES_PATH) ?? {}, "w:styles");
+    const stylesPath = stylesPathOf(parts);
+    const templateElements = getFirstLevelElements(parts.get(stylesPath) ?? {}, "w:styles");
     const templateStyles = templateElements.filter((element) => element.name === "w:style");
     const templateIds = new Set(templateStyles.map(idOf));
     // docx's styles, as a Document writes them, by their ids. They're only formatted once content refers to a style
     let defaultStyles: ReadonlyMap<string, Element> | undefined;
     const defaultStyleOf = (id: string): Element | undefined => {
-        defaultStyles ??= formatDefaultStyles(createContext(STYLES_PATH), normalSizeOf(templateElements));
+        defaultStyles ??= formatDefaultStyles(createContext(stylesPath), normalSizeOf(templateElements));
         return defaultStyles.get(id);
     };
     // The ids of docx's styles that the content uses, and that the document doesn't have
@@ -130,7 +131,7 @@ export const patchStyles = (parts: Map<string, Element>, createContext: (path: s
     };
 
     const write = (): void => {
-        const stylesPart = parts.get(STYLES_PATH);
+        const stylesPart = parts.get(stylesPath);
         if (!stylesPart) {
             return;
         }

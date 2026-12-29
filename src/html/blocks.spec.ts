@@ -468,6 +468,35 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("writes a block with dir=auto in the direction of its first letter", () => {
+            const rightToLeft = (value: string): Paragraph =>
+                new Paragraph({ bidirectional: true, children: [text(value, { rightToLeft: true })] });
+            expect(html('<p dir="auto">1. שלום a</p><p dir="AUTO">مرحبا</p><p dir="auto">a שלום</p><p dir="auto">123</p>')).toBe(
+                paragraphs(rightToLeft("1. שלום a"), rightToLeft("مرحبا"), paragraph("a שלום"), paragraph("123")),
+            );
+            expect(html('<div dir="rtl"><p dir="auto">a</p></div>')).toBe(paragraphs(paragraph("a")));
+            // A Roman numeral is written from left to right, and an Arabic letter mark is from right to left
+            expect(html('<p dir="auto">Ⅰ. שלום</p>')).not.toContain("<w:bidi/>");
+            expect(html('<p dir="auto">\u061C1 a</p>')).toContain("<w:bidi/>");
+        });
+
+        it("reads a dir with white space around it as no dir, as a browser does", () => {
+            expect(html('<div dir="rtl"><p dir=" auto ">a</p></div>')).toContain("<w:bidi/>");
+            expect(html('<p>a <bdi dir="ltr">שלום</bdi></p>')).not.toContain("<w:rtl/>");
+        });
+
+        it("finds the direction of dir=auto without the text of <bdi>s, <script>s and elements with a dir of their own", () => {
+            expect(html('<p dir="auto"><script>a</script><bdi>b</bdi><span dir="ltr">c</span><b>ש</b></p>')).toMatch(
+                /^<w:p><w:pPr><w:bidi\/>/,
+            );
+        });
+
+        it("writes a <bdi> in the direction of its first letter", () => {
+            expect(html("<p>a <bdi>שלום</bdi></p>")).toBe(
+                paragraphs(new Paragraph({ children: [text("a "), text("שלום", { rightToLeft: true })] })),
+            );
+        });
+
         // Word reads the left and right of a right-to-left paragraph's indent as its start, on the right, and its end
         it.each([
             ["padding-right: 40px", { left: 600 }],

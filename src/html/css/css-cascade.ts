@@ -326,9 +326,9 @@ export const createCascade = (
 
         const values = new Map<string, readonly string[]>();
         const rightToLeftValues = new Map<string, readonly string[]>();
-        // The left and right of a right-to-left table are its start and end in a Word file, so its logical properties, and its
-        // cells', are left as those of left-to-right text
-        const isTable = ["table", "td", "th"].includes(element.name);
+        // The left and right of a right-to-left table are its start and end in a Word file, so its logical properties, and
+        // those of its row groups, rows and cells, are left as those of left-to-right text
+        const isTable = ["table", "thead", "tbody", "tfoot", "tr", "td", "th"].includes(element.name);
         for (const { declaration } of candidates) {
             const value = declaration.property.startsWith("--")
                 ? undefined

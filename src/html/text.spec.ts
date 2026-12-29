@@ -237,6 +237,39 @@ describe("htmlToContent: text", () => {
             );
         });
 
+        it("doesn't draw the lines of an element on the inline blocks in it, as a browser doesn't", () => {
+            const underlined = text("a", { underline: { type: UnderlineType.SINGLE } });
+            for (const css of ["display: inline-block", "display: inline-flex", "display: inline-grid", "display: inline-table"]) {
+                expect(html(`<p><u>a<span style="${css}">b</span></u></p>`)).toBe(paragraphs(paragraph(underlined, text("b"))));
+            }
+            expect(html('<p><s>a<span style="display: inline-block; text-decoration: underline">b</span></s></p>')).toBe(
+                paragraphs(paragraph(text("a", { strike: true }), text("b", { underline: { type: UnderlineType.SINGLE } }))),
+            );
+            // The items of a flex container are blocks, which its lines are drawn on
+            expect(html('<div style="display: flex; text-decoration: underline"><span style="display: inline-block">a</span></div>')).toBe(
+                paragraphs(paragraph(underlined)),
+            );
+            // Also one that stays in line with the checkbox next to it
+            const label = (display: string): string =>
+                `<div style="display: flex; text-decoration: underline"><input type="checkbox"><span style="display: ${display}">a</span></div>`;
+            expect(html(label("inline-block"))).toBe(html(label("inline")));
+            expect(html(label("inline-block"))).toContain("<w:u ");
+            // And one in an inline container, such as a link
+            for (const container of ["inline-flex", "inline-grid"]) {
+                expect(html(`<u style="display: ${container}"><span style="display: inline-block">a</span></u>`)).toBe(
+                    paragraphs(paragraph(underlined)),
+                );
+            }
+            expect(
+                html('<p><u>a<ins style="display: inline-block">b</ins></u></p>', {
+                    trackChanges: { author: "A", date: "2026-01-01T00:00:00Z" },
+                }),
+            ).not.toMatch(/<w:ins .*<w:u /);
+            expect(html('<p><u>a<span style="display: inline">b</span></u></p>')).toBe(
+                paragraphs(paragraph(text("ab", { underline: { type: UnderlineType.SINGLE } }))),
+            );
+        });
+
         it("leaves out <script>, <style>, <template> and <noscript>, and comments", () => {
             expect(html("<p>a<script>alert(1)</script><style>p{}</style><template>t</template><noscript>n</noscript><!-- c -->b</p>")).toBe(
                 paragraphs(paragraph(text("ab"))),
@@ -251,6 +284,33 @@ describe("htmlToContent: text", () => {
             expect(html('<p>a<span hidden>b</span><span style="display:none">c</span><span style="visibility: hidden">d</span>e</p>')).toBe(
                 paragraphs(paragraph(text("ae"))),
             );
+        });
+
+        it("leaves out images, checkboxes, inputs, math and rules that visibility hides", () => {
+            const image = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+            for (const hidden of [
+                `<img src="${image}" style="visibility: hidden">`,
+                '<svg width="10" height="10" style="visibility: hidden"><rect/></svg>',
+                '<input type="checkbox" style="visibility: hidden">',
+                '<input value="b" style="visibility: hidden">',
+                '<math style="visibility: hidden"><mi>x</mi></math>',
+                '<script type="math/tex" style="visibility: hidden">x</script>',
+                '<span data-latex="x" style="visibility: hidden">x</span>',
+                `<span style="visibility: hidden"><img src="${image}"><input type="radio"></span>`,
+            ]) {
+                expect(html(`<p>a${hidden}c</p>`)).toBe(paragraphs(paragraph(text("ac"))));
+            }
+            expect(html('<p>a</p><hr style="visibility: hidden">')).toBe(paragraphs(paragraph(text("a"))));
+            // A hidden block still ends the line
+            for (const block of ['<hr style="visibility: hidden">', `<img src="${image}" style="visibility: hidden; display: block">`]) {
+                expect(html(`a${block}b`)).toBe(paragraphs(paragraph(text("a")), paragraph(text("b"))));
+            }
+            // What is visible in a hidden SVG is shown
+            for (const visible of ['visibility="visible"', 'style="visibility: visible"']) {
+                expect(html(`<p><svg width="10" height="10" style="visibility: hidden"><rect ${visible}/></svg></p>`)).toContain(
+                    "<w:drawing>",
+                );
+            }
         });
 
         it("shows what is in a hidden element that makes itself visible again", () => {
