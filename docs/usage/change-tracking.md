@@ -740,6 +740,8 @@ const doc = new Document({
 });
 ```
 
+?> `InsertedMath` and `DeletedMath` need docx 9.23.0, which isn't released yet.
+
 ## Demo
 
 ### Track Revisions (Text)
