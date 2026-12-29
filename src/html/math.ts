@@ -154,8 +154,18 @@ const rowOf = (elements: readonly Element[]): readonly MathComponent[] => {
         : elements.flatMap(mathMlOf);
 };
 
-/** The math of an argument of a fraction, a script or another, which is an element that may be a row */
-const argumentOf = (element: Element | undefined): readonly MathComponent[] => (element ? mathMlOf(element) : []);
+/** Math, with a zero-width space when it is empty, as Word and LibreOffice show a box in its place */
+const orSpace = (children: readonly MathComponent[]): readonly MathComponent[] =>
+    children.length === 0 ? [new MathRun("\u200B")] : children;
+
+/** The math of an argument of a fraction, a script or another, which is an element that may be a row, or empty */
+const argumentOf = (element: Element | undefined): readonly MathComponent[] => orSpace(element ? mathMlOf(element) : []);
+
+/** The math of a limit of a large operator or the degree of a root, or undefined if it is missing or empty, which hides it in Word */
+const optionalOf = (element: Element | undefined): readonly MathComponent[] | undefined => {
+    const children = element ? mathMlOf(element) : [];
+    return children.length > 0 ? children : undefined;
+};
 
 /** An `<munder>`, `<mover>` or `<munderover>`: a large operator with limits, an accent or a bar, or a limit */
 const underOverOf = (element: Element, [base, first, second]: readonly Element[]): readonly MathComponent[] => {
@@ -163,7 +173,7 @@ const underOverOf = (element: Element, [base, first, second]: readonly Element[]
     const over = element.name === "munder" ? undefined : element.name === "mover" ? first : second;
     const operator = base?.name === "mo" ? LARGE_OPERATORS.get(textOf(base).trim()) : undefined;
     if (operator) {
-        return [new MathLargeOperator({ operator, children: [], subScript: argumentOf(under), superScript: argumentOf(over) })];
+        return [new MathLargeOperator({ operator, children: [], subScript: optionalOf(under), superScript: optionalOf(over) })];
     }
     const overText = over ? textOf(over).trim() : "";
     const underText = under ? textOf(under).trim() : "";
@@ -178,17 +188,13 @@ const underOverOf = (element: Element, [base, first, second]: readonly Element[]
     return over ? [new MathLimitUpper({ children: withUnder, limit: argumentOf(over) })] : withUnder;
 };
 
-/** Math, with a zero-width space when it is empty, as Word shows a dotted box in its place and LibreOffice can't read the equation */
-const orSpace = (children: readonly MathComponent[]): readonly MathComponent[] =>
-    children.length === 0 ? [new MathRun("\u200B")] : children;
-
 /** The scripts of an `<mmultiscripts>` as pairs of a subscript and a superscript, from left to right */
 const scriptPairsOf = (
     scripts: readonly Element[],
 ): readonly { readonly subScript: readonly MathComponent[]; readonly superScript: readonly MathComponent[] }[] =>
     Array.from({ length: Math.ceil(scripts.length / 2) }, (_, pair) => ({
-        subScript: orSpace(argumentOf(scripts[pair * 2])),
-        superScript: orSpace(argumentOf(scripts[pair * 2 + 1])),
+        subScript: argumentOf(scripts[pair * 2]),
+        superScript: argumentOf(scripts[pair * 2 + 1]),
     }));
 
 /** An `<mmultiscripts>`: a base with pairs of scripts after it and, after an `<mprescripts>`, before it, as in an isotope */
@@ -198,7 +204,7 @@ const multiScriptsOf = ([base, ...scripts]: readonly Element[]): readonly MathCo
     const before = scriptPairsOf(split === -1 ? [] : scripts.slice(split + 1));
     const withAfter = after.reduce<readonly MathComponent[]>(
         (children, pair) => [new MathSubSuperScript({ children, ...pair })],
-        orSpace(argumentOf(base)),
+        argumentOf(base),
     );
     return before.reduceRight<readonly MathComponent[]>((children, pair) => [new MathPreSubSuperScript({ children, ...pair })], withAfter);
 };
@@ -220,7 +226,7 @@ export const mathMlOf = (element: Element): readonly MathComponent[] => {
         case "mspace":
             return [new MathRun({ text: " ", normalText: true })];
         case "semantics":
-            return argumentOf(first);
+            return children.slice(0, 1).flatMap(mathMlOf);
         case "annotation":
         case "annotation-xml":
         case "mprescripts":
@@ -235,9 +241,9 @@ export const mathMlOf = (element: Element): readonly MathComponent[] => {
                 }),
             ];
         case "msqrt":
-            return [new MathRadical({ children: rowOf(children) })];
+            return [new MathRadical({ children: orSpace(rowOf(children)) })];
         case "mroot":
-            return [new MathRadical({ children: argumentOf(first), degree: argumentOf(second) })];
+            return [new MathRadical({ children: argumentOf(first), degree: optionalOf(second) })];
         case "msup":
             return [new MathSuperScript({ children: argumentOf(first), superScript: argumentOf(second) })];
         case "msub":
