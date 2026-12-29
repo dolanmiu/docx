@@ -10,6 +10,15 @@ import type { Block, Inline, WrittenInline } from "./content";
 import { numberLists } from "./lists";
 import { writeInline } from "./write-inline";
 
+/** A table's first cell with the break before the table, as Word moves the table with it. An empty cell gets a paragraph for it */
+const withBreakBefore = (content: readonly Block[], kind: "page" | "column"): readonly Block[] =>
+    content.some((block) => block.type !== "block-break")
+        ? [{ type: "block-break", kind }, ...content]
+        : [
+              { type: "block-break", kind },
+              { type: "paragraph", format: {}, content: [] },
+          ];
+
 /**
  * Writes blocks. A break that ends the blocks is left out, as it would start a page or column with nothing on it.
  *
@@ -51,10 +60,9 @@ export const writeBlocks = (blocks: readonly Block[], idOf: () => number): reado
                                     (cell, cellIndex) =>
                                         new TableCell({
                                             ...cell.options,
-                                            // A break before the table goes in its first cell, as Word moves the table with it
                                             children: writeBlocks(
                                                 rowIndex === 0 && cellIndex === 0 && breakBefore
-                                                    ? [{ type: "block-break", kind: breakBefore }, ...cell.content]
+                                                    ? withBreakBefore(cell.content, breakBefore)
                                                     : cell.content,
                                                 idOf,
                                             ),
