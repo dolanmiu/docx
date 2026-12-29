@@ -204,7 +204,7 @@ export class CoreProperties extends XmlComponent {
         if (options.lastModifiedBy) {
             this.root.push(new StringContainer("cp:lastModifiedBy", options.lastModifiedBy));
         }
-        if (options.revision) {
+        if (options.revision !== undefined) {
             this.root.push(new StringContainer("cp:revision", String(options.revision)));
         }
         this.root.push(new TimestampElement("dcterms:created"));
