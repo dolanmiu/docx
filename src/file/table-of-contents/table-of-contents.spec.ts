@@ -672,6 +672,48 @@ describe("Table of Contents", () => {
                 expect(pageText).to.not.be.undefined;
             });
 
+            it("should separate the titles from the page numbers with entryAndPageNumberSeparator instead of a tab", () => {
+                const toc = new TableOfContents("Table of Contents", {
+                    cachedEntries: [
+                        { title: "Intro", level: 1, page: 7 },
+                        { title: "No Page", level: 1 },
+                    ],
+                    entryAndPageNumberSeparator: " / ",
+                });
+                const tree = new Formatter().format(toc);
+
+                const paragraphs = tree["w:sdt"][1]["w:sdtContent"];
+                expect(paragraphs[0]["w:p"][2]).to.deep.equal({
+                    "w:r": [
+                        { "w:t": [{ _attr: { "xml:space": "default" } }, "Intro"] },
+                        { "w:t": [{ _attr: { "xml:space": "preserve" } }, " / "] },
+                        { "w:t": [{ _attr: { "xml:space": "default" } }, "7"] },
+                    ],
+                });
+                expect(paragraphs[1]["w:p"][1]).to.deep.equal({
+                    "w:r": [
+                        { "w:t": [{ _attr: { "xml:space": "default" } }, "No Page"] },
+                        { "w:tab": {} },
+                        { "w:t": [{ _attr: { "xml:space": "default" } }, ""] },
+                    ],
+                });
+            });
+
+            it("should write entryAndPageNumberSeparator as text, with its line endings as breaks", () => {
+                const separatorOf = (entryAndPageNumberSeparator: string): unknown => {
+                    const toc = new TableOfContents("Table of Contents", {
+                        cachedEntries: [{ title: "Intro", level: 1, page: 7 }],
+                        entryAndPageNumberSeparator,
+                    });
+                    const tree = new Formatter().format(toc);
+                    return tree["w:sdt"][1]["w:sdtContent"][0]["w:p"][2]["w:r"].slice(1, -1);
+                };
+
+                expect(separatorOf(":\n")).to.deep.equal([{ "w:t": [{ _attr: { "xml:space": "preserve" } }, ":"] }, { "w:br": {} }]);
+                // A string that stands for a page number field in the children of a run
+                expect(separatorOf("CURRENT")).to.deep.equal([{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "CURRENT"] }]);
+            });
+
             it("should construct a TOC with beginDirty set to false", () => {
                 const cachedEntries = [{ title: "Entry", level: 1, page: 1 }];
 
