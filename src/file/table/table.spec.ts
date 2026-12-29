@@ -8,6 +8,7 @@ import { File } from "@file/file";
 import { Header } from "@file/header";
 import { ShadingType } from "@file/shading";
 import { VerticalAlignTable } from "@file/vertical-align";
+import type { IContext, IXmlableObject } from "@file/xml-components";
 
 import { AlignmentType, Paragraph } from "../paragraph";
 import { Table } from "./table";
@@ -517,6 +518,112 @@ describe("Table", () => {
                 const rows = mergedRows();
 
                 expect(cellCounts(new Table({ rows: [...rows, ...rows] }))).to.deep.equal([2, 2, 2, 2, 2, 2]);
+            });
+
+            it("writes a row of a class with private fields below a merged cell", () => {
+                class CountedRow extends TableRow {
+                    #timesWritten = 0;
+
+                    public get timesWritten(): number {
+                        return this.#timesWritten;
+                    }
+
+                    public prepForXml(context: IContext): IXmlableObject | undefined {
+                        // eslint-disable-next-line functional/immutable-data
+                        this.#timesWritten++;
+                        return super.prepForXml(context);
+                    }
+                }
+                const row = new CountedRow({ children: [cell("c")] });
+                const rows = [new TableRow({ children: [cell("a", 2), cell("b")] }), row];
+
+                expect(cellCounts(new Table({ rows }))).to.deep.equal([2, 2]);
+                expect(cellCounts(new Table({ rows }))).to.deep.equal([2, 2]);
+                expect(row.timesWritten).to.equal(2);
+                expect(row.cells).to.have.length(1);
+            });
+
+            it("resolves a nested table against its cell in a row below a merged cell", () => {
+                const nested = new Table({ rows: [new TableRow({ children: [cell("n")] })] });
+                const rows = [
+                    new TableRow({ children: [cell("a", 2), cell("b")] }),
+                    new TableRow({ children: [new TableCell({ children: [nested, new Paragraph("")] })] }),
+                ];
+                const gridOf = (columnWidths: readonly number[]): string => {
+                    const xml = JSON.stringify(new Formatter().format(new Table({ rows, columnWidths })));
+                    return xml.slice(xml.lastIndexOf("w:tblGrid"));
+                };
+
+                expect(gridOf([1000, 3000])).to.contain('"w:w":3000');
+                expect(gridOf([1000, 5000])).to.contain('"w:w":5000');
+            });
+
+            it("adds a cell to the row below for each merged cell in a row", () => {
+                const rows = [new TableRow({ children: [cell("a", 2), cell("b"), cell("c", 2)] }), new TableRow({ children: [cell("d")] })];
+                const tables = [new Table({ rows }), new Table({ rows })];
+                const mergesOf = (table: Table): readonly (string | undefined)[] => {
+                    const { "w:tbl": children } = new Formatter().format(table) as any;
+                    return children[children.length - 1]["w:tr"].map(
+                        (child: any) => JSON.stringify(child).match(/"w:vMerge":\{"_attr":\{"w:val":"(\w+)"/)?.[1],
+                    );
+                };
+
+                expect(tables.map(mergesOf)).to.deep.equal([
+                    ["continue", undefined, "continue"],
+                    ["continue", undefined, "continue"],
+                ]);
+            });
+
+            it("gives the width of a cell below a merged cell", () => {
+                const below = cell("c");
+                const row = new TableRow({ children: [below] });
+                const rows = [new TableRow({ children: [cell("a", 2), cell("b")] }), row];
+
+                expect(new Table({ rows, columnWidths: [1000, 3000] }).getCellWidth(row, below)).to.equal(3000);
+                expect(new Table({ rows, columnWidths: [1000] }).getCellWidth(row, below)).to.equal(undefined);
+                // A row that isn't in the table only has its own cells
+                expect(new Table({ rows: [rows[0]], columnWidths: [1000, 3000] }).getCellWidth(row, below)).to.equal(1000);
+            });
+
+            it("gives a row below a merged cell its cell however the row holds its cells", () => {
+                class ReplacingRow extends TableRow {
+                    public addCellToIndex(added: TableCell, index: number): void {
+                        this.root = [...this.root.slice(0, index + 1), added, ...this.root.slice(index + 1)];
+                    }
+                }
+                const frozenRow = new TableRow({ children: [cell("c")] });
+                Object.freeze(frozenRow);
+                for (const row of [new ReplacingRow({ children: [cell("c")] }), frozenRow]) {
+                    const rows = [new TableRow({ children: [cell("a", 2), cell("b")] }), row];
+
+                    expect(cellCounts(new Table({ rows }))).to.deep.equal([2, 2]);
+                    expect(cellCounts(new Table({ rows }))).to.deep.equal([2, 2]);
+                    expect(row.cells).to.have.length(1);
+                }
+            });
+
+            it("writes a row below a merged cell as the components it is written as", () => {
+                class RowTwice extends TableRow {
+                    public get writtenAs(): readonly TableRow[] {
+                        return [this, this];
+                    }
+                }
+                const rows = [new TableRow({ children: [cell("a", 2), cell("b")] }), new RowTwice({ children: [cell("c")] })];
+
+                expect(cellCounts(new Table({ rows }))).to.deep.equal([2, 2, 2]);
+            });
+
+            it("leaves a row as it was when writing it fails", () => {
+                class FailingRow extends TableRow {
+                    public prepForXml(): IXmlableObject | undefined {
+                        throw new Error("Can't be written");
+                    }
+                }
+                const row = new FailingRow({ children: [cell("c")] });
+                const table = new Table({ rows: [new TableRow({ children: [cell("a", 2), cell("b")] }), row] });
+
+                expect(() => new Formatter().format(table)).to.throw("Can't be written");
+                expect(row.cells).to.have.length(1);
             });
 
             it("leaves the rows it is given as they were", () => {

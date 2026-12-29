@@ -7,7 +7,7 @@
  */
 import { Body } from "@file/document/body/body";
 import { FileChild } from "@file/file-child";
-import type { IContext, IXmlableObject, XmlComponent } from "@file/xml-components";
+import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 import { readNumberString } from "@util/values";
 
 import { type AlignmentType, Paragraph } from "../paragraph";
@@ -72,14 +72,57 @@ export type ITableOptions = {
 };
 
 /**
- * A copy of a row that cells can be added to without adding them to the row itself. The cells are the same ones.
+ * A row as it is in one table, with the cells the table adds to it below a cell with a `rowSpan`.
  *
- * The row can be from another copy of docx, or of a class that extends `TableRow`, so the copy keeps its prototype.
+ * The row can be in other tables too, or in the same one again, so it only holds those cells while this reads or writes
+ * it. It isn't copied, as a copy of a row of a class that extends `TableRow` wouldn't have the class's private fields.
  */
-const copyRow = (row: TableRow): TableRow => {
-    const { root } = row as unknown as { readonly root: readonly unknown[] };
-    return Object.assign(Object.create(Object.getPrototypeOf(row)), row, { root: [...root] });
-};
+class RowInTable extends XmlComponent {
+    private readonly row: { root: unknown[] } & Pick<TableRow, "addCellToColumnIndex" | "cells" | "prepForXml" | "writtenAs">;
+
+    public constructor(row: TableRow) {
+        super("w:tr");
+        this.row = row as unknown as RowInTable["row"];
+        this.root = [...this.row.root];
+    }
+
+    public get cells(): readonly TableCell[] {
+        return this.withCells(() => this.row.cells);
+    }
+
+    public addCellToColumnIndex(cell: TableCell, columnIndex: number): void {
+        this.withCells(() => this.row.addCellToColumnIndex(cell, columnIndex));
+    }
+
+    public prepForXml(context: IContext): IXmlableObject | undefined {
+        return this.withCells(() => {
+            const parts = this.row.writtenAs;
+            // An array is written as each of its items
+            return parts ? (parts.map((part) => part.prepForXml(context)) as unknown as IXmlableObject) : this.row.prepForXml(context);
+        });
+    }
+
+    public isOf(row: TableRow): boolean {
+        return (this.row as unknown) === row;
+    }
+
+    private withCells<T>(use: () => T): T {
+        // The row's own array is filled and put back, rather than replaced, so this works for a frozen row too
+        const { root } = this.row;
+        const given = [...root];
+        root.splice(0, root.length, ...this.root);
+        try {
+            return use();
+        } finally {
+            this.root = [...this.row.root];
+            root.splice(0, root.length, ...given);
+            // A class that extends TableRow can add a cell by giving the row a new array
+            if (this.row.root !== root) {
+                this.row.root = root;
+            }
+        }
+    }
+}
 
 /**
  * Represents a table in a WordprocessingML document.
@@ -118,7 +161,7 @@ const copyRow = (row: TableRow): TableRow => {
  * ```
  */
 export class Table extends FileChild {
-    private readonly rows: readonly TableRow[];
+    private readonly rows: readonly (TableRow | RowInTable)[];
     private readonly width: ITableWidthProperties;
     private readonly columnWidths: readonly number[] | undefined;
     private readonly columnWidthsRevision: ITableGridChangeOptions | undefined;
@@ -148,7 +191,7 @@ export class Table extends FileChild {
     }: ITableOptions) {
         super("w:tbl");
 
-        const rows = [...givenRows];
+        const rows: (TableRow | RowInTable)[] = [...givenRows];
         this.rows = rows;
         this.width = width ?? { size: 100 };
         // They are added up for the cells that span them, which strings would be joined by
@@ -159,11 +202,6 @@ export class Table extends FileChild {
             if (rowIndex === rows.length - 1) {
                 // don't process the end row
                 return;
-            }
-            if (row.cells.some(({ options: { rowSpan } }) => rowSpan && rowSpan > 1)) {
-                // The row below gets cells of this table's own, so they go in a copy of it. The caller can use the row again,
-                // in another table or further down this one, where they would be added a second time
-                rows[rowIndex + 1] = copyRow(rows[rowIndex + 1]);
             }
             let columnIndex = 0;
             row.cells.forEach((cell) => {
@@ -187,7 +225,10 @@ export class Table extends FileChild {
                         children: lastChild instanceof Paragraph ? [new Paragraph(lastChild.Alignment)] : [],
                         verticalMerge: VerticalMergeType.CONTINUE,
                     });
-                    rows[rowIndex + 1].addCellToColumnIndex(continueCell, columnIndex);
+                    const rowBelow = rows[rowIndex + 1];
+                    const rowInTable = rowBelow instanceof RowInTable ? rowBelow : new RowInTable(rowBelow);
+                    rowInTable.addCellToColumnIndex(continueCell, columnIndex);
+                    rows[rowIndex + 1] = rowInTable;
                 }
                 columnIndex += cell.options.columnSpan || 1;
             });
@@ -248,7 +289,11 @@ export class Table extends FileChild {
      * @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
      */
     public getCellWidth(row: TableRow, cell: TableCell): number | undefined {
-        const { cells } = row;
+        const rowInTable = this.rows.find((candidate) => candidate === row || (candidate instanceof RowInTable && candidate.isOf(row)));
+        return this.widthOfCellAmong((rowInTable ?? row).cells, cell);
+    }
+
+    private widthOfCellAmong(cells: readonly TableCell[], cell: TableCell): number | undefined {
         const cellIndex = cells.indexOf(cell);
         if (cellIndex === -1) {
             return undefined;
@@ -322,7 +367,8 @@ export class Table extends FileChild {
         const row = stack[stack.length - 2];
         const parentTable = stack[stack.length - 3];
         if (cell instanceof TableCell && row instanceof TableRow && parentTable instanceof Table) {
-            const cellWidth = parentTable.getCellWidth(row, cell);
+            // The row is being written, so it has the cells of this place in the table, which it can be in twice
+            const cellWidth = parentTable.widthOfCellAmong(row.cells, cell);
             if (cellWidth !== undefined) {
                 return cellWidth;
             }

@@ -82,7 +82,7 @@ export const resolveTableWidth = (width: ITableWidthProperties | undefined, avai
  * Counts the grid columns of a table: the largest number of columns (taking
  * `columnSpan` into account) spanned by any of its rows.
  */
-export const countGridColumns = (rows: readonly TableRow[]): number =>
+export const countGridColumns = (rows: readonly Pick<TableRow, "cells">[]): number =>
     Math.max(0, ...rows.map((row) => row.cells.reduce((count, cell) => count + columnSpanOf(cell), 0)));
 
 /**
@@ -115,7 +115,7 @@ export const resolveColumnWidths = ({
     width,
     availableWidth,
 }: {
-    readonly rows: readonly TableRow[];
+    readonly rows: readonly Pick<TableRow, "cells">[];
     readonly width?: ITableWidthProperties;
     readonly availableWidth: number;
 }): readonly number[] => {
