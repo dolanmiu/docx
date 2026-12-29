@@ -674,11 +674,14 @@ describe("htmlToRuns", () => {
         const breaksIn = (written: string): number => written.split("<w:br/>").length - 1;
         const row = (first: string, last: string): string =>
             runs(`<p><a href="#x">a</a></p><table><tr><td>${first}</td><td>${last}</td></tr></table>`);
+        const nested = (content: string): string => `<table><tr><td>${content}</td><td>d</td></tr></table>`;
         const anchor = '<a name="x"></a>';
         for (const [written, without] of [
             [row(anchor, "b"), row("", "b")],
             [row("b", anchor), row("b", "")],
             [row("<p></p>", anchor), row("<p></p>", "")],
+            [row(anchor + nested(""), "b"), row(nested(""), "b")],
+            [row(anchor + nested("c"), "b"), row(nested("c"), "b")],
         ]) {
             expect(written).toContain('<w:bookmarkStart w:name="x"');
             expect(breaksIn(written), written).toBe(breaksIn(without));
