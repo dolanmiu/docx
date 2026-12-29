@@ -286,14 +286,10 @@ export class Table extends FileChild {
      *
      * @param row - A row of this table
      * @param cell - A cell of that row
+     * @param cells - The cells the row has at its place in the table, for a row that is in the table more than once
      * @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
      */
-    public getCellWidth(row: TableRow, cell: TableCell): number | undefined {
-        const rowInTable = this.rows.find((candidate) => candidate === row || (candidate instanceof RowInTable && candidate.isOf(row)));
-        return this.widthOfCellAmong((rowInTable ?? row).cells, cell);
-    }
-
-    private widthOfCellAmong(cells: readonly TableCell[], cell: TableCell): number | undefined {
+    public getCellWidth(row: TableRow, cell: TableCell, cells: readonly TableCell[] = this.cellsAround(row, cell)): number | undefined {
         const cellIndex = cells.indexOf(cell);
         if (cellIndex === -1) {
             return undefined;
@@ -302,6 +298,16 @@ export class Table extends FileChild {
         const start = cells.slice(0, cellIndex).reduce((column, previous) => column + (previous.options.columnSpan || 1), 0);
         const columns = this.resolvedColumnWidths.slice(start, start + (cell.options.columnSpan || 1));
         return columns.length === 0 ? undefined : columns.reduce((sum, columnWidth) => sum + columnWidth, 0);
+    }
+
+    /** The cells of the row at the first place in this table where it has the given cell. */
+    private cellsAround(row: TableRow, cell: TableCell): readonly TableCell[] {
+        return (
+            this.rows
+                .filter((candidate) => candidate === row || (candidate instanceof RowInTable && candidate.isOf(row)))
+                .map(({ cells }) => cells)
+                .find((cells) => cells.includes(cell)) ?? row.cells
+        );
     }
 
     /**
@@ -368,7 +374,7 @@ export class Table extends FileChild {
         const parentTable = stack[stack.length - 3];
         if (cell instanceof TableCell && row instanceof TableRow && parentTable instanceof Table) {
             // The row is being written, so it has the cells of this place in the table, which it can be in twice
-            const cellWidth = parentTable.widthOfCellAmong(row.cells, cell);
+            const cellWidth = parentTable.getCellWidth(row, cell, row.cells);
             if (cellWidth !== undefined) {
                 return cellWidth;
             }

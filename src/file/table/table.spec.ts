@@ -585,6 +585,39 @@ describe("Table", () => {
                 expect(new Table({ rows: [rows[0]], columnWidths: [1000, 3000] }).getCellWidth(row, below)).to.equal(1000);
             });
 
+            it("gives the width of a cell added further down for a row that is in the table twice", () => {
+                const widths: (number | undefined)[] = [];
+                class MeasuringRow extends TableRow {
+                    public prepForXml(context: IContext): IXmlableObject | undefined {
+                        // eslint-disable-next-line functional/immutable-data
+                        widths.push(...this.cells.map((written) => table.getCellWidth(this, written)));
+                        return super.prepForXml(context);
+                    }
+                }
+                const top = new TableRow({ children: [cell("a", 2), cell("b")] });
+                const row = new MeasuringRow({ children: [cell("c")] });
+                const table: Table = new Table({ rows: [top, row, top, row], columnWidths: [1000, 3000] });
+                new Formatter().format(table);
+
+                expect(widths).to.deep.equal([1000, 3000, 1000, 3000]);
+            });
+
+            it("resolves a nested table against the width a class that extends Table gives its cell", () => {
+                class WideTable extends Table {
+                    public getCellWidth(): number {
+                        return 5000;
+                    }
+                }
+                const nested = new Table({ rows: [new TableRow({ children: [cell("n")] })] });
+                const rows = [
+                    new TableRow({ children: [cell("a", 2), cell("b")] }),
+                    new TableRow({ children: [new TableCell({ children: [nested, new Paragraph("")] })] }),
+                ];
+                const xml = JSON.stringify(new Formatter().format(new WideTable({ rows, columnWidths: [1000, 3000] })));
+
+                expect(xml.slice(xml.lastIndexOf("w:tblGrid"))).to.contain('"w:w":5000');
+            });
+
             it("gives a row below a merged cell its cell however the row holds its cells", () => {
                 class ReplacingRow extends TableRow {
                     public addCellToIndex(added: TableCell, index: number): void {
