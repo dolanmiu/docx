@@ -50,12 +50,12 @@ describe("Table of Contents", () => {
             expect(tree).to.be.deep.equal(TOC_WITH_CHILDREN);
         });
 
-        it("should write a string given in contentChildren as a paragraph", () => {
-            const toc = new TableOfContents("My TOC", {
-                contentChildren: ["Child content"],
+        it("should write each string given in contentChildren as a paragraph", () => {
+            const strings = new TableOfContents("My TOC", { contentChildren: ["First", new Paragraph("Second"), "Third"] });
+            const paragraphs = new TableOfContents("My TOC", {
+                contentChildren: [new Paragraph("First"), new Paragraph("Second"), new Paragraph("Third")],
             });
-            const tree = new Formatter().format(toc);
-            expect(tree).to.be.deep.equal(TOC_WITH_CHILDREN);
+            expect(new Formatter().format(strings)).to.deep.equal(new Formatter().format(paragraphs));
         });
 
         it("should be a content control of Word's Table of Contents gallery, so Word shows Update Table on it rather than its alias", () => {
