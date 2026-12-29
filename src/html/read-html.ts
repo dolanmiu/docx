@@ -207,8 +207,7 @@ const hasContent = (content: readonly Inline[]): boolean =>
             item.type === "atom" ||
             item.type === "break" ||
             item.type === "note" ||
-            (item.type === "text" &&
-                (/[^ \t\n\r\f]/.test(item.text) || (item.whiteSpace !== "normal" && item.whiteSpace !== "nowrap" && item.text !== ""))),
+            (item.type === "text" && (/[^ \t\n\r\f]/.test(item.text) || (item.whiteSpaceCollapse !== "collapse" && item.text !== ""))),
     );
 
 /**
@@ -296,7 +295,7 @@ const textItem = (text: string, state: State): Inline => ({
     type: "text",
     text,
     format: state.format,
-    whiteSpace: state.style.whiteSpace,
+    whiteSpaceCollapse: state.style.whiteSpaceCollapse,
     ...(state.style.textTransform === "lowercase" || state.style.textTransform === "capitalize"
         ? { transform: state.style.textTransform }
         : {}),
@@ -663,7 +662,7 @@ const readNote = (element: Element, style: ComputedStyle, state: State, conversi
     ];
     // A link to the note, other than its references, goes to the start of the footnote
     const bookmark = withBookmark(element, [], conversion) as readonly Inline[];
-    const space: Inline = { type: "text", text: " ", format: {}, whiteSpace: "pre" };
+    const space: Inline = { type: "text", text: " ", format: {}, whiteSpaceCollapse: "preserve" };
     // eslint-disable-next-line functional/immutable-data
     note.content = written.map((block, index) => {
         if (block.type === "table") {

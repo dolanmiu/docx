@@ -167,6 +167,34 @@ const textDecoration = (value: string): readonly PropertyValue[] => {
     ];
 };
 
+// What `white-space`'s own keywords do with spaces and new lines, as `white-space-collapse` has it
+const WHITE_SPACES: ReadonlyMap<string, string> = new Map([
+    ["normal", "collapse"],
+    ["pre", "preserve"],
+    ["pre-wrap", "preserve"],
+    ["pre-line", "preserve-breaks"],
+]);
+const WHITE_SPACE_COLLAPSES: ReadonlySet<string> = new Set(["collapse", "preserve", "preserve-breaks", "break-spaces"]);
+const TEXT_WRAP_MODES: ReadonlySet<string> = new Set(["wrap", "nowrap"]);
+
+/**
+ * What a `white-space` does with spaces and new lines: one of its own keywords, such as `pre-wrap`, or a
+ * `white-space-collapse`, a `text-wrap-mode` or both, in any order, such as `preserve nowrap`. Whether the text wraps is
+ * left out, as Word's always does
+ */
+const whiteSpace = (value: string): readonly PropertyValue[] | undefined => {
+    const words = wordsOf(value.toLowerCase());
+    const keyword = words.length === 1 ? WHITE_SPACES.get(words[0]) : undefined;
+    if (keyword) {
+        return [["white-space-collapse", keyword]];
+    }
+    const collapses = words.filter((word) => WHITE_SPACE_COLLAPSES.has(word));
+    const modes = words.filter((word) => TEXT_WRAP_MODES.has(word));
+    return collapses.length > 1 || modes.length > 1 || collapses.length + modes.length !== words.length
+        ? undefined
+        : [["white-space-collapse", collapses[0] ?? "collapse"]];
+};
+
 /** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out. It is `disc` for one without */
 const listStyle = (value: string): readonly PropertyValue[] => {
     const words = wordsOf(value).filter((word) => !/^(?:inside|outside|url\(.*\))$/i.test(word));
@@ -186,7 +214,8 @@ export const expandShorthand = (property: string, value: string): readonly Prope
     if (isCssWideKeyword(value)) {
         // A keyword such as `inherit` is the value of each property the shorthand sets, which a value of it sets too
         const keyword = value.trim();
-        return expandShorthand(property, property === "font" ? "medium serif" : "medium")!.map(([longhand]) => [longhand, keyword]);
+        const valid = property === "font" ? "medium serif" : property === "white-space" ? "normal" : "medium";
+        return expandShorthand(property, valid)!.map(([longhand]) => [longhand, keyword]);
     }
     switch (property) {
         case "margin":
@@ -239,6 +268,8 @@ export const expandShorthand = (property: string, value: string): readonly Prope
             return background(value);
         case "text-decoration":
             return textDecoration(value);
+        case "white-space":
+            return whiteSpace(value);
         case "list-style":
             return listStyle(value);
         case "page-break-before":
