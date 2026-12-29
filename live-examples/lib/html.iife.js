@@ -13,7 +13,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	};
 	// src/html/content.ts
 	/** Whether content is a block, rather than content of a paragraph */
-	var isBlock = (content) => content.type === "paragraph" || content.type === "table" || content.type === "block-break";
+	var isBlock = (content) => content.type === "paragraph" || content.type === "table" || content.type === "block-break" || content.type === "empty-block";
 	// src/html/css/css-color.ts
 	var NAMED_COLORS = new Map(Object.entries({
 		aliceblue: "f0f8ff",
@@ -9495,6 +9495,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const breakBefore = own("break-before", breakOf, parent.breakBefore);
 		const breakAfter = own("break-after", breakOf, parent.breakAfter);
 		const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
+		const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
 		const verticalAlign = own("vertical-align", (value) => {
 			const keyword = keywordOf("super", "sub", "top", "middle", "bottom", "baseline", "text-top", "text-bottom")(value);
 			if (keyword) return keyword === "text-top" ? "top" : keyword === "text-bottom" ? "bottom" : keyword;
@@ -9568,6 +9569,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			minHeight: size("minHeight", "min-height", ["auto"]),
 			verticalAlign: verticalAlign === "baseline" ? void 0 : verticalAlign,
 			float: float === "left" || float === "inline-start" ? "left" : float === "right" || float === "inline-end" ? "right" : void 0,
+			position: position === "absolute" || position === "fixed" ? position : void 0,
 			breakBefore: breakBefore === "auto" ? void 0 : breakBefore,
 			breakAfter: breakAfter === "auto" ? void 0 : breakAfter,
 			breakInside: ((_own8 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own8 === void 0 ? void 0 : _own8.startsWith("avoid")) ? "avoid" : void 0,
@@ -12677,6 +12679,7 @@ menu, ol, ul, details, summary, fieldset, optgroup {
     display: block;
 }
 li { display: list-item; }
+button, meter, progress { display: inline-block; }
 table { display: table; }
 caption { display: table-caption; }
 colgroup, col { display: none; }
@@ -14110,6 +14113,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				continue;
 			}
 			flush();
+			if (content.type === "empty-block") continue;
 			if (content.type === "paragraph" && bookmarks.length > 0) {
 				blocks.push(_objectSpread2(_objectSpread2({}, content), {}, { content: [...bookmarks, ...content.content] }));
 				bookmarks = [];
@@ -14269,19 +14273,20 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				format: horizontalRuleOf(style, parentState),
 				content: []
 			}];
-			case "table": return readTable(element, style, parentState, conversion);
+			case "table": return endingLine(readTable(element, style, parentState, conversion), style, parentState);
 			case "q": {
 				const [open, close] = QUOTES[parentState.quotes % 2];
 				const insideQuote = _objectSpread2(_objectSpread2({}, stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded))), {}, { quotes: parentState.quotes + 1 });
+				const content = readInline(element, style, parentState, insideQuote, conversion);
 				return [
 					textItem(open, insideQuote),
-					...readNodes(element.children, insideQuote, conversion),
+					...content,
 					textItem(close, insideQuote)
 				];
 			}
 			case "rt": {
 				const insideRuby = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-				const content = readNodes(element.children, insideRuby, conversion);
+				const content = readInline(element, style, parentState, insideRuby, conversion);
 				return element.parent && "children" in element.parent && element.parent.children.some((child) => isElement(child) && child.name === "rp") ? content : [
 					textItem("(", insideRuby),
 					...content,
@@ -14289,15 +14294,26 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				];
 			}
 		}
-		if (LISTS.has(name)) return withBookmark(element, readList(element, style, state, conversion), conversion);
+		if (LISTS.has(name)) return endingLine(withBookmark(element, readList(element, style, state, conversion), conversion), style, parentState);
 		if (name === "li" || /mso-list:\s*l\d+\s+level\d+/i.test((_element$attribs$styl2 = element.attribs.style) !== null && _element$attribs$styl2 !== void 0 ? _element$attribs$styl2 : "")) return withBookmark(element, readStrayItem(element, style, state, conversion), conversion);
 		if (isBlockDisplay(style.display)) {
 			const inline = inlineOf(element, _objectSpread2(_objectSpread2({}, style), {}, { wordStyle: void 0 }), parentState, conversion, cascaded);
-			return withBookmark(element, readBlock(element, style, _objectSpread2(_objectSpread2({}, parentState), {}, { inline }), conversion), conversion);
+			return endingLine(withBookmark(element, readBlock(element, style, _objectSpread2(_objectSpread2({}, parentState), {}, { inline }), conversion), conversion), style, parentState);
 		}
-		const inner = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-		return withBookmark(element, readNodes(element.children, inner, conversion), conversion);
+		return withBookmark(element, readInline(element, style, parentState, stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded)), conversion), conversion);
 	};
+	/**
+	* Whether an element is a box that can be beside the text around it: one that floats or is positioned, an item of a flex
+	* or grid container, or an inline block, such as a button. With nothing to write, neither it nor a block in it ends the line
+	*/
+	var isBeside = (style, parentState) => style.float !== void 0 || style.position !== void 0 || style.display.startsWith("inline-") || ITEM_CONTAINERS.has(parentState.style.display);
+	/** The content of an inline element, read in the state inside it */
+	var readInline = (element, style, parentState, inner, conversion) => {
+		const content = readNodes(element.children, inner, conversion);
+		return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
+	};
+	/** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
+	var endingLine = (content, style, parentState) => content.some(isBlock) || !isBlockDisplay(style.display) || isBeside(style, parentState) ? content : [{ type: "empty-block" }, ...content];
 	/** Content with a bookmark at its start, when a link in the HTML goes to the element */
 	var withBookmark = (element, content, conversion) => {
 		var _element$attribs$id;
