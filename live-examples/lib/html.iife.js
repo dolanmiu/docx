@@ -12716,7 +12716,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const { name, attribs } = element;
 		const align = (_attribs$align = attribs.align) === null || _attribs$align === void 0 ? void 0 : _attribs$align.trim().toLowerCase();
 		const textAlign = align === "middle" ? "center" : align;
-		const alignsBlocks = textAlign !== "justify" && (name === "div" || TABLE_PARTS.has(name));
+		const alignsBlocks = textAlign !== "justify" && (name === "div" || name === "p" || TABLE_PARTS.has(name));
 		const table = name === "td" || name === "th" ? tableOf(element) : void 0;
 		return [
 			...hint("text-align", ALIGNED.has(name) && [
@@ -12819,9 +12819,9 @@ mark { background-color: yellow; }
 .text-huge { font-size: 1.8em; }
 img.image-style-side, img.image-style-align-right, .image-style-side img, .image-style-align-right img { float: right; }
 img.image-style-align-left, .image-style-align-left img { float: left; }
-figure.image { text-align: center; }
-.image-style-block-align-left { text-align: left; }
-.image-style-block-align-right { text-align: right; }
+figure.image { text-align: -webkit-center; }
+.image.image-style-block-align-left { text-align: -webkit-left; }
+.image.image-style-block-align-right { text-align: -webkit-right; }
 figure.table, .table.table-style-align-center { margin-left: auto; margin-right: auto; }
 figure.layout-table { margin-left: 0; margin-right: 0; }
 .table.table-style-align-left { float: left; }
@@ -14599,15 +14599,20 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		];
 		return edge === "start" ? kept : [...kept].reverse();
 	};
-	/** An image, or other content of its own, inline, or in a paragraph of its own when it is a block */
-	var placed = (content, style, state) => {
+	/**
+	* An image, or other content of its own, inline, or in a paragraph of its own when it is a block. Its `auto` margins align
+	* it, or else what aligns the blocks in the block it is in, which is `align` or a `<center>`. CSS's `text-align` and
+	* `text-indent` are only for the lines of text, which a block isn't in
+	*/
+	var placed = (content, style, state, align = state.style.blockAlign) => {
+		var _sideOf;
 		if (!isBlockDisplay(style.display) || style.float) return [content];
-		const { left, right } = style.margin;
-		const alignment = left === "auto" && right === "auto" ? docx.AlignmentType.CENTER : left === "auto" ? docx.AlignmentType.RIGHT : void 0;
-		const format = paragraphFormatOf(state.style, state.flow, listIndentOf(state.flow));
 		return [{
 			type: "paragraph",
-			format: alignment ? _objectSpread2(_objectSpread2({}, format), {}, { alignment }) : format,
+			format: paragraphFormatOf(_objectSpread2(_objectSpread2({}, state.style), {}, {
+				textAlign: (_sideOf = sideOf(style)) !== null && _sideOf !== void 0 ? _sideOf : align,
+				textIndent: void 0
+			}), state.flow, listIndentOf(state.flow)),
 			content: [content]
 		}];
 	};
@@ -14615,7 +14620,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	var mathContent = (element, style, state, conversion, read, text) => {
 		try {
 			const equation = atom(new docx.Math({ children: read() }), state);
-			return element.attribs.display === "block" ? placed(equation, _objectSpread2(_objectSpread2({}, style), {}, { display: "block" }), state) : placed(equation, style, state);
+			return element.attribs.display === "block" ? placed(equation, _objectSpread2(_objectSpread2({}, style), {}, { display: "block" }), state, state.style.textAlign) : placed(equation, style, state, state.style.textAlign);
 		} catch (error) {
 			conversion.warn({
 				code: "invalid-math",
@@ -14887,7 +14892,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* `caption-side` is `bottom`.
 	*/
 	var readTable = (element, style, state, conversion) => {
-		var _ref4, _sideOf;
+		var _ref4, _sideOf2;
 		const inner = stateIn(style, state, {}, {
 			indentLeft: 0,
 			indentRight: 0
@@ -15054,7 +15059,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				})]
 			};
 		});
-		const tableAlign = (_ref4 = (_sideOf = sideOf(style)) !== null && _sideOf !== void 0 ? _sideOf : isInTableFigure(element) ? sideOf(state.style) : void 0) !== null && _ref4 !== void 0 ? _ref4 : state.style.blockAlign;
+		const tableAlign = (_ref4 = (_sideOf2 = sideOf(style)) !== null && _sideOf2 !== void 0 ? _sideOf2 : isInTableFigure(element) ? sideOf(state.style) : void 0) !== null && _ref4 !== void 0 ? _ref4 : state.style.blockAlign;
 		const indent = twips(indentsOf(state.flow, rightToLeft).start + points(style.margin[pageSides.left])) + listIndentOf(state.flow);
 		const tableBorderOf = (side) => {
 			const border = style.border[pageSides[side]];
