@@ -548,6 +548,27 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it("writes the widths of <col>s in any of CSS's absolute or font-relative units, from their style or a style sheet", () => {
+            const columns = (cols: string, css = ""): string =>
+                html(`<style>${css}</style><table>${cols}<tr><td>a</td><td>b</td></tr></table>`);
+            expect(columns('<col style="width: 72pt"><col style="width: 2in">')).toContain(
+                '<w:gridCol w:w="1440"/><w:gridCol w:w="2880"/>',
+            );
+            expect(columns('<col style="width: 2.54cm"><col style="width: 5em">')).toContain(
+                '<w:gridCol w:w="1440"/><w:gridCol w:w="1200"/>',
+            );
+            expect(columns('<col class="a"><col class="b">', ".a { width: 100px } .b { width: 200px }")).toContain(
+                '<w:gridCol w:w="1500"/><w:gridCol w:w="3000"/>',
+            );
+            expect(columns('<colgroup style="font-size: 20pt"><col style="width: 5em"><col style="width: 5em"></colgroup>')).toContain(
+                '<w:gridCol w:w="2000"/><w:gridCol w:w="2000"/>',
+            );
+            // As in Excel's HTML, whose style is more important than its attribute
+            expect(
+                columns('<col width="64" style="mso-width-source: userset; width: 48pt"><col width="10" style="width: 96pt">'),
+            ).toContain('<w:gridCol w:w="960"/><w:gridCol w:w="1920"/>');
+        });
+
         it("puts a page break before a table in its first cell, and one after it in the next paragraph", () => {
             expect(
                 html('<p>a</p><table style="page-break-before: always; page-break-after: always"><tr><td>b</td></tr></table><p>c</p>'),

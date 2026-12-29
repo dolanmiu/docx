@@ -1197,7 +1197,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
 
     const { left, right } = style.margin;
     const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
-    const columnWidths = columnWidthsOf(children, width);
+    const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
     const table: Block = {
         type: "table",
         options: {
@@ -1236,18 +1236,24 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
 
 const NO_BORDER: IBorderOptions = { style: BorderStyle.NONE, size: 0, color: "auto" };
 
-/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width in pixels or points */
-const columnWidthsOf = (children: readonly Element[], width: number): readonly number[] | undefined => {
-    const columns = children.flatMap((child) =>
-        // The parser puts each <col> in a <colgroup>, which gives the width of its columns when it has no <col>s
-        child.name === "colgroup" ? (elementsOf(child).length > 0 ? elementsOf(child) : [child]) : [],
-    );
-    const widths = columns.flatMap((column) => {
+/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width that isn't a percentage */
+const columnWidthsOf = (
+    children: readonly Element[],
+    width: number,
+    styleOf: (column: Element, state?: State) => State,
+): readonly number[] | undefined => {
+    // The parser puts each <col> in a <colgroup>, which gives the width of its columns when it has no <col>s
+    const columns = children
+        .filter(({ name }) => name === "colgroup")
+        .flatMap((group) => {
+            const groupState = styleOf(group);
+            const inGroup = elementsOf(group).map((column) => ({ column, style: styleOf(column, groupState).style }));
+            return inGroup.length > 0 ? inGroup : [{ column: group, style: groupState.style }];
+        });
+    const widths = columns.flatMap(({ column, style }) => {
         const span = Math.max(Number.parseInt(column.attribs.span ?? "1", 10) || 1, 1);
-        const pixels = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/.exec(
-            column.attribs.width ?? /(?:^|;)\s*width\s*:\s*([^;]+)/i.exec(column.attribs.style ?? "")?.[1] ?? "",
-        );
-        return Array.from({ length: span }, () => (pixels ? twips(Number(pixels[1]) * 0.75) : undefined));
+        const size = style.width;
+        return Array.from({ length: span }, () => (size && "points" in size ? twips(size.points) : undefined));
     });
     return widths.length === width && widths.every((value) => value !== undefined) ? (widths as readonly number[]) : undefined;
 };
