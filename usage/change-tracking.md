@@ -733,6 +733,34 @@ The `insertion` and `deletion` options accept the same properties as text track 
 
 ?> An `ImageRun` with both `insertion` and `deletion` was inserted and then deleted, such as by another author: its run is in a `<w:del>` inside the `<w:ins>`. If neither is provided, the image renders normally without track change markup.
 
+## Equation Revisions
+
+Put a `Math` or a `MathParagraph` in an `InsertedMath` or a `DeletedMath`, which come from `docx/math`, as [the rest of math](usage/math.md) does:
+
+```ts live
+import { Document, Paragraph } from "docx";
+import { DeletedMath, InsertedMath, Math, MathRun } from "docx/math";
+
+const change = { author: "Firstname Lastname", date: "2020-10-06T09:00:00Z" };
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new DeletedMath({ id: 1, ...change, children: [new Math({ children: [new MathRun("a-b")] })] }),
+                        new InsertedMath({ id: 2, ...change, children: [new Math({ children: [new MathRun("a+b")] })] }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+?> `InsertedMath` and `DeletedMath` need docx 9.23.0, which isn't released yet.
+
 ## Demo
 
 ### Track Revisions (Text)

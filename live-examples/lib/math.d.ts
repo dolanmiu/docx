@@ -74,6 +74,13 @@ export { createMathSuperScriptElement }
 
 export { createMathSuperScriptProperties }
 
+/**
+ * Equations that were deleted in a tracked change (`w:del`), with the same options as {@link InsertedMath}.
+ */
+export declare class DeletedMath extends MathTrackChange {
+    constructor(options: MathTrackChangeOptions);
+}
+
 export { IMathFractionOptions }
 
 export { IMathFunctionOptions }
@@ -97,6 +104,30 @@ export { IMathSubSuperScriptOptions }
 export { IMathSumOptions }
 
 export { IMathSuperScriptOptions }
+
+/**
+ * Equations that were inserted in a tracked change (`w:ins`).
+ *
+ * It is a `Math`, so it goes wherever one goes, such as in a paragraph or a hyperlink, but not in other math. For display
+ * math, put the `MathParagraph` in it, and not it in a `MathParagraph`.
+ *
+ * @example
+ * ```typescript
+ * new Paragraph({
+ *   children: [
+ *     new InsertedMath({
+ *       id: 1,
+ *       author: "John Doe",
+ *       date: "2024-01-15T10:30:00Z",
+ *       children: [new Math({ children: [new MathRun("a+b")] })],
+ *     }),
+ *   ],
+ * });
+ * ```
+ */
+export declare class InsertedMath extends MathTrackChange {
+    constructor(options: MathTrackChangeOptions);
+}
 
 /**
  * Turns LaTeX math into docx's math, to go in a `Math`, as Word's own equations, which it shows and edits as it does
@@ -718,6 +749,29 @@ export { MathSubSuperScript }
 export { MathSum }
 
 export { MathSuperScript }
+
+/**
+ * What {@link InsertedMath} and {@link DeletedMath} share. It isn't exported from docx/math.
+ */
+declare abstract class MathTrackChange extends Math_2 {
+    private readonly change;
+    protected constructor(owner: string, name: "w:ins" | "w:del", { id, author, date, children }: MathTrackChangeOptions);
+    prepForXml(context: IContext): IXmlableObject | undefined;
+}
+
+/**
+ * Options for {@link InsertedMath} and {@link DeletedMath}.
+ */
+export declare type MathTrackChangeOptions = {
+    /** A number for the change, which no other change in the document has */
+    readonly id: number;
+    /** The name of who made the change */
+    readonly author: string;
+    /** When the change was made, as an ISO 8601 date and time, such as `"2024-01-15T10:30:00Z"` */
+    readonly date: string;
+    /** The equations, each a `Math` or a `MathParagraph` */
+    readonly children: readonly Math_2[];
+};
 
 /** Where a matrix or equation array sits on its line (`m:baseJc`): its top, its middle or its bottom on the line */
 export declare type MathVerticalAlignment = "top" | "center" | "bottom";

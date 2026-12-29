@@ -21,7 +21,7 @@ import { Document, Packer, Paragraph } from "docx";
 import { Math, MathFraction, MathRun } from "docx/math";
 ```
 
-Types such as `IMathOptions` and `MathComponent` come from `docx/math` too. `docx` still exports the math it had before `docx/math`, so code that imports it from `docx` keeps working. The two export the same classes, so they can be mixed. `MathMatrix`, `MathCases`, `MathEquationArray`, `MathBrackets`, `MathLargeOperator`, `MathAccent`, `MathBar`, `MathBrace`, `MathBox`, `MathPhantom`, `MathParagraph` and `latexToMath` come from `docx/math` only.
+Types such as `IMathOptions` and `MathComponent` come from `docx/math` too. `docx` still exports the math it had before `docx/math`, so code that imports it from `docx` keeps working. The two export the same classes, so they can be mixed. `MathMatrix`, `MathCases`, `MathEquationArray`, `MathBrackets`, `MathLargeOperator`, `MathAccent`, `MathBar`, `MathBrace`, `MathBox`, `MathPhantom`, `MathParagraph`, `InsertedMath`, `DeletedMath` and `latexToMath` come from `docx/math` only.
 
 To write math from LaTeX, such as `\frac{a}{b}`, see [Math from LaTeX](usage/math-latex.md).
 
@@ -114,6 +114,8 @@ const doc = new Document({
 Word shows a `Math` alone in its paragraph as display math too, centred. Other applications may not: LibreOffice leaves it on the left, and centres an equation only in a `MathParagraph`. Beside text in its paragraph, Word shows a `MathParagraph` in the line, as it shows a `Math`, and LibreOffice centres the whole line.
 
 A `MathParagraph` goes wherever a `Math` goes, such as in a hyperlink, but not inside other math.
+
+To track the insertion or deletion of an equation, see [Equation Revisions](usage/change-tracking.md#equation-revisions).
 
 ## Math Components
 
