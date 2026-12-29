@@ -881,7 +881,7 @@ const readBlock = (
     };
     let blocks = toBlocks(contents, format);
     if (blocks.length === 0 && PARAGRAPHS.has(element.name)) {
-        blocks = [{ type: "paragraph", format, content: [] }];
+        blocks = [{ type: "paragraph", format, content: contents.filter((content) => content.type === "bookmark") }];
     }
 
     if (box) {
