@@ -67,6 +67,8 @@ export type ComputedStyle = {
     readonly whiteSpace: "normal" | "pre" | "nowrap" | "pre-wrap" | "pre-line" | "break-spaces";
     readonly direction?: "ltr" | "rtl";
     readonly listStyleType?: string;
+    /** The side of its table a caption is on */
+    readonly captionSide?: "top" | "bottom";
     readonly hidden: boolean;
     /** The text's language, from the `lang` attribute */
     readonly language?: string;
@@ -97,6 +99,7 @@ export type ComputedStyle = {
     readonly minHeight?: Size;
     readonly verticalAlign?: "super" | "sub" | "top" | "middle" | "bottom" | { readonly raise: number };
     readonly float?: "left" | "right";
+    readonly position?: "absolute" | "fixed";
     readonly breakBefore?: "page" | "column";
     readonly breakAfter?: "page" | "column";
     readonly breakInside?: "avoid";
@@ -382,6 +385,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const breakBefore = own("break-before", breakOf, parent.breakBefore);
     const breakAfter = own("break-after", breakOf, parent.breakAfter);
     const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
+    const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
     const verticalAlign = own(
         "vertical-align",
         (value): ComputedStyle["verticalAlign"] | "baseline" | undefined => {
@@ -456,6 +460,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             "normal",
         ),
         direction,
+        captionSide: inheritedFrom("caption-side", keywordOf("top", "bottom"), parent.captionSide),
         listStyleType: inheritedFrom(
             "list-style-type",
             (value) =>
@@ -497,6 +502,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         minHeight: size("minHeight", "min-height", ["auto"]),
         verticalAlign: verticalAlign === "baseline" ? undefined : verticalAlign,
         float: float === "left" || float === "inline-start" ? "left" : float === "right" || float === "inline-end" ? "right" : undefined,
+        position: position === "absolute" || position === "fixed" ? position : undefined,
         breakBefore: breakBefore === "auto" ? undefined : breakBefore,
         breakAfter: breakAfter === "auto" ? undefined : breakAfter,
         breakInside: own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)?.startsWith("avoid")

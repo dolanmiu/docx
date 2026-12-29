@@ -114,9 +114,12 @@ export type BreakBlock = { readonly type: "block-break"; readonly kind: "page" |
 /** A block of content */
 export type Block = ParagraphBlock | TableBlock | BreakBlock;
 
+/** A block with nothing to write, such as an empty `<div>`, which only ends the line before it */
+export type EmptyBlock = { readonly type: "empty-block" };
+
 /** What reading an element or text gives: content of a paragraph, or blocks */
-export type Content = Inline | Block;
+export type Content = Inline | Block | EmptyBlock;
 
 /** Whether content is a block, rather than content of a paragraph */
-export const isBlock = (content: Content): content is Block =>
-    content.type === "paragraph" || content.type === "table" || content.type === "block-break";
+export const isBlock = (content: Content): content is Block | EmptyBlock =>
+    content.type === "paragraph" || content.type === "table" || content.type === "block-break" || content.type === "empty-block";

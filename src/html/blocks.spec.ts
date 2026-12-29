@@ -173,6 +173,42 @@ describe("htmlToContent: blocks", () => {
             expect(htmlToContent("   \n ")).toEqual([]);
         });
 
+        it("ends the line at a block with nothing to write, such as an empty <div>", () => {
+            for (const block of [
+                "<div></div>",
+                "<div> <span></span> </div>",
+                '<div style="clear: both"></div>',
+                '<div style="visibility: hidden">c</div>',
+                "<ul></ul>",
+                "<table></table>",
+            ]) {
+                expect(html(`a${block}b`), block).toBe(paragraphs(paragraph("a"), paragraph("b")));
+                expect(html(`<p>a</p>${block}<p>b</p>`), block).toBe(paragraphs(paragraph("a"), paragraph("b")));
+            }
+            expect(html("<i>a <div></div> b</i>")).toBe(html("<p><i>a</i></p><p><i>b</i></p>"));
+        });
+
+        it("keeps the line around a box with nothing to write that is beside the text, such as a float", () => {
+            for (const style of ["float: right", "position: absolute", "position: fixed", "display: inline-block"]) {
+                for (const box of [`<div style="${style}"></div>`, `<span style="${style}"><div></div></span>`]) {
+                    expect(html(`a${box}b`), box).toBe(paragraphs(paragraph("ab")));
+                }
+            }
+            expect(html("<button>a<div></div></button>b")).toBe(paragraphs(paragraph("ab")));
+            expect(html('<q style="display: inline-block">a<div></div></q>b')).toBe(html("<q>a</q>b"));
+            expect(html('<ruby>a<rt style="display: inline-block">b<div></div></rt></ruby>c')).toBe(html("<ruby>a<rt>b</rt></ruby>c"));
+            expect(html('a<div style="position: relative"></div>b')).toBe(paragraphs(paragraph("a"), paragraph("b")));
+
+            const image = '<img src="data:image/png;base64,iVBORw0KGgo=" width="9" height="9">';
+            expect(html(`<div style="display: flex">${image}<div></div><label><div></div>Label</label></div>`)).toBe(
+                html(`<div>${image}<label>Label</label></div>`),
+            );
+        });
+
+        it("writes the bookmark of a block with nothing to write in the paragraph after it", () => {
+            expect(html('<a href="#b">a</a><div id="b"></div>b')).toBe(html('<a href="#b">a</a><p id="b">b</p>'));
+        });
+
         it("reads a whole document, as well as some of its body", () => {
             expect(html("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'></head><body><p>a</p></body></html>")).toBe(
                 paragraphs(new Paragraph({ children: [text("a", { language: { value: "en" } })] })),

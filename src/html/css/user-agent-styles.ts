@@ -20,6 +20,7 @@ menu, ol, ul, details, summary, fieldset, optgroup {
     display: block;
 }
 li { display: list-item; }
+button, meter, progress { display: inline-block; }
 table { display: table; }
 caption { display: table-caption; }
 colgroup, col { display: none; }
