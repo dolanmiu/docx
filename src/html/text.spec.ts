@@ -268,6 +268,10 @@ describe("htmlToContent: text", () => {
                 expect(html(`<p>a${hidden}c</p>`)).toBe(paragraphs(paragraph(text("ac"))));
             }
             expect(html('<p>a</p><hr style="visibility: hidden">')).toBe(paragraphs(paragraph(text("a"))));
+            // A hidden block still ends the line
+            for (const block of ['<hr style="visibility: hidden">', `<img src="${image}" style="visibility: hidden; display: block">`]) {
+                expect(html(`a${block}b`)).toBe(paragraphs(paragraph(text("a")), paragraph(text("b"))));
+            }
             // What is visible in a hidden SVG is shown
             for (const visible of ['visibility="visible"', 'style="visibility: visible"']) {
                 expect(html(`<p><svg width="10" height="10" style="visibility: hidden"><rect ${visible}/></svg></p>`)).toContain(

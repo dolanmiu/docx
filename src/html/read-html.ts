@@ -384,7 +384,8 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         ...(isItem ? { display: /^inline-(flex|grid)$/.exec(computed.display)?.[1] ?? "block" } : {}),
     };
     if (style.hidden && isHiddenWhole(element)) {
-        return [];
+        // It keeps its place, so one that is a block, such as an <hr>, still ends the line
+        return style.display === "none" ? [] : endingLine([], style, parentState);
     }
     if (element.name === "script" && /^math\/tex\b/i.test(element.attribs.type ?? "")) {
         return mathContent(element, style, parentState, conversion, () => latexToMath(textOf(element)), textOf(element));
