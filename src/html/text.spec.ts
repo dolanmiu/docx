@@ -283,20 +283,26 @@ describe("htmlToContent: text", () => {
         });
 
         it("draws a container's lines on its inline-block items in lists, tables and display: contents wrappers", () => {
-            for (const decoration of ["underline", "line-through"]) {
+            for (const [decoration, line] of [
+                ["underline", '<w:u w:val="single"/>'],
+                ["line-through", "<w:strike/>"],
+            ]) {
                 const listItem = (display: string): string =>
                     html(`<ul style="display: flex; text-decoration: ${decoration}"><li style="display: ${display}">a</li></ul>`);
                 expect(listItem("inline-block")).toBe(listItem("block"));
+                expect(listItem("inline-block")).toContain(line);
                 const cell = (display: string): string =>
                     html(
                         `<table><tr style="display: flex; text-decoration: ${decoration}"><td style="display: ${display}">a</td></tr></table>`,
                     );
                 expect(cell("inline-block")).toBe(cell("block"));
+                expect(cell("inline-block")).toContain(line);
                 const contents = (display: string): string =>
                     html(
                         `<div style="display: flex; text-decoration: ${decoration}"><span style="display: contents"><span style="display: ${display}">a</span></span></div>`,
                     );
                 expect(contents("inline-block")).toBe(contents("block"));
+                expect(contents("inline-block")).toContain(line);
             }
             expect(
                 html(

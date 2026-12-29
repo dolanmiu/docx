@@ -161,6 +161,37 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("keeps a label in line with the checkbox next to it when either is in elements with display: contents", () => {
+            const wrap = (content: string): string => `<span style="display: contents">${content}</span>`;
+            const [checkbox, label] = ['<input type="checkbox">', "<span>a</span>"];
+            const inline = html(`<div style="display: flex">${checkbox}${label}</div>`);
+            expect(inline.match(/<w:p>/g)).toHaveLength(1);
+            for (const content of [
+                checkbox + wrap(label),
+                checkbox + wrap(`<i></i>${wrap(label)}`),
+                wrap(checkbox) + label,
+                wrap(checkbox) + wrap(label),
+            ]) {
+                expect(html(`<div style="display: flex">${content}</div>`), content).toBe(inline);
+            }
+            // Not when there is text between them
+            const blocks = html('<div style="display: flex"><span>a</span></div>');
+            expect(html(`<div style="display: flex">${wrap("<span>a</span>")}</div>`)).toBe(blocks);
+            expect(html(`<div style="display: flex">${checkbox}b${wrap(label)}</div>`).match(/<w:p>/g)).toHaveLength(2);
+        });
+
+        it("reads tables in each other in which everything has display: contents", () => {
+            const tables = (count: number): string =>
+                count === 0
+                    ? "<span>a</span>"
+                    : `<table><tbody><tr><td>${tables(count - 1)}</td></tr></tbody></table>`.replace(
+                          /<(table|tbody|tr|td)>/g,
+                          '<$1 style="display: contents">',
+                      );
+            const source = `<html style="display: flex"><body style="display: contents">${tables(4)}</body></html>`;
+            expect(html(source).match(/<w:tbl>/g)).toHaveLength(4);
+        });
+
         it("writes the content of an element with display: contents in the element it is in", () => {
             expect(html('<p>a<span style="display: contents; font-weight: bold">b</span></p>')).toBe(
                 paragraphs(new Paragraph({ children: [text("a"), text("b", { bold: true })] })),
