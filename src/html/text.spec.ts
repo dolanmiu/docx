@@ -254,6 +254,12 @@ describe("htmlToContent: text", () => {
                 `<div style="display: flex; text-decoration: underline"><input type="checkbox"><span style="display: ${display}">a</span></div>`;
             expect(html(label("inline-block"))).toBe(html(label("inline")));
             expect(html(label("inline-block"))).toContain("<w:u ");
+            // And one in an inline container, such as a link
+            for (const container of ["inline-flex", "inline-grid"]) {
+                expect(html(`<u style="display: ${container}"><span style="display: inline-block">a</span></u>`)).toBe(
+                    paragraphs(paragraph(underlined)),
+                );
+            }
             expect(
                 html('<p><u>a<ins style="display: inline-block">b</ins></u></p>', {
                     trackChanges: { author: "A", date: "2026-01-01T00:00:00Z" },
