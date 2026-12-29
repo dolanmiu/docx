@@ -14265,6 +14265,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		blocks: contents.filter((content) => content.type !== "bookmark"),
 		bookmarks: contents.filter((content) => content.type === "bookmark")
 	});
+	/** The bookmarks in a block, which are kept where the block itself is left out */
+	var bookmarksIn = (block) => block.type === "paragraph" ? block.content.filter((item) => item.type === "bookmark") : block.type === "table" ? block.rows.flatMap(({ cells }) => cells.flatMap(({ content }) => content.flatMap(bookmarksIn))) : [];
 	/** The indent of a list's text at a depth in lists, in twips, or nothing out of lists */
 	var listIndentOf = (flow) => flow.listDepth === void 0 ? 0 : 720 * (flow.listDepth + 1);
 	var points = (value) => typeof value === "number" ? value : 0;
@@ -14353,7 +14355,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		return sibling !== null && isIcon(sibling);
 	});
 	var readElement = (element, parentState, conversion) => {
-		var _parentState$style$it, _element$attribs$type2, _element$attribs$styl, _element$attribs$styl2;
+		var _parentState$style$it, _element$attribs$type2, _element$attribs$styl;
 		if (conversion.notes.hidden.has(element)) return [];
 		if (parentState.depth >= 512) {
 			conversion.warn({
@@ -14377,8 +14379,6 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			return mathContent(element, _objectSpread2(_objectSpread2({}, style), {}, { display }), parentState, conversion, () => (0, docx_math.latexToMath)(textOf(element)), textOf(element));
 		}
 		if (style.display === "none" || /mso-list:\s*ignore/i.test((_element$attribs$styl = element.attribs.style) !== null && _element$attribs$styl !== void 0 ? _element$attribs$styl : "") || isMathRendering(element)) return [];
-		const { name } = element;
-		const state = _objectSpread2(_objectSpread2({}, parentState), {}, { style });
 		if (readNote(element, style, parentState, conversion)) return [];
 		if (conversion.notes.containers.has(element)) {
 			readNodes(element.children, stateIn(style, parentState, {}), conversion);
@@ -14390,9 +14390,16 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			return [{
 				type: "note",
 				note,
-				fallback: readNodes(element.children, inLink, conversion).filter((item) => !isBlock(item))
+				fallback: readNodes(element.children, inLink, conversion).flatMap((item) => isBlock(item) ? bookmarksIn(item) : [item])
 			}];
 		}
+		return withBookmark(element, readShown(element, style, parentState, conversion, cascaded), conversion);
+	};
+	/** Reads an element that is shown where it is, without its bookmark */
+	var readShown = (element, style, parentState, conversion, cascaded) => {
+		var _element$attribs$styl2;
+		const { name } = element;
+		const state = _objectSpread2(_objectSpread2({}, parentState), {}, { style });
 		const latex = editorLatexOf(element);
 		if (latex !== void 0) return mathContent(element, style, parentState, conversion, () => (0, docx_math.latexToMath)(latex), latex);
 		if (UNSUPPORTED.has(name)) {
@@ -14450,13 +14457,13 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				];
 			}
 		}
-		if (LISTS.has(name)) return endingLine(withBookmark(element, readList(element, style, state, conversion), conversion), style, parentState);
-		if (name === "li" || /mso-list:\s*l\d+\s+level\d+/i.test((_element$attribs$styl2 = element.attribs.style) !== null && _element$attribs$styl2 !== void 0 ? _element$attribs$styl2 : "")) return withBookmark(element, readStrayItem(element, style, state, conversion), conversion);
+		if (LISTS.has(name)) return endingLine(readList(element, style, state, conversion), style, parentState);
+		if (name === "li" || /mso-list:\s*l\d+\s+level\d+/i.test((_element$attribs$styl2 = element.attribs.style) !== null && _element$attribs$styl2 !== void 0 ? _element$attribs$styl2 : "")) return readStrayItem(element, style, state, conversion);
 		if (isBlockDisplay(style.display)) {
 			const inline = inlineOf(element, _objectSpread2(_objectSpread2({}, style), {}, { wordStyle: void 0 }), parentState, conversion, cascaded);
-			return endingLine(withBookmark(element, readBlock(element, style, _objectSpread2(_objectSpread2({}, parentState), {}, { inline }), conversion), conversion), style, parentState);
+			return endingLine(readBlock(element, style, _objectSpread2(_objectSpread2({}, parentState), {}, { inline }), conversion), style, parentState);
 		}
-		return withBookmark(element, readInline(element, style, parentState, stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded)), conversion), conversion);
+		return readInline(element, style, parentState, stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded)), conversion);
 	};
 	/**
 	* Whether an element is a box that can be beside the text around it: one that floats or is positioned, an item of a flex
@@ -14473,18 +14480,32 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
 	var endingLine = (content, style, parentState) => content.some(isBlock) || !isBlockDisplay(style.display) || isBeside(style, parentState) ? content : [{ type: "empty-block" }, ...content];
-	/** Content with a bookmark at its start, when a link in the HTML goes to the element */
-	var withBookmark = (element, content, conversion) => {
+	/** An element's bookmark, when a link in the HTML goes to it */
+	var bookmarkOf = (element, conversion) => {
 		var _element$attribs$id;
 		const id = (_element$attribs$id = element.attribs.id) !== null && _element$attribs$id !== void 0 ? _element$attribs$id : element.name === "a" ? element.attribs.name : void 0;
 		const name = id === void 0 ? void 0 : conversion.bookmarks.get(id);
-		if (name === void 0 || name === "_top") return content;
-		const bookmark = {
+		return name === void 0 || name === "_top" ? [] : [{
 			type: "bookmark",
 			name
-		};
-		const first = content[0];
-		return (first === null || first === void 0 ? void 0 : first.type) === "paragraph" ? [_objectSpread2(_objectSpread2({}, first), {}, { content: [bookmark, ...first.content] }), ...content.slice(1)] : [bookmark, ...content];
+		}];
+	};
+	/** An element's content with its bookmark before the first text, image or block to show in it, or at the end if there is none */
+	var withBookmark = (element, content, conversion) => {
+		const bookmark = bookmarkOf(element, conversion);
+		if (bookmark.length === 0) return content;
+		const start = content.findIndex((item) => isBlock(item) ? item.type === "paragraph" || item.type === "table" : hasContent([item]));
+		const index = start === -1 ? content.length : start;
+		const first = content[index];
+		return (first === null || first === void 0 ? void 0 : first.type) === "paragraph" || (first === null || first === void 0 ? void 0 : first.type) === "table" ? [
+			...content.slice(0, index),
+			bookmarkedBlock(first, bookmark),
+			...content.slice(index + 1)
+		] : [
+			...content.slice(0, index),
+			...bookmark,
+			...content.slice(index)
+		];
 	};
 	/** The inline formatting of an inline element's content: its link, background, script, character style and revision */
 	var inlineOf = (element, style, state, conversion, cascaded) => {
@@ -14575,7 +14596,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			...blocks,
 			...((_blocks = blocks[blocks.length - 1]) === null || _blocks === void 0 ? void 0 : _blocks.type) === "table" ? [emptyParagraph(textStyle)] : []
 		];
-		const bookmark = withBookmark(element, bookmarks, conversion);
+		const start = [...bookmarkOf(element, conversion), ...bookmarks];
 		const space = {
 			type: "text",
 			text: " ",
@@ -14588,7 +14609,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			const content = index === written.length - 1 ? trimmed(started, "end") : started;
 			return _objectSpread2(_objectSpread2({}, block), {}, { content: index === 0 ? [
 				space,
-				...bookmark,
+				...start,
 				...content
 			] : content });
 		});
@@ -14811,7 +14832,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			if (!isElement(child) || child.name !== "li") return readNode(child, _objectSpread2(_objectSpread2({}, inner), {}, { flow: _objectSpread2(_objectSpread2({}, inner.flow), {}, { listDepth: depth }) }), conversion);
 			const itemStyle = computeStyle(conversion.cascade(child, inner.style.customProperties), inner.style, child.attribs.lang);
 			if (itemStyle.display === "none" || readNote(child, itemStyle, inner, conversion)) return [];
-			if (isListWrapper(child)) return readBlock(child, itemStyle, _objectSpread2(_objectSpread2({}, inner), {}, { flow: _objectSpread2(_objectSpread2({}, inner.flow), {}, { listDepth: depth }) }), conversion);
+			if (isListWrapper(child)) return withBookmark(child, readBlock(child, itemStyle, _objectSpread2(_objectSpread2({}, inner), {}, { flow: _objectSpread2(_objectSpread2({}, inner.flow), {}, { listDepth: depth }) }), conversion), conversion);
 			const value = Number.parseInt((_child$attribs$value = child.attribs.value) !== null && _child$attribs$value !== void 0 ? _child$attribs$value : "", 10);
 			const restart = ordered && !Number.isNaN(value) && value !== itemNumber;
 			itemNumber = restart ? value : itemNumber;
@@ -14946,7 +14967,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const caption = children.find((child) => child.name === "caption");
 		const captionStyle = caption && styleOf(caption, inner).style;
 		const isBelow = (captionStyle === null || captionStyle === void 0 ? void 0 : captionStyle.captionSide) === "bottom";
-		const captionBlocks = captionStyle ? readBlock(caption, captionStyle, inner, conversion).map((block) => block.type === "paragraph" && !isBelow ? _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { keepNext: true }) }) : block) : [];
+		const captionBlocks = captionStyle ? withBookmark(caption, readBlock(caption, captionStyle, inner, conversion), conversion).map((block) => block.type === "paragraph" && !isBelow ? _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { keepNext: true }) }) : block) : [];
 		const groups = children.filter((child) => [
 			"thead",
 			"tbody",
@@ -14964,9 +14985,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const rowStates = [];
 		const taken = /* @__PURE__ */ new Set();
 		let width = 0;
+		let bookmarks = children.filter(({ name }) => name === "colgroup").flatMap((group) => bookmarkOf(group, conversion));
 		for (const group of ordered) {
 			const groupState = styleOf(group, inner);
 			if (groupState.style.display === "none") continue;
+			bookmarks = [...bookmarks, ...bookmarkOf(group, conversion)];
 			const groupRows = elementsOf(group).filter((child) => child.name === "tr").map((row) => ({
 				row,
 				state: styleOf(row, groupState)
@@ -14980,6 +15003,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			borders = borders || style.bordersCollapse && hasBorders(conversion.cascade(group, inner.style.customProperties));
 			for (const [rowIndex, { row, state: rowState }] of groupRows.entries()) {
 				const rowNumber = firstRow + rowIndex;
+				bookmarks = [...bookmarks, ...bookmarkOf(row, conversion)];
 				borders = borders || style.bordersCollapse && hasBorders(conversion.cascade(row, groupState.style.customProperties));
 				let column = 0;
 				const cells = elementsOf(row).filter((cell) => cell.name === "td" || cell.name === "th");
@@ -15001,8 +15025,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 						element: cell,
 						state: cellState,
 						columns,
-						rows: spannedRows
+						rows: spannedRows,
+						bookmarks: [...bookmarks, ...bookmarkOf(cell, conversion)]
 					});
+					bookmarks = [];
 					column += columns;
 					width = Math.max(width, column);
 				}
@@ -15015,7 +15041,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				});
 			}
 		}
-		if (width === 0) return captionBlocks;
+		if (width === 0) return [...captionBlocks, ...bookmarks];
 		const givenSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent)).slice(0, width);
 		const columnWidths = columnWidthsOf(givenSizes, width);
 		const columnSizes = style.width && givenSizes.length === width && givenSizes.every(Boolean) && givenSizes.some(isPercentage) ? givenSizes.map((size) => isPercentage(size) ? size : void 0) : givenSizes;
@@ -15075,7 +15101,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 						indentLeft: 0,
 						indentRight: 0
 					}
-				}), conversion)
+				}), conversion, cell.bookmarks)
 			};
 		};
 		const rows = rowStates.map(({ state: rowState, header }, rowNumber) => {
@@ -15131,13 +15157,15 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			...style.breakAfter ? [{
 				type: "block-break",
 				kind: style.breakAfter
-			}] : []
+			}] : [],
+			...bookmarks
 		];
 	};
-	/** Reads a cell's blocks, with the bookmarks that have no paragraph to go in at their start */
-	var readCell = (element, style, state, conversion) => {
+	/** Reads a cell's blocks, with its own bookmarks at their start, and then those that have no paragraph to go in */
+	var readCell = (element, style, state, conversion, own) => {
 		const { blocks, bookmarks } = withoutBookmarks(readBlock(element, style, state, conversion, { box: false }));
-		return bookmarks.length === 0 ? blocks : bookmarkedCell(blocks, bookmarks);
+		const start = [...own, ...bookmarks];
+		return start.length === 0 ? blocks : bookmarkedCell(blocks, start);
 	};
 	/**
 	* A cell's blocks with bookmarks at their start: in the first paragraph, or in the first cell of a table that starts them.
@@ -15147,25 +15175,24 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	var bookmarkedCell = (blocks, bookmarks) => {
 		const index = blocks.findIndex((block) => block.type !== "block-break");
 		const first = blocks[index];
-		if (first === void 0) return [{
+		return first === void 0 ? [{
 			type: "paragraph",
 			format: {},
 			content: bookmarks,
 			isCellEnd: true
-		}];
-		if (first.type === "paragraph") return [
+		}] : [
 			...blocks.slice(0, index),
-			_objectSpread2(_objectSpread2({}, first), {}, { content: [...bookmarks, ...first.content] }),
+			bookmarkedBlock(first, bookmarks),
 			...blocks.slice(index + 1)
 		];
-		const [row, ...rows] = first.rows;
+	};
+	/** A paragraph with bookmarks at its start, or a table with them at the start of its first cell */
+	var bookmarkedBlock = (block, bookmarks) => {
+		if (block.type === "paragraph") return _objectSpread2(_objectSpread2({}, block), {}, { content: [...bookmarks, ...block.content] });
+		const [row, ...rows] = block.rows;
 		const [cell, ...cells] = row.cells;
 		const marked = _objectSpread2(_objectSpread2({}, cell), {}, { content: bookmarkedCell(cell.content, bookmarks) });
-		return [
-			...blocks.slice(0, index),
-			_objectSpread2(_objectSpread2({}, first), {}, { rows: [_objectSpread2(_objectSpread2({}, row), {}, { cells: [marked, ...cells] }), ...rows] }),
-			...blocks.slice(index + 1)
-		];
+		return _objectSpread2(_objectSpread2({}, block), {}, { rows: [_objectSpread2(_objectSpread2({}, row), {}, { cells: [marked, ...cells] }), ...rows] });
 	};
 	/** A cell's borders, with none on the sides that have none, so they don't have the table's */
 	var cellBordersOf = (borders) => borders.some(([, border]) => border) ? { borders: Object.fromEntries(borders.map(([side, border]) => [side, border ? borderOf(border) : NO_BORDER])) } : {};
@@ -15262,7 +15289,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const bodyStyle = computeStyle(cascade(body, rootState.style.customProperties), rootState.style, body.attribs.lang);
 		if (bodyStyle.display === "none") return [];
 		const state = stateIn(bodyStyle, rootState, {});
-		return withoutBookmarks(toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0))).blocks;
+		return withoutBookmarks(withBookmark(body, toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0)), conversion)).blocks;
 	};
 	// src/html/write-inline.ts
 	/**
