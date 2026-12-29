@@ -25438,7 +25438,7 @@ MAX: 9026 };
 			} else {
 				const beginParagraph = new Paragraph({ children: beginParagraphMandatoryChildren });
 				content.addChildElement(beginParagraph);
-				for (const child of contentChildren) content.addChildElement(child);
+				for (const child of contentChildren) content.addChildElement(typeof child === "string" ? new Paragraph(child) : child);
 				const endParagraph = new Paragraph({ children: endParagraphMandatoryChildren });
 				content.addChildElement(endParagraph);
 				if (contentChildren.length === 0) this.fromHeadings = {

@@ -14355,6 +14355,7 @@ export declare class TableOfContents extends FileChild {
     /** What it is filled in with from the headings, when it isn't given its content */
     private readonly fromHeadings?;
     constructor(alias?: string, { contentChildren, cachedEntries, beginDirty, tabLeader, ...properties }?: ITableOfContentsOptions & {
+        /** What is shown until Word updates the table, such as placeholder entries. A string is written as a paragraph. */
         readonly contentChildren?: readonly (XmlComponent | string)[];
         /**
          * Use this to provide pre-generated entries for the Table of Contents.
