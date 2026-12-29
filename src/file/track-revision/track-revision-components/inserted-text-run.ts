@@ -75,8 +75,11 @@ export class InsertedTextRun extends XmlComponent {
                 date: options.date,
             }),
         );
+        const { deletion } = options;
         this.addChildElement(
-            options.deletion ? new DeletedTextRun({ ...options, ...options.deletion }) : new TextRun(options as IRunOptions),
+            deletion
+                ? new DeletedTextRun({ ...options, id: deletion.id, author: deletion.author, date: deletion.date })
+                : new TextRun(options as IRunOptions),
         );
     }
 }

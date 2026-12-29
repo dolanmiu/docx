@@ -63,5 +63,16 @@ describe("InsertedTextRun", () => {
                 ],
             });
         });
+
+        it("should take only the change from the deletion, not other properties it has", () => {
+            const change = { id: 0, date: "123", author: "Author" };
+            const deletion = { id: 1, date: "456", author: "Reviewer" };
+            const other = { ...deletion, text: "other text" };
+            const format = (options: ConstructorParameters<typeof InsertedTextRun>[0]): object =>
+                new Formatter().format(new InsertedTextRun(options));
+            expect(format({ text: "some text", ...change, deletion: other })).to.deep.equal(
+                format({ text: "some text", ...change, deletion }),
+            );
+        });
     });
 });
