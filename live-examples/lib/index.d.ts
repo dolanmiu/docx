@@ -14138,7 +14138,7 @@ export declare class Table extends FileChild {
      * cell every time the table is serialized).
      */
     private resolvedColumnWidths;
-    constructor({ rows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, revision, }: ITableOptions);
+    constructor({ rows: givenRows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, revision, }: ITableOptions);
     /**
      * Widths of the grid columns in twips, as they will be written to `w:tblGrid`.
      *
@@ -14158,6 +14158,8 @@ export declare class Table extends FileChild {
      * @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
      */
     getCellWidth(row: TableRow, cell: TableCell): number | undefined;
+    /** The cells of the row at the place in this table where it's being written, or the first place where it has the given cell. */
+    private cellsAround;
     /**
      * Resolves derived grid column widths against the width actually available to the
      * table (the section's text width, or the parent cell for nested tables) before

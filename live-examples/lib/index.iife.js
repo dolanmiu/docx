@@ -17702,6 +17702,91 @@ MAX: 9026 };
 	*
 	* @module
 	*/
+	/** Gives each cell without a width of its own the width of the columns it spans, multiplied by the scale */
+	var setColumnWidths = (cells, columnWidths, scale) => {
+		let column = 0;
+		for (const cell of cells) {
+			const span = cell.options.columnSpan || 1;
+			const spanned = columnWidths.slice(column, column + span);
+			const cellWidth = Math.round(spanned.reduce((sum, columnWidth) => sum + columnWidth, 0) * scale);
+			if (spanned.length === span && cellWidth > 0) cell.setColumnWidth(cellWidth);
+			column += span;
+		}
+	};
+	/**
+	* A row as it is at one place in a table, with the cells the table adds to it below a cell with a `rowSpan`.
+	*
+	* The row can be in other tables too, or in the same one again, so it only holds those cells, and its cells only have the
+	* widths of their columns here, while this reads or writes it. It isn't copied, as a copy of a row of a class that extends
+	* `TableRow` wouldn't have the class's private fields.
+	*/
+	var RowInTable = class extends XmlComponent {
+		constructor(row) {
+			super("w:tr");
+			_defineProperty(this, "row", void 0);
+			_defineProperty(
+				this,
+				/** What the table adds to the row here. The row's own cells aren't kept, so what is added to it later is written too */
+				"added",
+				[]
+			);
+			_defineProperty(this, "setWidths", void 0);
+			_defineProperty(
+				this,
+				/** Whether the row is being written at this place in the table */
+				"isBeingWritten",
+				false
+			);
+			this.row = row;
+		}
+		get cells() {
+			return this.isBeingWritten ? this.row.cells : this.withCells(() => this.row.cells);
+		}
+		addCellToColumnIndex(cell, columnIndex) {
+			this.withCells(() => {
+				const before = new Set(this.row.root);
+				try {
+					this.row.addCellToColumnIndex(cell, columnIndex);
+				} finally {
+					this.added.push({
+						children: this.row.root.filter((child) => !before.has(child)),
+						columnIndex
+					});
+				}
+			});
+		}
+		setColumnWidths(columnWidths, scale) {
+			this.setWidths = () => setColumnWidths(this.row.cells, columnWidths, scale);
+			this.withCells(this.setWidths);
+		}
+		prepForXml(context) {
+			this.isBeingWritten = true;
+			try {
+				return this.withCells(() => {
+					var _this$setWidths;
+					(_this$setWidths = this.setWidths) === null || _this$setWidths === void 0 || _this$setWidths.call(this);
+					const parts = this.row.writtenAs;
+					return parts ? parts.map((part) => part.prepForXml(context)) : this.row.prepForXml(context);
+				});
+			} finally {
+				this.isBeingWritten = false;
+			}
+		}
+		isOf(row) {
+			return this.row === row;
+		}
+		withCells(use) {
+			const { root } = this.row;
+			try {
+				for (const { children, columnIndex } of this.added) root.splice(this.row.columnIndexToRootIndex(columnIndex, true), 0, ...children);
+				return use();
+			} finally {
+				const own = this.row.root.filter((child) => !this.added.some(({ children }) => children.includes(child)));
+				root.splice(0, root.length, ...own);
+				if (this.row.root !== root) this.row.root = root;
+			}
+		}
+	};
 	/**
 	* Represents a table in a WordprocessingML document.
 	*
@@ -17739,7 +17824,7 @@ MAX: 9026 };
 	* ```
 	*/
 	var Table = class Table extends FileChild {
-		constructor({ rows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, revision }) {
+		constructor({ rows: givenRows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, revision }) {
 			var _this$columnWidths;
 			super("w:tbl");
 			_defineProperty(this, "rows", void 0);
@@ -17756,6 +17841,10 @@ MAX: 9026 };
 				"resolvedColumnWidths",
 				void 0
 			);
+			const usedOnce = /* @__PURE__ */ new Set();
+			const usedAgain = /* @__PURE__ */ new Set();
+			for (const row of givenRows) (usedOnce.has(row) ? usedAgain : usedOnce).add(row);
+			const rows = givenRows.map((row) => usedAgain.has(row) ? new RowInTable(row) : row);
 			this.rows = rows;
 			this.width = width !== null && width !== void 0 ? width : { size: 100 };
 			this.columnWidths = columnWidths === null || columnWidths === void 0 ? void 0 : columnWidths.map((columnWidth) => readNumberString(columnWidth));
@@ -17778,7 +17867,10 @@ MAX: 9026 };
 							children: lastChild instanceof Paragraph ? [new Paragraph(lastChild.Alignment)] : [],
 							verticalMerge: VerticalMergeType.CONTINUE
 						});
-						rows[rowIndex + 1].addCellToColumnIndex(continueCell, columnIndex);
+						const rowBelow = rows[rowIndex + 1];
+						const rowInTable = rowBelow instanceof RowInTable ? rowBelow : new RowInTable(rowBelow);
+						rowInTable.addCellToColumnIndex(continueCell, columnIndex);
+						rows[rowIndex + 1] = rowInTable;
 					}
 					columnIndex += cell.options.columnSpan || 1;
 				});
@@ -17827,12 +17919,19 @@ MAX: 9026 };
 		* @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
 		*/
 		getCellWidth(row, cell) {
-			const { cells } = row;
+			const cells = this.cellsAround(row, cell);
 			const cellIndex = cells.indexOf(cell);
 			if (cellIndex === -1) return;
 			const start = cells.slice(0, cellIndex).reduce((column, previous) => column + (previous.options.columnSpan || 1), 0);
 			const columns = this.resolvedColumnWidths.slice(start, start + (cell.options.columnSpan || 1));
 			return columns.length === 0 ? void 0 : columns.reduce((sum, columnWidth) => sum + columnWidth, 0);
+		}
+		/** The cells of the row at the place in this table where it's being written, or the first place where it has the given cell. */
+		cellsAround(row, cell) {
+			const places = this.rows.filter((candidate) => candidate === row || candidate instanceof RowInTable && candidate.isOf(row));
+			const written = places.filter((place) => place instanceof RowInTable && place.isBeingWritten);
+			for (const { cells } of [...written, ...places]) if (cells.includes(cell)) return cells;
+			return row.cells;
 		}
 		/**
 		* Resolves derived grid column widths against the width actually available to the
@@ -17864,16 +17963,8 @@ MAX: 9026 };
 			const total = this.columnWidths.reduce((sum, columnWidth) => sum + columnWidth, 0);
 			const tableWidth = (_resolvePreferredWidt = resolvePreferredWidth(this.width, availableWidth)) !== null && _resolvePreferredWidt !== void 0 ? _resolvePreferredWidt : 0;
 			const scale = total > 0 && tableWidth > total ? tableWidth / total : 1;
-			for (const row of this.rows) {
-				let column = 0;
-				for (const cell of row.cells) {
-					const span = cell.options.columnSpan || 1;
-					const spanned = this.columnWidths.slice(column, column + span);
-					const cellWidth = Math.round(spanned.reduce((sum, columnWidth) => sum + columnWidth, 0) * scale);
-					if (spanned.length === span && cellWidth > 0) cell.setColumnWidth(cellWidth);
-					column += span;
-				}
-			}
+			for (const row of this.rows) if (row instanceof RowInTable) row.setColumnWidths(this.columnWidths, scale);
+			else setColumnWidths(row.cells, this.columnWidths, scale);
 		}
 		/**
 		* Finds the width in twips available to this table from the serialization context:
