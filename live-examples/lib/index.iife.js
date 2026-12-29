@@ -26519,8 +26519,8 @@ MAX: 9026 };
 	*
 	* A standalone textbox is a paragraph with a run containing a picture element (w:pict)
 	* with a VML shape (v:shape) that contains a VML textbox (v:textbox) with the actual content.
-	* As a child of a paragraph or hyperlink, the textbox is written as a run and its own
-	* paragraph options, such as alignment, are ignored.
+	* As a child of a paragraph or hyperlink, or of a paragraph patch, the textbox is written
+	* as a run and its own paragraph options, such as alignment, are ignored.
 	*
 	* @publicApi
 	*
@@ -31283,7 +31283,7 @@ MAX: 9026 };
 							renderedParagraph: paragraph,
 							patchText,
 							fromIndex,
-							children: formatChildren(patch.children, context, renumberIds),
+							children: formatChildren(patch.children, _objectSpread2(_objectSpread2({}, context), {}, { stack: [new Paragraph({})] }), renumberIds),
 							keepOriginalStyles,
 							createTrackedChangeId,
 							outerContentControls,

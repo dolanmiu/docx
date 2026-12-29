@@ -14716,8 +14716,8 @@ export declare type TemplatePart = {
  *
  * A standalone textbox is a paragraph with a run containing a picture element (w:pict)
  * with a VML shape (v:shape) that contains a VML textbox (v:textbox) with the actual content.
- * As a child of a paragraph or hyperlink, the textbox is written as a run and its own
- * paragraph options, such as alignment, are ignored.
+ * As a child of a paragraph or hyperlink, or of a paragraph patch, the textbox is written
+ * as a run and its own paragraph options, such as alignment, are ignored.
  *
  * @publicApi
  *
