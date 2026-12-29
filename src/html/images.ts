@@ -33,9 +33,18 @@ const EMUS_PER_POINT = 12700;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
 
+/** The room there is for an image, in pixels */
+export type Room = {
+    /** The width of the box it is in, which its percentages are of */
+    readonly boxWidth: number;
+    /** The widest it can be, the `maxImageWidth` option, which is the width of the page's text */
+    readonly pageWidth: number;
+};
+
 /** What images need of the conversion */
 export type ImageContext = {
     readonly options: HtmlOptions;
+    readonly room: Room;
 } & {
     readonly warn: (warning: HtmlWarning) => void;
 };
@@ -76,15 +85,42 @@ const pixelsOf = (size: Size | undefined, percentOf?: number): number | undefine
     return "points" in size ? size.points / 0.75 : percentOf === undefined ? undefined : (size.percent * percentOf) / 100;
 };
 
+/** Whether CSS's widths do nothing to an element, as it has no box of its own, or one around each of its lines */
+const isWithoutWidth = ({ display, float, position }: ComputedStyle, parent: ComputedStyle): boolean =>
+    /^(?:contents|ruby.*)$/.test(display) ||
+    // One that floats, is positioned or is an item of a flex or grid container is a block
+    (display === "inline" && !float && !position && !parent.itemContainer);
+
+/**
+ * The room for images in an element: as wide as its CSS says, within its minimum and maximum widths, or as the box it is
+ * in when it says nothing. It is no wider than the page, where the lines of a wider element end in Word.
+ *
+ * @param style - The element's style
+ * @param parent - The style of the element it is in
+ * @param room - The room in that element
+ */
+export const roomIn = (style: ComputedStyle, parent: ComputedStyle, room: Room): Room => {
+    if (isWithoutWidth(style, parent)) {
+        return room;
+    }
+    const { boxWidth, pageWidth } = room;
+    const width = Math.min(pixelsOf(style.width, boxWidth) ?? boxWidth, pixelsOf(style.maxWidth, boxWidth) ?? Infinity);
+    return { boxWidth: Math.min(Math.max(width, pixelsOf(style.minWidth, boxWidth) ?? 0), pageWidth), pageWidth };
+};
+
 /**
  * An image's size in pixels, as a browser sizes it: as its CSS or attributes say, with its own aspect ratio for a
  * side they leave out, its own size if they say nothing, within its minimum and maximum sizes, and no wider than the
- * page.
+ * page. Its percentages are of the width of the box it is in.
  */
-const sizeOf = (file: ImageFile, style: ComputedStyle, maxImageWidth: number): { readonly width: number; readonly height: number } => {
+const sizeOf = (
+    file: ImageFile,
+    style: ComputedStyle,
+    { boxWidth, pageWidth }: Room,
+): { readonly width: number; readonly height: number } => {
     const ownWidth = file.width ?? 300;
     const ownHeight = file.height ?? 150;
-    const cssWidth = pixelsOf(style.width, maxImageWidth);
+    const cssWidth = pixelsOf(style.width, boxWidth);
     const cssHeight = pixelsOf(style.height);
     let width = cssWidth ?? (cssHeight === undefined ? ownWidth : (cssHeight * ownWidth) / ownHeight);
     let height = cssHeight ?? (cssWidth === undefined ? ownHeight : (cssWidth * ownHeight) / ownWidth);
@@ -93,9 +129,9 @@ const sizeOf = (file: ImageFile, style: ComputedStyle, maxImageWidth: number): {
         width *= factor;
         height *= factor;
     };
-    const minWidth = pixelsOf(style.minWidth, maxImageWidth);
+    const minWidth = pixelsOf(style.minWidth, boxWidth);
     const minHeight = pixelsOf(style.minHeight);
-    const maxWidth = Math.min(pixelsOf(style.maxWidth, maxImageWidth) ?? Infinity, maxImageWidth);
+    const maxWidth = Math.min(pixelsOf(style.maxWidth, boxWidth) ?? Infinity, pageWidth);
     const maxHeight = pixelsOf(style.maxHeight) ?? Infinity;
     if (minWidth !== undefined && width < minWidth) {
         scale(minWidth / width);
@@ -132,10 +168,10 @@ const imageRunOf = (
     style: ComputedStyle,
     { data, fallback }: { readonly data: Uint8Array; readonly fallback?: Uint8Array },
     file: ImageFile & { readonly format: "png" | "jpg" | "gif" | "bmp" | "svg" },
-    options: HtmlOptions,
+    room: Room,
 ): ImageRun => {
     const { alt, title } = element.attribs;
-    const transformation = sizeOf(file, style, options.maxImageWidth ?? DEFAULT_MAX_IMAGE_WIDTH);
+    const transformation = sizeOf(file, style, room);
     const fallbackFile = fallback && readImageFile(fallback);
     const common = {
         transformation,
@@ -180,9 +216,9 @@ const nameOf = (source: string): string => (source.length > 60 ? `${source.slice
  *
  * @param element - The `<img>`
  * @param style - Its style
- * @param context - The conversion's options, and where its warnings go
+ * @param context - The conversion's options, the room there is for it, and where the conversion's warnings go
  */
-export const imageOf = (element: Element, style: ComputedStyle, { options, warn }: ImageContext): ImageRun | undefined => {
+export const imageOf = (element: Element, style: ComputedStyle, { options, room, warn }: ImageContext): ImageRun | undefined => {
     const source = (element.attribs.src ?? "").trim();
     const data = source === "" ? undefined : dataOf(source, options);
     if (data === undefined) {
@@ -205,7 +241,7 @@ export const imageOf = (element: Element, style: ComputedStyle, { options, warn 
         });
         return undefined;
     }
-    return imageRunOf(element, style, data, file as ImageFile & { readonly format: "png" | "jpg" | "gif" | "bmp" | "svg" }, options);
+    return imageRunOf(element, style, data, file as ImageFile & { readonly format: "png" | "jpg" | "gif" | "bmp" | "svg" }, room);
 };
 
 const XML_ESCAPES: ReadonlyMap<string, string> = new Map([
@@ -256,9 +292,9 @@ const svgFileOf = (svg: Element): string => {
  *
  * @param element - The `<svg>`
  * @param style - Its style
- * @param options - The conversion's options
+ * @param room - The room there is for it
  */
-export const svgImageOf = (element: Element, style: ComputedStyle, options: HtmlOptions): ImageRun => {
+export const svgImageOf = (element: Element, style: ComputedStyle, room: Room): ImageRun => {
     const data = new TextEncoder().encode(svgFileOf(element));
-    return imageRunOf(element, style, { data }, { ...readImageFile(data), format: "svg" }, options);
+    return imageRunOf(element, style, { data }, { ...readImageFile(data), format: "svg" }, room);
 };

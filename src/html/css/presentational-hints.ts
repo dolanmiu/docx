@@ -8,7 +8,7 @@
 // cspell:ignore bgcolor bordercolor
 import type { Element } from "domhandler";
 
-import { isElement, textOf } from "../dom";
+import { hasClass, isElement, textOf } from "../dom";
 import { parseColor } from "./css-color";
 import type { Declaration } from "./css-syntax";
 
@@ -180,7 +180,8 @@ export const presentationalHints = (element: Element): readonly Declaration[] =>
         ...hint("vertical-align", TABLE_PARTS.has(name) && attribs.valign),
         ...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && colorOf(attribs.bgcolor)),
         ...hint("width", SIZED.has(name) && dimensionOf(attribs.width)),
-        ...hint("height", HEIGHTS.has(name) && dimensionOf(attribs.height)),
+        // The height of an image that CKEditor 5 has resized is that of the image before it, which its style sheet leaves out
+        ...hint("height", HEIGHTS.has(name) && !hasClass(element, "image_resized") && dimensionOf(attribs.height)),
         ...hint("white-space", (name === "td" || name === "th") && attribs.nowrap !== undefined && "nowrap"),
         ...(name === "table" ? borderHint(tableBorderOf(element), `${tableBorderOf(element)}px`) : []),
         ...hint("border-color", name === "table" && colorOf(attribs.bordercolor)),

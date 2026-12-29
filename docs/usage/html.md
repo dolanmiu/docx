@@ -173,7 +173,7 @@ const doc = new Document({
 
 Nothing is downloaded. Images in data URLs are read from the HTML, and others are given with `images`: an object of each image's address and its data, or a function that gives the data for an address. An address is looked for as it is written, and then resolved against `baseUrl`. The data can be bytes, base64 or a data URL.
 
-Images are sized as a browser sizes them: by their `width` and `height` attributes and CSS, with their own aspect ratio for a side they leave out, and their own size if they say nothing. None is wider than `maxImageWidth`, 601 pixels by default, the width of the text on docx's default page. An image with `float: left` or `float: right` floats with the text around it, and one that is a block is in a paragraph of its own, centred by `margin: auto`. `alt` is an image's description, and an empty `alt` marks it as decorative.
+Images are sized as a browser sizes them: by their `width` and `height` attributes and CSS, with their own aspect ratio for a side they leave out, and their own size if they say nothing. Percentages are of the width of the box an image is in, such as a `<div>` or a table's cell with a `width`. None is wider than `maxImageWidth`, 601 pixels by default, the width of the text on docx's default page. An image with `float: left` or `float: right` floats with the text around it, and one that is a block is in a paragraph of its own, centred by `margin: auto`. `alt` is an image's description, and an empty `alt` marks it as decorative.
 
 PNG, JPEG, GIF, BMP and SVG images are written. Word shows an SVG where it can, and a PNG of it elsewhere, which `images` can give: `{ data: svg, fallback: png }`. An `<svg>` in the HTML is written as an SVG image.
 
@@ -324,7 +324,7 @@ fs.writeFileSync("My Document.docx", doc);
 It reads the HTML of rich-text editors, with the styles of the classes they write, which are in their own style sheets rather than in their HTML:
 
 - **TinyMCE**: its indents, line heights, colours and fonts, its tables' borders, and its page breaks.
-- **CKEditor 5**: its markers and pens, text sizes, floating and centred images, tables with their alignment and width, lists of to-dos, math and page breaks.
+- **CKEditor 5**: its markers and pens, text sizes, floating, centred and resized images, tables with their alignment and width, lists of to-dos, math and page breaks.
 - **Quill**: its alignment, sizes, fonts and indents, its flat lists and checklists, code blocks and formulas.
 - **TipTap**: its highlights, colours, lists of tasks, tables and math.
 - **Lexical**: its spaces, lists in lists and checklists.
