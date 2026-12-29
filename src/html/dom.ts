@@ -56,7 +56,7 @@ export const elementsOf = (element: Element): readonly Element[] => element.chil
  *
  * @param skipped - Elements in it whose text is left out
  */
-export const textOf = (node: ChildNode, skipped: ReadonlySet<ChildNode> = new Set()): string => {
+export const textOf = (node: ChildNode, skipped: Pick<ReadonlySet<ChildNode>, "has"> = new Set()): string => {
     const stack: ChildNode[] = [node];
     let text = "";
     while (stack.length > 0) {

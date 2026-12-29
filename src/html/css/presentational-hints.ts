@@ -8,6 +8,7 @@
 // cspell:ignore bgcolor
 import type { Element } from "domhandler";
 
+import { isElement, textOf } from "../dom";
 import { parseColor } from "./css-color";
 import type { Declaration } from "./css-syntax";
 
@@ -115,6 +116,32 @@ const tableBorderOf = (table: Element): number | undefined => {
     return border === undefined ? undefined : Number(/^\s*(\d*)/.exec(border)![1] || "1");
 };
 
+// The first letter or direction mark of a text, which its direction is that of, and those written from right to left
+const STRONG = /[\p{L}\p{Nl}\u061C\u200E\u200F]/u;
+const RIGHT_TO_LEFT =
+    /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}\u061C\u200F]/u;
+const DIRECTIONS = /^(?:ltr|rtl|auto)$/i;
+const WITHOUT_DIRECTION: ReadonlySet<string> = new Set(["bdi", "script", "style", "textarea"]);
+
+/**
+ * The direction of `dir="auto"`, which a `<bdi>` with no `dir` has too: that of the first letter in the element, but for
+ * those in elements whose direction is their own
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#auto-directionality
+ */
+const autoDirectionOf = (element: Element): string | undefined => {
+    const { dir = "" } = element.attribs;
+    const isAuto = element.name === "bdi" ? !/^(?:ltr|rtl)$/i.test(dir) : /^auto$/i.test(dir);
+    if (!isAuto) {
+        return undefined;
+    }
+    const text = textOf(element, {
+        has: (node) => node !== element && isElement(node) && (WITHOUT_DIRECTION.has(node.name) || DIRECTIONS.test(node.attribs.dir ?? "")),
+    });
+    const strong = STRONG.exec(text);
+    return strong && RIGHT_TO_LEFT.test(strong[0]) ? "rtl" : "ltr";
+};
+
 /** A declaration if what it stands for is given, or none */
 const hint = (property: string, value: string | undefined | false): readonly Declaration[] =>
     value ? [{ property, value, important: false }] : [];
@@ -155,5 +182,6 @@ export const presentationalHints = (element: Element): readonly Declaration[] =>
         ...hint("font-family", name === "font" && attribs.face),
         ...hint("font-size", name === "font" && attribs.size !== undefined && fontSizeOf(attribs.size)),
         ...hint("list-style-type", (name === "ol" || name === "ul" || name === "li") && listTypeOf(name, attribs.type)),
+        ...hint("direction", autoDirectionOf(element)),
     ];
 };
