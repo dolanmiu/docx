@@ -186,6 +186,31 @@ describe("column-widths", () => {
             expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 10000 })).to.deep.equal([2000, 4000]);
         });
 
+        it("takes the widths of columns that no cell has alone from cells that span different columns", () => {
+            const rows = [row(cell(pct(20), 2), cell(pct(80), 3)), row(cell(pct(60), 3), cell(pct(40), 2))];
+            expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 9000 })).to.deep.equal([600, 600, 2400, 1200, 1200]);
+        });
+
+        it("takes them from the right edge of the table when the columns on the left have no width", () => {
+            const rows = [row(cell(undefined, 2), cell(pct(80), 3)), row(cell(undefined, 3), cell(pct(40), 2))];
+            expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 9000 })).to.deep.equal([600, 600, 2400, 1200, 1200]);
+        });
+
+        it("shares the width of a spanning cell that has columns without a width on both sides", () => {
+            const rows = [row(cell(), cell(dxa(2000), 2), cell()), row(cell(undefined, 2), cell(undefined, 2))];
+            expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 9000 })).to.deep.equal([2000, 1000, 1000, 2000]);
+        });
+
+        it("keeps the widths of spanning cells over those worked out for as many columns", () => {
+            const rows = [row(cell(undefined, 2), cell(dxa(2000), 2)), row(cell(), cell(dxa(2500), 2), cell())];
+            expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 9000 })).to.deep.equal([2500, 1500, 1000, 1000]);
+        });
+
+        it("keeps the widths of narrow and wide spanning cells that overlap, without making the table wider", () => {
+            const rows = [row(cell(dxa(6000), 4)), row(cell(), cell(dxa(3000), 2), cell()), row(cell(dxa(5000), 2), cell(dxa(1000), 2))];
+            expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 9000 })).to.deep.equal([2500, 2500, 500, 500]);
+        });
+
         it("does not let a spanning cell override columns that single cells already resolved", () => {
             const rows = [row(cell(dxa(6000), 2), cell(dxa(4000))), row(cell(dxa(1000)), cell(dxa(5000)), cell(dxa(4000)))];
 
