@@ -253,6 +253,33 @@ describe("htmlToContent: text", () => {
             );
         });
 
+        it("leaves out images, checkboxes, inputs, math and rules that visibility hides", () => {
+            const image = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+            for (const hidden of [
+                `<img src="${image}" style="visibility: hidden">`,
+                '<svg width="10" height="10" style="visibility: hidden"><rect/></svg>',
+                '<input type="checkbox" style="visibility: hidden">',
+                '<input value="b" style="visibility: hidden">',
+                '<math style="visibility: hidden"><mi>x</mi></math>',
+                '<script type="math/tex" style="visibility: hidden">x</script>',
+                '<span data-latex="x" style="visibility: hidden">x</span>',
+                `<span style="visibility: hidden"><img src="${image}"><input type="radio"></span>`,
+            ]) {
+                expect(html(`<p>a${hidden}c</p>`)).toBe(paragraphs(paragraph(text("ac"))));
+            }
+            expect(html('<p>a</p><hr style="visibility: hidden">')).toBe(paragraphs(paragraph(text("a"))));
+            // A hidden block still ends the line
+            for (const block of ['<hr style="visibility: hidden">', `<img src="${image}" style="visibility: hidden; display: block">`]) {
+                expect(html(`a${block}b`)).toBe(paragraphs(paragraph(text("a")), paragraph(text("b"))));
+            }
+            // What is visible in a hidden SVG is shown
+            for (const visible of ['visibility="visible"', 'style="visibility: visible"']) {
+                expect(html(`<p><svg width="10" height="10" style="visibility: hidden"><rect ${visible}/></svg></p>`)).toContain(
+                    "<w:drawing>",
+                );
+            }
+        });
+
         it("shows what is in a hidden element that makes itself visible again", () => {
             expect(html('<p><span style="visibility: hidden">a<span style="visibility: visible">b</span></span></p>')).toBe(
                 paragraphs(paragraph(text("b"))),
