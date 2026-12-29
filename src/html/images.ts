@@ -85,9 +85,9 @@ const pixelsOf = (size: Size | undefined, percentOf?: number): number | undefine
     return "points" in size ? size.points / 0.75 : percentOf === undefined ? undefined : (size.percent * percentOf) / 100;
 };
 
-/** Whether CSS's widths do nothing to an element, as it has no box of its own, or one around each of its lines */
+/** Whether CSS's widths do nothing to an element, as it is a table's row, or has no box of its own, or one around each line */
 const isWithoutWidth = ({ display, float, position }: ComputedStyle, parent: ComputedStyle): boolean =>
-    /^(?:contents|ruby.*)$/.test(display) ||
+    /^(?:contents|ruby.*|table-(?:row|header|footer).*)$/.test(display) ||
     // One that floats, is positioned or is an item of a flex or grid container is a block
     (display === "inline" && !float && !position && !parent.itemContainer);
 
@@ -120,8 +120,10 @@ const sizeOf = (
 ): { readonly width: number; readonly height: number } => {
     const ownWidth = file.width ?? 300;
     const ownHeight = file.height ?? 150;
-    const cssWidth = pixelsOf(style.width, boxWidth);
-    const cssHeight = pixelsOf(style.height);
+    // A side of nothing, such as one of a box with no width, is the least there is, so a minimum can scale it
+    const [cssWidth, cssHeight] = [pixelsOf(style.width, boxWidth), pixelsOf(style.height)].map((side) =>
+        side === undefined ? undefined : Math.max(side, 1),
+    );
     let width = cssWidth ?? (cssHeight === undefined ? ownWidth : (cssHeight * ownWidth) / ownHeight);
     let height = cssHeight ?? (cssWidth === undefined ? ownHeight : (cssWidth * ownHeight) / ownWidth);
 

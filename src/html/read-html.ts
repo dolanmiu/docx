@@ -1483,12 +1483,13 @@ export const readHtml = (html: string, options: HtmlOptions): readonly Block[] =
     };
 
     const pageWidth = options.maxImageWidth ?? DEFAULT_MAX_IMAGE_WIDTH;
+    const rootStyle = computeStyle(cascade(root, new Map()), ROOT_STYLE, root.attribs.lang);
     const rootState: State = {
-        style: computeStyle(cascade(root, new Map()), ROOT_STYLE, root.attribs.lang),
+        style: rootStyle,
         format: {},
         inline: {},
         flow: { indentLeft: 0, indentRight: 0 },
-        room: { boxWidth: pageWidth, pageWidth },
+        room: roomIn(rootStyle, ROOT_STYLE, { boxWidth: pageWidth, pageWidth }),
         quotes: 0,
         depth: 0,
         wrappers: 0,

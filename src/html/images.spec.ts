@@ -210,6 +210,23 @@ describe("htmlToContent: images", () => {
                 expect(sizeIn('<div style="min-width: 1200px">IMG</div>', 'style="width: 50%"')).toBe("301x150");
             });
 
+            it("takes the widths of the <html> and the <body>", () => {
+                expect(sizeIn('<html style="width: 300px"><body>IMG</body></html>')).toBe("300x150");
+                expect(sizeIn('<html><body style="width: 300px">IMG</body></html>')).toBe("300x150");
+            });
+
+            it("sizes an image by its minimum in a box with no width", () => {
+                expect(sizeIn('<div style="width: 0">IMG</div>', 'style="width: 100%; min-width: 20px"')).toBe("20x10");
+                expect(sizeIn('<div style="width: 0">IMG</div>')).toBe("1x1");
+                expect(sizeIn("IMG", 'style="height: 0; min-height: 20px"')).toBe("40x20");
+            });
+
+            it("doesn't take the width of a table's rows, which CSS gives none", () => {
+                expect(sizeIn('<table width="100%"><tr style="width: 50%"><td>IMG</td></tr></table>')).toBe("601x301");
+                expect(sizeIn('<table width="100%"><tbody style="width: 50%"><tr><td>IMG</td></tr></tbody></table>')).toBe("601x301");
+                expect(sizeIn('<table width="100%"><thead style="width: 50%"><tr><td>IMG</td></tr></thead></table>')).toBe("601x301");
+            });
+
             it("takes the width of a table and of its cells", () => {
                 expect(sizeIn('<table width="400"><tr><td width="50%">IMG</td><td>a</td></tr></table>')).toBe("200x100");
                 expect(sizeIn('<table><tr><td width="200">IMG</td><td>a</td></tr></table>')).toBe("200x100");
@@ -234,6 +251,9 @@ describe("htmlToContent: images", () => {
             expect(resized(picture(80, 40))).toEqual(["301x150"]);
             expect(resized(`<a href="https://docx.js.org">${picture(800, 400)}</a><figcaption>a</figcaption>`)).toEqual(["301x150"]);
             expect(extentsOf(html(`<p>a ${picture(800, 400, 'class="image_resized" style="width: 50%"')}</p>`))).toEqual(["301x150"]);
+            // Only an image's height is that of the image before it
+            const rowOf = (attributes: string): string => html(`<table><tr><td height="40"${attributes}>a</td></tr></table>`);
+            expect(rowOf(' class="image_resized"')).toBe(rowOf(""));
         });
 
         it("scales images down to maxImageWidth", () => {
