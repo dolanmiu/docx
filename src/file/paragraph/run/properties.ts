@@ -32,7 +32,7 @@ import { type IFitTextOptions, createFitText } from "./fit-text";
 import { CharacterSpacing, Color, Highlight } from "./formatting";
 import { type ILanguageOptions, createLanguageComponent } from "./language";
 import { type IFontAttributesProperties, type IThemeFontReference, createRunFonts } from "./run-fonts";
-import { createSubScript, createSuperScript } from "./script";
+import { createBaselineScript, createSubScript, createSuperScript } from "./script";
 import { type UnderlineType, createUnderline } from "./underline";
 
 type IFontOptions = {
@@ -189,7 +189,9 @@ export type IRunStylePropertiesOptions = {
     readonly allCaps?: boolean;
     readonly strike?: boolean;
     readonly doubleStrike?: boolean;
+    /** Lowers the text as subscript (`w:vertAlign`); `false` puts it on the baseline even where a style raises or lowers it */
     readonly subScript?: boolean;
+    /** Raises the text as superscript (`w:vertAlign`); `false` puts it on the baseline even where a style raises or lowers it */
     readonly superScript?: boolean;
     /**
      * The font: a font name, a font for each character set, or one of the fonts of the document's theme, such as
@@ -434,6 +436,11 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
 
         if (options.superScript) {
             this.push(createSuperScript());
+        }
+
+        // False is written too, so a run can turn off the superscript or subscript its style sets
+        if (!options.subScript && !options.superScript && (options.subScript === false || options.superScript === false)) {
+            this.push(createBaselineScript());
         }
 
         if (options.rightToLeft !== undefined) {
