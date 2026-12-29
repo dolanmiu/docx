@@ -85,6 +85,11 @@ export type ComputedStyle = {
      * it when its display is `contents`.
      */
     readonly itemContainer?: "flex" | "grid" | "inline-flex" | "inline-grid";
+    /**
+     * The direction of the block that the element's children are in: its own, or that of the block around it when it is
+     * inline or its display is `contents`.
+     */
+    readonly blockDirection?: "ltr" | "rtl";
     readonly margin: {
         readonly top?: number | "auto";
         readonly right?: number | "auto";
@@ -402,6 +407,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             : display === "contents"
               ? parent.itemContainer
               : undefined;
+    const blockDirection = display === "inline" || display === "contents" ? parent.blockDirection : direction;
     const decorations: Decorations = {
         // Lines aren't drawn on the inline blocks in an element, unless the inline block is an item of a flex or
         // grid container, which makes it a block: https://www.w3.org/TR/css-text-decor-3/#line-decoration
@@ -421,7 +427,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const breakBefore = own("break-before", breakOf, parent.breakBefore);
     const breakAfter = own("break-after", breakOf, parent.breakAfter);
     // The start and end that an element floats to are those of the block it is in
-    const [startSide, endSide] = parent.direction === "rtl" ? (["right", "left"] as const) : (["left", "right"] as const);
+    const [startSide, endSide] = parent.blockDirection === "rtl" ? (["right", "left"] as const) : (["left", "right"] as const);
     const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
     const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
     const verticalAlign = own(
@@ -542,6 +548,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         customProperties: cascaded.customProperties,
         display,
         ...(itemContainer ? { itemContainer } : {}),
+        ...(blockDirection ? { blockDirection } : {}),
         margin: {
             top: lengthWithAuto("margin-top", parent.margin.top),
             right: lengthWithAuto("margin-right", parent.margin.right),

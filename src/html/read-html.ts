@@ -55,7 +55,7 @@ import { isForPrint } from "./css/css-syntax";
 import { isCssWideKeyword } from "./css/css-values";
 import { presentationalHints } from "./css/presentational-hints";
 import { USER_AGENT_STYLES } from "./css/user-agent-styles";
-import { decodeFragment, descendantsOf, elementsOf, hrefOf, isElement, parseHtml, textOf, withoutInvalidCharacters } from "./dom";
+import { decodeFragment, descendantsOf, elementsOf, hasClass, hrefOf, isElement, parseHtml, textOf, withoutInvalidCharacters } from "./dom";
 import { type Flow, type InlineFormat, borderOf, indentsOf, paragraphFormatOf, runFormatOf, twips } from "./formats";
 import { imageOf, resolveUrl, svgImageOf } from "./images";
 import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
@@ -1118,7 +1118,7 @@ const sideOf = ({ float, margin: { left, right } }: ComputedStyle): "left" | "ce
 
 /** Whether a table is in the `<figure class="table">` that CKEditor 5 writes around each one */
 const isInTableFigure = ({ parent }: Element): boolean =>
-    parent !== null && isElement(parent) && parent.name === "figure" && /(?:^|\s)table(?:\s|$)/.test(parent.attribs.class ?? "");
+    parent !== null && isElement(parent) && parent.name === "figure" && hasClass(parent, "table");
 
 /**
  * Reads a table, with the cells of its rows placed as HTML places them: each in the first column of its row that a
