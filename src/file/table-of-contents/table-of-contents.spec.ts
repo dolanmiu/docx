@@ -51,9 +51,9 @@ describe("Table of Contents", () => {
         });
 
         it("should write each string given in contentChildren as a paragraph", () => {
-            const strings = new TableOfContents("My TOC", { contentChildren: ["First", new Paragraph("Second"), "Third"] });
+            const strings = new TableOfContents("My TOC", { contentChildren: ["First", new Paragraph("Second"), ""] });
             const paragraphs = new TableOfContents("My TOC", {
-                contentChildren: [new Paragraph("First"), new Paragraph("Second"), new Paragraph("Third")],
+                contentChildren: [new Paragraph("First"), new Paragraph("Second"), new Paragraph("")],
             });
             expect(new Formatter().format(strings)).to.deep.equal(new Formatter().format(paragraphs));
         });
