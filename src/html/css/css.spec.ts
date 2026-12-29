@@ -1,4 +1,4 @@
-// cspell:ignore bgcolor
+// cspell:ignore bgcolor bordercolor
 import { Element as DomElement, type Element } from "domhandler";
 import { parse } from "parse5";
 import { adapter } from "parse5-htmlparser2-tree-adapter";
@@ -667,8 +667,20 @@ describe("CSS", () => {
             const element = elementsOf('<table border="3" cellpadding="4"><tr><td id="a">x</td></tr></table>');
             expect(presentationalHints(element("a"))).toEqual([
                 { property: "border", value: "1px solid", important: false },
+                { property: "border-color", value: "inherit", important: false },
                 { property: "padding", value: "4px", important: false },
             ]);
+        });
+
+        it("reads a table's bordercolor as its borders' colour", () => {
+            const element = elementsOf(
+                '<table id="a" border="0" bordercolor="ff0000"><tr><td id="b" bordercolor="blue">x</td></tr></table>',
+            );
+            expect(presentationalHints(element("a"))).toEqual([
+                { property: "border", value: "none", important: false },
+                { property: "border-color", value: "#ff0000", important: false },
+            ]);
+            expect(presentationalHints(element("b"))).toEqual([{ property: "border", value: "none", important: false }]);
         });
 
         it("reads widths and heights as pixels or percentages, and leaves out those that aren't numbers", () => {
