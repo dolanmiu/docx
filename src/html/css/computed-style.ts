@@ -72,6 +72,8 @@ export type ComputedStyle = {
     readonly hidden: boolean;
     /** The text's language, from the `lang` attribute */
     readonly language?: string;
+    /** Whether a table's borders are collapsed, so its rows and row groups can have borders */
+    readonly bordersCollapse: boolean;
     readonly decorations: Decorations;
     readonly customProperties: ReadonlyMap<string, string>;
     // Not inherited
@@ -127,6 +129,7 @@ export const ROOT_STYLE: ComputedStyle = {
     fontWeight: 400,
     whiteSpace: "normal",
     hidden: false,
+    bordersCollapse: false,
     decorations: {},
     customProperties: new Map(),
     display: "block",
@@ -477,6 +480,15 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             false,
         ),
         language: language ?? parent.language,
+        bordersCollapse: inheritedFrom(
+            "border-collapse",
+            (value) => {
+                const keyword = keywordOf("collapse", "separate")(value);
+                return keyword && keyword === "collapse";
+            },
+            parent.bordersCollapse,
+            false,
+        ),
         decorations,
         customProperties: cascaded.customProperties,
         display,
