@@ -61,6 +61,8 @@ export type ComputedStyle = {
      * as Word writes its line spacing in HTML and reads it back; or a length in points
      */
     readonly lineHeight?: { readonly multiple: number } | { readonly lines: number } | { readonly points: number };
+    /** How tables in it are aligned, by `align` or `<center>`, which align blocks as well as text, unlike `text-align` */
+    readonly blockAlign?: "left" | "center" | "right";
     readonly textAlign?: "left" | "right" | "center" | "justify" | "start" | "end";
     /** The first line's indent, in points */
     readonly textIndent?: number;
@@ -423,6 +425,13 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         },
         parent.textAlign,
     );
+    // Browsers have values of their own for `align`, such as `-webkit-center`, as CSS's align only text
+    const blockAlign = inheritedFrom(
+        "text-align",
+        (value): ComputedStyle["blockAlign"] | "none" =>
+            keywordOf("left", "center", "right")(/^\s*-(?:webkit|moz)-(\w+)/i.exec(value)?.[1] ?? "") ?? "none",
+        parent.blockAlign,
+    );
     const backgroundColor = own("background-color", (value) => colorOf(value, currentColor, "000000"), parent.backgroundColor);
 
     return {
@@ -443,6 +452,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         ),
         lineHeight: lineHeight === "normal" ? undefined : lineHeight,
         textAlign,
+        blockAlign: blockAlign === "none" ? undefined : blockAlign,
         textIndent: inheritedFrom(
             "text-indent",
             // Its first word: `hanging` and `each-line`, after it, aren't Word's

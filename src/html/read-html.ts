@@ -1181,6 +1181,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     });
 
     const { left, right } = style.margin;
+    // A block's `align`, or a `<center>`, aligns the tables in it that have no alignment of their own
+    const isAligned = left === "auto" || right === "auto" || /^\s*left\s*$/i.test(element.attribs.align ?? "");
+    const blockAlign = isAligned ? undefined : state.style.blockAlign;
     const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
     const columnWidths = columnWidthsOf(children, width);
     const table: Block = {
@@ -1191,7 +1194,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                 ? { alignment: AlignmentType.CENTER }
                 : left === "auto"
                   ? { alignment: AlignmentType.RIGHT }
-                  : {}),
+                  : blockAlign === "center" || blockAlign === "right"
+                    ? { alignment: blockAlign === "center" ? AlignmentType.CENTER : AlignmentType.RIGHT }
+                    : {}),
             ...(indent > 0 ? { indent: { size: indent, type: WidthType.DXA } } : {}),
             ...(borders
                 ? {
