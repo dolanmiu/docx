@@ -463,6 +463,11 @@ describe("htmlToContent: tables", () => {
             expect(alignmentOf(`<div style="text-align: center">${table}</div>`)).toBeUndefined();
             expect(alignmentOf(`<div align="center"><div style="text-align: left">${table}</div></div>`)).toBeUndefined();
             expect(alignmentOf(`<div align="left">${table}</div>`)).toBeUndefined();
+            expect(alignmentOf(`<div align="center"><div style="text-align: match-parent">${table}</div></div>`)).toBe("center");
+            expect(alignmentOf(`<div style="text-align: match-parent">${table}</div>`)).toBeUndefined();
+            // Values that aren't valid are left out
+            expect(alignmentOf(`<div align="center" style="text-align: sideways">${table}</div>`)).toBe("center");
+            expect(alignmentOf(`<div style="text-align: -webkit-right-side">${table}</div>`)).toBeUndefined();
         });
 
         it("keeps a table's own alignment in a block with align=center", () => {
