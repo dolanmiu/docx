@@ -9493,7 +9493,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const decorationColor = own("text-decoration-color", (value) => colorOf$1(value, currentColor), void 0);
 		const decoration = _objectSpread2({ style: decorationStyle }, decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {});
 		const display = (_own4 = own("display", (value) => wordsOf(value.toLowerCase())[0], parent.display)) !== null && _own4 !== void 0 ? _own4 : "inline";
-		const decorations = _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, isInlineBlock(display) ? {} : parent.decorations), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("underline")) ? { underline: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("line-through")) ? { lineThrough: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("overline")) ? { overline: decoration } : {});
+		const itemContainer = display === "flex" || display === "grid" || display === "inline-flex" || display === "inline-grid" ? display : display === "contents" ? parent.itemContainer : void 0;
+		const decorations = _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, isInlineBlock(display) && !parent.itemContainer ? {} : parent.decorations), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("underline")) ? { underline: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("line-through")) ? { lineThrough: decoration } : {}), (decorationLines === null || decorationLines === void 0 ? void 0 : decorationLines.includes("overline")) ? { overline: decoration } : {});
 		const breakOf = (value) => {
 			const keyword = value.trim().toLowerCase();
 			if ([
@@ -9541,7 +9542,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			return keywordOf("match-parent")(value) ? (_parent$blockAlign = parent.blockAlign) !== null && _parent$blockAlign !== void 0 ? _parent$blockAlign : "none" : TEXT_ALIGN(value) && "none";
 		}, parent.blockAlign);
 		const backgroundColor = own("background-color", (value) => colorOf$1(value, currentColor, "000000"), parent.backgroundColor);
-		return {
+		return _objectSpread2(_objectSpread2({
 			color: currentColor,
 			fontFamily: inheritedFrom("font-family", fontFamilyOf, parent.fontFamily),
 			fontSize: fontSize === void 0 ? void 0 : Math.min(Math.max(fontSize, 1), 1638),
@@ -9572,7 +9573,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 			}, parent.bordersCollapse, false),
 			decorations,
 			customProperties: cascaded.customProperties,
-			display,
+			display
+		}, itemContainer ? { itemContainer } : {}), {}, {
 			margin: {
 				top: lengthWithAuto("margin-top", parent.margin.top),
 				right: lengthWithAuto("margin-right", parent.margin.right),
@@ -9607,7 +9609,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			breakInside: ((_own9 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own9 === void 0 ? void 0 : _own9.startsWith("avoid")) ? "avoid" : void 0,
 			tableLayout: own("table-layout", keywordOf("fixed", "auto"), parent.tableLayout) === "fixed" ? "fixed" : void 0,
 			wordStyle: (_cascaded$values$get2 = cascaded.values.get("-docx-word-style")) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.map(unquote)[0]
-		};
+		});
 	};
 	var nonNegative = (points) => points !== void 0 && points >= 0 ? points : void 0;
 	// node_modules/boolbase/dist/index.js
@@ -14274,7 +14276,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		inline,
 		flow,
 		format: runFormatOf(style, inline),
-		depth: state.depth + 1
+		depth: state.depth + 1,
+		wrappers: style.display === "contents" ? state.wrappers + 1 : 0
 	});
 	/** Whether an element is in an `<svg>`, such as in a `<foreignObject>` of one */
 	var isInSvg = (element) => {
@@ -14295,14 +14298,24 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		var _attribs$type;
 		return name === "img" || name === "svg" || name === "input" && /^(?:checkbox|radio)$/i.test((_attribs$type = attribs.type) !== null && _attribs$type !== void 0 ? _attribs$type : "");
 	});
-	/** Whether what is before or after an element is an icon, as next to a label, but for white space and empty elements */
-	var isNextToIcon = (element) => ["prev", "next"].some((side) => {
+	/**
+	* Whether what is before or after an element is an icon, as next to a label, but for white space and empty elements. What is
+	* next to the elements with `display: contents` it is at the edge of, `wrappers` of them, is next to it too
+	*/
+	var isNextToIcon = (element, wrappers) => ["prev", "next"].some((side) => {
 		let sibling = element[side];
-		while (sibling && !isIcon(sibling) && !hasText(sibling)) sibling = sibling[side];
+		let edge = element;
+		let left = wrappers;
+		while (sibling ? !isIcon(sibling) && !hasText(sibling) : left > 0) if (sibling) sibling = sibling[side];
+		else {
+			edge = edge.parent;
+			sibling = edge[side];
+			left--;
+		}
 		return sibling !== null && isIcon(sibling);
 	});
 	var readElement = (element, parentState, conversion) => {
-		var _exec$, _exec, _element$attribs$type2, _element$attribs$styl, _element$attribs$styl2;
+		var _parentState$style$it, _element$attribs$type2, _element$attribs$styl, _element$attribs$styl2;
 		if (conversion.notes.hidden.has(element)) return [];
 		if (parentState.depth >= 512) {
 			conversion.warn({
@@ -14314,9 +14327,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const cascaded = conversion.cascade(element, parentState.style.customProperties);
 		const computed = computeStyle(cascaded, parentState.style, element.attribs.lang);
 		const tracked = conversion.options.trackChanges !== void 0 && (element.name === "ins" || element.name === "del");
-		const isItem = ITEM_CONTAINERS.has(parentState.style.display) && INLINE_DISPLAYS.has(computed.display) && computed.display !== "contents" && hasText(element) && !isNextToIcon(element);
-		const isInContainer = /^(?:inline-)?(?:flex|grid)$/.test(parentState.style.display);
-		const style = _objectSpread2(_objectSpread2({}, computed), {}, { decorations: _objectSpread2(_objectSpread2({}, isInContainer || !isInlineBlock(computed.display) ? parentState.style.decorations : {}), tracked ? {} : computed.decorations) }, isItem ? { display: (_exec$ = (_exec = /^inline-(flex|grid)$/.exec(computed.display)) === null || _exec === void 0 ? void 0 : _exec[1]) !== null && _exec$ !== void 0 ? _exec$ : "block" } : {});
+		const isItem = ITEM_CONTAINERS.has((_parentState$style$it = parentState.style.itemContainer) !== null && _parentState$style$it !== void 0 ? _parentState$style$it : "") && INLINE_DISPLAYS.has(computed.display) && computed.display !== "contents" && hasText(element) && !isNextToIcon(element, parentState.wrappers);
+		const isInContainer = parentState.style.itemContainer !== void 0;
+		const itemDisplay = !isItem ? void 0 : computed.display === "inline-flex" ? "flex" : computed.display === "inline-grid" ? "grid" : "block";
+		const itemContainer = itemDisplay === "flex" || itemDisplay === "grid" ? itemDisplay : void 0;
+		const style = _objectSpread2(_objectSpread2(_objectSpread2({}, computed), {}, { decorations: _objectSpread2(_objectSpread2({}, isInContainer || !isInlineBlock(computed.display) ? parentState.style.decorations : {}), tracked ? {} : computed.decorations) }, itemDisplay ? { display: itemDisplay } : {}), itemContainer ? { itemContainer } : {});
 		if (style.hidden && isHiddenWhole(element)) return style.display === "none" ? [] : endingLine([], style, parentState);
 		const scriptType = element.name === "script" ? (_element$attribs$type2 = element.attribs.type) !== null && _element$attribs$type2 !== void 0 ? _element$attribs$type2 : "" : "";
 		if (/^math\/tex\b/i.test(scriptType)) {
@@ -14409,7 +14424,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* Whether an element is a box that can be beside the text around it: one that floats or is positioned, an item of a flex
 	* or grid container, or an inline block, such as a button. With nothing to write, neither it nor a block in it ends the line
 	*/
-	var isBeside = (style, parentState) => style.float !== void 0 || style.position !== void 0 || style.display.startsWith("inline-") || ITEM_CONTAINERS.has(parentState.style.display);
+	var isBeside = (style, parentState) => {
+		var _parentState$style$it2;
+		return style.float !== void 0 || style.position !== void 0 || style.display.startsWith("inline-") || ITEM_CONTAINERS.has((_parentState$style$it2 = parentState.style.itemContainer) !== null && _parentState$style$it2 !== void 0 ? _parentState$style$it2 : "");
+	};
 	/** The content of an inline element, read in the state inside it */
 	var readInline = (element, style, parentState, inner, conversion) => {
 		const content = readNodes(element.children, inner, conversion);
@@ -14722,8 +14740,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	];
 	/** The depth of an item of a list that Quill writes flat, with its classes for how far in it is */
 	var quillIndentOf = (item) => {
-		var _exec$2, _exec2, _item$attribs$class;
-		return Number((_exec$2 = (_exec2 = /(?:^|\s)ql-indent-(\d+)(?:\s|$)/.exec((_item$attribs$class = item.attribs.class) !== null && _item$attribs$class !== void 0 ? _item$attribs$class : "")) === null || _exec2 === void 0 ? void 0 : _exec2[1]) !== null && _exec$2 !== void 0 ? _exec$2 : 0);
+		var _exec$, _exec, _item$attribs$class;
+		return Number((_exec$ = (_exec = /(?:^|\s)ql-indent-(\d+)(?:\s|$)/.exec((_item$attribs$class = item.attribs.class) !== null && _item$attribs$class !== void 0 ? _item$attribs$class : "")) === null || _exec === void 0 ? void 0 : _exec[1]) !== null && _exec$ !== void 0 ? _exec$ : 0);
 	};
 	/**
 	* Reads a list: its items, each a list item of its own paragraphs, at the list's depth, numbered from its start,
@@ -14991,7 +15009,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					left: twips(padding.left)
 				} } : {}), cellBordersOf(cellBorders)),
 				content: readBlock(cell.element, cellStyle, _objectSpread2(_objectSpread2({}, cell.state), {}, {
-					style: rowStates[cell.row].state.style,
+					style: rowStyle,
+					wrappers: rowStates[cell.row].state.wrappers,
 					flow: {
 						indentLeft: 0,
 						indentRight: 0
@@ -15134,7 +15153,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				indentRight: 0
 			},
 			quotes: 0,
-			depth: 0
+			depth: 0,
+			wrappers: 0
 		};
 		const bodyStyle = computeStyle(cascade(body, rootState.style.customProperties), rootState.style, body.attribs.lang);
 		if (bodyStyle.display === "none") return [];
