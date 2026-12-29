@@ -302,6 +302,9 @@ const findAnnotation = (element: Element): Element | undefined => {
 /** The deepest that MathML is read, as the elements of a deeper equation run out of stack when the document is packed */
 export const DEEPEST_MATH = 512;
 
+// The annotations of MathML, such as its meaning as content MathML, which aren't read
+const ANNOTATIONS: ReadonlySet<string> = new Set(["annotation", "annotation-xml"]);
+
 /**
  * Whether MathML nests deeper than it is read. An element is one deeper than the one it is in, and an `<mmultiscripts>`
  * is one deeper for each of its pairs of scripts, as each is written around those before it
@@ -310,7 +313,8 @@ const isTooDeep = (math: Element): boolean => {
     const depths = new Map<unknown, number>();
     for (const element of descendantsOf(math)) {
         const levels = element.name === "mmultiscripts" ? Math.ceil(elementsOf(element).length / 2) : 1;
-        const depth = (depths.get(element.parent) ?? 0) + levels;
+        // Nothing in an annotation is deep, however many elements it is in
+        const depth = ANNOTATIONS.has(element.name) ? -Infinity : (depths.get(element.parent) ?? 0) + levels;
         if (depth > DEEPEST_MATH) {
             return true;
         }

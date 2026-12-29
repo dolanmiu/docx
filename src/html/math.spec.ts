@@ -20,7 +20,7 @@ import {
 } from "docx";
 import { MathAccent, MathBar, MathBrackets, MathLargeOperator, MathMatrix, MathPhantom } from "docx/math";
 
-import { editorLatexOf, isMathRendering, mathMlOf, mathOf } from "./math";
+import { DEEPEST_MATH, editorLatexOf, isMathRendering, mathMlOf, mathOf } from "./math";
 
 /** The first element with a name in parsed HTML */
 const elementIn = (html: string, name: string): Element => {
@@ -186,6 +186,11 @@ describe("math", () => {
                     }),
                 ),
             );
+        });
+
+        it("reads math with an annotation, which it leaves out, that nests deeper than math is read", () => {
+            const annotation = `<annotation-xml>${"<mrow>".repeat(DEEPEST_MATH)}<mi>y</mi>${"</mrow>".repeat(DEEPEST_MATH)}</annotation-xml>`;
+            expect(read(`<semantics><mi>x</mi>${annotation}</semantics>`)).toBe(written(run("x")));
         });
 
         it("writes large operators with limits", () => {
