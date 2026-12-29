@@ -249,6 +249,11 @@ describe("htmlToContent: text", () => {
             expect(html('<div style="display: flex; text-decoration: underline"><span style="display: inline-block">a</span></div>')).toBe(
                 paragraphs(paragraph(underlined)),
             );
+            // Also one that stays in line with the checkbox next to it
+            const label = (display: string): string =>
+                `<div style="display: flex; text-decoration: underline"><input type="checkbox"><span style="display: ${display}">a</span></div>`;
+            expect(html(label("inline-block"))).toBe(html(label("inline")));
+            expect(html(label("inline-block"))).toContain("<w:u ");
             expect(
                 html('<p><u>a<ins style="display: inline-block">b</ins></u></p>', {
                     trackChanges: { author: "A", date: "2026-01-01T00:00:00Z" },

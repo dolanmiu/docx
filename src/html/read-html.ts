@@ -360,17 +360,19 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     const tracked = conversion.options.trackChanges !== undefined && (element.name === "ins" || element.name === "del");
     // CSS makes the items of a flex or grid container blocks: https://www.w3.org/TR/css-flexbox-1/#flex-items
     // Ones with no text, such as icons, stay in line with the text next to them, and so do the labels next to those
+    const isInItemContainer = ITEM_CONTAINERS.has(parentState.style.display);
     const isItem =
-        ITEM_CONTAINERS.has(parentState.style.display) &&
+        isInItemContainer &&
         INLINE_DISPLAYS.has(computed.display) &&
         computed.display !== "contents" &&
         hasText(element) &&
         !isNextToIcon(element);
     const style = {
         ...computed,
-        // An item is a block, which the lines of its container are drawn on, unlike an inline block
+        // An item is a block, which the lines of its container are drawn on, unlike an inline block, also when it is read as
+        // inline, next to an icon
         decorations: {
-            ...(isItem || !isInlineBlock(computed.display) ? parentState.style.decorations : {}),
+            ...(isInItemContainer || !isInlineBlock(computed.display) ? parentState.style.decorations : {}),
             ...(tracked ? {} : computed.decorations),
         },
         // One that is an inline container is a flex or grid container as an item, so its own items are blocks too
