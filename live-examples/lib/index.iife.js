@@ -15353,6 +15353,15 @@ MAX: 9026 };
 				/* @__PURE__ */ new Map()
 			);
 			_defineProperty(this, "headingBookmarkIds", new HeadingBookmarkIds());
+			_defineProperty(
+				this,
+				/**
+				* The section of each child while the body is written, found in one pass rather than once for each table or table of
+				* contents. It holds only while the body keeps the number of children it had when the pass ran.
+				*/
+				"childSections",
+				void 0
+			);
 			_defineProperty(this, "pageNumbers", void 0);
 			this.pageNumbers = pageNumbers;
 		}
@@ -15369,6 +15378,8 @@ MAX: 9026 };
 		* @returns The governing section properties, or undefined if the body has no sections
 		*/
 		getSectionPropertiesFor(child) {
+			const { childSections } = this;
+			if (childSections && childSections.childCount === this.root.length && childSections.ofChild.has(child)) return childSections.ofChild.get(child);
 			const start = child ? Math.max(this.root.indexOf(child), 0) : 0;
 			for (let i = start; i < this.root.length; i++) {
 				const component = this.root[i];
@@ -15426,9 +15437,15 @@ MAX: 9026 };
 			}
 			for (const [paragraph, section] of this.sectionParagraphs) paragraph.addSectionProperties(section);
 			let xml;
+			const outerChildSections = this.childSections;
 			try {
+				this.childSections = {
+					childCount: this.root.length,
+					ofChild: this.findChildSections()
+				};
 				xml = super.prepForXml(context);
 			} finally {
+				this.childSections = outerChildSections;
 				for (const [paragraph, section] of this.sectionParagraphs) paragraph.removeSectionProperties(section);
 			}
 			const listNumbers = (_this$pageNumbers = this.pageNumbers) === null || _this$pageNumbers === void 0 ? void 0 : _this$pageNumbers.listNumbers;
@@ -15458,6 +15475,25 @@ MAX: 9026 };
 				this.sectionParagraphs.set(sectionParagraph, section);
 			}
 			this.root.push(component);
+		}
+		/**
+		* The section of each child, as getSectionPropertiesFor finds it.
+		*
+		* A section's properties come after its content, so a backward pass finds the section of each child. A child used
+		* more than once gets the section of its first use, as getSectionPropertiesFor finds the first one.
+		*
+		* @returns The section of each child
+		*/
+		findChildSections() {
+			const childSections = /* @__PURE__ */ new Map();
+			let section = this.sections[this.sections.length - 1];
+			for (let i = this.root.length - 1; i >= 0; i--) {
+				var _this$sectionParagrap;
+				const component = this.root[i];
+				section = component instanceof SectionProperties ? component : (_this$sectionParagrap = this.sectionParagraphs.get(component)) !== null && _this$sectionParagrap !== void 0 ? _this$sectionParagrap : section;
+				childSections.set(component, section);
+			}
+			return childSections;
 		}
 		/**
 		* The paragraph the current section ends with, which can hold its properties.

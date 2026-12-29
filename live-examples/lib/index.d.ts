@@ -390,6 +390,11 @@ declare class Body_2 extends XmlComponent {
      */
     private readonly sectionParagraphs;
     private readonly headingBookmarkIds;
+    /**
+     * The section of each child while the body is written, found in one pass rather than once for each table or table of
+     * contents. It holds only while the body keeps the number of children it had when the pass ran.
+     */
+    private childSections?;
     private readonly pageNumbers?;
     constructor({ pageNumbers }?: IBodyOptions);
     /**
@@ -445,6 +450,15 @@ declare class Body_2 extends XmlComponent {
      * @param component - The XML component to add (paragraph, table, etc.)
      */
     push(component: XmlComponent): void;
+    /**
+     * The section of each child, as getSectionPropertiesFor finds it.
+     *
+     * A section's properties come after its content, so a backward pass finds the section of each child. A child used
+     * more than once gets the section of its first use, as getSectionPropertiesFor finds the first one.
+     *
+     * @returns The section of each child
+     */
+    private findChildSections;
     /**
      * The paragraph the current section ends with, which can hold its properties.
      *
