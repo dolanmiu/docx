@@ -351,6 +351,21 @@ describe("htmlToContent: links", () => {
             );
         });
 
+        it("writes the bookmarks of anchors alone in a paragraph in it, as Markdown makes one of a line with only anchors", () => {
+            expect(html('<p><a href="#x">a</a><a href="#y">b</a></p><p><a name="x"></a> <a name="y"></a></p><h2>c</h2>')).toBe(
+                formatted([
+                    new Paragraph({
+                        children: [
+                            new InternalHyperlink({ anchor: "x", children: [link("a")] }),
+                            new InternalHyperlink({ anchor: "y", children: [link("b")] }),
+                        ],
+                    }),
+                    new Paragraph({ children: [new Bookmark({ id: "x", children: [] }), new Bookmark({ id: "y", children: [] })] }),
+                    new Paragraph({ heading: "Heading2", children: [text("c")] }),
+                ]),
+            );
+        });
+
         it("writes a bookmark at a block that starts with a table at the start of the paragraph after it", () => {
             expect(html('<p><a href="#t">a</a></p><div id="t"><table><tr><td>x</td></tr></table></div><p>b</p>')).toMatch(
                 /<\/w:tbl><w:p><w:bookmarkStart w:name="t" w:id="0"\/><w:bookmarkEnd w:id="0"\/><w:r><w:t xml:space="preserve">b<\/w:t>/,
