@@ -17,7 +17,7 @@ const HOLDERS: ReadonlySet<string> = new Set(["w:del", "w:r"]);
 export const withDeletedNames = (xml: IXmlableObject): IXmlableObject => {
     const [[name, content]] = Object.entries(xml);
     if (HOLDERS.has(name) && Array.isArray(content)) {
-        return { [name]: content.map((child) => (typeof child === "string" ? child : withDeletedNames(child as IXmlableObject))) };
+        return { [name]: content.map((child) => withDeletedNames(child as IXmlableObject)) };
     }
     return name in DELETED_NAMES ? { [DELETED_NAMES[name]]: content } : xml;
 };
