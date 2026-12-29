@@ -12731,7 +12731,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			...hint("vertical-align", TABLE_PARTS.has(name) && attribs.valign),
 			...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && colorOf(attribs.bgcolor)),
 			...hint("width", SIZED.has(name) && dimensionOf(attribs.width)),
-			...hint("height", HEIGHTS.has(name) && dimensionOf(attribs.height)),
+			...hint("height", HEIGHTS.has(name) && !(name === "img" && hasClass(element, "image_resized")) && dimensionOf(attribs.height)),
 			...hint("white-space", (name === "td" || name === "th") && attribs.nowrap !== void 0 && "nowrap"),
 			...name === "table" ? borderHint(tableBorderOf(element), `${tableBorderOf(element)}px`) : [],
 			...hint("border-color", name === "table" && colorOf(attribs.bordercolor)),
@@ -12822,6 +12822,7 @@ img.image-style-align-left, .image-style-align-left img { float: left; }
 figure.image { text-align: -webkit-center; }
 .image.image-style-block-align-left { text-align: -webkit-left; }
 .image.image-style-block-align-right { text-align: -webkit-right; }
+.image_resized img { min-width: 100%; max-width: 100%; }
 figure.table, .table.table-style-align-center { margin-left: auto; margin-right: auto; }
 figure.layout-table { margin-left: 0; margin-right: 0; }
 .table.table-style-align-left { float: left; }
@@ -13253,6 +13254,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		var _decodeDataUrl;
 		return typeof data === "string" ? DATA_URL_SCHEME.test(data) ? (_decodeDataUrl = decodeDataUrl(data)) === null || _decodeDataUrl === void 0 ? void 0 : _decodeDataUrl.data : decodeBase64(data) : ArrayBuffer.isView(data) ? data : new Uint8Array(data);
 	};
+	// src/html/images.ts
 	var TRANSPARENT_PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
 	var FLOAT_MARGIN = 114300;
 	var EMUS_PER_POINT = 12700;
@@ -13291,27 +13293,46 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		if (size === void 0) return;
 		return "points" in size ? size.points / .75 : percentOf === void 0 ? void 0 : size.percent * percentOf / 100;
 	};
+	/** Whether CSS's widths do nothing to an element, as it is a table's row, or has no box of its own, or one around each line */
+	var isWithoutWidth = ({ display, float, position }, parent) => /^(?:contents|ruby.*|table-(?:row|header|footer).*)$/.test(display) || display === "inline" && !float && !position && !parent.itemContainer;
+	/**
+	* The room for images in an element: as wide as its CSS says, within its minimum and maximum widths, or as the box it is
+	* in when it says nothing. It is no wider than the page, where the lines of a wider element end in Word.
+	*
+	* @param style - The element's style
+	* @param parent - The style of the element it is in
+	* @param room - The room in that element
+	*/
+	var roomIn = (style, parent, room) => {
+		var _pixelsOf, _pixelsOf2, _pixelsOf3;
+		if (isWithoutWidth(style, parent)) return room;
+		const { boxWidth, pageWidth } = room;
+		const width = Math.min((_pixelsOf = pixelsOf(style.width, boxWidth)) !== null && _pixelsOf !== void 0 ? _pixelsOf : boxWidth, (_pixelsOf2 = pixelsOf(style.maxWidth, boxWidth)) !== null && _pixelsOf2 !== void 0 ? _pixelsOf2 : 1e400);
+		return {
+			boxWidth: Math.min(Math.max(width, (_pixelsOf3 = pixelsOf(style.minWidth, boxWidth)) !== null && _pixelsOf3 !== void 0 ? _pixelsOf3 : 0), pageWidth),
+			pageWidth
+		};
+	};
 	/**
 	* An image's size in pixels, as a browser sizes it: as its CSS or attributes say, with its own aspect ratio for a
 	* side they leave out, its own size if they say nothing, within its minimum and maximum sizes, and no wider than the
-	* page.
+	* page. Its percentages are of the width of the box it is in.
 	*/
-	var sizeOf = (file, style, maxImageWidth) => {
-		var _file$width, _file$height, _pixelsOf, _pixelsOf2;
+	var sizeOf = (file, style, { boxWidth, pageWidth }) => {
+		var _file$width, _file$height, _pixelsOf4, _pixelsOf5;
 		const ownWidth = (_file$width = file.width) !== null && _file$width !== void 0 ? _file$width : 300;
 		const ownHeight = (_file$height = file.height) !== null && _file$height !== void 0 ? _file$height : 150;
-		const cssWidth = pixelsOf(style.width, maxImageWidth);
-		const cssHeight = pixelsOf(style.height);
+		const [cssWidth, cssHeight] = [pixelsOf(style.width, boxWidth), pixelsOf(style.height)].map((side) => side === 0 ? 1 : side);
 		let width = cssWidth !== null && cssWidth !== void 0 ? cssWidth : cssHeight === void 0 ? ownWidth : cssHeight * ownWidth / ownHeight;
 		let height = cssHeight !== null && cssHeight !== void 0 ? cssHeight : cssWidth === void 0 ? ownHeight : cssWidth * ownHeight / ownWidth;
 		const scale = (factor) => {
 			width *= factor;
 			height *= factor;
 		};
-		const minWidth = pixelsOf(style.minWidth, maxImageWidth);
+		const minWidth = pixelsOf(style.minWidth, boxWidth);
 		const minHeight = pixelsOf(style.minHeight);
-		const maxWidth = Math.min((_pixelsOf = pixelsOf(style.maxWidth, maxImageWidth)) !== null && _pixelsOf !== void 0 ? _pixelsOf : 1e400, maxImageWidth);
-		const maxHeight = (_pixelsOf2 = pixelsOf(style.maxHeight)) !== null && _pixelsOf2 !== void 0 ? _pixelsOf2 : 1e400;
+		const maxWidth = Math.min((_pixelsOf4 = pixelsOf(style.maxWidth, boxWidth)) !== null && _pixelsOf4 !== void 0 ? _pixelsOf4 : 1e400, pageWidth);
+		const maxHeight = (_pixelsOf5 = pixelsOf(style.maxHeight)) !== null && _pixelsOf5 !== void 0 ? _pixelsOf5 : 1e400;
 		if (minWidth !== void 0 && width < minWidth) scale(minWidth / width);
 		if (minHeight !== void 0 && height < minHeight) scale(minHeight / height);
 		if (height > maxHeight) scale(maxHeight / height);
@@ -13335,10 +13356,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		};
 	};
 	/** Writes an image of bytes it has read, with its size, alt text and float */
-	var imageRunOf = (element, style, { data, fallback }, file, options) => {
-		var _options$maxImageWidt;
+	var imageRunOf = (element, style, { data, fallback }, file, room) => {
 		const { alt, title } = element.attribs;
-		const transformation = sizeOf(file, style, (_options$maxImageWidt = options.maxImageWidth) !== null && _options$maxImageWidt !== void 0 ? _options$maxImageWidt : 601);
+		const transformation = sizeOf(file, style, room);
 		const fallbackFile = fallback && readImageFile(fallback);
 		const common = _objectSpread2(_objectSpread2(_objectSpread2({ transformation }, alt || title ? { altText: {
 			name: alt !== null && alt !== void 0 ? alt : "",
@@ -13394,9 +13414,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	*
 	* @param element - The `<img>`
 	* @param style - Its style
-	* @param context - The conversion's options, and where its warnings go
+	* @param context - The conversion's options, the room there is for it, and where the conversion's warnings go
 	*/
-	var imageOf = (element, style, { options, warn }) => {
+	var imageOf = (element, style, { options, room, warn }) => {
 		var _element$attribs$src;
 		const source = ((_element$attribs$src = element.attribs.src) !== null && _element$attribs$src !== void 0 ? _element$attribs$src : "").trim();
 		const data = source === "" ? void 0 : dataOf(source, options);
@@ -13415,7 +13435,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			});
 			return;
 		}
-		return imageRunOf(element, style, data, file, options);
+		return imageRunOf(element, style, data, file, room);
 	};
 	var XML_ESCAPES = /* @__PURE__ */ new Map([
 		["&", "&amp;"],
@@ -13450,11 +13470,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	*
 	* @param element - The `<svg>`
 	* @param style - Its style
-	* @param options - The conversion's options
+	* @param room - The room there is for it
 	*/
-	var svgImageOf = (element, style, options) => {
+	var svgImageOf = (element, style, room) => {
 		const data = new TextEncoder().encode(svgFileOf(element));
-		return imageRunOf(element, style, { data }, _objectSpread2(_objectSpread2({}, readImageFile(data)), {}, { format: "svg" }), options);
+		return imageRunOf(element, style, { data }, _objectSpread2(_objectSpread2({}, readImageFile(data)), {}, { format: "svg" }), room);
 	};
 	var BULLETS = /* @__PURE__ */ new Map([
 		["disc", "•"],
@@ -14292,6 +14312,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		style,
 		inline,
 		flow,
+		room: roomIn(style, state.style, state.room),
 		format: runFormatOf(style, inline),
 		depth: state.depth + 1,
 		wrappers: style.display === "contents" ? state.wrappers + 1 : 0
@@ -14391,10 +14412,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			}, parentState.inline.link ? { link: parentState.inline.link } : {})];
 			case "wbr": return [textItem("​", parentState)];
 			case "img": {
-				const image = imageOf(element, style, conversion);
+				const image = imageOf(element, style, _objectSpread2(_objectSpread2({}, conversion), {}, { room: parentState.room }));
 				return image === void 0 ? [] : placed(atom(image, parentState), style, parentState);
 			}
-			case "svg": return placed(atom(svgImageOf(element, style, conversion.options), parentState), style, parentState);
+			case "svg": return placed(atom(svgImageOf(element, style, parentState.room), parentState), style, parentState);
 			case "math": return mathContent(element, style, parentState, conversion, () => mathOf(element), textOf(element));
 			case "input": return inputOf(element, parentState);
 			case "select": {
@@ -15029,6 +15050,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			].find((align) => align === "top" || align === "middle" || align === "bottom");
 			const { padding } = cellStyle;
 			const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border)]);
+			const fillsTable = width === 1 && cellStyle.width !== void 0 && (style.width !== void 0 || "percent" in cellStyle.width);
 			return {
 				options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, cell.columns > 1 ? { columnSpan: cell.columns } : {}), cell.rows > 1 ? { rowSpan: cell.rows } : {}), background ? { shading: {
 					type: docx.ShadingType.CLEAR,
@@ -15040,8 +15062,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					bottom: twips(padding.bottom),
 					left: twips(padding.left)
 				} } : {}), cellBordersOf(cellBorders)),
-				content: readCell(cell.element, cellStyle, _objectSpread2(_objectSpread2({}, cell.state), {}, {
+				content: readCell(cell.element, fillsTable ? _objectSpread2(_objectSpread2({}, cellStyle), {}, { width: void 0 }) : cellStyle, _objectSpread2(_objectSpread2({}, cell.state), {}, {
 					style: rowStyle,
+					room: rowStates[cell.row].state.room,
 					wrappers: rowStates[cell.row].state.wrappers,
 					flow: {
 						indentLeft: 0,
@@ -15174,7 +15197,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* @param options - The options of the conversion
 	*/
 	var readHtml = (html, options) => {
-		var _options$styleMap, _options$stylesheet;
+		var _options$styleMap, _options$stylesheet, _options$maxImageWidt;
 		const root = parseHtml(html).children.find((node) => isElement(node) && node.name === "html");
 		const body = elementsOf(root).find((element) => element.name === "body");
 		const inTemplate = (element) => {
@@ -15208,14 +15231,20 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			notes,
 			wordLists: /* @__PURE__ */ new Map()
 		};
+		const pageWidth = (_options$maxImageWidt = options.maxImageWidth) !== null && _options$maxImageWidt !== void 0 ? _options$maxImageWidt : 601;
+		const rootStyle = computeStyle(cascade(root, /* @__PURE__ */ new Map()), ROOT_STYLE, root.attribs.lang);
 		const rootState = {
-			style: computeStyle(cascade(root, /* @__PURE__ */ new Map()), ROOT_STYLE, root.attribs.lang),
+			style: rootStyle,
 			format: {},
 			inline: {},
 			flow: {
 				indentLeft: 0,
 				indentRight: 0
 			},
+			room: roomIn(rootStyle, ROOT_STYLE, {
+				boxWidth: pageWidth,
+				pageWidth
+			}),
 			quotes: 0,
 			depth: 0,
 			wrappers: 0
