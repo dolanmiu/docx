@@ -66,7 +66,7 @@ export type ComputedStyle = {
     readonly textAlign?: "left" | "right" | "center" | "justify" | "start" | "end";
     /** The first line's indent, in points */
     readonly textIndent?: number;
-    readonly whiteSpace: "normal" | "pre" | "nowrap" | "pre-wrap" | "pre-line" | "break-spaces";
+    readonly whiteSpaceCollapse: "collapse" | "preserve" | "preserve-breaks" | "break-spaces";
     readonly direction?: "ltr" | "rtl";
     readonly listStyleType?: string;
     /** The side of its table a caption is on */
@@ -131,7 +131,7 @@ export const ROOT_STYLE: ComputedStyle = {
     baseFontSize: DEFAULT_FONT_SIZE,
     rootFontSize: DEFAULT_FONT_SIZE,
     fontWeight: 400,
-    whiteSpace: "normal",
+    whiteSpaceCollapse: "collapse",
     hidden: false,
     bordersCollapse: false,
     decorations: {},
@@ -491,11 +491,11 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             (value) => pointsOf(wordsOf(value)[0], baseFontSize, rootFontSize),
             parent.textIndent,
         ),
-        whiteSpace: inheritedFrom(
-            "white-space",
-            keywordOf("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"),
-            parent.whiteSpace,
-            "normal",
+        whiteSpaceCollapse: inheritedFrom(
+            "white-space-collapse",
+            keywordOf("collapse", "preserve", "preserve-breaks", "break-spaces"),
+            parent.whiteSpaceCollapse,
+            "collapse",
         ),
         direction,
         captionSide: inheritedFrom("caption-side", keywordOf("top", "bottom"), parent.captionSide),

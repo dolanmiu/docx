@@ -243,8 +243,28 @@ describe("CSS", () => {
                 ["margin-left", "inherit"],
                 ["margin-right", "inherit"],
             ]);
+            expect(expandShorthand("white-space", "inherit")).toEqual([["white-space-collapse", "inherit"]]);
             expect(expandShorthand("page-break-before", "inherit")).toEqual([["break-before", "inherit"]]);
             expect(expandShorthand("color", "inherit")).toEqual([["color", "inherit"]]);
+        });
+
+        it.each([
+            ["normal", "collapse"],
+            ["nowrap", "collapse"],
+            ["Pre", "preserve"],
+            ["pre-wrap", "preserve"],
+            ["pre-line", "preserve-breaks"],
+            ["break-spaces", "break-spaces"],
+            ["collapse", "collapse"],
+            ["wrap", "collapse"],
+            ["preserve nowrap", "preserve"],
+            ["wrap preserve-breaks", "preserve-breaks"],
+        ])("expands white-space: %s to white-space-collapse: %s", (value, expected) => {
+            expect(expandShorthand("white-space", value)).toEqual([["white-space-collapse", expected]]);
+        });
+
+        it.each(["bogus", "pre nowrap", "preserve collapse", "wrap nowrap", "preserve bogus"])("leaves out white-space: %s", (value) => {
+            expect(expandShorthand("white-space", value)).toBeUndefined();
         });
 
         it("expands the logical margins and paddings as those of left-to-right text", () => {
@@ -830,9 +850,11 @@ describe("CSS", () => {
                 backgroundColor: "FF0000",
                 margin: { left: 1 },
             });
-            expect(style("font-weight: initial; white-space: initial", style("font-weight: bold; white-space: pre"))).toMatchObject({
+            expect(
+                style("font-weight: initial; white-space-collapse: initial", style("font-weight: bold; white-space-collapse: preserve")),
+            ).toMatchObject({
                 fontWeight: 400,
-                whiteSpace: "normal",
+                whiteSpaceCollapse: "collapse",
             });
             expect(style("font-style: initial", style("font-style: italic")).italic).toBe(false);
         });
