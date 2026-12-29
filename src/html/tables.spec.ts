@@ -141,6 +141,39 @@ describe("htmlToContent: tables", () => {
         expect(written.match(/<w:tblHeader\/>/g)).toHaveLength(2);
     });
 
+    it("writes the background and vertical alignment of a row group on its cells, under those of its rows and cells", () => {
+        const shaded = (fill: string): Pick<ConstructorParameters<typeof TableCell>[0], "shading"> => ({
+            shading: { type: ShadingType.CLEAR, fill, color: "auto" },
+        });
+        expect(
+            html(
+                '<table style="background: #ddd"><tbody style="background: #eee; vertical-align: bottom"><tr><td>a</td><td style="background: #fff; vertical-align: top">b</td></tr><tr style="background: #ccc"><td>c</td><td>d</td></tr></tbody><tfoot><tr><td>e</td><td>f</td></tr></tfoot></table>',
+            ),
+        ).toBe(
+            formatted([
+                new Table({
+                    rows: [
+                        row(
+                            cell("a", { ...shaded("EEEEEE"), verticalAlign: VerticalAlignTable.BOTTOM }),
+                            cell("b", { ...shaded("FFFFFF"), verticalAlign: VerticalAlignTable.TOP }),
+                        ),
+                        row(
+                            cell("c", { ...shaded("CCCCCC"), verticalAlign: VerticalAlignTable.BOTTOM }),
+                            cell("d", { ...shaded("CCCCCC"), verticalAlign: VerticalAlignTable.BOTTOM }),
+                        ),
+                        row(cell("e", shaded("DDDDDD")), cell("f", shaded("DDDDDD"))),
+                    ],
+                }),
+            ]),
+        );
+    });
+
+    it("writes the bgcolor and valign attributes of a <thead> on its cells", () => {
+        expect(html('<table><thead bgcolor="#eeeeee" valign="middle"><tr><td>a</td></tr></thead></table>')).toMatch(
+            /<w:tcPr>.*<w:shd w:fill="EEEEEE" w:color="auto" w:val="clear"\/>.*<w:vAlign w:val="center"\/><\/w:tcPr>/,
+        );
+    });
+
     it("writes nothing for a table with no cells, and its caption", () => {
         expect(html("<table></table>")).toBe("");
         expect(html("<table><tr></tr></table>")).toBe("");
