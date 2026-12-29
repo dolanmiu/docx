@@ -12526,22 +12526,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const customProperties = customPropertiesOf(custom, inherited);
 			const values = /* @__PURE__ */ new Map();
 			const rightToLeftValues = /* @__PURE__ */ new Map();
-			const isTable = [
-				"table",
-				"thead",
-				"tbody",
-				"tfoot",
-				"tr",
-				"td",
-				"th"
-			].includes(element.name);
 			for (const { declaration } of candidates) {
 				var _ref;
 				const value = declaration.property.startsWith("--") ? void 0 : substituteVariables(declaration.value, (name) => customProperties.get(name));
 				for (const [property, longhandValue] of (_ref = (value === null || value === void 0 ? void 0 : value.trim()) ? expandShorthand(declaration.property, value) : void 0) !== null && _ref !== void 0 ? _ref : []) {
 					var _values$get, _rightToLeftValues$ge;
 					values.set(property, [...(_values$get = values.get(property)) !== null && _values$get !== void 0 ? _values$get : [], longhandValue]);
-					const rightToLeftProperty = declaration.property.includes("-inline") && !isTable ? property.replace(/left|right/, (side) => side === "left" ? "right" : "left") : property;
+					const rightToLeftProperty = declaration.property.includes("-inline") ? property.replace(/left|right/, (side) => side === "left" ? "right" : "left") : property;
 					rightToLeftValues.set(rightToLeftProperty, [...(_rightToLeftValues$ge = rightToLeftValues.get(rightToLeftProperty)) !== null && _rightToLeftValues$ge !== void 0 ? _rightToLeftValues$ge : [], longhandValue]);
 				}
 			}
@@ -14871,6 +14862,13 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			indentRight: 0
 		});
 		const children = elementsOf(element);
+		const rightToLeft = style.direction === "rtl";
+		const pageSides = {
+			top: "top",
+			right: rightToLeft ? "left" : "right",
+			bottom: "bottom",
+			left: rightToLeft ? "right" : "left"
+		};
 		const styleOf = (child, parent) => {
 			return stateIn(computeStyle(conversion.cascade(child, parent.style.customProperties), parent.style, child.attribs.lang), parent, {});
 		};
@@ -14948,10 +14946,12 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}
 		if (width === 0) return captionBlocks;
 		/**
-		* A cell's border on a side: its own, or that of the row or row group whose edge the side is on, if that is wider, when
-		* the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
+		* A cell's border on one of Word's sides: its own, or that of the row or row group whose edge the side is on, if that is
+		* wider, when the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
 		*/
-		const cellBorderOf = (cell, side, own) => {
+		const cellBorderOf = (cell, side, ownBorders = {}) => {
+			const pageSide = pageSides[side];
+			const own = ownBorders[pageSide];
 			if (!style.bordersCollapse) return own;
 			const row = side === "bottom" ? cell.row + cell.rows - 1 : cell.row;
 			const { state: rowState, group } = rowStates[row];
@@ -14959,8 +14959,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			const isGroupEdge = side === "top" ? row === group.first : side === "bottom" ? row === group.last : isRowEdge;
 			return [
 				own,
-				isRowEdge ? rowState.style.border[side] : void 0,
-				isGroupEdge ? group.style.border[side] : void 0
+				isRowEdge ? rowState.style.border[pageSide] : void 0,
+				isGroupEdge ? group.style.border[pageSide] : void 0
 			].reduce((widest, border) => {
 				var _widest$width;
 				return border && border.width > ((_widest$width = widest === null || widest === void 0 ? void 0 : widest.width) !== null && _widest$width !== void 0 ? _widest$width : 0) ? border : widest;
@@ -14978,7 +14978,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				groupStyle.verticalAlign
 			].find((align) => align === "top" || align === "middle" || align === "bottom");
 			const { padding } = cellStyle;
-			const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border[side])]);
+			const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border)]);
 			return {
 				options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, cell.columns > 1 ? { columnSpan: cell.columns } : {}), cell.rows > 1 ? { rowSpan: cell.rows } : {}), background ? { shading: {
 					type: docx.ShadingType.CLEAR,
@@ -15023,23 +15023,26 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			};
 		});
 		const { left, right } = style.margin;
-		const blockAlign = left === "auto" || right === "auto" || /^\s*left\s*$/i.test((_element$attribs$alig = element.attribs.align) !== null && _element$attribs$alig !== void 0 ? _element$attribs$alig : "") ? void 0 : state.style.blockAlign;
-		const endSide = style.direction === "rtl" ? "left" : "right";
-		const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
+		const tableAlign = left === "auto" ? right === "auto" ? "center" : "right" : right === "auto" || /^\s*left\s*$/i.test((_element$attribs$alig = element.attribs.align) !== null && _element$attribs$alig !== void 0 ? _element$attribs$alig : "") ? "left" : state.style.blockAlign;
+		const indent = twips(indentsOf(state.flow, rightToLeft).start + points(style.margin[pageSides.left])) + listIndentOf(state.flow);
+		const tableBorderOf = (side) => {
+			const border = style.border[pageSides[side]];
+			return border ? borderOf(border) : NO_BORDER;
+		};
 		const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
 		const table = {
 			type: "table",
-			options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, style.width ? { width: widthOf(style.width) } : {}), left === "auto" && right === "auto" ? { alignment: docx.AlignmentType.CENTER } : left === "auto" ? { alignment: docx.AlignmentType.RIGHT } : blockAlign === "center" || blockAlign === endSide ? { alignment: blockAlign === "center" ? docx.AlignmentType.CENTER : docx.AlignmentType.RIGHT } : {}), indent > 0 ? { indent: {
+			options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, style.width ? { width: widthOf(style.width) } : {}), tableAlign === "center" ? { alignment: docx.AlignmentType.CENTER } : tableAlign === pageSides.right ? { alignment: docx.AlignmentType.RIGHT } : {}), indent > 0 ? { indent: {
 				size: indent,
 				type: docx.WidthType.DXA
 			} } : {}), borders ? { borders: {
-				top: style.border.top ? borderOf(style.border.top) : NO_BORDER,
-				right: style.border.right ? borderOf(style.border.right) : NO_BORDER,
-				bottom: style.border.bottom ? borderOf(style.border.bottom) : NO_BORDER,
-				left: style.border.left ? borderOf(style.border.left) : NO_BORDER,
+				top: tableBorderOf("top"),
+				right: tableBorderOf("right"),
+				bottom: tableBorderOf("bottom"),
+				left: tableBorderOf("left"),
 				insideHorizontal: NO_BORDER,
 				insideVertical: NO_BORDER
-			} } : {}), style.tableLayout === "fixed" ? { layout: docx.TableLayoutType.FIXED } : {}), style.direction === "rtl" ? { visuallyRightToLeft: true } : {}), style.wordStyle ? { style: style.wordStyle } : {}), columnWidths ? { columnWidths } : {}),
+			} } : {}), style.tableLayout === "fixed" ? { layout: docx.TableLayoutType.FIXED } : {}), rightToLeft ? { visuallyRightToLeft: true } : {}), style.wordStyle ? { style: style.wordStyle } : {}), columnWidths ? { columnWidths } : {}),
 			rows
 		};
 		return [
