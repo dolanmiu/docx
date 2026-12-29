@@ -602,6 +602,35 @@ describe("Table", () => {
                 expect(widths).to.deep.equal([1000, 3000, 1000, 3000]);
             });
 
+            it.each(["inserts a cell", "replaces its children"])("uses the cells a row has when it %s while being written", (change) => {
+                const nested = (): Table => new Table({ rows: [new TableRow({ children: [cell("n")] })] });
+                const first = nested();
+                const last = nested();
+                const added = new TableCell({ children: [first] });
+                const original = new TableCell({ children: [last] });
+                class AddingRow extends TableRow {
+                    public prepForXml(context: IContext): IXmlableObject | undefined {
+                        if (change === "inserts a cell") {
+                            this.addCellToIndex(added, 0);
+                        } else {
+                            this.root = [this.root[0], added, ...this.root.slice(1)];
+                        }
+                        const written = super.prepForXml(context);
+                        expect(table.getCellWidth(this, original)).to.equal(4000);
+                        expect(table.getCellWidth(this, added)).to.equal(1000);
+                        return written;
+                    }
+                }
+                const top = new TableRow({ children: [cell("a", 2), cell("b"), cell("z")] });
+                const row = new AddingRow({ children: [original] });
+                const table: Table = new Table({ rows: [top, row], columnWidths: [1000, 2000, 4000] });
+
+                new Formatter().format(table);
+
+                expect(last.ColumnWidths).to.deep.equal([4000]);
+                expect(first.ColumnWidths).to.deep.equal([1000]);
+            });
+
             it("resolves a nested table against the width a class that extends Table gives its cell", () => {
                 class WideTable extends Table {
                     public getCellWidth(): number {

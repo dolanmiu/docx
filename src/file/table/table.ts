@@ -106,7 +106,8 @@ class RowInTable extends XmlComponent {
     }
 
     public get cells(): readonly TableCell[] {
-        return this.withCells(() => this.row.cells);
+        // While being written, the row already holds its cells here, including any it adds as it is written
+        return this.isBeingWritten ? this.row.cells : this.withCells(() => this.row.cells);
     }
 
     public addCellToColumnIndex(cell: TableCell, columnIndex: number): void {
