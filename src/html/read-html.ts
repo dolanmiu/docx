@@ -134,6 +134,14 @@ const UNSUPPORTED: ReadonlySet<string> = new Set([
 // Elements that are shown without text of their own, which `visibility: hidden` leaves out as it does text
 const SHOWN_WITHOUT_TEXT: ReadonlySet<string> = new Set(["img", "svg", "math", "input", "hr"]);
 
+/** Whether an element that `visibility: hidden` hides is left out whole: math, and an image with nothing visible in it */
+const isHiddenWhole = (element: Element): boolean =>
+    element.name === "svg"
+        ? !descendantsOf(element).some(
+              ({ attribs }) => attribs.visibility === "visible" || /visibility\s*:\s*visible/i.test(attribs.style ?? ""),
+          )
+        : SHOWN_WITHOUT_TEXT.has(element.name) || editorLatexOf(element) !== undefined;
+
 const LISTS: ReadonlySet<string> = new Set(["ul", "ol", "menu", "dir"]);
 
 // Links to addresses of these schemes could run code, so they are left out
@@ -372,11 +380,11 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         // One that is an inline container is a flex or grid container as an item, so its own items are blocks too
         ...(isItem ? { display: /^inline-(flex|grid)$/.exec(computed.display)?.[1] ?? "block" } : {}),
     };
+    if (style.hidden && isHiddenWhole(element)) {
+        return [];
+    }
     if (element.name === "script" && /^math\/tex\b/i.test(element.attribs.type ?? "")) {
         return mathContent(element, style, parentState, conversion, () => latexToMath(textOf(element)), textOf(element));
-    }
-    if (style.hidden && SHOWN_WITHOUT_TEXT.has(element.name)) {
-        return [];
     }
     if (style.display === "none" || /mso-list:\s*ignore/i.test(element.attribs.style ?? "") || isMathRendering(element)) {
         return [];
