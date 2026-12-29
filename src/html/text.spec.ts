@@ -282,6 +282,35 @@ describe("htmlToContent: text", () => {
             );
         });
 
+        it("draws a container's lines on its inline-block items in lists, tables and display: contents wrappers", () => {
+            for (const [decoration, line] of [
+                ["underline", '<w:u w:val="single"/>'],
+                ["line-through", "<w:strike/>"],
+            ]) {
+                const listItem = (display: string): string =>
+                    html(`<ul style="display: flex; text-decoration: ${decoration}"><li style="display: ${display}">a</li></ul>`);
+                expect(listItem("inline-block")).toBe(listItem("block"));
+                expect(listItem("inline-block")).toContain(line);
+                const cell = (display: string): string =>
+                    html(
+                        `<table><tr style="display: flex; text-decoration: ${decoration}"><td style="display: ${display}">a</td></tr></table>`,
+                    );
+                expect(cell("inline-block")).toBe(cell("block"));
+                expect(cell("inline-block")).toContain(line);
+                const contents = (display: string): string =>
+                    html(
+                        `<div style="display: flex; text-decoration: ${decoration}"><span style="display: contents"><span style="display: ${display}">a</span></span></div>`,
+                    );
+                expect(contents("inline-block")).toBe(contents("block"));
+                expect(contents("inline-block")).toContain(line);
+            }
+            expect(
+                html(
+                    '<div style="display: flex; text-decoration: underline"><span style="display: contents"><span style="display: inline-block">a</span></span></div>',
+                ),
+            ).toBe(paragraphs(paragraph(text("a", { underline: { type: UnderlineType.SINGLE } }))));
+        });
+
         it("leaves out <script>, <style>, <template> and <noscript>, and comments", () => {
             expect(html("<p>a<script>alert(1)</script><style>p{}</style><template>t</template><noscript>n</noscript><!-- c -->b</p>")).toBe(
                 paragraphs(paragraph(text("ab"))),
