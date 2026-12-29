@@ -18252,7 +18252,7 @@ MAX: 9026 };
 			if (options.keywords) this.root.push(new StringContainer("cp:keywords", options.keywords));
 			if (options.description) this.root.push(new StringContainer("dc:description", options.description));
 			if (options.lastModifiedBy) this.root.push(new StringContainer("cp:lastModifiedBy", options.lastModifiedBy));
-			if (options.revision) this.root.push(new StringContainer("cp:revision", String(options.revision)));
+			if (options.revision !== void 0) this.root.push(new StringContainer("cp:revision", String(options.revision)));
 			this.root.push(new TimestampElement("dcterms:created"));
 			this.root.push(new TimestampElement("dcterms:modified"));
 		}
