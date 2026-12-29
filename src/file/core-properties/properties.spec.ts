@@ -36,6 +36,12 @@ describe("Properties", () => {
             expect(tree["cp:coreProperties"]).to.deep.include({ "cp:revision": ["0"] });
         });
 
+        it("should leave the revision out when it is not given", () => {
+            const tree = new Formatter().format(new CoreProperties({}));
+            const names = tree["cp:coreProperties"].flatMap((child: object) => Object.keys(child));
+            expect(names).to.deep.equal(["_attr", "dcterms:created", "dcterms:modified"]);
+        });
+
         it("should create properties with all the attributes given", () => {
             const properties = new CoreProperties({
                 title: "test document",
