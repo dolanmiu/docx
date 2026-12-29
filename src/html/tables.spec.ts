@@ -327,10 +327,18 @@ describe("htmlToContent: tables", () => {
             const written = html(
                 '<table style="border-collapse: collapse"><tr style="border-bottom: 3px solid #f00"><td style="border-bottom: 1px solid #000">a</td><td rowspan="2">b</td></tr><tr style="border-bottom: 1px solid #00f"><td>c</td></tr></table>',
             );
-            const bottoms = [...written.matchAll(/<w:tcBorders>.*?<w:bottom ([^>]*)\/>/g)].map(
-                ([, bottom]) => /w:color="(\w+)"/.exec(bottom)![1],
+            const bottoms = [...written.matchAll(/<w:tcBorders>.*?<w:bottom ([^>]*)\/>/g)].map(([, bottom]) =>
+                ["color", "sz"].map((name) => new RegExp(`w:${name}="(\\w+)"`).exec(bottom)![1]).join(" "),
             );
-            expect(bottoms.slice(0, 3)).toEqual(["FF0000", "0000FF", "0000FF"]);
+            expect(bottoms).toEqual(["FF0000 18", "0000FF 6", "0000FF 6", "0000FF 6"]);
+        });
+
+        it("writes the borders of a row on the empty cells it is given", () => {
+            const table = (cells: string): string =>
+                html(
+                    `<table style="border-collapse: collapse"><tr style="border: 1px solid red">${cells}</tr><tr><td>b</td><td>c</td></tr></table>`,
+                );
+            expect(table("<td>a</td>")).toBe(table("<td>a</td><td></td>"));
         });
 
         it("leaves out the borders of rows when the table's borders are separate, as a browser does", () => {

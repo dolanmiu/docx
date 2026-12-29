@@ -1134,8 +1134,11 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
      * A cell's border on a side: its own, or that of the row or row group whose edge the side is on, if that is wider, when
      * the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
      */
-    const cellBorderOf = (cell: (typeof placedCells)[number], side: (typeof SIDES)[number]): BorderSide | undefined => {
-        const own = cell.state.style.border[side];
+    const cellBorderOf = (
+        cell: Pick<(typeof placedCells)[number], "row" | "column" | "rows" | "columns">,
+        side: (typeof SIDES)[number],
+        own?: BorderSide,
+    ): BorderSide | undefined => {
         if (!style.bordersCollapse) {
             return own;
         }
@@ -1156,7 +1159,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
             (align) => align === "top" || align === "middle" || align === "bottom",
         );
         const { padding } = cellStyle;
-        const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side)] as const);
+        const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border[side])] as const);
         return {
             options: {
                 ...(cell.columns > 1 ? { columnSpan: cell.columns } : {}),
@@ -1174,9 +1177,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                           },
                       }
                     : {}),
-                ...(cellBorders.some(([, border]) => border)
-                    ? { borders: Object.fromEntries(cellBorders.map(([side, border]) => [side, border ? borderOf(border) : NO_BORDER])) }
-                    : {}),
+                ...cellBordersOf(cellBorders),
             },
             content: readBlock(
                 cell.element,
@@ -1190,7 +1191,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
 
     const rows: readonly RowBlock[] = rowStates.map(({ state: rowState, header }, rowNumber) => {
         const own = placedCells.filter((cell) => cell.row === rowNumber);
-        const free = Array.from({ length: width }, (_, column) => column).filter((column) => !taken.has(`${rowNumber} ${column}`)).length;
+        const free = Array.from({ length: width }, (_, column) => column).filter((column) => !taken.has(`${rowNumber} ${column}`));
         const heights = [rowState.style.height, ...own.map((cell) => cell.state.style.height)].flatMap((height) =>
             height && "points" in height ? [height.points] : [],
         );
@@ -1200,7 +1201,14 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                 ...(heights.length > 0 ? { height: { value: twips(Math.max(...heights)), rule: HeightRule.ATLEAST } } : {}),
                 ...(rowState.style.breakInside === "avoid" ? { cantSplit: true } : {}),
             },
-            cells: [...own.map(cellBlockOf), ...Array.from({ length: free }, (): CellBlock => ({ options: {}, content: [] }))],
+            cells: [
+                ...own.map(cellBlockOf),
+                ...free.map((column): CellBlock => {
+                    // An empty cell where the row has none, with the row's borders
+                    const place = { row: rowNumber, column, rows: 1, columns: 1 };
+                    return { options: cellBordersOf(SIDES.map((side) => [side, cellBorderOf(place, side)] as const)), content: [] };
+                }),
+            ],
         };
     });
 
@@ -1243,6 +1251,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         ...(style.breakAfter ? [{ type: "block-break", kind: style.breakAfter } as const] : []),
     ];
 };
+
+/** A cell's borders, with none on the sides that have none, so they don't have the table's */
+const cellBordersOf = (borders: readonly (readonly [(typeof SIDES)[number], BorderSide | undefined])[]): CellBlock["options"] =>
+    borders.some(([, border]) => border)
+        ? { borders: Object.fromEntries(borders.map(([side, border]) => [side, border ? borderOf(border) : NO_BORDER])) }
+        : {};
 
 const NO_BORDER: IBorderOptions = { style: BorderStyle.NONE, size: 0, color: "auto" };
 
