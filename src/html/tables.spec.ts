@@ -515,6 +515,17 @@ describe("htmlToContent: tables", () => {
             expect(alignmentOf(`<div style="text-align: -webkit-right-side">${table}</div>`)).toBeUndefined();
         });
 
+        it("aligns a right-to-left table in a block with align on the side of the page it says", () => {
+            const alignmentOf = (align: string): string | undefined =>
+                /<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc w:val="(\w+)"\/>/.exec(
+                    html(`<div dir="rtl" align="${align}"><table><tr><td>a</td></tr></table></div>`),
+                )?.[1];
+            // Word reads right as the table's end, which is on the left. With no alignment, it is at its start, on the right
+            expect(alignmentOf("right")).toBeUndefined();
+            expect(alignmentOf("left")).toBe("right");
+            expect(alignmentOf("center")).toBe("center");
+        });
+
         it("keeps a table's own alignment in a block with align=center", () => {
             const inCenter = (attributes: string): string =>
                 html(`<div align="center"><table ${attributes}><tr><td>a</td></tr></table></div>`);
