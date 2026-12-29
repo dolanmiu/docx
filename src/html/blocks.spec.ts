@@ -195,6 +195,8 @@ describe("htmlToContent: blocks", () => {
                 }
             }
             expect(html("<button>a<div></div></button>b")).toBe(paragraphs(paragraph("ab")));
+            expect(html('<q style="display: inline-block">a<div></div></q>b')).toBe(html("<q>a</q>b"));
+            expect(html('<ruby>a<rt style="display: inline-block">b<div></div></rt></ruby>c')).toBe(html("<ruby>a<rt>b</rt></ruby>c"));
             expect(html('a<div style="position: relative"></div>b')).toBe(paragraphs(paragraph("a"), paragraph("b")));
 
             const image = '<img src="data:image/png;base64,iVBORw0KGgo=" width="9" height="9">';

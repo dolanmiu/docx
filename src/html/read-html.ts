@@ -436,11 +436,12 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
                 ...stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded)),
                 quotes: parentState.quotes + 1,
             };
-            return [textItem(open, insideQuote), ...readNodes(element.children, insideQuote, conversion), textItem(close, insideQuote)];
+            const content = readInline(element, style, parentState, insideQuote, conversion);
+            return [textItem(open, insideQuote), ...content, textItem(close, insideQuote)];
         }
         case "rt": {
             const insideRuby = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-            const content = readNodes(element.children, insideRuby, conversion);
+            const content = readInline(element, style, parentState, insideRuby, conversion);
             const parentHasRp =
                 element.parent &&
                 "children" in element.parent &&
@@ -463,12 +464,7 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         return endingLine(withBookmark(element, blocks, conversion), style, parentState);
     }
     const inner = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-    const contents = readNodes(element.children, inner, conversion);
-    return withBookmark(
-        element,
-        isBeside(style, parentState) ? contents.filter((content) => content.type !== "empty-block") : contents,
-        conversion,
-    );
+    return withBookmark(element, readInline(element, style, parentState, inner, conversion), conversion);
 };
 
 /**
@@ -480,6 +476,18 @@ const isBeside = (style: ComputedStyle, parentState: State): boolean =>
     style.position !== undefined ||
     style.display.startsWith("inline-") ||
     ITEM_CONTAINERS.has(parentState.style.display);
+
+/** The content of an inline element, read in the state inside it */
+const readInline = (
+    element: Element,
+    style: ComputedStyle,
+    parentState: State,
+    inner: State,
+    conversion: Conversion,
+): readonly Content[] => {
+    const content = readNodes(element.children, inner, conversion);
+    return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
+};
 
 /** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
 const endingLine = (content: readonly Content[], style: ComputedStyle, parentState: State): readonly Content[] =>
