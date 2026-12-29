@@ -618,6 +618,22 @@ describe("Table", () => {
                 expect(xml.slice(xml.lastIndexOf("w:tblGrid"))).to.contain('"w:w":5000');
             });
 
+            it("resolves a nested table against its cell at each place of its row, when getCellWidth is overridden with a row and a cell", () => {
+                class ForwardingTable extends Table {
+                    public getCellWidth(tableRow: TableRow, tableCell: TableCell): number | undefined {
+                        return super.getCellWidth(tableRow, tableCell);
+                    }
+                }
+                const nested = new Table({ rows: [new TableRow({ children: [cell("n")] })] });
+                const row = new TableRow({ children: [new TableCell({ children: [nested, new Paragraph("")] })] });
+                const left = new TableRow({ children: [cell("a", 2), cell("b")] });
+                const right = new TableRow({ children: [cell("c"), cell("d", 2)] });
+                const table = new ForwardingTable({ rows: [left, row, right, row], columnWidths: [1000, 3000] });
+                const grids = JSON.stringify(new Formatter().format(table)).match(/"w:tblGrid":\[.*?\]/g);
+
+                expect(grids?.slice(1).map((grid) => grid.match(/\d+/)?.[0])).to.deep.equal(["3000", "1000"]);
+            });
+
             it("gives the cells of a row that is in the table twice the widths of their columns at each place", () => {
                 const row = new TableRow({ children: [cell("e")] });
                 const left = new TableRow({ children: [cell("a", 2), cell("b")] });

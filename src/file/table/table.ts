@@ -97,6 +97,8 @@ class RowInTable extends XmlComponent {
     /** Whether the table has added cells to the row here. Without any, it is the row as it is, with what is added to it later */
     private hasAddedCells = false;
     private setWidths: (() => void) | undefined;
+    /** Whether the row is being written at this place in the table */
+    public isBeingWritten = false;
 
     public constructor(row: TableRow) {
         super("w:tr");
@@ -123,13 +125,20 @@ class RowInTable extends XmlComponent {
     }
 
     public prepForXml(context: IContext): IXmlableObject | undefined {
-        return this.withCells(() => {
-            // The cells have the widths of the last place they were given them for
-            this.setWidths?.();
-            const parts = this.row.writtenAs;
-            // An array is written as each of its items
-            return parts ? (parts.map((part) => part.prepForXml(context)) as unknown as IXmlableObject) : this.row.prepForXml(context);
-        });
+        // eslint-disable-next-line functional/immutable-data
+        this.isBeingWritten = true;
+        try {
+            return this.withCells(() => {
+                // The cells have the widths of the last place they were given them for
+                this.setWidths?.();
+                const parts = this.row.writtenAs;
+                // An array is written as each of its items
+                return parts ? (parts.map((part) => part.prepForXml(context)) as unknown as IXmlableObject) : this.row.prepForXml(context);
+            });
+        } finally {
+            // eslint-disable-next-line functional/immutable-data
+            this.isBeingWritten = false;
+        }
     }
 
     public isOf(row: TableRow): boolean {
@@ -325,10 +334,10 @@ export class Table extends FileChild {
      *
      * @param row - A row of this table
      * @param cell - A cell of that row
-     * @param cells - The cells the row has at its place in the table, for a row that is in the table more than once
      * @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
      */
-    public getCellWidth(row: TableRow, cell: TableCell, cells: readonly TableCell[] = this.cellsAround(row, cell)): number | undefined {
+    public getCellWidth(row: TableRow, cell: TableCell): number | undefined {
+        const cells = this.cellsAround(row, cell);
         const cellIndex = cells.indexOf(cell);
         if (cellIndex === -1) {
             return undefined;
@@ -339,14 +348,11 @@ export class Table extends FileChild {
         return columns.length === 0 ? undefined : columns.reduce((sum, columnWidth) => sum + columnWidth, 0);
     }
 
-    /** The cells of the row at the first place in this table where it has the given cell. */
+    /** The cells of the row at the place in this table where it's being written, or the first place where it has the given cell. */
     private cellsAround(row: TableRow, cell: TableCell): readonly TableCell[] {
-        return (
-            this.rows
-                .filter((candidate) => candidate === row || (candidate instanceof RowInTable && candidate.isOf(row)))
-                .map(({ cells }) => cells)
-                .find((cells) => cells.includes(cell)) ?? row.cells
-        );
+        const places = this.rows.filter((candidate) => candidate === row || (candidate instanceof RowInTable && candidate.isOf(row)));
+        const written = places.filter((place) => place instanceof RowInTable && place.isBeingWritten);
+        return [...written, ...places].map(({ cells }) => cells).find((cells) => cells.includes(cell)) ?? row.cells;
     }
 
     /**
@@ -407,8 +413,7 @@ export class Table extends FileChild {
         const row = stack[stack.length - 2];
         const parentTable = stack[stack.length - 3];
         if (cell instanceof TableCell && row instanceof TableRow && parentTable instanceof Table) {
-            // The row is being written, so it has the cells of this place in the table, which it can be in twice
-            const cellWidth = parentTable.getCellWidth(row, cell, row.cells);
+            const cellWidth = parentTable.getCellWidth(row, cell);
             if (cellWidth !== undefined) {
                 return cellWidth;
             }
