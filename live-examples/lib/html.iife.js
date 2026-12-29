@@ -9515,8 +9515,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 		};
 		const breakBefore = own("break-before", breakOf, parent.breakBefore);
 		const breakAfter = own("break-after", breakOf, parent.breakAfter);
+		const [startSide, endSide] = parent.blockDirection === "rtl" ? ["right", "left"] : ["left", "right"];
 		const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
 		const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
+		const blockDirection = display === "inline" && !parent.itemContainer && (float === void 0 || float === "none") && position !== "absolute" && position !== "fixed" || display === "contents" ? parent.blockDirection : direction;
 		const verticalAlign = own("vertical-align", (value) => {
 			const keyword = keywordOf("super", "sub", "top", "middle", "bottom", "baseline", "text-top", "text-bottom")(value);
 			if (keyword) return keyword === "text-top" ? "top" : keyword === "text-bottom" ? "bottom" : keyword;
@@ -9542,7 +9544,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			return keywordOf("match-parent")(value) ? (_parent$blockAlign = parent.blockAlign) !== null && _parent$blockAlign !== void 0 ? _parent$blockAlign : "none" : TEXT_ALIGN(value) && "none";
 		}, parent.blockAlign);
 		const backgroundColor = own("background-color", (value) => colorOf$1(value, currentColor, "000000"), parent.backgroundColor);
-		return _objectSpread2(_objectSpread2({
+		return _objectSpread2(_objectSpread2(_objectSpread2({
 			color: currentColor,
 			fontFamily: inheritedFrom("font-family", fontFamilyOf, parent.fontFamily),
 			fontSize: fontSize === void 0 ? void 0 : Math.min(Math.max(fontSize, 1), 1638),
@@ -9574,7 +9576,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			decorations,
 			customProperties: cascaded.customProperties,
 			display
-		}, itemContainer ? { itemContainer } : {}), {}, {
+		}, itemContainer ? { itemContainer } : {}), blockDirection ? { blockDirection } : {}), {}, {
 			margin: {
 				top: lengthWithAuto("margin-top", parent.margin.top),
 				right: lengthWithAuto("margin-right", parent.margin.right),
@@ -9602,7 +9604,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			minWidth: size("minWidth", "min-width", ["auto"]),
 			minHeight: size("minHeight", "min-height", ["auto"]),
 			verticalAlign: verticalAlign === "baseline" ? void 0 : verticalAlign,
-			float: float === "left" || float === "inline-start" ? "left" : float === "right" || float === "inline-end" ? "right" : void 0,
+			float: float === "none" ? void 0 : float === "inline-start" ? startSide : float === "inline-end" ? endSide : float,
 			position: position === "absolute" || position === "fixed" ? position : void 0,
 			breakBefore: breakBefore === "auto" ? void 0 : breakBefore,
 			breakAfter: breakAfter === "auto" ? void 0 : breakAfter,
@@ -12723,9 +12725,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 				"center",
 				"justify"
 			].includes(textAlign !== null && textAlign !== void 0 ? textAlign : "") && `${alignsBlocks ? "-webkit-" : ""}${textAlign}`),
-			...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
+			...hint("margin-left", name === "table" && align === "center" && "auto"),
 			...hint("margin-right", name === "table" && align === "center" && "auto"),
-			...hint("float", name === "img" && (align === "left" || align === "right") && align),
+			...hint("float", (name === "img" || name === "table") && (align === "left" || align === "right") && align),
 			...hint("vertical-align", TABLE_PARTS.has(name) && attribs.valign),
 			...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && colorOf(attribs.bgcolor)),
 			...hint("width", SIZED.has(name) && dimensionOf(attribs.width)),
@@ -12752,9 +12754,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* rest of the document. Elements that are never shown, such as `<script>`, aren't shown.
 	*
 	* It also has the styles of the classes rich-text editors write, which are in their own style sheets rather than in
-	* the HTML they give, so their content looks as it did in the editor: CKEditor 5's markers, pens, text sizes and
-	* image styles, Quill's alignment, sizes, fonts and indents, and the lists of to-dos that TipTap, Lexical and GitHub
-	* write, which have checkboxes rather than bullets. The line break that browsers add to what they copy is left out.
+	* the HTML they give, so their content looks as it did in the editor: CKEditor 5's markers, pens, text sizes, image
+	* styles and table alignments, Quill's alignment, sizes, fonts and indents, and the lists of to-dos that TipTap, Lexical
+	* and GitHub write, which have checkboxes rather than bullets. The line break that browsers add to what they copy is left
+	* out.
 	*
 	* @module
 	*/
@@ -12819,7 +12822,13 @@ img.image-style-align-left, .image-style-align-left img { float: left; }
 figure.image { text-align: center; }
 .image-style-block-align-left { text-align: left; }
 .image-style-block-align-right { text-align: right; }
-figure.table > table { margin-left: auto; margin-right: auto; }
+figure.table, .table.table-style-align-center { margin-left: auto; margin-right: auto; }
+figure.layout-table { margin-left: 0; margin-right: 0; }
+.table.table-style-align-left { float: left; }
+.table.table-style-align-right { float: right; }
+.table.table-style-block-align-left { margin-left: 0; margin-right: auto; }
+.table.table-style-block-align-right { margin-left: auto; margin-right: 0; }
+figure.table > table { width: inherit; }
 
 .ql-direction-rtl { direction: rtl; text-align: inherit; }
 .ql-align-center { text-align: center; }
@@ -14867,6 +14876,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		var _cascaded$values$get2;
 		return (_cascaded$values$get2 = cascaded.values.get(`border-${side}-style`)) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.some((value) => borderStyleOf(value) !== void 0 || isCssWideKeyword(value));
 	});
+	/** The side of the page that a box's `float` or its `auto` margins put it on, or undefined if they put it on none */
+	var sideOf = ({ float, margin: { left, right } }) => float !== null && float !== void 0 ? float : left === "auto" ? right === "auto" ? "center" : "right" : right === "auto" ? "left" : void 0;
+	/** Whether a table is in the `<figure class="table">` that CKEditor 5 writes around each one */
+	var isInTableFigure = ({ parent }) => parent !== null && isElement(parent) && parent.name === "figure" && hasClass(parent, "table");
 	/**
 	* Reads a table, with the cells of its rows placed as HTML places them: each in the first column of its row that a
 	* cell above doesn't span, spanning the columns and rows it says, within its rows' group. Rows with fewer cells are
@@ -14874,7 +14887,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* `caption-side` is `bottom`.
 	*/
 	var readTable = (element, style, state, conversion) => {
-		var _element$attribs$alig;
+		var _ref4, _sideOf;
 		const inner = stateIn(style, state, {}, {
 			indentLeft: 0,
 			indentRight: 0
@@ -15041,8 +15054,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				})]
 			};
 		});
-		const { left, right } = style.margin;
-		const tableAlign = left === "auto" ? right === "auto" ? "center" : "right" : right === "auto" || /^\s*left\s*$/i.test((_element$attribs$alig = element.attribs.align) !== null && _element$attribs$alig !== void 0 ? _element$attribs$alig : "") ? "left" : state.style.blockAlign;
+		const tableAlign = (_ref4 = (_sideOf = sideOf(style)) !== null && _sideOf !== void 0 ? _sideOf : isInTableFigure(element) ? sideOf(state.style) : void 0) !== null && _ref4 !== void 0 ? _ref4 : state.style.blockAlign;
 		const indent = twips(indentsOf(state.flow, rightToLeft).start + points(style.margin[pageSides.left])) + listIndentOf(state.flow);
 		const tableBorderOf = (side) => {
 			const border = style.border[pageSides[side]];
