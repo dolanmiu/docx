@@ -93,6 +93,8 @@ export type ComputedStyle = {
         readonly bottom?: BorderSide;
         readonly left?: BorderSide;
     };
+    /** The colours of its borders, even of those it doesn't have, as the elements in it can inherit them */
+    readonly borderColor: Readonly<Record<Side, string>>;
     /** The background colour, six hex digits, or undefined when the background is transparent */
     readonly backgroundColor?: string;
     readonly width?: Size;
@@ -137,6 +139,7 @@ export const ROOT_STYLE: ComputedStyle = {
     display: "block",
     margin: {},
     padding: { top: 0, right: 0, bottom: 0, left: 0 },
+    borderColor: { top: "currentcolor", right: "currentcolor", bottom: "currentcolor", left: "currentcolor" },
     border: {},
 };
 
@@ -341,6 +344,14 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const italic = inheritedFrom("font-style", fontStyleOf, undefined, "normal");
     const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), undefined, "normal");
 
+    const borderColorOf = (side: Side): string =>
+        own(`border-${side}-color`, (value) => colorOf(value, "currentcolor"), parent.borderColor[side]) ?? "currentcolor";
+    const borderColor = {
+        top: borderColorOf("top"),
+        right: borderColorOf("right"),
+        bottom: borderColorOf("bottom"),
+        left: borderColorOf("left"),
+    };
     const borderOf = (side: Side): BorderSide | undefined => {
         const style = own(`border-${side}-style`, borderStyleOf, parent.border[side]?.style);
         if (style === undefined || style === "none" || style === "hidden") {
@@ -352,8 +363,10 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
                 (value) => BORDER_WIDTHS[value.trim().toLowerCase()] ?? pointsOf(value, baseFontSize, rootFontSize),
                 parent.border[side]?.width,
             ) ?? BORDER_WIDTHS.medium;
-        const sideColor = own(`border-${side}-color`, (value) => colorOf(value, currentColor, "000000"), parent.border[side]?.color);
-        return width <= 0 || sideColor === "transparent" ? undefined : { style, width, color: sideColor ?? currentColor ?? "000000" };
+        const sideColor = borderColor[side];
+        return width <= 0 || sideColor === "transparent"
+            ? undefined
+            : { style, width, color: sideColor === "currentcolor" ? (currentColor ?? "000000") : sideColor };
     };
 
     const lengthWithAuto = (property: string, inherited: number | "auto" | undefined): number | "auto" | undefined =>
@@ -526,6 +539,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             bottom: own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom) ?? 0,
             left: own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left) ?? 0,
         },
+        borderColor,
         border: { top: borderOf("top"), right: borderOf("right"), bottom: borderOf("bottom"), left: borderOf("left") },
         backgroundColor: backgroundColor === "transparent" ? undefined : backgroundColor,
         width: size("width", "width", ["auto"]),

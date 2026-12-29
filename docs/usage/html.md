@@ -144,7 +144,7 @@ The lists that editors write without nesting them are read too: Quill's, whose i
 
 ## Tables
 
-Cells are placed as HTML places them, each in the first column of its row that a cell above doesn't span, and rows with fewer cells are given empty ones. A table's head is repeated at the top of each page, and its caption is a paragraph before it, or after it with `caption-side: bottom`. A table with no borders in its HTML or CSS has Word's, as editors' tables have borders in their style sheets, and one with `border="0"` or `border: none` has none.
+Cells are placed as HTML places them, each in the first column of its row that a cell above doesn't span, and rows with fewer cells are given empty ones. A table's head is repeated at the top of each page, and its caption is a paragraph before it, or after it with `caption-side: bottom`. A table with no borders in its HTML or CSS has Word's, as editors' tables have borders in their style sheets, and one with `border="0"` or `border: none` has none. The borders that a table's `border` attribute gives its cells are in the colour of its `border-color`, or its `bordercolor` attribute.
 
 ```ts live
 import { Document } from "docx";
