@@ -61,6 +61,8 @@ export type ComputedStyle = {
      * as Word writes its line spacing in HTML and reads it back; or a length in points
      */
     readonly lineHeight?: { readonly multiple: number } | { readonly lines: number } | { readonly points: number };
+    /** How tables in it are aligned, by `align` or `<center>`, which align blocks as well as text, unlike `text-align` */
+    readonly blockAlign?: "left" | "center" | "right";
     readonly textAlign?: "left" | "right" | "center" | "justify" | "start" | "end";
     /** The first line's indent, in points */
     readonly textIndent?: number;
@@ -206,6 +208,8 @@ const keywordOf =
         const keyword = value.trim().toLowerCase();
         return keywords.find((candidate) => candidate === keyword);
     };
+
+const TEXT_ALIGN = keywordOf("left", "right", "center", "justify", "start", "end");
 
 /** A border's style, or undefined for what isn't one */
 export const borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
@@ -426,9 +430,22 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
                 .trim()
                 .toLowerCase()
                 .replace(/^-(?:webkit|moz)-/, "");
-            return keyword === "match-parent" ? parent.textAlign : keywordOf("left", "right", "center", "justify", "start", "end")(keyword);
+            return keyword === "match-parent" ? parent.textAlign : TEXT_ALIGN(keyword);
         },
         parent.textAlign,
+    );
+    // Browsers have values of their own for `align`, such as `-webkit-center`, as CSS's align only text
+    const blockAlign = inheritedFrom(
+        "text-align",
+        (value): ComputedStyle["blockAlign"] | "none" => {
+            const prefixed = /^\s*-(?:webkit|moz)-(left|center|right)\s*$/i.exec(value);
+            if (prefixed) {
+                return keywordOf("left", "center", "right")(prefixed[1]);
+            }
+            // CSS's own values align only text, and ones that aren't valid are left out
+            return keywordOf("match-parent")(value) ? (parent.blockAlign ?? "none") : TEXT_ALIGN(value) && "none";
+        },
+        parent.blockAlign,
     );
     const backgroundColor = own("background-color", (value) => colorOf(value, currentColor, "000000"), parent.backgroundColor);
 
@@ -450,6 +467,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         ),
         lineHeight: lineHeight === "normal" ? undefined : lineHeight,
         textAlign,
+        blockAlign: blockAlign === "none" ? undefined : blockAlign,
         textIndent: inheritedFrom(
             "text-indent",
             // Its first word: `hanging` and `each-line`, after it, aren't Word's

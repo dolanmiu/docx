@@ -164,9 +164,16 @@ export const presentationalHints = (element: Element): readonly Declaration[] =>
     const align = attribs.align?.trim().toLowerCase();
     // Browsers read `middle` as `center` for text, but not for a table
     const textAlign = align === "middle" ? "center" : align;
+    // On these, it aligns the blocks in them as well as their text, which browsers have values of their own for
+    const alignsBlocks = textAlign !== "justify" && (name === "div" || TABLE_PARTS.has(name));
     const table = name === "td" || name === "th" ? tableOf(element) : undefined;
     return [
-        ...hint("text-align", ALIGNED.has(name) && ["left", "right", "center", "justify"].includes(textAlign ?? "") && textAlign),
+        ...hint(
+            "text-align",
+            ALIGNED.has(name) &&
+                ["left", "right", "center", "justify"].includes(textAlign ?? "") &&
+                `${alignsBlocks ? "-webkit-" : ""}${textAlign}`,
+        ),
         ...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
         ...hint("margin-right", name === "table" && align === "center" && "auto"),
         ...hint("float", name === "img" && (align === "left" || align === "right") && align),

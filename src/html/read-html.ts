@@ -1276,6 +1276,11 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     });
 
     const { left, right } = style.margin;
+    // A block's `align`, or a `<center>`, aligns the tables in it that have no alignment of their own
+    const isAligned = left === "auto" || right === "auto" || /^\s*left\s*$/i.test(element.attribs.align ?? "");
+    const blockAlign = isAligned ? undefined : state.style.blockAlign;
+    // Word reads a table's right as its end, which is on the left of the page when the table is right-to-left
+    const endSide = style.direction === "rtl" ? "left" : "right";
     const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
     const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
     const table: Block = {
@@ -1286,7 +1291,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                 ? { alignment: AlignmentType.CENTER }
                 : left === "auto"
                   ? { alignment: AlignmentType.RIGHT }
-                  : {}),
+                  : blockAlign === "center" || blockAlign === endSide
+                    ? { alignment: blockAlign === "center" ? AlignmentType.CENTER : AlignmentType.RIGHT }
+                    : {}),
             ...(indent > 0 ? { indent: { size: indent, type: WidthType.DXA } } : {}),
             ...(borders
                 ? {
