@@ -37,7 +37,7 @@ import {
     latexToMath,
 } from "docx/math";
 
-import { elementsOf, hasClass, textOf } from "./dom";
+import { descendantsOf, elementsOf, hasClass, textOf } from "./dom";
 
 // The large operators MathML writes as an `<mo>` under and over limits, by their characters
 const LARGE_OPERATORS: ReadonlyMap<string, MathLargeOperatorName> = new Map([
@@ -299,9 +299,30 @@ const findAnnotation = (element: Element): Element | undefined => {
     return undefined;
 };
 
+/** The deepest that MathML is read, as the elements of a deeper equation run out of stack when the document is packed */
+export const DEEPEST_MATH = 512;
+
 /**
- * A `<math>`'s components: from its LaTeX, if it keeps it, or its MathML. The error of LaTeX that can't be read is
- * thrown, and its MathML is used instead.
+ * Whether MathML nests deeper than it is read. An element is one deeper than the one it is in, and an `<mmultiscripts>`
+ * is one deeper for each of its pairs of scripts, as each is written around those before it
+ */
+const isTooDeep = (math: Element): boolean => {
+    const depths = new Map<unknown, number>();
+    for (const element of descendantsOf(math)) {
+        const levels = element.name === "mmultiscripts" ? Math.ceil(elementsOf(element).length / 2) : 1;
+        const depth = (depths.get(element.parent) ?? 0) + levels;
+        if (depth > DEEPEST_MATH) {
+            return true;
+        }
+        // eslint-disable-next-line functional/immutable-data
+        depths.set(element, depth);
+    }
+    return false;
+};
+
+/**
+ * A `<math>`'s components: from its LaTeX, if it keeps it, or its MathML. LaTeX that can't be read has its MathML used
+ * instead, and MathML that is too deep throws an error.
  */
 export const mathOf = (math: Element): readonly MathComponent[] => {
     const latex = latexIn(math);
@@ -311,6 +332,9 @@ export const mathOf = (math: Element): readonly MathComponent[] => {
         } catch {
             // The MathML is read instead
         }
+    }
+    if (isTooDeep(math)) {
+        throw new Error(`It nests more than ${DEEPEST_MATH} deep`);
     }
     return mathMlOf(math);
 };
