@@ -9275,6 +9275,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		fontWeight: 400,
 		whiteSpace: "normal",
 		hidden: false,
+		bordersCollapse: false,
 		decorations: {},
 		customProperties: /* @__PURE__ */ new Map(),
 		display: "block",
@@ -9539,6 +9540,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 				return keyword && keyword !== "visible";
 			}, parent.hidden, false),
 			language: language !== null && language !== void 0 ? language : parent.language,
+			bordersCollapse: inheritedFrom("border-collapse", (value) => {
+				const keyword = keywordOf("collapse", "separate")(value);
+				return keyword && keyword === "collapse";
+			}, parent.bordersCollapse, false),
 			decorations,
 			customProperties: cascaded.customProperties,
 			display,
@@ -12468,6 +12473,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const rightToLeftValues = /* @__PURE__ */ new Map();
 			const isTable = [
 				"table",
+				"thead",
+				"tbody",
+				"tfoot",
+				"tr",
 				"td",
 				"th"
 			].includes(element.name);
@@ -14816,8 +14825,15 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				state: styleOf(row, groupState)
 			})).filter((row) => row.state.style.display !== "none");
 			const firstRow = rowStates.length;
+			const groupOfRows = {
+				style: groupState.style,
+				first: firstRow,
+				last: firstRow + groupRows.length - 1
+			};
+			borders = borders || style.bordersCollapse && hasBorders(conversion.cascade(group, inner.style.customProperties));
 			for (const [rowIndex, { row, state: rowState }] of groupRows.entries()) {
 				const rowNumber = firstRow + rowIndex;
+				borders = borders || style.bordersCollapse && hasBorders(conversion.cascade(row, groupState.style.customProperties));
 				let column = 0;
 				const cells = elementsOf(row).filter((cell) => cell.name === "td" || cell.name === "th");
 				for (const cell of cells) {
@@ -14847,11 +14863,31 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				rowStates.push({
 					state: rowState,
 					header,
-					cells: cells.length
+					cells: cells.length,
+					group: groupOfRows
 				});
 			}
 		}
 		if (width === 0) return captionBlocks;
+		/**
+		* A cell's border on a side: its own, or that of the row or row group whose edge the side is on, if that is wider, when
+		* the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
+		*/
+		const cellBorderOf = (cell, side, own) => {
+			if (!style.bordersCollapse) return own;
+			const row = side === "bottom" ? cell.row + cell.rows - 1 : cell.row;
+			const { state: rowState, group } = rowStates[row];
+			const isRowEdge = side === "left" ? cell.column === 0 : side === "right" ? cell.column + cell.columns === width : true;
+			const isGroupEdge = side === "top" ? row === group.first : side === "bottom" ? row === group.last : isRowEdge;
+			return [
+				own,
+				isRowEdge ? rowState.style.border[side] : void 0,
+				isGroupEdge ? group.style.border[side] : void 0
+			].reduce((widest, border) => {
+				var _widest$width;
+				return border && border.width > ((_widest$width = widest === null || widest === void 0 ? void 0 : widest.width) !== null && _widest$width !== void 0 ? _widest$width : 0) ? border : widest;
+			});
+		};
 		const cellBlockOf = (cell) => {
 			var _ref2, _ref3, _cellStyle$background;
 			const cellStyle = cell.state.style;
@@ -14864,7 +14900,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				groupStyle.verticalAlign
 			].find((align) => align === "top" || align === "middle" || align === "bottom");
 			const { padding } = cellStyle;
-			const cellBorders = SIDES.filter((side) => cellStyle.border[side]);
+			const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border[side])]);
 			return {
 				options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, cell.columns > 1 ? { columnSpan: cell.columns } : {}), cell.rows > 1 ? { rowSpan: cell.rows } : {}), background ? { shading: {
 					type: docx.ShadingType.CLEAR,
@@ -14875,7 +14911,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					right: twips(padding.right),
 					bottom: twips(padding.bottom),
 					left: twips(padding.left)
-				} } : {}), cellBorders.length > 0 ? { borders: Object.fromEntries(SIDES.map((side) => [side, cellStyle.border[side] ? borderOf(cellStyle.border[side]) : NO_BORDER])) } : {}),
+				} } : {}), cellBordersOf(cellBorders)),
 				content: readBlock(cell.element, cellStyle, _objectSpread2(_objectSpread2({}, cell.state), {}, {
 					style: rowStates[cell.row].state.style,
 					flow: {
@@ -14887,17 +14923,25 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		};
 		const rows = rowStates.map(({ state: rowState, header }, rowNumber) => {
 			const own = placedCells.filter((cell) => cell.row === rowNumber);
-			const free = Array.from({ length: width }, (_, column) => column).filter((column) => !taken.has(`${rowNumber} ${column}`)).length;
+			const free = Array.from({ length: width }, (_, column) => column).filter((column) => !taken.has(`${rowNumber} ${column}`));
 			const heights = [rowState.style.height, ...own.map((cell) => cell.state.style.height)].flatMap((height) => height && "points" in height ? [height.points] : []);
 			return {
 				options: _objectSpread2(_objectSpread2(_objectSpread2({}, header ? { tableHeader: true } : {}), heights.length > 0 ? { height: {
 					value: twips(Math.max(...heights)),
 					rule: docx.HeightRule.ATLEAST
 				} } : {}), rowState.style.breakInside === "avoid" ? { cantSplit: true } : {}),
-				cells: [...own.map(cellBlockOf), ...Array.from({ length: free }, () => ({
-					options: {},
-					content: []
-				}))]
+				cells: [...own.map(cellBlockOf), ...free.map((column) => {
+					const place = {
+						row: rowNumber,
+						column,
+						rows: 1,
+						columns: 1
+					};
+					return {
+						options: cellBordersOf(SIDES.map((side) => [side, cellBorderOf(place, side)])),
+						content: []
+					};
+				})]
 			};
 		});
 		const { left, right } = style.margin;
@@ -14930,6 +14974,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			}] : []
 		];
 	};
+	/** A cell's borders, with none on the sides that have none, so they don't have the table's */
+	var cellBordersOf = (borders) => borders.some(([, border]) => border) ? { borders: Object.fromEntries(borders.map(([side, border]) => [side, border ? borderOf(border) : NO_BORDER])) } : {};
 	var NO_BORDER = {
 		style: docx.BorderStyle.NONE,
 		size: 0,
