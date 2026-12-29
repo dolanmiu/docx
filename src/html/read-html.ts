@@ -131,6 +131,9 @@ const UNSUPPORTED: ReadonlySet<string> = new Set([
     "fencedframe",
 ]);
 
+// Elements that are shown without text of their own, which `visibility: hidden` leaves out as it does text
+const SHOWN_WITHOUT_TEXT: ReadonlySet<string> = new Set(["img", "svg", "math", "input", "hr"]);
+
 const LISTS: ReadonlySet<string> = new Set(["ul", "ol", "menu", "dir"]);
 
 // Links to addresses of these schemes could run code, so they are left out
@@ -371,6 +374,9 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     };
     if (element.name === "script" && /^math\/tex\b/i.test(element.attribs.type ?? "")) {
         return mathContent(element, style, parentState, conversion, () => latexToMath(textOf(element)), textOf(element));
+    }
+    if (style.hidden && SHOWN_WITHOUT_TEXT.has(element.name)) {
+        return [];
     }
     if (style.display === "none" || /mso-list:\s*ignore/i.test(element.attribs.style ?? "") || isMathRendering(element)) {
         return [];

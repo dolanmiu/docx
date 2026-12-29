@@ -253,6 +253,21 @@ describe("htmlToContent: text", () => {
             );
         });
 
+        it("leaves out images, checkboxes, inputs, math and rules that visibility hides", () => {
+            const image = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+            for (const hidden of [
+                `<img src="${image}" style="visibility: hidden">`,
+                '<svg width="10" height="10" style="visibility: hidden"></svg>',
+                '<input type="checkbox" style="visibility: hidden">',
+                '<input value="b" style="visibility: hidden">',
+                '<math style="visibility: hidden"><mi>x</mi></math>',
+                `<span style="visibility: hidden"><img src="${image}"><input type="radio"></span>`,
+            ]) {
+                expect(html(`<p>a${hidden}c</p>`)).toBe(paragraphs(paragraph(text("ac"))));
+            }
+            expect(html('<p>a</p><hr style="visibility: hidden">')).toBe(paragraphs(paragraph(text("a"))));
+        });
+
         it("shows what is in a hidden element that makes itself visible again", () => {
             expect(html('<p><span style="visibility: hidden">a<span style="visibility: visible">b</span></span></p>')).toBe(
                 paragraphs(paragraph(text("b"))),
