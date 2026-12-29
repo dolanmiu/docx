@@ -46,7 +46,16 @@ export const decodeEntities = (raw: string): string =>
                   : /^#[0-9]+$/.test(name)
                     ? parseInt(name.slice(1), 10)
                     : Number.NaN;
-              if (!(codePoint > 0 && codePoint <= 0x10ffff)) {
+              // The characters XML 1.0 allows, as stringify.ts writes them: tab, line feed and carriage return, the rest
+              // from space up, without the surrogates and U+FFFE and U+FFFF, which no character reference may stand for
+              const isXmlChar =
+                  codePoint === 0x9 ||
+                  codePoint === 0xa ||
+                  codePoint === 0xd ||
+                  (codePoint >= 0x20 && codePoint <= 0xd7ff) ||
+                  (codePoint >= 0xe000 && codePoint <= 0xfffd) ||
+                  (codePoint >= 0x10000 && codePoint <= 0x10ffff);
+              if (!isXmlChar) {
                   throw new Error(`Invalid XML: unknown entity "${reference}"`);
               }
               return String.fromCodePoint(codePoint);

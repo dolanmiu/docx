@@ -127,6 +127,12 @@ describe("parseXml", () => {
             expect(() => parseXml("<a>&#0;</a>")).to.throw('unknown entity "&#0;"');
             expect(() => parseXml("<a>&#x110000;</a>")).to.throw('unknown entity "&#x110000;"');
             expect(() => parseXml("<a>&#xZ;</a>")).to.throw('unknown entity "&#xZ;"');
+            // Character references to characters XML 1.0 doesn't allow, not even as references
+            expect(() => parseXml("<a>&#1;</a>")).to.throw('unknown entity "&#1;"');
+            expect(() => parseXml("<a>&#xB;</a>")).to.throw('unknown entity "&#xB;"');
+            expect(() => parseXml("<a>&#xD800;</a>")).to.throw('unknown entity "&#xD800;"');
+            expect(() => parseXml("<a>&#xFFFE;</a>")).to.throw('unknown entity "&#xFFFE;"');
+            expect(() => parseXml('<a b="&#xFFFF;"/>')).to.throw('unknown entity "&#xFFFF;"');
         });
 
         it("should throw for an & that starts no entity", () => {
