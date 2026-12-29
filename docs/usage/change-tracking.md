@@ -80,6 +80,8 @@ new InsertedTextRun({
 });
 ```
 
+?> The `deletion` of an `InsertedTextRun` needs docx 9.23.0, which isn't released yet.
+
 In addition to marking text as inserted or deleted, change tracking can also be added via the document settings. This will enable new changes to be tracked as well.
 
 ```ts live
