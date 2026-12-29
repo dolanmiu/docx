@@ -9344,6 +9344,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const keyword = value.trim().toLowerCase();
 		return keywords.find((candidate) => candidate === keyword);
 	};
+	var TEXT_ALIGN = keywordOf("left", "right", "center", "justify", "start", "end");
 	/** A border's style, or undefined for what isn't one */
 	var borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
 	/**
@@ -9513,8 +9514,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}, parent.lineHeight);
 		const textAlign = inheritedFrom("text-align", (value) => {
 			const keyword = value.trim().toLowerCase().replace(/^-(?:webkit|moz)-/, "");
-			return keyword === "match-parent" ? parent.textAlign : keywordOf("left", "right", "center", "justify", "start", "end")(keyword);
+			return keyword === "match-parent" ? parent.textAlign : TEXT_ALIGN(keyword);
 		}, parent.textAlign);
+		const blockAlign = inheritedFrom("text-align", (value) => {
+			var _parent$blockAlign;
+			const prefixed = /^\s*-(?:webkit|moz)-(left|center|right)\s*$/i.exec(value);
+			if (prefixed) return keywordOf("left", "center", "right")(prefixed[1]);
+			return keywordOf("match-parent")(value) ? (_parent$blockAlign = parent.blockAlign) !== null && _parent$blockAlign !== void 0 ? _parent$blockAlign : "none" : TEXT_ALIGN(value) && "none";
+		}, parent.blockAlign);
 		const backgroundColor = own("background-color", (value) => colorOf$1(value, currentColor, "000000"), parent.backgroundColor);
 		return {
 			color: currentColor,
@@ -9530,6 +9537,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			letterSpacing: inheritedFrom("letter-spacing", (value) => value.trim().toLowerCase() === "normal" ? 0 : pointsOf(value, baseFontSize, rootFontSize), parent.letterSpacing),
 			lineHeight: lineHeight === "normal" ? void 0 : lineHeight,
 			textAlign,
+			blockAlign: blockAlign === "none" ? void 0 : blockAlign,
 			textIndent: inheritedFrom("text-indent", (value) => pointsOf(wordsOf(value)[0], baseFontSize, rootFontSize), parent.textIndent),
 			whiteSpace: inheritedFrom("white-space", keywordOf("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"), parent.whiteSpace, "normal"),
 			direction,
@@ -12666,6 +12674,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const { name, attribs } = element;
 		const align = (_attribs$align = attribs.align) === null || _attribs$align === void 0 ? void 0 : _attribs$align.trim().toLowerCase();
 		const textAlign = align === "middle" ? "center" : align;
+		const alignsBlocks = textAlign !== "justify" && (name === "div" || TABLE_PARTS.has(name));
 		const table = name === "td" || name === "th" ? tableOf(element) : void 0;
 		return [
 			...hint("text-align", ALIGNED.has(name) && [
@@ -12673,7 +12682,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				"right",
 				"center",
 				"justify"
-			].includes(textAlign !== null && textAlign !== void 0 ? textAlign : "") && textAlign),
+			].includes(textAlign !== null && textAlign !== void 0 ? textAlign : "") && `${alignsBlocks ? "-webkit-" : ""}${textAlign}`),
 			...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
 			...hint("margin-right", name === "table" && align === "center" && "auto"),
 			...hint("float", name === "img" && (align === "left" || align === "right") && align),
@@ -12738,7 +12747,7 @@ code, kbd, samp, tt, pre, listing, xmp, plaintext { font-family: monospace; }
 pre, listing, xmp, plaintext { white-space: pre; }
 textarea { white-space: pre-wrap; }
 nobr { white-space: nowrap; }
-center { text-align: center; }
+center { text-align: -webkit-center; }
 th { font-weight: bold; text-align: center; }
 caption { text-align: center; }
 blockquote { margin-left: 0.5in; margin-right: 0.5in; }
@@ -14801,6 +14810,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* `caption-side` is `bottom`.
 	*/
 	var readTable = (element, style, state, conversion) => {
+		var _element$attribs$alig;
 		const inner = stateIn(style, state, {}, {
 			indentLeft: 0,
 			indentRight: 0
@@ -14958,11 +14968,13 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			};
 		});
 		const { left, right } = style.margin;
+		const blockAlign = left === "auto" || right === "auto" || /^\s*left\s*$/i.test((_element$attribs$alig = element.attribs.align) !== null && _element$attribs$alig !== void 0 ? _element$attribs$alig : "") ? void 0 : state.style.blockAlign;
+		const endSide = style.direction === "rtl" ? "left" : "right";
 		const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
 		const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
 		const table = {
 			type: "table",
-			options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, style.width ? { width: widthOf(style.width) } : {}), left === "auto" && right === "auto" ? { alignment: docx.AlignmentType.CENTER } : left === "auto" ? { alignment: docx.AlignmentType.RIGHT } : {}), indent > 0 ? { indent: {
+			options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, style.width ? { width: widthOf(style.width) } : {}), left === "auto" && right === "auto" ? { alignment: docx.AlignmentType.CENTER } : left === "auto" ? { alignment: docx.AlignmentType.RIGHT } : blockAlign === "center" || blockAlign === endSide ? { alignment: blockAlign === "center" ? docx.AlignmentType.CENTER : docx.AlignmentType.RIGHT } : {}), indent > 0 ? { indent: {
 				size: indent,
 				type: docx.WidthType.DXA
 			} } : {}), borders ? { borders: {
