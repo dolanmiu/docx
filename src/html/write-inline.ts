@@ -119,7 +119,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
             inWord = false;
         } else if (item.type === "break") {
             addBreak(item.format, item.link);
-        } else if (item.whiteSpace === "pre" || item.whiteSpace === "pre-wrap" || item.whiteSpace === "break-spaces") {
+        } else if (item.whiteSpaceCollapse === "preserve" || item.whiteSpaceCollapse === "break-spaces") {
             for (const [index, line] of item.text.split(NEW_LINE).entries()) {
                 if (index > 0) {
                     addBreak(item.format, item.link);
@@ -137,7 +137,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
                 }
             }
         } else {
-            const lines = item.whiteSpace === "pre-line" ? item.text.split(NEW_LINE) : [item.text];
+            const lines = item.whiteSpaceCollapse === "preserve-breaks" ? item.text.split(NEW_LINE) : [item.text];
             for (const [index, line] of lines.entries()) {
                 if (index > 0) {
                     addBreak(item.format, item.link);

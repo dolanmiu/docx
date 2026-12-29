@@ -44,7 +44,7 @@ export type Inline =
           readonly type: "text";
           readonly text: string;
           readonly format: RunFormat;
-          readonly whiteSpace: ComputedStyle["whiteSpace"];
+          readonly whiteSpaceCollapse: ComputedStyle["whiteSpaceCollapse"];
           readonly transform?: "lowercase" | "capitalize";
           readonly link?: Link;
           readonly revision?: Revision;

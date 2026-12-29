@@ -294,6 +294,43 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it.each([
+            ["its bordercolor attribute", '<table border="1" bordercolor="#ff0000"><tr><td>a</td></tr></table>'],
+            ["its border-color", '<table border="1" style="border-color: red"><tr><td>a</td></tr></table>'],
+            ["its border", '<table border="1" style="border: 1px solid red"><tr><td>a</td></tr></table>'],
+        ])("writes the borders a table's border attribute gives its cells in the colour of %s", (_, source) => {
+            const red = { ...SINGLE, color: "FF0000" };
+            const sides = { top: red, right: red, bottom: red, left: red };
+            expect(html(source)).toBe(
+                formatted([
+                    new Table({
+                        borders: { ...sides, insideHorizontal: NONE, insideVertical: NONE },
+                        rows: [row(cell("a", { borders: sides }))],
+                    }),
+                ]),
+            );
+        });
+
+        it("writes cells' borders in a colour of their own, or their row's, rather than their table's", () => {
+            const colors = (rows: string): readonly string[] =>
+                [
+                    ...html(`<table border="1" style="border-color: red">${rows}</table>`).matchAll(
+                        /<w:tcBorders><w:top [^>]*w:color="(\w+)"/g,
+                    ),
+                ].map(([, color]) => color);
+            expect(colors('<tr><td style="border-color: blue">a</td><td style="border: 1px solid">b</td></tr>')).toEqual([
+                "0000FF",
+                "000000",
+            ]);
+            expect(colors('<tr style="border-color: lime"><td>a</td></tr><tr><td>b</td></tr>')).toEqual(["00FF00", "FF0000"]);
+        });
+
+        it("gives cells with borders of their own CSS none of their table's colour, as a browser does", () => {
+            expect(html('<table style="border-color: red"><tr><td style="border-bottom: 1px solid">a</td></tr></table>')).toContain(
+                '<w:bottom w:val="single" w:color="000000" w:sz="6" w:space="0"/>',
+            );
+        });
+
         it("writes a border attribute with no number as a border of one pixel", () => {
             const side = { style: BorderStyle.SINGLE, size: 6, color: "000000", space: 0 };
             expect(html("<table border><tr><td>a</td></tr></table>")).toContain(

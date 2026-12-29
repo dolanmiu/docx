@@ -27,6 +27,7 @@ colgroup, col { display: none; }
 thead, tbody, tfoot { display: table-row-group; }
 tr { display: table-row; }
 td, th { display: table-cell; }
+thead, tbody, tfoot, tr { border-color: inherit; }
 area, base, basefont, datalist, head, link, meta, noembed, noframes, param, script, style, template, title,
 noscript, [hidden], dialog:not([open]) {
     display: none;
