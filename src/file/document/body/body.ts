@@ -73,8 +73,11 @@ export class Body extends XmlComponent {
      */
     private readonly sectionParagraphs = new Map<Paragraph, SectionProperties>();
     private readonly headingBookmarkIds = new HeadingBookmarkIds();
-    /** The section of each child while the body is written, found in one pass rather than once for each table or table of contents */
-    private childSections?: ReadonlyMap<unknown, SectionProperties | undefined>;
+    /**
+     * The section of each child while the body is written, found in one pass rather than once for each table or table of
+     * contents. It holds only while the body keeps the number of children it had when the pass ran.
+     */
+    private childSections?: { readonly childCount: number; readonly ofChild: ReadonlyMap<unknown, SectionProperties | undefined> };
     private readonly pageNumbers?: PageNumberEstimator;
 
     public constructor({ pageNumbers }: IBodyOptions = {}) {
@@ -95,8 +98,9 @@ export class Body extends XmlComponent {
      * @returns The governing section properties, or undefined if the body has no sections
      */
     public getSectionPropertiesFor(child?: XmlComponent): SectionProperties | undefined {
-        if (this.childSections?.has(child)) {
-            return this.childSections.get(child);
+        const { childSections } = this;
+        if (childSections && childSections.childCount === this.root.length && childSections.ofChild.has(child)) {
+            return childSections.ofChild.get(child);
         }
 
         // The paragraph that ends a section has that section's properties, so the search starts at the child itself
@@ -178,7 +182,7 @@ export class Body extends XmlComponent {
         const outerChildSections = this.childSections;
         try {
             // eslint-disable-next-line functional/immutable-data
-            this.childSections = this.findChildSections();
+            this.childSections = { childCount: this.root.length, ofChild: this.findChildSections() };
             xml = super.prepForXml(context) as IXmlableObject;
         } finally {
             // eslint-disable-next-line functional/immutable-data

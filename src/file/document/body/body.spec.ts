@@ -7,7 +7,7 @@ import { MoveFromRangeEnd, MoveToRangeEnd } from "@file/track-revision";
 import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 
 import { Body } from "./body";
-import { sectionMarginDefaults } from "./section-properties";
+import { SectionProperties, sectionMarginDefaults } from "./section-properties";
 
 describe("Body", () => {
     let body: Body;
@@ -444,6 +444,23 @@ describe("Body", () => {
                     [(FIRST_PAGE_WIDTH - 2880) / 2, (FIRST_PAGE_WIDTH - 2880) / 2],
                     [(SECOND_PAGE_WIDTH - 2880) / 2, (SECOND_PAGE_WIDTH - 2880) / 2],
                     [(FIRST_PAGE_WIDTH - 2880) / 2, (FIRST_PAGE_WIDTH - 2880) / 2],
+                ]);
+            });
+
+            it("writes the tables with the sections of a body changed while it is written", () => {
+                class AddsSection extends XmlComponent {
+                    public prepForXml(context: IContext): IXmlableObject | undefined {
+                        body.push(table());
+                        body.push(new SectionProperties({ page: { size: { width: SECOND_PAGE_WIDTH, height: 10000 } } }));
+                        return super.prepForXml(context);
+                    }
+                }
+                body.push(new AddsSection("w:p"));
+                body.push(table());
+
+                expect(gridWidths(new Formatter().format(body))).to.deep.equal([
+                    [(SECOND_PAGE_WIDTH - 2880) / 2, (SECOND_PAGE_WIDTH - 2880) / 2],
+                    [(SECOND_PAGE_WIDTH - 2880) / 2, (SECOND_PAGE_WIDTH - 2880) / 2],
                 ]);
             });
         });
