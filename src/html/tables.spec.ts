@@ -822,7 +822,7 @@ describe("htmlToContent: tables", () => {
             );
         });
 
-        it("writes the widths of <col>s that span columns, and leaves out <col>s that don't give every column a width", () => {
+        it("writes the widths of <col>s that span columns", () => {
             expect(html('<table><col span="2" width="50"><tr><td>a</td><td>b</td></tr></table>')).toContain(
                 '<w:gridCol w:w="750"/><w:gridCol w:w="750"/>',
             );
@@ -832,12 +832,71 @@ describe("htmlToContent: tables", () => {
             expect(html('<table><colgroup span="2" width="60"></colgroup><tr><td>a</td><td>b</td></tr></table>')).toContain(
                 '<w:gridCol w:w="900"/><w:gridCol w:w="900"/>',
             );
-            expect(html('<table><col width="50"><tr><td>a</td><td>b</td></tr></table>')).toBe(
-                html("<table><tr><td>a</td><td>b</td></tr></table>"),
-            );
-            expect(html('<table><col width="50%"><col><tr><td>a</td><td>b</td></tr></table>')).toBe(
-                html("<table><tr><td>a</td><td>b</td></tr></table>"),
-            );
+        });
+
+        describe("the widths of <col>s that aren't all lengths", () => {
+            /** The widths of a table's cells, and of the columns of its grid */
+            const widthsOf = (cols: string, rows = "<tr><td>a</td><td>b</td><td>c</td></tr>", attributes = 'style="width: 100%"') => {
+                const table = html(`<table ${attributes}>${cols}${rows}</table>`);
+                const cells = table.split("<w:tc>").slice(1);
+                return {
+                    cells: cells.map((tableCell) => {
+                        const [, type, width] = /<w:tcW w:type="(\w+)" w:w="([\d.]+%?)"\/>/.exec(tableCell) ?? [];
+                        return type === "dxa" ? Number(width) : width;
+                    }),
+                    grid: [...table.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map(([, width]) => Number(width)),
+                };
+            };
+
+            it.each([
+                ["CKEditor 5", '<colgroup><col style="width:20%;"><col style="width:50%;"><col style="width:30%;"></colgroup>'],
+                ["TinyMCE", '<colgroup><col style="width: 20%;"><col style="width: 50%;"><col style="width: 30%;"></colgroup>'],
+                ["pandoc", '<colgroup>\n<col style="width: 20%" />\n<col style="width: 50%" />\n<col style="width: 30%" />\n</colgroup>'],
+                ["attributes", '<col width="20%"><col width="50%"><col width="30%">'],
+            ])("writes percentages on the cells: %s", (_, cols) => {
+                expect(widthsOf(cols)).toEqual({ cells: ["20%", "50%", "30%"], grid: [1805, 4513, 2708] });
+            });
+
+            it("adds up the widths of the columns that a cell spans", () => {
+                const rows = "<tr><td colspan='2'>a</td><td>b</td></tr><tr><td>a</td><td>b</td><td>c</td></tr>";
+                expect(widthsOf('<col width="20%"><col width="50%"><col width="30%">', rows)).toEqual({
+                    cells: ["70%", "30%", "20%", "50%", "30%"],
+                    grid: [1805, 4513, 2708],
+                });
+                expect(widthsOf('<col width="50"><col width="100"><col>', rows).cells).toEqual([2250, undefined, 750, 1500, undefined]);
+                expect(widthsOf('<col width="50"><col width="50%"><col>', rows).cells).toEqual([
+                    undefined,
+                    undefined,
+                    750,
+                    "50%",
+                    undefined,
+                ]);
+                expect(widthsOf('<col width="50%"><col width="50"><col>', rows).cells).toEqual([
+                    undefined,
+                    undefined,
+                    "50%",
+                    750,
+                    undefined,
+                ]);
+                expect(widthsOf('<col width="50%">', rows).cells).toEqual([undefined, undefined, "50%", undefined, undefined]);
+            });
+
+            it("leaves the rest of the table to the columns without a width", () => {
+                expect(widthsOf('<col width="50%"><col><col>')).toEqual({ cells: ["50%", undefined, undefined], grid: [4513, 2257, 2257] });
+                expect(widthsOf('<col width="50">')).toEqual({ cells: [750, undefined, undefined], grid: [750, 4138, 4138] });
+            });
+
+            it("leaves the rest of a table with a width to the columns in pixels, when the others are percentages", () => {
+                const cols = '<col width="20%"><col width="50"><col width="30%">';
+                expect(widthsOf(cols)).toEqual({ cells: ["20%", undefined, "30%"], grid: [1805, 4513, 2708] });
+                expect(widthsOf(cols, undefined, "").cells).toEqual(["20%", 750, "30%"]);
+                expect(widthsOf('<col width="20%"><col width="50">').cells).toEqual(["20%", 750, undefined]);
+            });
+
+            it("keeps the width of a cell that has one", () => {
+                const rows = '<tr><td style="width: 100px">a</td><td>b</td><td width="10%">c</td></tr>';
+                expect(widthsOf('<col width="20%"><col width="50%"><col width="30%">', rows).cells).toEqual([1500, "50%", "10%"]);
+            });
         });
 
         it("writes the widths of <col>s in any of CSS's absolute or font-relative units, from their style or a style sheet", () => {

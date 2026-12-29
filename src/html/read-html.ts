@@ -1256,6 +1256,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         return captionBlocks;
     }
 
+    const givenSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent));
+    const columnWidths = columnWidthsOf(givenSizes, width);
+    // In a table with a width, columns in pixels have what is left when all of the others are percentages
+    const isRestInPixels = style.width && givenSizes.length >= width && givenSizes.every(Boolean) && givenSizes.some(isPercentage);
+    const columnSizes = isRestInPixels ? givenSizes.map((size) => (isPercentage(size) ? size : undefined)) : givenSizes;
+
     /**
      * A cell's border on one of Word's sides: its own, or that of the row or row group whose edge the side is on, if that is
      * wider, when the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
@@ -1290,6 +1296,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
             (align) => align === "top" || align === "middle" || align === "bottom",
         );
         const { padding } = cellStyle;
+        // The table gives its cells its `columnWidths`, but only widths in twips can be those
+        const spannedSizes = Array.from({ length: cell.columns }, (_, index) => columnSizes[cell.column + index]);
+        const cellWidth = cellStyle.width ?? (columnWidths ? undefined : sumOf(spannedSizes));
         const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border)] as const);
         return {
             options: {
@@ -1297,7 +1306,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                 ...(cell.rows > 1 ? { rowSpan: cell.rows } : {}),
                 ...(background ? { shading: { type: ShadingType.CLEAR, fill: background, color: "auto" } } : {}),
                 ...(verticalAlign ? { verticalAlign: VERTICAL_ALIGNMENTS[verticalAlign as keyof typeof VERTICAL_ALIGNMENTS] } : {}),
-                ...(cellStyle.width ? { width: widthOf(cellStyle.width) } : {}),
+                ...(cellWidth ? { width: widthOf(cellWidth) } : {}),
                 ...(SIDES.some((side) => padding[side] > 0)
                     ? {
                           // Unlike the borders, Word keeps these on their sides of the page in a right-to-left table
@@ -1358,7 +1367,6 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         const border = style.border[pageSides[side]];
         return border ? borderOf(border) : NO_BORDER;
     };
-    const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
     const table: Block = {
         type: "table",
         options: {
@@ -1404,12 +1412,10 @@ const cellBordersOf = (borders: readonly (readonly [(typeof SIDES)[number], Bord
 
 const NO_BORDER: IBorderOptions = { style: BorderStyle.NONE, size: 0, color: "auto" };
 
-/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width that isn't a percentage */
-const columnWidthsOf = (
-    children: readonly Element[],
-    width: number,
-    styleOf: (column: Element, state?: State) => State,
-): readonly number[] | undefined => {
+const isPercentage = (size: Size | undefined): boolean => size !== undefined && "percent" in size;
+
+/** The widths that a table's `<col>`s give its columns */
+const columnSizesOf = (children: readonly Element[], styleOf: (column: Element, state?: State) => State): readonly (Size | undefined)[] => {
     // The parser puts each <col> in a <colgroup>, which gives the width of its columns when it has no <col>s
     const columns = children
         .filter(({ name }) => name === "colgroup")
@@ -1418,13 +1424,27 @@ const columnWidthsOf = (
             const inGroup = elementsOf(group).map((column) => ({ column, style: styleOf(column, groupState).style }));
             return inGroup.length > 0 ? inGroup : [{ column: group, style: groupState.style }];
         });
-    const widths = columns.flatMap(({ column, style }) => {
-        const span = Math.max(Number.parseInt(column.attribs.span ?? "1", 10) || 1, 1);
-        const size = style.width;
-        return Array.from({ length: span }, () => (size && "points" in size ? twips(size.points) : undefined));
+    return columns.flatMap(({ column, style }) => {
+        const span = Math.min(Math.max(Number.parseInt(column.attribs.span ?? "1", 10) || 1, 1), 1000);
+        return Array.from({ length: span }, () => style.width);
     });
-    return widths.length === width && widths.every((value) => value !== undefined) ? (widths as readonly number[]) : undefined;
 };
+
+/** The widths of a table's columns in twips, when its `<col>`s give every column a width that isn't a percentage */
+const columnWidthsOf = (sizes: readonly (Size | undefined)[], width: number): readonly number[] | undefined => {
+    const widths = sizes.flatMap((size) => (size && "points" in size ? [twips(size.points)] : []));
+    return widths.length === width && sizes.length === width ? widths : undefined;
+};
+
+/** The width of columns next to each other, when each has one and they are all percentages, or none is */
+const sumOf = (sizes: readonly (Size | undefined)[]): Size | undefined =>
+    sizes.reduce((sum, size) =>
+        sum && size && "percent" in sum && "percent" in size
+            ? { percent: sum.percent + size.percent }
+            : sum && size && "points" in sum && "points" in size
+              ? { points: sum.points + size.points }
+              : undefined,
+    );
 
 /**
  * Reads HTML into blocks.
