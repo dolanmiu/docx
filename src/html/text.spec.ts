@@ -239,12 +239,21 @@ describe("htmlToContent: text", () => {
 
         it("doesn't draw the lines of an element on the inline blocks in it, as a browser doesn't", () => {
             const underlined = text("a", { underline: { type: UnderlineType.SINGLE } });
-            for (const css of ["display: inline-block", "display: inline-flex", "display: inline-table"]) {
+            for (const css of ["display: inline-block", "display: inline-flex", "display: inline-grid", "display: inline-table"]) {
                 expect(html(`<p><u>a<span style="${css}">b</span></u></p>`)).toBe(paragraphs(paragraph(underlined, text("b"))));
             }
             expect(html('<p><s>a<span style="display: inline-block; text-decoration: underline">b</span></s></p>')).toBe(
                 paragraphs(paragraph(text("a", { strike: true }), text("b", { underline: { type: UnderlineType.SINGLE } }))),
             );
+            // The items of a flex container are blocks, which its lines are drawn on
+            expect(html('<div style="display: flex; text-decoration: underline"><span style="display: inline-block">a</span></div>')).toBe(
+                paragraphs(paragraph(underlined)),
+            );
+            expect(
+                html('<p><u>a<ins style="display: inline-block">b</ins></u></p>', {
+                    trackChanges: { author: "A", date: "2026-01-01T00:00:00Z" },
+                }),
+            ).not.toMatch(/<w:ins .*<w:u /);
             expect(html('<p><u>a<span style="display: inline">b</span></u></p>')).toBe(
                 paragraphs(paragraph(text("ab", { underline: { type: UnderlineType.SINGLE } }))),
             );

@@ -40,7 +40,7 @@ import {
     type TableBlock,
     isBlock,
 } from "./content";
-import { type ComputedStyle, ROOT_STYLE, type Size, WORD_STYLE, borderStyleOf, computeStyle } from "./css/computed-style";
+import { type ComputedStyle, ROOT_STYLE, type Size, WORD_STYLE, borderStyleOf, computeStyle, isInlineBlock } from "./css/computed-style";
 import { type CascadedStyle, compileUserAgentStyleSheet, createCascade } from "./css/css-cascade";
 import { isForPrint } from "./css/css-syntax";
 import { isCssWideKeyword } from "./css/css-values";
@@ -365,7 +365,11 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         !isNextToIcon(element);
     const style = {
         ...computed,
-        ...(tracked ? { decorations: parentState.style.decorations } : {}),
+        // An item is a block, which the lines of its container are drawn on, unlike an inline block
+        decorations: {
+            ...(isItem || !isInlineBlock(computed.display) ? parentState.style.decorations : {}),
+            ...(tracked ? {} : computed.decorations),
+        },
         // One that is an inline container is a flex or grid container as an item, so its own items are blocks too
         ...(isItem ? { display: /^inline-(flex|grid)$/.exec(computed.display)?.[1] ?? "block" } : {}),
     };
