@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
 import { FootnoteReferenceRun } from "@file/footnotes";
-import { ImageRun, PageNumber, Tab } from "@file/paragraph";
+import { ImageRun, PageNumber, PageReference, SequentialIdentifier, Tab, TextRun } from "@file/paragraph";
 import type { IContext } from "@file/xml-components";
 
 import { DeletedTextRun } from "./deleted-text-run";
@@ -285,6 +285,32 @@ describe("DeletedTextRun", () => {
             expect(before).to.deep.equal({ "w:r": [{ "w:delText": [{ _attr: { "xml:space": "preserve" } }, "A"] }] });
             expect(Object.keys(drawing["w:r"][0])).to.deep.equal(["w:drawing"]);
             expect(after).to.deep.equal({ "w:r": [{ "w:delText": [{ _attr: { "xml:space": "preserve" } }, "B"] }] });
+        });
+
+        it("should write the text of a run in the children as deleted, with the run's own formatting", () => {
+            const deletedTextRun = new DeletedTextRun({
+                children: [new TextRun({ text: "A", bold: true })],
+                id: 0,
+                date: "123",
+                author: "Author",
+            });
+            const [, , run] = new Formatter().format(deletedTextRun)["w:del"];
+            expect(run).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:b": {} }, { "w:bCs": {} }] }, { "w:delText": [{ _attr: { "xml:space": "preserve" } }, "A"] }],
+            });
+        });
+
+        it("should write the codes of fields in the children as deleted", () => {
+            const children = [new PageReference("bookmark"), new SequentialIdentifier("Figure"), PageNumber.CURRENT_SECTION];
+            const deletedTextRun = new DeletedTextRun({ children, id: 0, date: "123", author: "Author" });
+            const runs: readonly { readonly "w:r"?: readonly object[] }[] = new Formatter().format(deletedTextRun)["w:del"];
+            const codes = runs.flatMap((run) => run["w:r"] ?? []).filter((child) => /instrText/i.test(Object.keys(child)[0]));
+            const space = { _attr: { "xml:space": "preserve" } };
+            expect(codes).to.deep.equal([
+                { "w:delInstrText": [space, "PAGEREF bookmark"] },
+                { "w:delInstrText": [space, "SEQ Figure"] },
+                { "w:delInstrText": [space, "SECTION"] },
+            ]);
         });
 
         it("should split the deleted run at each footnote reference, and keep its properties for the text after it", () => {
