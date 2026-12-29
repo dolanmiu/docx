@@ -97,6 +97,7 @@ export type ComputedStyle = {
     readonly minHeight?: Size;
     readonly verticalAlign?: "super" | "sub" | "top" | "middle" | "bottom" | { readonly raise: number };
     readonly float?: "left" | "right";
+    readonly position?: "absolute" | "fixed";
     readonly breakBefore?: "page" | "column";
     readonly breakAfter?: "page" | "column";
     readonly breakInside?: "avoid";
@@ -382,6 +383,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const breakBefore = own("break-before", breakOf, parent.breakBefore);
     const breakAfter = own("break-after", breakOf, parent.breakAfter);
     const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
+    const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
     const verticalAlign = own(
         "vertical-align",
         (value): ComputedStyle["verticalAlign"] | "baseline" | undefined => {
@@ -497,6 +499,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         minHeight: size("minHeight", "min-height", ["auto"]),
         verticalAlign: verticalAlign === "baseline" ? undefined : verticalAlign,
         float: float === "left" || float === "inline-start" ? "left" : float === "right" || float === "inline-end" ? "right" : undefined,
+        position: position === "absolute" || position === "fixed" ? position : undefined,
         breakBefore: breakBefore === "auto" ? undefined : breakBefore,
         breakAfter: breakAfter === "auto" ? undefined : breakAfter,
         breakInside: own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)?.startsWith("avoid")
