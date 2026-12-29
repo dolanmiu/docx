@@ -5,7 +5,7 @@
  */
 
 import type { FileChild } from "@file/file-child";
-import type { ParagraphChild } from "@file/paragraph";
+import { Paragraph, type ParagraphChild } from "@file/paragraph";
 import type { TableRow } from "@file/table";
 import type { IContext, XmlComponent } from "@file/xml-components";
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
@@ -150,7 +150,9 @@ export const replacer = ({
                         renderedParagraph: paragraph,
                         patchText,
                         fromIndex,
-                        children: formatChildren(patch.children, context, renumberIds),
+                        // The content goes in a paragraph, and some is written by what it is in, such as a text box, which is a
+                        // paragraph of its own anywhere else
+                        children: formatChildren(patch.children, { ...context, stack: [new Paragraph({})] }, renumberIds),
                         keepOriginalStyles,
                         createTrackedChangeId,
                         outerContentControls,
