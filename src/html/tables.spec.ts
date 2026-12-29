@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     AlignmentType,
     BorderStyle,
+    ColumnBreak,
     HeightRule,
     type IBorderOptions,
     Paragraph,
@@ -873,6 +874,76 @@ describe("htmlToContent: tables", () => {
                     new Paragraph({ pageBreakBefore: true, children: [text("c")] }),
                 ]),
             );
+        });
+
+        it("keeps a page or column break before a table when its first cell is empty", () => {
+            const page = html('<p>a</p><div style="break-before: page"><table><tr><td></td><td>b</td></tr></table></div>');
+            expect(page).toBe(
+                formatted([
+                    new Paragraph({ children: [text("a")] }),
+                    new Table({
+                        rows: [row(new TableCell({ children: [new Paragraph({ pageBreakBefore: true })] }), cell("b"))],
+                    }),
+                ]),
+            );
+            expect(page).toContain("<w:tc><w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p></w:tc>");
+
+            const column = html('<p>a</p><div style="break-before: column"><table><tr><td></td><td>b</td></tr></table></div>');
+            expect(column).toBe(
+                formatted([
+                    new Paragraph({ children: [text("a")] }),
+                    new Table({
+                        rows: [row(new TableCell({ children: [new Paragraph({ children: [new ColumnBreak()] })] }), cell("b"))],
+                    }),
+                ]),
+            );
+            expect(column).toContain('<w:tc><w:p><w:r><w:br w:type="column"/></w:r></w:p></w:tc>');
+
+            const plain = html("<table><tr><td></td><td>b</td></tr></table>");
+            expect(plain).toBe(formatted([new Table({ rows: [row(cell(""), cell("b"))] })]));
+            expect(plain).toContain("<w:tc><w:p/></w:tc>");
+        });
+
+        it("keeps a page break before a table whose first cell holds a table with an empty first cell", () => {
+            const written = html(
+                '<p>a</p><div style="break-before: page"><table><tr><td><table><tr><td></td><td>b</td></tr></table></td></tr></table></div>',
+            );
+            const inner = new Table({
+                rows: [row(new TableCell({ children: [new Paragraph({ pageBreakBefore: true })] }), cell("b"))],
+            });
+            expect(written).toBe(
+                formatted([
+                    new Paragraph({ children: [text("a")] }),
+                    new Table({
+                        rows: [row(new TableCell({ children: [inner] }))],
+                    }),
+                ]),
+            );
+            expect(written).toContain("<w:tc><w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p></w:tc>");
+        });
+
+        it("writes one page break before a table whose first cell has only an empty breaking block", () => {
+            const written = html(
+                '<p>a</p><div style="break-before: page"><table><tr><td><div style="break-after: page"></div></td><td>b</td></tr></table></div>',
+            );
+            expect(written).toBe(
+                formatted([
+                    new Paragraph({ children: [text("a")] }),
+                    new Table({
+                        rows: [row(new TableCell({ children: [new Paragraph({ pageBreakBefore: true })] }), cell("b"))],
+                    }),
+                ]),
+            );
+            expect(written).toContain("<w:tc><w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p></w:tc>");
+            expect(written.match(/<w:pageBreakBefore\/>/g)).toHaveLength(1);
+            // A page break in the cell is written rather than the column break before the table, as in a cell with text
+            for (const content of ["", "<p>x</p>"]) {
+                const mixed = html(
+                    `<div style="break-before: column"><table><tr><td><div style="break-before: page"></div>${content}</td></tr></table></div>`,
+                );
+                expect(mixed).toContain("<w:tc><w:p><w:pPr><w:pageBreakBefore/></w:pPr>");
+                expect(mixed).not.toContain("<w:br");
+            }
         });
 
         it("writes text the HTML has in a table but not in a cell before the table, as HTML parses it", () => {
