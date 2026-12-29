@@ -13626,8 +13626,15 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			children: elements.slice(1, -1).flatMap(mathMlOf)
 		})] : elements.flatMap(mathMlOf);
 	};
-	/** The math of an argument of a fraction, a script or another, which is an element that may be a row */
-	var argumentOf = (element) => element ? mathMlOf(element) : [];
+	/** Math, with a zero-width space when it is empty, as Word and LibreOffice show a box in its place */
+	var orSpace = (children) => children.length === 0 ? [new docx.MathRun("​")] : children;
+	/** The math of an argument of a fraction, a script or another, which is an element that may be a row, or empty */
+	var argumentOf = (element) => orSpace(element ? mathMlOf(element) : []);
+	/** The math of a limit of a large operator or the degree of a root, or undefined if it is missing or empty, which hides it in Word */
+	var optionalOf = (element) => {
+		const children = element ? mathMlOf(element) : [];
+		return children.length > 0 ? children : void 0;
+	};
 	/** An `<munder>`, `<mover>` or `<munderover>`: a large operator with limits, an accent or a bar, or a limit */
 	var underOverOf = (element, [base, first, second]) => {
 		const under = element.name === "mover" ? void 0 : first;
@@ -13636,8 +13643,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		if (operator) return [new docx_math.MathLargeOperator({
 			operator,
 			children: [],
-			subScript: argumentOf(under),
-			superScript: argumentOf(over)
+			subScript: optionalOf(under),
+			superScript: optionalOf(over)
 		})];
 		const overText = over ? textOf(over).trim() : "";
 		const underText = under ? textOf(under).trim() : "";
@@ -13659,19 +13666,17 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			limit: argumentOf(over)
 		})] : withUnder;
 	};
-	/** Math, with a zero-width space when it is empty, as Word shows a dotted box in its place and LibreOffice can't read the equation */
-	var orSpace = (children) => children.length === 0 ? [new docx.MathRun("​")] : children;
 	/** The scripts of an `<mmultiscripts>` as pairs of a subscript and a superscript, from left to right */
 	var scriptPairsOf = (scripts) => Array.from({ length: Math.ceil(scripts.length / 2) }, (_, pair) => ({
-		subScript: orSpace(argumentOf(scripts[pair * 2])),
-		superScript: orSpace(argumentOf(scripts[pair * 2 + 1]))
+		subScript: argumentOf(scripts[pair * 2]),
+		superScript: argumentOf(scripts[pair * 2 + 1])
 	}));
 	/** An `<mmultiscripts>`: a base with pairs of scripts after it and, after an `<mprescripts>`, before it, as in an isotope */
 	var multiScriptsOf = ([base, ...scripts]) => {
 		const split = scripts.findIndex(({ name }) => name === "mprescripts");
 		const after = scriptPairsOf(split === -1 ? scripts : scripts.slice(0, split));
 		const before = scriptPairsOf(split === -1 ? [] : scripts.slice(split + 1));
-		const withAfter = after.reduce((children, pair) => [new docx.MathSubSuperScript(_objectSpread2({ children }, pair))], orSpace(argumentOf(base)));
+		const withAfter = after.reduce((children, pair) => [new docx.MathSubSuperScript(_objectSpread2({ children }, pair))], argumentOf(base));
 		return before.reduceRight((children, pair) => [new docx.MathPreSubSuperScript(_objectSpread2({ children }, pair))], withAfter);
 	};
 	/**
@@ -13691,7 +13696,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				text: " ",
 				normalText: true
 			})];
-			case "semantics": return argumentOf(first);
+			case "semantics": return children.slice(0, 1).flatMap(mathMlOf);
 			case "annotation":
 			case "annotation-xml":
 			case "mprescripts":
@@ -13702,10 +13707,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					numerator: argumentOf(first),
 					denominator: argumentOf(second)
 				}, /^0(?:\D|$)/.test((_element$attribs$line = element.attribs.linethickness) !== null && _element$attribs$line !== void 0 ? _element$attribs$line : "") ? { type: "noBar" } : {}))];
-			case "msqrt": return [new docx.MathRadical({ children: rowOf(children) })];
+			case "msqrt": return [new docx.MathRadical({ children: orSpace(rowOf(children)) })];
 			case "mroot": return [new docx.MathRadical({
 				children: argumentOf(first),
-				degree: argumentOf(second)
+				degree: optionalOf(second)
 			})];
 			case "msup": return [new docx.MathSuperScript({
 				children: argumentOf(first),
