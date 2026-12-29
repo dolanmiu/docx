@@ -14279,7 +14279,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const isInContainer = /^(?:inline-)?(?:flex|grid)$/.test(parentState.style.display);
 		const style = _objectSpread2(_objectSpread2({}, computed), {}, { decorations: _objectSpread2(_objectSpread2({}, isInContainer || !isInlineBlock(computed.display) ? parentState.style.decorations : {}), tracked ? {} : computed.decorations) }, isItem ? { display: (_exec$ = (_exec = /^inline-(flex|grid)$/.exec(computed.display)) === null || _exec === void 0 ? void 0 : _exec[1]) !== null && _exec$ !== void 0 ? _exec$ : "block" } : {});
 		if (style.hidden && isHiddenWhole(element)) return style.display === "none" ? [] : endingLine([], style, parentState);
-		if (element.name === "script" && /^math\/tex\b/i.test((_element$attribs$type2 = element.attribs.type) !== null && _element$attribs$type2 !== void 0 ? _element$attribs$type2 : "")) return mathContent(element, style, parentState, conversion, () => (0, docx_math.latexToMath)(textOf(element)), textOf(element));
+		const scriptType = element.name === "script" ? (_element$attribs$type2 = element.attribs.type) !== null && _element$attribs$type2 !== void 0 ? _element$attribs$type2 : "" : "";
+		if (/^math\/tex\b/i.test(scriptType)) {
+			const display = /[;\s]mode\s*=\s*display(?:[;\s]|$)/i.test(scriptType) ? "block" : "inline";
+			return mathContent(element, _objectSpread2(_objectSpread2({}, style), {}, { display }), parentState, conversion, () => (0, docx_math.latexToMath)(textOf(element)), textOf(element));
+		}
 		if (style.display === "none" || /mso-list:\s*ignore/i.test((_element$attribs$styl = element.attribs.style) !== null && _element$attribs$styl !== void 0 ? _element$attribs$styl : "") || isMathRendering(element)) return [];
 		const { name } = element;
 		const state = _objectSpread2(_objectSpread2({}, parentState), {}, { style });
