@@ -748,6 +748,21 @@ describe("Table", () => {
                 expect(cellCounts(new Table({ rows }))).to.deep.equal([2, 2, 2]);
             });
 
+            it("writes a row the same each time when its class adds another cell in place of the one the table gives it", () => {
+                class ShadingRow extends TableRow {
+                    public addCellToIndex(added: TableCell, index: number): void {
+                        super.addCellToIndex(new TableCell({ ...added.options, shading: { fill: "FFFF00" } }), index);
+                    }
+                }
+                const row = new ShadingRow({ children: [cell("c")] });
+                const table = new Table({ rows: [new TableRow({ children: [cell("a", 2), cell("b")] }), row] });
+
+                expect(cellCounts(table)).to.deep.equal([2, 2]);
+                expect(cellCounts(table)).to.deep.equal([2, 2]);
+                expect(JSON.stringify(new Formatter().format(table))).to.include("FFFF00");
+                expect(row.cells).to.have.lengthOf(1);
+            });
+
             it("takes its cells out of a row that fails as they are added to it", () => {
                 class FailingToAddRow extends TableRow {
                     public addCellToIndex(added: TableCell, index: number): void {

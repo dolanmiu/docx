@@ -93,9 +93,12 @@ const setColumnWidths = (cells: readonly TableCell[], columnWidths: readonly num
  * `TableRow` wouldn't have the class's private fields.
  */
 class RowInTable extends XmlComponent {
-    private readonly row: { root: unknown[] } & Pick<TableRow, "addCellToColumnIndex" | "cells" | "prepForXml" | "writtenAs">;
-    /** The cells the table adds to the row here. The row's own cells aren't kept, so what is added to it later is written too */
-    private readonly added: { readonly cell: TableCell; readonly columnIndex: number }[] = [];
+    private readonly row: { root: unknown[] } & Pick<
+        TableRow,
+        "addCellToColumnIndex" | "cells" | "columnIndexToRootIndex" | "prepForXml" | "writtenAs"
+    >;
+    /** What the table adds to the row here. The row's own cells aren't kept, so what is added to it later is written too */
+    private readonly added: { readonly children: readonly unknown[]; readonly columnIndex: number }[] = [];
     private setWidths: (() => void) | undefined;
     /** Whether the row is being written at this place in the table */
     public isBeingWritten = false;
@@ -111,8 +114,17 @@ class RowInTable extends XmlComponent {
     }
 
     public addCellToColumnIndex(cell: TableCell, columnIndex: number): void {
-        // eslint-disable-next-line functional/immutable-data
-        this.added.push({ cell, columnIndex });
+        this.withCells(() => {
+            const before = new Set(this.row.root);
+            try {
+                this.row.addCellToColumnIndex(cell, columnIndex);
+            } finally {
+                // A class that extends TableRow can add another cell in place of the one given, or fail after adding it. It
+                // is only asked once, as it could add a new cell each time
+                // eslint-disable-next-line functional/immutable-data
+                this.added.push({ children: this.row.root.filter((child) => !before.has(child)), columnIndex });
+            }
+        });
     }
 
     public setColumnWidths(columnWidths: readonly number[], scale: number): void {
@@ -143,19 +155,16 @@ class RowInTable extends XmlComponent {
     }
 
     private withCells<T>(use: () => T): T {
-        if (this.added.length === 0) {
-            return use();
-        }
         const { root } = this.row;
         try {
-            for (const { cell, columnIndex } of this.added) {
-                this.row.addCellToColumnIndex(cell, columnIndex);
+            for (const { children, columnIndex } of this.added) {
+                root.splice(this.row.columnIndexToRootIndex(columnIndex, true), 0, ...children);
             }
             return use();
         } finally {
             // Only the table's cells are taken out, so the row keeps a cell its class adds as it is written. Its own array
             // is changed, rather than replaced, so this works for a frozen row too
-            const own = this.row.root.filter((child) => !this.added.some(({ cell }) => cell === child));
+            const own = this.row.root.filter((child) => !this.added.some(({ children }) => children.includes(child)));
             root.splice(0, root.length, ...own);
             // A class that extends TableRow can add a cell by giving the row a new array
             if (this.row.root !== root) {
