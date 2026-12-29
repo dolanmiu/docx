@@ -234,6 +234,61 @@ describe("htmlToContent: images", () => {
             );
         });
 
+        describe("that is a block, on the side of the page a browser puts it on", () => {
+            const paragraphOf = (source: string): string | undefined =>
+                /<w:p>(?:<w:pPr>((?:(?!<\/w:pPr>).)*)<\/w:pPr>)?<w:r>(?:(?!<\/w:r>).)*<w:drawing>/.exec(html(source))?.[1];
+            const alignmentOf = (source: string): string | undefined => /<w:jc w:val="(\w+)"\/>/.exec(paragraphOf(source) ?? "")?.[1];
+            const block = (style = ""): string => `<img src="${pngDataUrl(10, 10)}" style="display: block; ${style}">`;
+
+            it("doesn't align it with text-align, which is only for text", () => {
+                for (const align of ["center", "right", "justify", "end"]) {
+                    expect(alignmentOf(`<div style="text-align: ${align}">${block()}</div>`)).toBeUndefined();
+                }
+                expect(alignmentOf(`<div align="center"><div style="text-align: center">${block()}</div></div>`)).toBeUndefined();
+                expect(alignmentOf(`<div style="text-align: center"><img src="${pngDataUrl(10, 10)}"></div>`)).toBe("center");
+                expect(
+                    alignmentOf('<div style="text-align: center"><svg style="display: block" width="10" height="10"></svg></div>'),
+                ).toBeUndefined();
+            });
+
+            it("aligns it with align and <center>, which align blocks too, as in emails", () => {
+                expect(alignmentOf(`<table><tr><td align="center">${block()}</td></tr></table>`)).toBe("center");
+                expect(alignmentOf(`<div align="right"><a href="https://a.com">x</a>${block()}</div>`)).toBe("right");
+                expect(alignmentOf(`<center>${block()}</center>`)).toBe("center");
+            });
+
+            it.each([
+                ["margin: 0 auto", "center", "center"],
+                ["margin-left: auto", "right", "left"],
+                ["margin-right: auto", "left", "right"],
+            ])("aligns it by its own %s in any block", (margin, leftToRight, rightToLeft) => {
+                for (const attributes of [
+                    "",
+                    'style="text-align: center"',
+                    'style="text-align: right"',
+                    'align="center"',
+                    'align="right"',
+                ]) {
+                    expect(alignmentOf(`<div ${attributes}>${block(margin)}</div>`)).toBe(leftToRight);
+                    // Word reads left as the start of a right-to-left paragraph, which is on the right of the page
+                    expect(alignmentOf(`<div dir="rtl"><div ${attributes}>${block(margin)}</div></div>`)).toBe(rightToLeft);
+                }
+            });
+
+            it("doesn't indent it with text-indent, which is only for lines of text", () => {
+                expect(paragraphOf(`<p style="text-indent: 20pt">${block()}</p>`)).toBeUndefined();
+                expect(paragraphOf(`<p style="text-indent: 20pt"><img src="${pngDataUrl(10, 10)}"></p>`)).toContain("w:firstLine");
+            });
+
+            it("aligns CKEditor's images as its classes say", () => {
+                const figure = (name: string): string =>
+                    `<style>img { display: block }</style><figure class="image ${name}">${block()}</figure>`;
+                expect(alignmentOf(figure(""))).toBe("center");
+                expect(alignmentOf(figure("image-style-block-align-left"))).toBe("left");
+                expect(alignmentOf(figure("image-style-block-align-right"))).toBe("right");
+            });
+        });
+
         it("floats an image with float: left or right, with the text around it", () => {
             const data = png(10, 10);
             expect(html(`<p><img src="${pngDataUrl(10, 10)}" style="float: right; margin-left: 10px"></p>`)).toBe(
