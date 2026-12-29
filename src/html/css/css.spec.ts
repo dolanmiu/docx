@@ -516,12 +516,12 @@ describe("CSS", () => {
             expect(rightToLeftValues.get("color")).toEqual(["gray"]);
         });
 
-        it("keeps the sides of a right-to-left table's logical properties, and its cells'", () => {
+        it("gives the logical properties of a right-to-left table, and its cells', the other sides too", () => {
             const { element, cascade } = cascadeOf(
                 '<table id="a" style="margin-inline-start: 1px"><tr><td id="b" style="padding-inline-start: 2px">x</td></tr></table>',
             );
-            expect(cascade(element("a"), new Map()).rightToLeftValues.get("margin-left")).toEqual(["1px"]);
-            expect(cascade(element("b"), new Map()).rightToLeftValues.get("padding-left")).toEqual(["2px"]);
+            expect(cascade(element("a"), new Map()).rightToLeftValues.get("margin-right")).toEqual(["1px"]);
+            expect(cascade(element("b"), new Map()).rightToLeftValues.get("padding-right")).toEqual(["2px"]);
         });
 
         it("replaces each var() in a value, its fallbacks' too, and none it can't", () => {

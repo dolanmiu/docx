@@ -326,9 +326,6 @@ export const createCascade = (
 
         const values = new Map<string, readonly string[]>();
         const rightToLeftValues = new Map<string, readonly string[]>();
-        // The left and right of a right-to-left table are its start and end in a Word file, so its logical properties, and
-        // those of its row groups, rows and cells, are left as those of left-to-right text
-        const isTable = ["table", "thead", "tbody", "tfoot", "tr", "td", "th"].includes(element.name);
         for (const { declaration } of candidates) {
             const value = declaration.property.startsWith("--")
                 ? undefined
@@ -337,10 +334,9 @@ export const createCascade = (
             for (const [property, longhandValue] of (value?.trim() ? expandShorthand(declaration.property, value) : undefined) ?? []) {
                 // eslint-disable-next-line functional/immutable-data
                 values.set(property, [...(values.get(property) ?? []), longhandValue]);
-                const rightToLeftProperty =
-                    declaration.property.includes("-inline") && !isTable
-                        ? property.replace(/left|right/, (side) => (side === "left" ? "right" : "left"))
-                        : property;
+                const rightToLeftProperty = declaration.property.includes("-inline")
+                    ? property.replace(/left|right/, (side) => (side === "left" ? "right" : "left"))
+                    : property;
                 // eslint-disable-next-line functional/immutable-data
                 rightToLeftValues.set(rightToLeftProperty, [...(rightToLeftValues.get(rightToLeftProperty) ?? []), longhandValue]);
             }

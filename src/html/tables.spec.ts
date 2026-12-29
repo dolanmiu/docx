@@ -397,6 +397,42 @@ describe("htmlToContent: tables", () => {
             expect(table(`${start}; ${end}`, "", "", "")).toBe(expected);
         });
 
+        // Word reads the left of a right-to-left table, and of its cells, as its start, which is on the right of the page
+        it.each([
+            ["a cell's", (css: string) => `<table dir="rtl"><tr><td style="${css}">a</td><td>b</td></tr></table>`],
+            [
+                "a row's",
+                (css: string) => `<table dir="rtl" style="border-collapse: collapse"><tr style="${css}"><td>a</td><td>b</td></tr></table>`,
+            ],
+            [
+                "a row group's",
+                (css: string) =>
+                    `<table dir="rtl" style="border-collapse: collapse"><tbody style="${css}"><tr><td>a</td><td>b</td></tr></tbody></table>`,
+            ],
+            ["a table's", (css: string) => `<table dir="rtl" style="${css}"><tr><td>a</td><td>b</td></tr></table>`],
+        ])("writes %s left and right borders on those sides of the page when the table is right-to-left", (_, table) => {
+            const [start, end] = [table("border-inline-start: 1px solid red"), table("border-inline-end: 1px solid red")].map(html);
+            expect(start).toMatch(/<w:left w:val="single" w:color="FF0000"/);
+            expect(start).not.toMatch(/<w:right w:val="single"/);
+            expect(end).toMatch(/<w:right w:val="single" w:color="FF0000"/);
+            expect(end).not.toMatch(/<w:left w:val="single"/);
+            expect(html(table("border-right: 1px solid red"))).toBe(start);
+            expect(html(table("border-left: 1px solid red"))).toBe(end);
+        });
+
+        it("writes the borders at the start and end of a cell whose direction isn't its table's on the sides of the page they are on", () => {
+            const table = (tableDirection: string, cellDirection: string, css: string): string =>
+                html(`<table dir="${tableDirection}"><tr><td dir="${cellDirection}" style="${css}">a</td></tr></table>`);
+            for (const tableDirection of ["ltr", "rtl"]) {
+                expect(table(tableDirection, "rtl", "border-inline-start: 1px solid red")).toBe(
+                    table(tableDirection, "rtl", "border-right: 1px solid red"),
+                );
+                expect(table(tableDirection, "ltr", "border-inline-start: 1px solid red")).toBe(
+                    table(tableDirection, "ltr", "border-left: 1px solid red"),
+                );
+            }
+        });
+
         it("leaves out the borders of rows when the table's borders are separate, as a browser does", () => {
             expect(html('<table><tr style="border-bottom: 1px solid red"><td>a</td></tr></table>')).toBe(
                 html("<table><tr><td>a</td></tr></table>"),
@@ -463,6 +499,14 @@ describe("htmlToContent: tables", () => {
                     }),
                 ]),
             );
+        });
+
+        it("writes the left and right padding of a right-to-left table's cells on those sides of the page", () => {
+            const table = (css: string): string => html(`<table dir="rtl"><tr><td style="${css}">a</td></tr></table>`);
+            const written = table("padding: 0 40px 0 20px");
+            expect(written).toContain('<w:left w:type="dxa" w:w="600"/>');
+            expect(written).toContain('<w:right w:type="dxa" w:w="300"/>');
+            expect(table("padding-inline: 40px 20px")).toBe(written);
         });
 
         it("writes cells' widths in twips and percentages", () => {
@@ -589,6 +633,24 @@ describe("htmlToContent: tables", () => {
             expect(alignmentOf("center")).toBe("center");
         });
 
+        it.each([
+            ['align="right"', undefined],
+            ['align="left"', "right"],
+            ['align="center"', "center"],
+            ['style="margin-left: auto"', undefined],
+            ['style="margin-right: auto"', "right"],
+            ['style="margin-inline-start: auto"', "right"],
+            ['style="margin-inline-end: auto"', undefined],
+            ['style="margin: 0 auto"', "center"],
+        ])("puts a right-to-left table with %s on the side of the page a browser does", (attributes, alignment) => {
+            const alignmentOf = (source: string): string | undefined =>
+                /<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc w:val="(\w+)"\/>/.exec(html(source))?.[1];
+            const table = `<table dir="rtl" ${attributes}><tr><td>a</td></tr></table>`;
+            expect(alignmentOf(table)).toBe(alignment);
+            // Its own alignment, not that of the block it is in
+            expect(alignmentOf(`<div dir="rtl" align="left">${table}</div>`)).toBe(alignment);
+        });
+
         it("keeps a table's own alignment in a block with align=center", () => {
             const inCenter = (attributes: string): string =>
                 html(`<div align="center"><table ${attributes}><tr><td>a</td></tr></table></div>`);
@@ -608,6 +670,13 @@ describe("htmlToContent: tables", () => {
             const written = html(`<div dir="rtl" style="padding: 0 40px 0 20px">${table}</div>`);
             expect(written).toContain("<w:tblPr><w:bidiVisual/>");
             expect(written).toContain('<w:tblInd w:type="dxa" w:w="800"/>');
+        });
+
+        it("indents a right-to-left table by its right margin, and not by its left", () => {
+            const table = (css: string): string => html(`<table dir="rtl" style="${css}"><tr><td>a</td></tr></table>`);
+            expect(table("margin-right: 10pt")).toContain('<w:tblInd w:type="dxa" w:w="200"/>');
+            expect(table("margin-right: 10pt")).toBe(table("margin-inline-start: 10pt"));
+            expect(table("margin-left: 10pt")).toBe(table(""));
         });
 
         it("writes table-layout: fixed, a right-to-left table, and the column widths of its <col>s", () => {

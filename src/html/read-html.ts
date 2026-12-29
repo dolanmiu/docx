@@ -1096,6 +1096,15 @@ const hasBorders = (cascaded: CascadedStyle): boolean =>
 const readTable = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly Content[] => {
     const inner = stateIn(style, state, {}, { indentLeft: 0, indentRight: 0 });
     const children = elementsOf(element);
+    // Word reads the left and right of a table, and of its cells, as its start and end, which are on the right and the left
+    // of the page when the table is right-to-left (ECMA-376 17.4.1)
+    const rightToLeft = style.direction === "rtl";
+    const pageSides = {
+        top: "top",
+        right: rightToLeft ? "left" : "right",
+        bottom: "bottom",
+        left: rightToLeft ? "right" : "left",
+    } as const;
     const styleOf = (child: Element, parent: State): State => {
         const childStyle = computeStyle(conversion.cascade(child, parent.style.customProperties), parent.style, child.attribs.lang);
         return stateIn(childStyle, parent, {});
@@ -1208,14 +1217,16 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     }
 
     /**
-     * A cell's border on a side: its own, or that of the row or row group whose edge the side is on, if that is wider, when
-     * the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
+     * A cell's border on one of Word's sides: its own, or that of the row or row group whose edge the side is on, if that is
+     * wider, when the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
      */
     const cellBorderOf = (
         cell: Pick<(typeof placedCells)[number], "row" | "column" | "rows" | "columns">,
         side: (typeof SIDES)[number],
-        own?: BorderSide,
+        ownBorders: ComputedStyle["border"] = {},
     ): BorderSide | undefined => {
+        const pageSide = pageSides[side];
+        const own = ownBorders[pageSide];
         if (!style.bordersCollapse) {
             return own;
         }
@@ -1223,9 +1234,11 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         const { state: rowState, group } = rowStates[row];
         const isRowEdge = side === "left" ? cell.column === 0 : side === "right" ? cell.column + cell.columns === width : true;
         const isGroupEdge = side === "top" ? row === group.first : side === "bottom" ? row === group.last : isRowEdge;
-        return [own, isRowEdge ? rowState.style.border[side] : undefined, isGroupEdge ? group.style.border[side] : undefined].reduce(
-            (widest, border) => (border && border.width > (widest?.width ?? 0) ? border : widest),
-        );
+        return [
+            own,
+            isRowEdge ? rowState.style.border[pageSide] : undefined,
+            isGroupEdge ? group.style.border[pageSide] : undefined,
+        ].reduce((widest, border) => (border && border.width > (widest?.width ?? 0) ? border : widest));
     };
 
     const cellBlockOf = (cell: (typeof placedCells)[number]): CellBlock => {
@@ -1237,7 +1250,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
             (align) => align === "top" || align === "middle" || align === "bottom",
         );
         const { padding } = cellStyle;
-        const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border[side])] as const);
+        const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border)] as const);
         return {
             options: {
                 ...(cell.columns > 1 ? { columnSpan: cell.columns } : {}),
@@ -1249,9 +1262,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     ? {
                           margins: {
                               top: twips(padding.top),
-                              right: twips(padding.right),
+                              right: twips(padding[pageSides.right]),
                               bottom: twips(padding.bottom),
-                              left: twips(padding.left),
+                              left: twips(padding[pageSides.left]),
                           },
                       }
                     : {}),
@@ -1291,39 +1304,47 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     });
 
     const { left, right } = style.margin;
-    // A block's `align`, or a `<center>`, aligns the tables in it that have no alignment of their own
-    const isAligned = left === "auto" || right === "auto" || /^\s*left\s*$/i.test(element.attribs.align ?? "");
-    const blockAlign = isAligned ? undefined : state.style.blockAlign;
-    // Word reads a table's right as its end, which is on the left of the page when the table is right-to-left
-    const endSide = style.direction === "rtl" ? "left" : "right";
-    const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
+    // The side of the page the table is on: a block's `align`, or a `<center>`, aligns the tables in it that have no
+    // alignment of their own
+    const tableAlign =
+        left === "auto"
+            ? right === "auto"
+                ? "center"
+                : "right"
+            : right === "auto" || /^\s*left\s*$/i.test(element.attribs.align ?? "")
+              ? "left"
+              : state.style.blockAlign;
+    const indent = twips(indentsOf(state.flow, rightToLeft).start + points(style.margin[pageSides.left])) + listIndentOf(state.flow);
+    const tableBorderOf = (side: (typeof SIDES)[number]): IBorderOptions => {
+        const border = style.border[pageSides[side]];
+        return border ? borderOf(border) : NO_BORDER;
+    };
     const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
     const table: Block = {
         type: "table",
         options: {
             ...(style.width ? { width: widthOf(style.width) } : {}),
-            ...(left === "auto" && right === "auto"
+            // A table is at its start when it has no alignment
+            ...(tableAlign === "center"
                 ? { alignment: AlignmentType.CENTER }
-                : left === "auto"
+                : tableAlign === pageSides.right
                   ? { alignment: AlignmentType.RIGHT }
-                  : blockAlign === "center" || blockAlign === endSide
-                    ? { alignment: blockAlign === "center" ? AlignmentType.CENTER : AlignmentType.RIGHT }
-                    : {}),
+                  : {}),
             ...(indent > 0 ? { indent: { size: indent, type: WidthType.DXA } } : {}),
             ...(borders
                 ? {
                       borders: {
-                          top: style.border.top ? borderOf(style.border.top) : NO_BORDER,
-                          right: style.border.right ? borderOf(style.border.right) : NO_BORDER,
-                          bottom: style.border.bottom ? borderOf(style.border.bottom) : NO_BORDER,
-                          left: style.border.left ? borderOf(style.border.left) : NO_BORDER,
+                          top: tableBorderOf("top"),
+                          right: tableBorderOf("right"),
+                          bottom: tableBorderOf("bottom"),
+                          left: tableBorderOf("left"),
                           insideHorizontal: NO_BORDER,
                           insideVertical: NO_BORDER,
                       },
                   }
                 : {}),
             ...(style.tableLayout === "fixed" ? { layout: TableLayoutType.FIXED } : {}),
-            ...(style.direction === "rtl" ? { visuallyRightToLeft: true } : {}),
+            ...(rightToLeft ? { visuallyRightToLeft: true } : {}),
             ...(style.wordStyle ? { style: style.wordStyle } : {}),
             ...(columnWidths ? { columnWidths } : {}),
         },
