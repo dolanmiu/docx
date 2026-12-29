@@ -15747,63 +15747,17 @@ MAX: 9026 };
 			this.root.push(new TableGrid(options.columnWidths));
 		}
 	};
-	// src/file/track-revision/track-revision-components/inserted-text-run.ts
-	/**
-	* Inserted text run module for track changes.
-	*
-	* Reference: http://officeopenxml.com/WPtrackChanges.php
-	*
-	* @module
-	*/
-	/**
-	* Represents an inserted text run in a tracked changes document.
-	*
-	* An insertion marks text that has been added to the document as part of
-	* revision tracking. It wraps a standard text run with metadata about who
-	* made the insertion and when.
-	*
-	* Reference: http://officeopenxml.com/WPtrackChanges.php
-	*
-	* @publicApi
-	*
-	* ## XSD Schema
-	* ```xml
-	* <xsd:element name="ins" type="CT_RunTrackChange" minOccurs="0"/>
-	*
-	* <xsd:complexType name="CT_RunTrackChange">
-	*   <xsd:complexContent>
-	*     <xsd:extension base="CT_TrackChange">
-	*       <xsd:choice minOccurs="0" maxOccurs="unbounded">
-	*         <xsd:group ref="EG_ContentRunContent"/>
-	*         <xsd:group ref="m:EG_OMathMathElements"/>
-	*       </xsd:choice>
-	*     </xsd:extension>
-	*   </xsd:complexContent>
-	* </xsd:complexType>
-	* ```
-	*
-	* @example
-	* ```typescript
-	* // Create an inserted text run
-	* new InsertedTextRun({
-	*   id: 1,
-	*   author: "John Doe",
-	*   date: "2024-01-15T10:30:00Z",
-	*   text: "This text was added",
-	*   bold: true
-	* });
-	* ```
-	*/
-	var InsertedTextRun = class extends XmlComponent {
-		constructor(options) {
-			super("w:ins");
-			this.root.push(new ChangeAttributes({
-				id: options.id,
-				author: options.author,
-				date: options.date
-			}));
-			this.addChildElement(new TextRun(options));
-		}
+	// src/file/track-revision/track-revision-components/deleted-content.ts
+	var DELETED_NAMES = {
+		"w:t": "w:delText",
+		"w:instrText": "w:delInstrText"
+	};
+	var HOLDERS = /* @__PURE__ */ new Set(["w:del", "w:r"]);
+	/** Writes the text and field codes in a `w:del` as deleted ones */
+	var withDeletedNames = (xml) => {
+		const [[name, content]] = Object.entries(xml);
+		if (HOLDERS.has(name) && Array.isArray(content)) return { [name]: content.map((child) => withDeletedNames(child)) };
+		return name in DELETED_NAMES ? { [DELETED_NAMES[name]]: content } : xml;
 	};
 	// src/file/track-revision/track-revision-components/deleted-page-number.ts
 	/**
@@ -15992,6 +15946,12 @@ MAX: 9026 };
 				createSeparate(),
 				createEnd()
 			];
+			case PageNumber.CURRENT_SECTION: return [
+				createBegin(),
+				new CurrentSection(),
+				createSeparate(),
+				createEnd()
+			];
 			default: return;
 		}
 	};
@@ -16055,6 +16015,9 @@ MAX: 9026 };
 			this.deletedTextRunWrapper = new DeletedTextRunWrapper(options);
 			this.addChildElement(this.deletedTextRunWrapper);
 		}
+		prepForXml(context) {
+			return withDeletedNames(super.prepForXml(context));
+		}
 	};
 	/**
 	* Internal wrapper for the run element within a deletion.
@@ -16109,6 +16072,69 @@ MAX: 9026 };
 				var _run$writtenAs;
 				return (_run$writtenAs = run.writtenAs) !== null && _run$writtenAs !== void 0 ? _run$writtenAs : run;
 			})] : void 0;
+		}
+	};
+	// src/file/track-revision/track-revision-components/inserted-text-run.ts
+	/**
+	* Inserted text run module for track changes.
+	*
+	* Reference: http://officeopenxml.com/WPtrackChanges.php
+	*
+	* @module
+	*/
+	/**
+	* Represents an inserted text run in a tracked changes document.
+	*
+	* An insertion marks text that has been added to the document as part of
+	* revision tracking. It wraps a standard text run with metadata about who
+	* made the insertion and when.
+	*
+	* Reference: http://officeopenxml.com/WPtrackChanges.php
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:element name="ins" type="CT_RunTrackChange" minOccurs="0"/>
+	*
+	* <xsd:complexType name="CT_RunTrackChange">
+	*   <xsd:complexContent>
+	*     <xsd:extension base="CT_TrackChange">
+	*       <xsd:choice minOccurs="0" maxOccurs="unbounded">
+	*         <xsd:group ref="EG_ContentRunContent"/>
+	*         <xsd:group ref="m:EG_OMathMathElements"/>
+	*       </xsd:choice>
+	*     </xsd:extension>
+	*   </xsd:complexContent>
+	* </xsd:complexType>
+	* ```
+	*
+	* @example
+	* ```typescript
+	* // Create an inserted text run
+	* new InsertedTextRun({
+	*   id: 1,
+	*   author: "John Doe",
+	*   date: "2024-01-15T10:30:00Z",
+	*   text: "This text was added",
+	*   bold: true
+	* });
+	* ```
+	*/
+	var InsertedTextRun = class extends XmlComponent {
+		constructor(options) {
+			super("w:ins");
+			this.root.push(new ChangeAttributes({
+				id: options.id,
+				author: options.author,
+				date: options.date
+			}));
+			const { deletion } = options;
+			this.addChildElement(deletion ? new DeletedTextRun(_objectSpread2(_objectSpread2({}, options), {}, {
+				id: deletion.id,
+				author: deletion.author,
+				date: deletion.date
+			})) : new TextRun(options));
 		}
 	};
 	// src/file/track-revision/track-revision-components/moved-text-run.ts

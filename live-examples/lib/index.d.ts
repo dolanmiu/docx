@@ -3122,6 +3122,7 @@ export declare class DeletedTableRow extends XmlComponent {
 export declare class DeletedTextRun extends XmlComponent {
     protected readonly deletedTextRunWrapper: DeletedTextRunWrapper;
     constructor(options: IDeletedRunOptions);
+    prepForXml(context: IContext): IXmlableObject | undefined;
 }
 
 /**
@@ -6380,8 +6381,11 @@ export declare type IIndentAttributesProperties = {
  * @property id - Unique identifier for this insertion
  * @property author - Name of the author who inserted the text
  * @property date - Date and time when the insertion was made (ISO 8601 format)
+ * @property deletion - Marks the text as inserted and then deleted, such as by another author
  */
-declare type IInsertedRunOptions = IChangedAttributesProperties & IRunOptions;
+declare type IInsertedRunOptions = IChangedAttributesProperties & IRunOptions & {
+    readonly deletion?: IChangedAttributesProperties;
+};
 
 /**
  * Options for creating an internal hyperlink.
