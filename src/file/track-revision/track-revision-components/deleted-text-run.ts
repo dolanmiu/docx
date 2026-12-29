@@ -5,14 +5,16 @@
  *
  * @module
  */
-import { type BaseXmlComponent, XmlComponent } from "@file/xml-components";
+import { type BaseXmlComponent, type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 
 import { createBreak } from "../../paragraph/run/break";
 import { createBegin, createEnd, createSeparate } from "../../paragraph/run/field";
+import { CurrentSection } from "../../paragraph/run/page-number";
 import { RunProperties } from "../../paragraph/run/properties";
 import { type IRunOptions, PageNumber, Run } from "../../paragraph/run/run";
 import { textWithBreaks } from "../../paragraph/run/run-components/text";
 import { ChangeAttributes, type IChangedAttributesProperties } from "../track-revision";
+import { withDeletedNames } from "./deleted-content";
 import { DeletedNumberOfPages, DeletedNumberOfPagesSection, DeletedPage } from "./deleted-page-number";
 import { DeletedText } from "./deleted-text";
 
@@ -36,6 +38,8 @@ const deletedPageNumberFieldOf = (child: string): readonly XmlComponent[] | unde
             return [createBegin(), new DeletedNumberOfPages(), createSeparate(), createEnd()];
         case PageNumber.TOTAL_PAGES_IN_SECTION:
             return [createBegin(), new DeletedNumberOfPagesSection(), createSeparate(), createEnd()];
+        case PageNumber.CURRENT_SECTION:
+            return [createBegin(), new CurrentSection(), createSeparate(), createEnd()];
         default:
             return undefined;
     }
@@ -103,6 +107,11 @@ export class DeletedTextRun extends XmlComponent {
         );
         this.deletedTextRunWrapper = new DeletedTextRunWrapper(options);
         this.addChildElement(this.deletedTextRunWrapper);
+    }
+
+    public prepForXml(context: IContext): IXmlableObject | undefined {
+        // A run in the children, such as a PageReference, has text and field codes that aren't written as deleted
+        return withDeletedNames(super.prepForXml(context)!);
     }
 }
 

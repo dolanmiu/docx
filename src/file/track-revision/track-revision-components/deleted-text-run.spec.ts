@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
 import { FootnoteReferenceRun } from "@file/footnotes";
-import { PageNumber, Tab } from "@file/paragraph";
+import { PageNumber, PageReference, SequentialIdentifier, Tab } from "@file/paragraph";
 
 import { DeletedTextRun } from "./deleted-text-run";
 
@@ -274,6 +274,19 @@ describe("DeletedTextRun", () => {
                     { "w:r": [{ "w:tab": {} }, { "w:delText": [{ _attr: { "xml:space": "preserve" } }, "A"] }] },
                 ],
             });
+        });
+
+        it("should write the codes of fields in the children as deleted", () => {
+            const children = [new PageReference("bookmark"), new SequentialIdentifier("Figure"), PageNumber.CURRENT_SECTION];
+            const deletedTextRun = new DeletedTextRun({ children, id: 0, date: "123", author: "Author" });
+            const runs: readonly { readonly "w:r"?: readonly object[] }[] = new Formatter().format(deletedTextRun)["w:del"];
+            const codes = runs.flatMap((run) => run["w:r"] ?? []).filter((child) => /instrText/i.test(Object.keys(child)[0]));
+            const space = { _attr: { "xml:space": "preserve" } };
+            expect(codes).to.deep.equal([
+                { "w:delInstrText": [space, "PAGEREF bookmark"] },
+                { "w:delInstrText": [space, "SEQ Figure"] },
+                { "w:delInstrText": [space, "SECTION"] },
+            ]);
         });
 
         it("should split the deleted run at each footnote reference, and keep its properties for the text after it", () => {
