@@ -55,3 +55,10 @@ export const createSuperScript = (): XmlComponent => createVerticalAlignRun("sup
  * formulas and footnote references.
  */
 export const createSubScript = (): XmlComponent => createVerticalAlignRun("subscript");
+
+/**
+ * Creates text on the baseline, neither raised nor lowered.
+ *
+ * Turns off the superscript or subscript that the text's style sets.
+ */
+export const createBaselineScript = (): XmlComponent => createVerticalAlignRun("baseline");

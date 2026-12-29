@@ -329,6 +329,16 @@ describe("Run", () => {
                 "w:r": [{ "w:rPr": [{ "w:vertAlign": { _attr: { "w:val": "subscript" } } }] }],
             });
         });
+
+        it("should write baseline when subScript is false, to turn off what its style sets", () => {
+            const run = new Run({
+                subScript: false,
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:vertAlign": { _attr: { "w:val": "baseline" } } }] }],
+            });
+        });
     });
 
     describe("#superScript()", () => {
@@ -339,6 +349,38 @@ describe("Run", () => {
             const tree = new Formatter().format(run);
             expect(tree).to.deep.equal({
                 "w:r": [{ "w:rPr": [{ "w:vertAlign": { _attr: { "w:val": "superscript" } } }] }],
+            });
+        });
+
+        it("should write baseline when superScript is false, to turn off what its style sets", () => {
+            const run = new Run({
+                superScript: false,
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:vertAlign": { _attr: { "w:val": "baseline" } } }] }],
+            });
+        });
+
+        it("should write superScript alone when subScript is false", () => {
+            const run = new Run({
+                subScript: false,
+                superScript: true,
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:vertAlign": { _attr: { "w:val": "superscript" } } }] }],
+            });
+        });
+
+        it("should write baseline once when both are false", () => {
+            const run = new Run({
+                subScript: false,
+                superScript: false,
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [{ "w:rPr": [{ "w:vertAlign": { _attr: { "w:val": "baseline" } } }] }],
             });
         });
     });
