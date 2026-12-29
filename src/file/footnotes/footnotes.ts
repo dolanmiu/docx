@@ -17,6 +17,7 @@ import { ContinuationSeperatorRun } from "./footnote/run/continuation-seperator-
 import type { NoteContent } from "./footnote/run/reference-run";
 import { SeperatorRun } from "./footnote/run/seperator-run";
 import { FootnotesAttributes } from "./footnotes-attributes";
+import { separatorIdsBeside } from "./separator-ids";
 
 /**
  * Represents the footnotes collection in a WordprocessingML document.
@@ -66,8 +67,13 @@ export class FootNotes extends XmlComponent {
     // The highest id of the footnotes, so the one after it is free
     private highestId = 0;
 
-    public constructor() {
+    /**
+     * @param noteIds - The ids of the footnotes to be added, which the separators don't take
+     */
+    public constructor(noteIds: readonly number[] = []) {
         super("w:footnotes");
+
+        const [separatorId, continuationSeparatorId] = separatorIdsBeside(noteIds);
 
         this.root.push(
             new FootnotesAttributes({
@@ -92,7 +98,7 @@ export class FootNotes extends XmlComponent {
         );
 
         const begin = new Footnote({
-            id: -1,
+            id: separatorId,
             type: FootnoteType.SEPERATOR,
             children: [
                 new Paragraph({
@@ -109,7 +115,7 @@ export class FootNotes extends XmlComponent {
         this.root.push(begin);
 
         const spacing = new Footnote({
-            id: 0,
+            id: continuationSeparatorId,
             type: FootnoteType.CONTINUATION_SEPERATOR,
             children: [
                 new Paragraph({
