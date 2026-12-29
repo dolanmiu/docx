@@ -881,6 +881,24 @@ describe("htmlToContent: tables", () => {
                 expect(widthsOf('<col width="50%">', rows).cells).toEqual([undefined, undefined, "50%", undefined, undefined]);
             });
 
+            it("keeps the widths of columns that no cell has alone", () => {
+                const cols = '<col width="10%"><col width="10%"><col width="40%"><col width="20%"><col width="20%">';
+                const rows = "<tr><td colspan='2'>a</td><td colspan='3'>b</td></tr><tr><td colspan='3'>a</td><td colspan='2'>b</td></tr>";
+                expect(widthsOf(cols, rows, 'style="width: 400px"')).toEqual({
+                    cells: ["20%", "80%", "60%", "40%"],
+                    grid: [600, 600, 2400, 1200, 1200],
+                });
+            });
+
+            it("leaves out the <col>s after the last column", () => {
+                const rows = "<tr><td>a</td><td>b</td></tr>";
+                expect(widthsOf('<col width="100"><col width="300"><col width="50%">', rows)).toEqual({
+                    cells: [2257, 6770],
+                    grid: [1500, 4500],
+                });
+                expect(widthsOf('<col width="25%"><col width="75%"><col width="50">', rows).cells).toEqual(["25%", "75%"]);
+            });
+
             it("leaves the rest of the table to the columns without a width", () => {
                 expect(widthsOf('<col width="50%"><col><col>')).toEqual({ cells: ["50%", undefined, undefined], grid: [4513, 2257, 2257] });
                 expect(widthsOf('<col width="50">')).toEqual({ cells: [750, undefined, undefined], grid: [750, 4138, 4138] });

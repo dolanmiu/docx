@@ -1256,10 +1256,11 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         return captionBlocks;
     }
 
-    const givenSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent));
+    // The <col>s after the last column have none
+    const givenSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent)).slice(0, width);
     const columnWidths = columnWidthsOf(givenSizes, width);
     // In a table with a width, columns in pixels have what is left when all of the others are percentages
-    const isRestInPixels = style.width && givenSizes.length >= width && givenSizes.every(Boolean) && givenSizes.some(isPercentage);
+    const isRestInPixels = style.width && givenSizes.length === width && givenSizes.every(Boolean) && givenSizes.some(isPercentage);
     const columnSizes = isRestInPixels ? givenSizes.map((size) => (isPercentage(size) ? size : undefined)) : givenSizes;
 
     /**
@@ -1433,7 +1434,7 @@ const columnSizesOf = (children: readonly Element[], styleOf: (column: Element, 
 /** The widths of a table's columns in twips, when its `<col>`s give every column a width that isn't a percentage */
 const columnWidthsOf = (sizes: readonly (Size | undefined)[], width: number): readonly number[] | undefined => {
     const widths = sizes.flatMap((size) => (size && "points" in size ? [twips(size.points)] : []));
-    return widths.length === width && sizes.length === width ? widths : undefined;
+    return widths.length === width ? widths : undefined;
 };
 
 /** The width of columns next to each other, when each has one and they are all percentages, or none is */

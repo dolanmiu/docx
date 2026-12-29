@@ -85,6 +85,47 @@ export const resolveTableWidth = (width: ITableWidthProperties | undefined, avai
 export const countGridColumns = (rows: readonly TableRow[]): number =>
     Math.max(0, ...rows.map((row) => row.cells.reduce((count, cell) => count + columnSpanOf(cell), 0)));
 
+/** Columns next to each other, and their width together in twips */
+type ColumnGroup = { readonly start: number; readonly span: number; readonly width: number };
+
+/**
+ * Splits a table's columns at each edge between them whose place the widths of its cells give, from the left edge of the
+ * table, and then from the right one. Cells that span different columns in different rows give the widths of columns that
+ * no cell has alone: 20% and 80% above 60% and 40% are columns of 20%, 40% and 40%.
+ */
+const groupColumns = (cells: readonly ColumnGroup[], columnCount: number, tableWidth: number): readonly ColumnGroup[] => {
+    const edges = new Map<number, number>();
+    for (const [column, place] of [
+        [0, 0],
+        [columnCount, tableWidth],
+    ]) {
+        if (!edges.has(column)) {
+            // eslint-disable-next-line functional/immutable-data
+            edges.set(column, place);
+        }
+        let size = 0;
+        while (size !== edges.size) {
+            ({ size } = edges);
+            for (const { start, span, width } of cells) {
+                const left = edges.get(start);
+                const right = edges.get(start + span);
+                if (left !== undefined && right === undefined) {
+                    // eslint-disable-next-line functional/immutable-data
+                    edges.set(start + span, left + width);
+                } else if (left === undefined && right !== undefined) {
+                    // eslint-disable-next-line functional/immutable-data
+                    edges.set(start, right - width);
+                }
+            }
+        }
+    }
+    const places = [...edges].sort(([column], [other]) => column - other);
+    return places.slice(1).map(([column, place], index) => {
+        const [start, left] = places[index];
+        return { start, span: column - start, width: place - left };
+    });
+};
+
 /**
  * Derives the widths of a table's grid columns, in twips.
  *
@@ -94,7 +135,7 @@ export const countGridColumns = (rows: readonly TableRow[]): number =>
  * 2. Each column takes the preferred width of the first cell (top to bottom) that
  *    occupies exactly that column. Percentages are relative to the table width.
  * 3. Cells spanning several columns share their width among the spanned columns that
- *    are still unresolved.
+ *    are still unresolved, split first where cells in other rows start or end.
  * 4. Any column still unresolved gets an equal share of what is left of the table
  *    width (or an equal share of the table width if nothing is left).
  *
@@ -126,7 +167,7 @@ export const resolveColumnWidths = ({
 
     const tableWidth = resolveTableWidth(width, availableWidth);
     const widths: (number | undefined)[] = Array.from({ length: columnCount }, () => undefined);
-    const spanningCells: { readonly start: number; readonly span: number; readonly width: number }[] = [];
+    const spanningCells: ColumnGroup[] = [];
 
     for (const row of rows) {
         let column = 0;
@@ -146,7 +187,10 @@ export const resolveColumnWidths = ({
         }
     }
 
-    for (const { start, span, width: cellWidth } of spanningCells) {
+    const columnCells = widths.flatMap((columnWidth, start) => (columnWidth === undefined ? [] : [{ start, span: 1, width: columnWidth }]));
+    const groups = spanningCells.length > 0 ? groupColumns([...columnCells, ...spanningCells], columnCount, tableWidth) : [];
+    // The smallest first, as the others share what those leave
+    for (const { start, span, width: cellWidth } of [...groups, ...spanningCells].sort((group, other) => group.span - other.span)) {
         const columns = Array.from({ length: span }, (_, i) => start + i).filter((column) => column < columnCount);
         const unresolvedSpanColumns = columns.filter((column) => widths[column] === undefined);
         const remaining = cellWidth - columns.reduce((sum, column) => sum + (widths[column] ?? 0), 0);
