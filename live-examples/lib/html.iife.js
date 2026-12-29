@@ -15469,6 +15469,19 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	*
 	* @module
 	*/
+	/** A table's first cell with the break before the table, as Word moves the table with it. An empty cell gets a paragraph for it */
+	var withBreakBefore = (content, kind) => [
+		{
+			type: "block-break",
+			kind
+		},
+		...content,
+		...content.some((block) => block.type !== "block-break") ? [] : [{
+			type: "paragraph",
+			format: {},
+			content: []
+		}]
+	];
 	/**
 	* Writes blocks. A break that ends the blocks is left out, as it would start a page or column with nothing on it.
 	*
@@ -15493,10 +15506,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				} } : {}), {}, { children: pending === "column" ? [new docx.ColumnBreak(), ...children] : children })));
 			} else {
 				const breakBefore = pending;
-				written.push(new docx.Table(_objectSpread2(_objectSpread2({}, block.options), {}, { rows: block.rows.map((row, rowIndex) => new docx.TableRow(_objectSpread2(_objectSpread2({}, row.options), {}, { children: row.cells.map((cell, cellIndex) => new docx.TableCell(_objectSpread2(_objectSpread2({}, cell.options), {}, { children: writeBlocks(rowIndex === 0 && cellIndex === 0 && breakBefore ? [{
-					type: "block-break",
-					kind: breakBefore
-				}, ...cell.content] : cell.content, idOf) }))) }))) })));
+				written.push(new docx.Table(_objectSpread2(_objectSpread2({}, block.options), {}, { rows: block.rows.map((row, rowIndex) => new docx.TableRow(_objectSpread2(_objectSpread2({}, row.options), {}, { children: row.cells.map((cell, cellIndex) => new docx.TableCell(_objectSpread2(_objectSpread2({}, cell.options), {}, { children: writeBlocks(rowIndex === 0 && cellIndex === 0 && breakBefore ? withBreakBefore(cell.content, breakBefore) : cell.content, idOf) }))) }))) })));
 			}
 			pending = void 0;
 		}
