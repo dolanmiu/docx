@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
 import { FootnoteReferenceRun } from "@file/footnotes";
-import { PageNumber, Tab } from "@file/paragraph";
+import { ImageRun, PageNumber, Tab } from "@file/paragraph";
+import type { IContext } from "@file/xml-components";
 
 import { DeletedTextRun } from "./deleted-text-run";
 
@@ -274,6 +275,16 @@ describe("DeletedTextRun", () => {
                     { "w:r": [{ "w:tab": {} }, { "w:delText": [{ _attr: { "xml:space": "preserve" } }, "A"] }] },
                 ],
             });
+        });
+
+        it("should write an image in the children in a run of its own", () => {
+            const image = new ImageRun({ type: "png", data: Buffer.from(""), transformation: { width: 10, height: 10 } });
+            const deletedTextRun = new DeletedTextRun({ children: ["A", image, "B"], id: 0, date: "123", author: "Author" });
+            const context = { file: { Media: { addImage: () => undefined } }, viewWrapper: {}, stack: [] } as unknown as IContext;
+            const [, before, drawing, after] = new Formatter().format(deletedTextRun, context)["w:del"];
+            expect(before).to.deep.equal({ "w:r": [{ "w:delText": [{ _attr: { "xml:space": "preserve" } }, "A"] }] });
+            expect(Object.keys(drawing["w:r"][0])).to.deep.equal(["w:drawing"]);
+            expect(after).to.deep.equal({ "w:r": [{ "w:delText": [{ _attr: { "xml:space": "preserve" } }, "B"] }] });
         });
 
         it("should split the deleted run at each footnote reference, and keep its properties for the text after it", () => {

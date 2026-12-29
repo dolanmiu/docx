@@ -173,6 +173,42 @@ describe("htmlToContent: blocks", () => {
             expect(htmlToContent("   \n ")).toEqual([]);
         });
 
+        it("ends the line at a block with nothing to write, such as an empty <div>", () => {
+            for (const block of [
+                "<div></div>",
+                "<div> <span></span> </div>",
+                '<div style="clear: both"></div>',
+                '<div style="visibility: hidden">c</div>',
+                "<ul></ul>",
+                "<table></table>",
+            ]) {
+                expect(html(`a${block}b`), block).toBe(paragraphs(paragraph("a"), paragraph("b")));
+                expect(html(`<p>a</p>${block}<p>b</p>`), block).toBe(paragraphs(paragraph("a"), paragraph("b")));
+            }
+            expect(html("<i>a <div></div> b</i>")).toBe(html("<p><i>a</i></p><p><i>b</i></p>"));
+        });
+
+        it("keeps the line around a box with nothing to write that is beside the text, such as a float", () => {
+            for (const style of ["float: right", "position: absolute", "position: fixed", "display: inline-block"]) {
+                for (const box of [`<div style="${style}"></div>`, `<span style="${style}"><div></div></span>`]) {
+                    expect(html(`a${box}b`), box).toBe(paragraphs(paragraph("ab")));
+                }
+            }
+            expect(html("<button>a<div></div></button>b")).toBe(paragraphs(paragraph("ab")));
+            expect(html('<q style="display: inline-block">a<div></div></q>b')).toBe(html("<q>a</q>b"));
+            expect(html('<ruby>a<rt style="display: inline-block">b<div></div></rt></ruby>c')).toBe(html("<ruby>a<rt>b</rt></ruby>c"));
+            expect(html('a<div style="position: relative"></div>b')).toBe(paragraphs(paragraph("a"), paragraph("b")));
+
+            const image = '<img src="data:image/png;base64,iVBORw0KGgo=" width="9" height="9">';
+            expect(html(`<div style="display: flex">${image}<div></div><label><div></div>Label</label></div>`)).toBe(
+                html(`<div>${image}<label>Label</label></div>`),
+            );
+        });
+
+        it("writes the bookmark of a block with nothing to write in the paragraph after it", () => {
+            expect(html('<a href="#b">a</a><div id="b"></div>b')).toBe(html('<a href="#b">a</a><p id="b">b</p>'));
+        });
+
         it("reads a whole document, as well as some of its body", () => {
             expect(html("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'></head><body><p>a</p></body></html>")).toBe(
                 paragraphs(new Paragraph({ children: [text("a", { language: { value: "en" } })] })),
@@ -429,6 +465,55 @@ describe("htmlToContent: blocks", () => {
                     new Paragraph({ bidirectional: true, children: [text("a", { rightToLeft: true })] }),
                     new Paragraph({ bidirectional: true, children: [text("b", { rightToLeft: true })] }),
                 ),
+            );
+        });
+
+        // Word reads the left and right of a right-to-left paragraph's indent as its start, on the right, and its end
+        it.each([
+            ["padding-right: 40px", { left: 600 }],
+            ["margin-right: 40px", { left: 600 }],
+            ["padding-left: 40px", { right: 600 }],
+            ["margin: 0 40px 0 20px", { left: 600, right: 300 }],
+            ["margin-inline-start: 40px", { left: 600 }],
+            ["padding-inline: 40px 20px", { left: 600, right: 300 }],
+            ["padding-right: 40px; padding-inline-start: 20px", { left: 300 }],
+            ["padding-inline-start: 20px; padding-right: 40px", { left: 600 }],
+            ["margin-right: 40px; text-indent: -20px", { left: 600, hanging: 300 }],
+            ["margin-right: 40px; text-indent: 20px", { left: 600, firstLine: 300 }],
+        ] as const)("indents a right-to-left block with %s from its start and end", (css, indent) => {
+            expect(html(`<p dir="rtl" style="${css}">a</p>`)).toBe(
+                paragraphs(new Paragraph({ bidirectional: true, indent, children: [text("a", { rightToLeft: true })] })),
+            );
+        });
+
+        it("indents a block on the side of the page that the blocks it is in are indented on, whatever its direction", () => {
+            expect(html('<div dir="rtl" style="padding-right: 40px"><p>a</p><p dir="ltr">b</p></div>')).toBe(
+                paragraphs(
+                    new Paragraph({ bidirectional: true, indent: { left: 600 }, children: [text("a", { rightToLeft: true })] }),
+                    paragraph("b", { indent: { right: 600 } }),
+                ),
+            );
+            expect(html('<div style="margin-left: 40px"><p dir="rtl">a</p><p>b</p></div>')).toBe(
+                paragraphs(
+                    new Paragraph({ bidirectional: true, indent: { right: 600 }, children: [text("a", { rightToLeft: true })] }),
+                    paragraph("b", { indent: { left: 600 } }),
+                ),
+            );
+        });
+
+        it("indents a right-to-left <dd>, and Quill's right-to-left paragraphs, from the right", () => {
+            expect(html('<dl dir="rtl"><dd>a</dd></dl><p class="ql-direction-rtl ql-indent-1">b</p>')).toBe(
+                paragraphs(
+                    new Paragraph({ bidirectional: true, indent: { left: 720 }, children: [text("a", { rightToLeft: true })] }),
+                    new Paragraph({ bidirectional: true, indent: { left: 720 }, children: [text("b", { rightToLeft: true })] }),
+                ),
+            );
+        });
+
+        it("writes the border at the start of a right-to-left block on its right, with its padding inside it", () => {
+            const border = { right: { style: BorderStyle.SINGLE, size: 24, color: "DDDDDD", space: 12 } };
+            expect(html('<p dir="rtl" style="border-inline-start: 4px solid #ddd; padding-inline-start: 1em">a</p>')).toBe(
+                paragraphs(new Paragraph({ bidirectional: true, border, children: [text("a", { rightToLeft: true })] })),
             );
         });
 

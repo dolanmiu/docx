@@ -6,6 +6,7 @@ import { formatted, listsIn } from "tests/html";
 import { textOf, unzip, zip } from "tests/zip";
 
 import { htmlToContent, htmlToRuns } from "./html-to-content";
+import { DEEPEST_MATH } from "./math";
 import type { HtmlWarning } from "./options";
 import { DEEPEST_ELEMENT } from "./read-html";
 
@@ -178,6 +179,31 @@ describe("htmlToContent: robustness", () => {
             },
         ]);
     }, 30_000);
+
+    it.each([
+        ["elements in each other", `${"<msup>".repeat(3000)}<mi>deep</mi>${"<mn>2</mn></msup>".repeat(3000)}`],
+        ["pairs of scripts after a base", `<mmultiscripts><mi>deep</mi>${"<mi>a</mi><mi>b</mi>".repeat(3000)}</mmultiscripts>`],
+        [
+            "pairs of scripts before a base",
+            `<mmultiscripts><mi>deep</mi><mprescripts/>${"<mi>a</mi><mi>b</mi>".repeat(3000)}</mmultiscripts>`,
+        ],
+    ])("keeps the text of math with more %s than it reads, with a warning, so the document can be packed", async (_, mathMl) => {
+        const onWarning = vi.fn<(warning: HtmlWarning) => void>();
+        const parts = await packed(htmlToContent(`<p><math>${mathMl}</math></p>`, { onWarning }));
+        expect(parts["word/document.xml"]).toContain("deep");
+        expect(parts["word/document.xml"]).not.toContain("<m:oMath>");
+        expect(onWarning.mock.calls.map(([{ code, message }]) => [code, message.split(": ")[1]])).toEqual([
+            ["invalid-math", `It nests more than ${DEEPEST_MATH} deep`],
+        ]);
+    });
+
+    it("packs math as deep as it is read", async () => {
+        // <math> is the first level, and the <mi> the last
+        const depth = DEEPEST_MATH - 2;
+        const mathMl = `${"<munderover>".repeat(depth)}<mi>x</mi>${"<mn>1</mn><mn>2</mn></munderover>".repeat(depth)}`;
+        const parts = await packed(htmlToContent(`<p><math>${mathMl}</math></p>`));
+        expect(parts["word/document.xml"].match(/<m:limUpp>/g)).toHaveLength(depth);
+    });
 
     it("reads deeply nested tables and lists", async () => {
         const tables = `${"<table><tr><td>".repeat(30)}x${"</td></tr></table>".repeat(30)}`;

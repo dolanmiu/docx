@@ -47,7 +47,7 @@ import { isCssWideKeyword } from "./css/css-values";
 import { presentationalHints } from "./css/presentational-hints";
 import { USER_AGENT_STYLES } from "./css/user-agent-styles";
 import { decodeFragment, descendantsOf, elementsOf, hrefOf, isElement, parseHtml, textOf, withoutInvalidCharacters } from "./dom";
-import { type Flow, type InlineFormat, borderOf, paragraphFormatOf, runFormatOf, twips } from "./formats";
+import { type Flow, type InlineFormat, borderOf, indentsOf, paragraphFormatOf, runFormatOf, twips } from "./formats";
 import { imageOf, resolveUrl, svgImageOf } from "./images";
 import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
 import { editorLatexOf, isMathRendering, mathOf } from "./math";
@@ -216,6 +216,9 @@ const toBlocks = (contents: readonly Content[], format: ParagraphFormat): readon
             continue;
         }
         flush();
+        if (content.type === "empty-block") {
+            continue;
+        }
         if (content.type === "paragraph" && bookmarks.length > 0) {
             // eslint-disable-next-line functional/immutable-data
             blocks.push({ ...content, content: [...bookmarks, ...content.content] });
@@ -426,18 +429,19 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         case "hr":
             return [{ type: "paragraph", format: horizontalRuleOf(style, parentState), content: [] }];
         case "table":
-            return readTable(element, style, parentState, conversion);
+            return endingLine(readTable(element, style, parentState, conversion), style, parentState);
         case "q": {
             const [open, close] = QUOTES[parentState.quotes % 2];
             const insideQuote = {
                 ...stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded)),
                 quotes: parentState.quotes + 1,
             };
-            return [textItem(open, insideQuote), ...readNodes(element.children, insideQuote, conversion), textItem(close, insideQuote)];
+            const content = readInline(element, style, parentState, insideQuote, conversion);
+            return [textItem(open, insideQuote), ...content, textItem(close, insideQuote)];
         }
         case "rt": {
             const insideRuby = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-            const content = readNodes(element.children, insideRuby, conversion);
+            const content = readInline(element, style, parentState, insideRuby, conversion);
             const parentHasRp =
                 element.parent &&
                 "children" in element.parent &&
@@ -448,7 +452,7 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
             break;
     }
     if (LISTS.has(name)) {
-        return withBookmark(element, readList(element, style, state, conversion), conversion);
+        return endingLine(withBookmark(element, readList(element, style, state, conversion), conversion), style, parentState);
     }
     if (name === "li" || /mso-list:\s*l\d+\s+level\d+/i.test(element.attribs.style ?? "")) {
         return withBookmark(element, readStrayItem(element, style, state, conversion), conversion);
@@ -456,11 +460,40 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     if (isBlockDisplay(style.display)) {
         // A link or a tracked change that is a block itself is still one. Its Word style is its paragraphs', not its text's
         const inline = inlineOf(element, { ...style, wordStyle: undefined }, parentState, conversion, cascaded);
-        return withBookmark(element, readBlock(element, style, { ...parentState, inline }, conversion), conversion);
+        const blocks = readBlock(element, style, { ...parentState, inline }, conversion);
+        return endingLine(withBookmark(element, blocks, conversion), style, parentState);
     }
     const inner = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-    return withBookmark(element, readNodes(element.children, inner, conversion), conversion);
+    return withBookmark(element, readInline(element, style, parentState, inner, conversion), conversion);
 };
+
+/**
+ * Whether an element is a box that can be beside the text around it: one that floats or is positioned, an item of a flex
+ * or grid container, or an inline block, such as a button. With nothing to write, neither it nor a block in it ends the line
+ */
+const isBeside = (style: ComputedStyle, parentState: State): boolean =>
+    style.float !== undefined ||
+    style.position !== undefined ||
+    style.display.startsWith("inline-") ||
+    ITEM_CONTAINERS.has(parentState.style.display);
+
+/** The content of an inline element, read in the state inside it */
+const readInline = (
+    element: Element,
+    style: ComputedStyle,
+    parentState: State,
+    inner: State,
+    conversion: Conversion,
+): readonly Content[] => {
+    const content = readNodes(element.children, inner, conversion);
+    return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
+};
+
+/** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
+const endingLine = (content: readonly Content[], style: ComputedStyle, parentState: State): readonly Content[] =>
+    content.some(isBlock) || !isBlockDisplay(style.display) || isBeside(style, parentState)
+        ? content
+        : [{ type: "empty-block" }, ...content];
 
 /** Content with a bookmark at its start, when a link in the HTML goes to the element */
 const withBookmark = (element: Element, content: readonly Content[], conversion: Conversion): readonly Content[] => {
@@ -935,18 +968,18 @@ const readItem = (
     const firstIndex = blocks.findIndex((block) => block.type !== "block-break");
     const first = blocks[firstIndex] as Block | undefined;
     // The item's paragraph is indented by its list's level, unless it is in an indented block, which adds to it
-    const indentLeft = twips(state.flow.indentLeft);
     const marked = (paragraph: ParagraphBlock): ParagraphBlock => {
         const { indent, ...format } = paragraph.format;
+        const indentStart = twips(indentsOf(state.flow, format.bidirectional === true).start);
         return {
             ...paragraph,
             format:
-                indentLeft === 0 && !indent?.right
+                indentStart === 0 && !indent?.right
                     ? format
                     : {
                           ...format,
                           indent: {
-                              left: indentLeft + LIST_INDENT * (item.depth + 1),
+                              left: indentStart + LIST_INDENT * (item.depth + 1),
                               hanging: HANGING,
                               ...(indent?.right ? { right: indent.right } : {}),
                           },
@@ -1027,7 +1060,8 @@ const hasBorders = (cascaded: CascadedStyle): boolean =>
 /**
  * Reads a table, with the cells of its rows placed as HTML places them: each in the first column of its row that a
  * cell above doesn't span, spanning the columns and rows it says, within its rows' group. Rows with fewer cells are
- * given empty ones, so each row has as many columns as the table. Its caption is a paragraph before it.
+ * given empty ones, so each row has as many columns as the table. Its caption is a paragraph before it, or after it when its
+ * `caption-side` is `bottom`.
  */
 const readTable = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly Content[] => {
     const inner = stateIn(style, state, {}, { indentLeft: 0, indentRight: 0 });
@@ -1038,9 +1072,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     };
 
     const caption = children.find((child) => child.name === "caption");
-    const captionBlocks = caption
-        ? readBlock(caption, styleOf(caption, inner).style, inner, conversion).map((block) =>
-              block.type === "paragraph" ? { ...block, format: { ...block.format, keepNext: true } } : block,
+    const captionStyle = caption && styleOf(caption, inner).style;
+    const isBelow = captionStyle?.captionSide === "bottom";
+    const captionBlocks = captionStyle
+        ? readBlock(caption, captionStyle, inner, conversion).map((block) =>
+              // A caption above the table is kept on its page
+              block.type === "paragraph" && !isBelow ? { ...block, format: { ...block.format, keepNext: true } } : block,
           )
         : [];
 
@@ -1055,6 +1092,8 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     const placedCells: {
         readonly row: number;
         readonly column: number;
+        /** The style of its row's group */
+        readonly groupStyle: ComputedStyle;
         readonly element: Element;
         readonly state: State;
         readonly columns: number;
@@ -1100,7 +1139,15 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     }
                 }
                 // eslint-disable-next-line functional/immutable-data
-                placedCells.push({ row: rowNumber, column, element: cell, state: cellState, columns, rows: spannedRows });
+                placedCells.push({
+                    row: rowNumber,
+                    column,
+                    groupStyle: groupState.style,
+                    element: cell,
+                    state: cellState,
+                    columns,
+                    rows: spannedRows,
+                });
                 column += columns;
                 width = Math.max(width, column);
             }
@@ -1123,8 +1170,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     const cellBlockOf = (cell: (typeof placedCells)[number]): CellBlock => {
         const cellStyle = cell.state.style;
         const rowStyle = rowStates[cell.row].state.style;
-        const background = cellStyle.backgroundColor ?? rowStyle.backgroundColor ?? style.backgroundColor;
-        const verticalAlign = [cellStyle.verticalAlign, rowStyle.verticalAlign].find(
+        const { groupStyle } = cell;
+        const background = cellStyle.backgroundColor ?? rowStyle.backgroundColor ?? groupStyle.backgroundColor ?? style.backgroundColor;
+        const verticalAlign = [cellStyle.verticalAlign, rowStyle.verticalAlign, groupStyle.verticalAlign].find(
             (align) => align === "top" || align === "middle" || align === "bottom",
         );
         const { padding } = cellStyle;
@@ -1181,8 +1229,8 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     });
 
     const { left, right } = style.margin;
-    const indent = twips(state.flow.indentLeft + points(left)) + listIndentOf(state.flow);
-    const columnWidths = columnWidthsOf(children, width);
+    const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
+    const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
     const table: Block = {
         type: "table",
         options: {
@@ -1214,26 +1262,31 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     };
     return [
         ...(style.breakBefore ? [{ type: "block-break", kind: style.breakBefore } as const] : []),
-        ...captionBlocks,
-        table,
+        ...(isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]),
         ...(style.breakAfter ? [{ type: "block-break", kind: style.breakAfter } as const] : []),
     ];
 };
 
 const NO_BORDER: IBorderOptions = { style: BorderStyle.NONE, size: 0, color: "auto" };
 
-/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width in pixels or points */
-const columnWidthsOf = (children: readonly Element[], width: number): readonly number[] | undefined => {
-    const columns = children.flatMap((child) =>
-        // The parser puts each <col> in a <colgroup>, which gives the width of its columns when it has no <col>s
-        child.name === "colgroup" ? (elementsOf(child).length > 0 ? elementsOf(child) : [child]) : [],
-    );
-    const widths = columns.flatMap((column) => {
+/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width that isn't a percentage */
+const columnWidthsOf = (
+    children: readonly Element[],
+    width: number,
+    styleOf: (column: Element, state?: State) => State,
+): readonly number[] | undefined => {
+    // The parser puts each <col> in a <colgroup>, which gives the width of its columns when it has no <col>s
+    const columns = children
+        .filter(({ name }) => name === "colgroup")
+        .flatMap((group) => {
+            const groupState = styleOf(group);
+            const inGroup = elementsOf(group).map((column) => ({ column, style: styleOf(column, groupState).style }));
+            return inGroup.length > 0 ? inGroup : [{ column: group, style: groupState.style }];
+        });
+    const widths = columns.flatMap(({ column, style }) => {
         const span = Math.max(Number.parseInt(column.attribs.span ?? "1", 10) || 1, 1);
-        const pixels = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/.exec(
-            column.attribs.width ?? /(?:^|;)\s*width\s*:\s*([^;]+)/i.exec(column.attribs.style ?? "")?.[1] ?? "",
-        );
-        return Array.from({ length: span }, () => (pixels ? twips(Number(pixels[1]) * 0.75) : undefined));
+        const size = style.width;
+        return Array.from({ length: span }, () => (size && "points" in size ? twips(size.points) : undefined));
     });
     return widths.length === width && widths.every((value) => value !== undefined) ? (widths as readonly number[]) : undefined;
 };
