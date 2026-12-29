@@ -17,6 +17,7 @@ import { MathLargeOperator } from "./math-large-operator";
 import { MathMatrix, type MathMatrixBrackets } from "./math-matrix";
 import { MathParagraph } from "./math-paragraph";
 import { MathPhantom } from "./math-phantom";
+import { InsertedMath } from "./math-track-change";
 
 // The math schema, which docx/math's elements are checked against: each element's children are ones its type has, in
 // its type's order. The Open XML SDK validator checks this too, for the demos only
@@ -96,8 +97,9 @@ const problemsIn = (element: Element, type: string, path: string): readonly stri
         }
         const before = elements.slice(0, index).map((one) => children.get(one.name!.slice(2))?.rank ?? -1);
         const order = before.some((rank) => rank > declared.rank) ? [`${at}: out of the order of ${type}`] : [];
-        // Simple types, and types of other schemas, have no children to check
-        return [...order, ...(declared.type.includes(":") || declared.type.startsWith("ST_") ? [] : problemsIn(child, declared.type, at))];
+        // Simple types, and types of other schemas, have no children to check, and those of m:ctrlPr are of another schema
+        const isLeaf = declared.type.includes(":") || declared.type.startsWith("ST_") || declared.type === "CT_CtrlPr";
+        return [...order, ...(isLeaf ? [] : problemsIn(child, declared.type, at))];
     });
 };
 
@@ -259,6 +261,26 @@ describe("docx/math against the schema", () => {
             expect(problemsIn(parseXml(written).elements![0], "CT_OMathPara", "m:oMathPara")).toEqual([]);
         },
     );
+
+    it.each(EQUATIONS)("marks every structure of %s in a tracked change, where shared-math.xsd has the mark", (_, equation) => {
+        const change = { id: 1, author: "Author", date: "2020-10-06T09:00:00Z" };
+        const tracked = new InsertedMath({ ...change, children: [new Math({ children: equation() })] });
+        const math = parseXml(stringifyXmlable(new Formatter().format(tracked))).elements![0].elements![0];
+        expect(problemsIn(math, "CT_OMath", "m:oMath")).toEqual([]);
+
+        // All that goes in math but its runs, so that a new structure isn't left without its mark
+        const structures = [...childrenOf(definitions.get("xsd:group:EG_OMathMathElements")!).children.keys()].filter(
+            (name) => name !== "r",
+        );
+        const unmarkedIn = (element: Element): readonly string[] => [
+            ...(structures.includes(String(element.name).slice(2)) && element.elements![0].elements?.at(-1)?.elements?.[0].name !== "w:ins"
+                ? [element.name!]
+                : []),
+            ...(element.elements ?? []).flatMap(unmarkedIn),
+        ];
+        expect(structures).toHaveLength(19);
+        expect(unmarkedIn(math)).toEqual([]);
+    });
 
     it("finds a child out of order, and one its type doesn't have", () => {
         // A check of the check: m:sepChr after m:endChr, and m:e in m:dPr
