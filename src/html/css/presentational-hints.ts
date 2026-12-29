@@ -5,7 +5,7 @@
  *
  * @module
  */
-// cspell:ignore bgcolor
+// cspell:ignore bgcolor bordercolor
 import type { Element } from "domhandler";
 
 import { isElement, textOf } from "../dom";
@@ -183,7 +183,10 @@ export const presentationalHints = (element: Element): readonly Declaration[] =>
         ...hint("height", HEIGHTS.has(name) && dimensionOf(attribs.height)),
         ...hint("white-space", (name === "td" || name === "th") && attribs.nowrap !== undefined && "nowrap"),
         ...(name === "table" ? borderHint(tableBorderOf(element), `${tableBorderOf(element)}px`) : []),
+        ...hint("border-color", name === "table" && colorOf(attribs.bordercolor)),
         ...(table ? borderHint(tableBorderOf(table), "1px") : []),
+        // The borders the attribute gives cells are the colour of the table's, which its rows pass on
+        ...hint("border-color", table && (tableBorderOf(table) ?? 0) > 0 && "inherit"),
         ...hint("padding", table && dimensionOf(table.attribs.cellpadding)),
         ...hint("color", name === "font" && colorOf(attribs.color)),
         ...hint("font-family", name === "font" && attribs.face),

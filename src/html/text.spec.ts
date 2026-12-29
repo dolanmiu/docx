@@ -79,6 +79,18 @@ describe("htmlToContent: text", () => {
             expect(html('<p><span style="white-space: pre-wrap">a   b</span></p>')).toBe(paragraphs(paragraph(text("a   b"))));
         });
 
+        it("keeps spaces and new lines with white-space-collapse: preserve, as Chrome writes pre-wrap in what it copies", () => {
+            expect(html('<p><span style="white-space-collapse: preserve">a   b\nc</span></p>')).toBe(
+                paragraphs(new Paragraph({ children: [text("a   b"), new TextRun({ break: 1, children: ["c"] })] })),
+            );
+        });
+
+        it("reads the later of white-space and white-space-collapse", () => {
+            const collapsed = paragraphs(paragraph(text("a b")));
+            expect(html('<p style="white-space: pre; white-space-collapse: collapse">a   b</p>')).toBe(collapsed);
+            expect(html('<p style="white-space-collapse: preserve; white-space: normal">a   b</p>')).toBe(collapsed);
+        });
+
         it("keeps new lines but collapses spaces with white-space: pre-line", () => {
             expect(html('<p style="white-space: pre-line">a   b\n  c</p>')).toBe(
                 paragraphs(new Paragraph({ children: [text("a b"), new TextRun({ break: 1, children: ["c"] })] })),
