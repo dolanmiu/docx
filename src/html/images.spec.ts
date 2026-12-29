@@ -255,6 +255,12 @@ describe("htmlToContent: images", () => {
                 expect(alignmentOf(`<table><tr><td align="center">${block()}</td></tr></table>`)).toBe("center");
                 expect(alignmentOf(`<div align="right"><a href="https://a.com">x</a>${block()}</div>`)).toBe("right");
                 expect(alignmentOf(`<center>${block()}</center>`)).toBe("center");
+                for (const align of ["center", "right"]) {
+                    expect(alignmentOf(`<p align="${align}">${block()}</p>`)).toBe(align);
+                    expect(alignmentOf(`<p align="${align}"><span>${block()}</span></p>`)).toBe(align);
+                    // A heading's only aligns its text
+                    expect(alignmentOf(`<h1 align="${align}">${block()}</h1>`)).toBeUndefined();
+                }
             });
 
             it.each([
