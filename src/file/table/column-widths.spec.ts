@@ -201,6 +201,11 @@ describe("column-widths", () => {
             expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 9000 })).to.deep.equal([2000, 1000, 1000, 2000]);
         });
 
+        it("keeps the widths of spanning cells over those worked out for as many columns", () => {
+            const rows = [row(cell(undefined, 2), cell(dxa(2000), 2)), row(cell(), cell(dxa(2500), 2), cell())];
+            expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 9000 })).to.deep.equal([2500, 1500, 1000, 1000]);
+        });
+
         it("does not let a spanning cell override columns that single cells already resolved", () => {
             const rows = [row(cell(dxa(6000), 2), cell(dxa(4000))), row(cell(dxa(1000)), cell(dxa(5000)), cell(dxa(4000)))];
 
