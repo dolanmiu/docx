@@ -16071,7 +16071,7 @@ MAX: 9026 };
 			_defineProperty(this, "following", []);
 			this.root.push(new RunProperties(options));
 			if (options.children) for (const [index, child] of options.children.entries()) {
-				if (child instanceof Run) {
+				if (elementOf(child) === "w:r") {
 					const rest = options.children.slice(index + 1);
 					this.following = [child, ...rest.length > 0 ? [new DeletedTextRunWrapper(_objectSpread2(_objectSpread2({}, options), {}, {
 						break: void 0,
