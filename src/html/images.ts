@@ -120,10 +120,8 @@ const sizeOf = (
 ): { readonly width: number; readonly height: number } => {
     const ownWidth = file.width ?? 300;
     const ownHeight = file.height ?? 150;
-    // A side of nothing, such as one of a box with no width, is the least there is, so a minimum can scale it
-    const [cssWidth, cssHeight] = [pixelsOf(style.width, boxWidth), pixelsOf(style.height)].map((side) =>
-        side === undefined ? undefined : Math.max(side, 1),
-    );
+    // A side of nothing, such as one of a box with no width, counts as a pixel, so a minimum can scale it
+    const [cssWidth, cssHeight] = [pixelsOf(style.width, boxWidth), pixelsOf(style.height)].map((side) => (side === 0 ? 1 : side));
     let width = cssWidth ?? (cssHeight === undefined ? ownWidth : (cssHeight * ownWidth) / ownHeight);
     let height = cssHeight ?? (cssWidth === undefined ? ownHeight : (cssWidth * ownHeight) / ownWidth);
 

@@ -221,6 +221,12 @@ describe("htmlToContent: images", () => {
                 expect(sizeIn("IMG", 'style="height: 0; min-height: 20px"')).toBe("40x20");
             });
 
+            it("keeps the shape of an image with a side under a pixel", () => {
+                const thin = (css: string): string => extentsOf(html(`<img src="${pngDataUrl(2, 800)}" style="${css}">`)).join();
+                expect(thin("width: 0.5px")).toBe("1x200");
+                expect(thin("height: 0.5px; min-height: 100px")).toBe("1x100");
+            });
+
             it("doesn't take the width of a table's rows, which CSS gives none", () => {
                 expect(sizeIn('<table width="100%"><tr style="width: 50%"><td>IMG</td></tr></table>')).toBe("601x301");
                 expect(sizeIn('<table width="100%"><tbody style="width: 50%"><tr><td>IMG</td></tr></tbody></table>')).toBe("601x301");
