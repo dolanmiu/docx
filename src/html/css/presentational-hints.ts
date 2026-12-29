@@ -174,9 +174,9 @@ export const presentationalHints = (element: Element): readonly Declaration[] =>
                 ["left", "right", "center", "justify"].includes(textAlign ?? "") &&
                 `${alignsBlocks ? "-webkit-" : ""}${textAlign}`,
         ),
-        ...hint("margin-left", name === "table" && (align === "center" || align === "right") && "auto"),
+        ...hint("margin-left", name === "table" && align === "center" && "auto"),
         ...hint("margin-right", name === "table" && align === "center" && "auto"),
-        ...hint("float", name === "img" && (align === "left" || align === "right") && align),
+        ...hint("float", (name === "img" || name === "table") && (align === "left" || align === "right") && align),
         ...hint("vertical-align", TABLE_PARTS.has(name) && attribs.valign),
         ...hint("background-color", (TABLE_PARTS.has(name) || name === "body") && colorOf(attribs.bgcolor)),
         ...hint("width", SIZED.has(name) && dimensionOf(attribs.width)),

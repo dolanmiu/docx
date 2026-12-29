@@ -324,7 +324,7 @@ fs.writeFileSync("My Document.docx", doc);
 It reads the HTML of rich-text editors, with the styles of the classes they write, which are in their own style sheets rather than in their HTML:
 
 - **TinyMCE**: its indents, line heights, colours and fonts, its tables' borders, and its page breaks.
-- **CKEditor 5**: its markers and pens, text sizes, floating and centred images, tables, lists of to-dos, math and page breaks.
+- **CKEditor 5**: its markers and pens, text sizes, floating and centred images, tables with their alignment and width, lists of to-dos, math and page breaks.
 - **Quill**: its alignment, sizes, fonts and indents, its flat lists and checklists, code blocks and formulas.
 - **TipTap**: its highlights, colours, lists of tasks, tables and math.
 - **Lexical**: its spaces, lists in lists and checklists.
@@ -358,7 +358,7 @@ htmlToContent(html, {
 
 ## What isn't read
 
-CSS layout, such as flex and grid containers' columns, floats other than images', and positions, isn't read: their content is written in order, with each item of a flex or grid container that has text in a paragraph of its own, unless it is next to an icon, picture or checkbox, which it stays in line with. This needs docx 9.22.0. Neither are forms, other than checkboxes, radio buttons and the values of inputs, nor `<canvas>`, `<video>`, `<audio>` and `<iframe>`. Styles for the screen, in `@media screen`, aren't used, and those for print are.
+CSS layout, such as flex and grid containers' columns, floats other than images' and tables', and positions, isn't read: their content is written in order, with each item of a flex or grid container that has text in a paragraph of its own, unless it is next to an icon, picture or checkbox, which it stays in line with. This needs docx 9.22.0. From docx 9.23.0, which isn't released yet, a table that floats is on that side of the page, with the text after it below rather than beside it. Neither are forms, other than checkboxes, radio buttons and the values of inputs, nor `<canvas>`, `<video>`, `<audio>` and `<iframe>`. Styles for the screen, in `@media screen`, aren't used, and those for print are.
 
 HTML is read with [parse5](https://github.com/inikulin/parse5), as browsers read it. Nothing in it is run or downloaded, so HTML from anyone can be read, though HTML with a great many elements in each other takes longer to read. The characters XML doesn't allow, which would make Word say the document is unreadable, such as control characters and U+FFFE, are left out of its text and attributes, and of the `stylesheet` option, whether they are written as they are or as character references.
 

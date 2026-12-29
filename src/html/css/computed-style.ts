@@ -85,6 +85,11 @@ export type ComputedStyle = {
      * it when its display is `contents`.
      */
     readonly itemContainer?: "flex" | "grid" | "inline-flex" | "inline-grid";
+    /**
+     * The direction of the block that the element's children are in: its own, or that of the block around it when it is
+     * inline or its display is `contents`.
+     */
+    readonly blockDirection?: "ltr" | "rtl";
     readonly margin: {
         readonly top?: number | "auto";
         readonly right?: number | "auto";
@@ -420,8 +425,19 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     };
     const breakBefore = own("break-before", breakOf, parent.breakBefore);
     const breakAfter = own("break-after", breakOf, parent.breakAfter);
+    // The start and end that an element floats to are those of the block it is in
+    const [startSide, endSide] = parent.blockDirection === "rtl" ? (["right", "left"] as const) : (["left", "right"] as const);
     const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
     const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
+    // An inline element that floats or is positioned, or is an item of a flex or grid container, is a block:
+    // https://www.w3.org/TR/css-display-3/#blockify
+    const isInline =
+        display === "inline" &&
+        !parent.itemContainer &&
+        (float === undefined || float === "none") &&
+        position !== "absolute" &&
+        position !== "fixed";
+    const blockDirection = isInline || display === "contents" ? parent.blockDirection : direction;
     const verticalAlign = own(
         "vertical-align",
         (value): ComputedStyle["verticalAlign"] | "baseline" | undefined => {
@@ -540,6 +556,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         customProperties: cascaded.customProperties,
         display,
         ...(itemContainer ? { itemContainer } : {}),
+        ...(blockDirection ? { blockDirection } : {}),
         margin: {
             top: lengthWithAuto("margin-top", parent.margin.top),
             right: lengthWithAuto("margin-right", parent.margin.right),
@@ -562,7 +579,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         minWidth: size("minWidth", "min-width", ["auto"]),
         minHeight: size("minHeight", "min-height", ["auto"]),
         verticalAlign: verticalAlign === "baseline" ? undefined : verticalAlign,
-        float: float === "left" || float === "inline-start" ? "left" : float === "right" || float === "inline-end" ? "right" : undefined,
+        float: float === "none" ? undefined : float === "inline-start" ? startSide : float === "inline-end" ? endSide : float,
         position: position === "absolute" || position === "fixed" ? position : undefined,
         breakBefore: breakBefore === "auto" ? undefined : breakBefore,
         breakAfter: breakAfter === "auto" ? undefined : breakAfter,

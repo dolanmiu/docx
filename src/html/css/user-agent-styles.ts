@@ -6,9 +6,10 @@
  * rest of the document. Elements that are never shown, such as `<script>`, aren't shown.
  *
  * It also has the styles of the classes rich-text editors write, which are in their own style sheets rather than in
- * the HTML they give, so their content looks as it did in the editor: CKEditor 5's markers, pens, text sizes and
- * image styles, Quill's alignment, sizes, fonts and indents, and the lists of to-dos that TipTap, Lexical and GitHub
- * write, which have checkboxes rather than bullets. The line break that browsers add to what they copy is left out.
+ * the HTML they give, so their content looks as it did in the editor: CKEditor 5's markers, pens, text sizes, image
+ * styles and table alignments, Quill's alignment, sizes, fonts and indents, and the lists of to-dos that TipTap, Lexical
+ * and GitHub write, which have checkboxes rather than bullets. The line break that browsers add to what they copy is left
+ * out.
  *
  * @module
  */
@@ -74,7 +75,13 @@ img.image-style-align-left, .image-style-align-left img { float: left; }
 figure.image { text-align: center; }
 .image-style-block-align-left { text-align: left; }
 .image-style-block-align-right { text-align: right; }
-figure.table > table { margin-left: auto; margin-right: auto; }
+figure.table, .table.table-style-align-center { margin-left: auto; margin-right: auto; }
+figure.layout-table { margin-left: 0; margin-right: 0; }
+.table.table-style-align-left { float: left; }
+.table.table-style-align-right { float: right; }
+.table.table-style-block-align-left { margin-left: 0; margin-right: auto; }
+.table.table-style-block-align-right { margin-left: auto; margin-right: 0; }
+figure.table > table { width: inherit; }
 
 .ql-direction-rtl { direction: rtl; text-align: inherit; }
 .ql-align-center { text-align: center; }

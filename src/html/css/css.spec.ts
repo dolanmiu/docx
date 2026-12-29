@@ -804,6 +804,42 @@ describe("CSS", () => {
             expect(style("float: none").float).toBeUndefined();
         });
 
+        it("reads float's logical values in the direction of the block the element is in, not its own", () => {
+            const rightToLeft = style("display: block; direction: rtl");
+            expect(style("float: inline-start", rightToLeft).float).toBe("right");
+            expect(style("float: inline-end", rightToLeft).float).toBe("left");
+            expect(style("float: inline-start; direction: ltr", rightToLeft).float).toBe("right");
+            expect(style("float: inline-start; direction: rtl").float).toBe("left");
+            expect(style("float: left", rightToLeft).float).toBe("left");
+            // An inline element, or one with no box, isn't a block that the element is in
+            for (const display of ["inline", "contents"]) {
+                const inLeftToRight = style(`display: ${display}; direction: rtl`, style("display: block"));
+                expect(style("float: inline-start", inLeftToRight).float, display).toBe("left");
+                const inRightToLeft = style(`display: ${display}; direction: ltr`, rightToLeft);
+                expect(style("float: inline-start", inRightToLeft).float, display).toBe("right");
+            }
+            expect(style("float: inline-start", style("display: inline-block; direction: rtl")).float).toBe("right");
+        });
+
+        it("reads float's logical values in the direction of an inline element that is a block, as it floats or is positioned", () => {
+            const floatIn = (declarations: string, parent = style("display: block")): string | undefined =>
+                style("float: inline-start", style(`display: inline; direction: rtl; ${declarations}`, parent)).float;
+            for (const declarations of ["float: right", "position: absolute", "position: fixed"]) {
+                expect(floatIn(declarations), declarations).toBe("right");
+            }
+            for (const declarations of ["float: none", "position: relative", "position: static"]) {
+                expect(floatIn(declarations), declarations).toBe("left");
+            }
+            // The items of a flex or grid container are blocks as well, and those in an element with no box in it
+            for (const display of ["flex", "inline-grid"]) {
+                const container = style(`display: ${display}`);
+                expect(floatIn("", container), display).toBe("right");
+                expect(floatIn("", style("display: contents", container)), display).toBe("right");
+            }
+            // An element with no box doesn't float
+            expect(floatIn("display: contents; float: right")).toBe("left");
+        });
+
         it("reads vertical-align's keywords for text, and raises by percentages of the line", () => {
             expect(style("vertical-align: text-top").verticalAlign).toBe("top");
             expect(style("vertical-align: text-bottom").verticalAlign).toBe("bottom");
