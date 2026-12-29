@@ -9273,7 +9273,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		baseFontSize: 12,
 		rootFontSize: 12,
 		fontWeight: 400,
-		whiteSpace: "normal",
+		whiteSpaceCollapse: "collapse",
 		hidden: false,
 		bordersCollapse: false,
 		decorations: {},
@@ -9557,7 +9557,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			textAlign,
 			blockAlign: blockAlign === "none" ? void 0 : blockAlign,
 			textIndent: inheritedFrom("text-indent", (value) => pointsOf(wordsOf(value)[0], baseFontSize, rootFontSize), parent.textIndent),
-			whiteSpace: inheritedFrom("white-space", keywordOf("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"), parent.whiteSpace, "normal"),
+			whiteSpaceCollapse: inheritedFrom("white-space-collapse", keywordOf("collapse", "preserve", "preserve-breaks", "break-spaces"), parent.whiteSpaceCollapse, "collapse"),
 			direction,
 			captionSide: inheritedFrom("caption-side", keywordOf("top", "bottom"), parent.captionSide),
 			listStyleType: inheritedFrom("list-style-type", (value) => /^["']/.test(value.trim()) ? value.trim() : /^[a-z-]+$/i.test(value.trim()) ? value.trim().toLowerCase() : void 0, parent.listStyleType),
@@ -12225,6 +12225,33 @@ var docxHtml = (function(exports, docx, docx_math) {
 			["text-decoration-color", colors.length === 0 ? "currentcolor" : colors.join(" ")]
 		];
 	};
+	var WHITE_SPACES = /* @__PURE__ */ new Map([
+		["normal", "collapse"],
+		["pre", "preserve"],
+		["pre-wrap", "preserve"],
+		["pre-line", "preserve-breaks"]
+	]);
+	var WHITE_SPACE_COLLAPSES = /* @__PURE__ */ new Set([
+		"collapse",
+		"preserve",
+		"preserve-breaks",
+		"break-spaces"
+	]);
+	var TEXT_WRAP_MODES = /* @__PURE__ */ new Set(["wrap", "nowrap"]);
+	/**
+	* What a `white-space` does with spaces and new lines: one of its own keywords, such as `pre-wrap`, or a
+	* `white-space-collapse`, a `text-wrap-mode` or both, in any order, such as `preserve nowrap`. Whether the text wraps is
+	* left out, as Word's always does
+	*/
+	var whiteSpace = (value) => {
+		var _collapses$;
+		const words = wordsOf(value.toLowerCase());
+		const keyword = words.length === 1 ? WHITE_SPACES.get(words[0]) : void 0;
+		if (keyword) return [["white-space-collapse", keyword]];
+		const collapses = words.filter((word) => WHITE_SPACE_COLLAPSES.has(word));
+		const modes = words.filter((word) => TEXT_WRAP_MODES.has(word));
+		return collapses.length > 1 || modes.length > 1 || collapses.length + modes.length !== words.length ? void 0 : [["white-space-collapse", (_collapses$ = collapses[0]) !== null && _collapses$ !== void 0 ? _collapses$ : "collapse"]];
+	};
 	/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out. It is `disc` for one without */
 	var listStyle = (value) => {
 		var _ref, _words$find;
@@ -12247,7 +12274,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var expandShorthand = (property, value) => {
 		if (isCssWideKeyword(value)) {
 			const keyword = value.trim();
-			return expandShorthand(property, property === "font" ? "medium serif" : "medium").map(([longhand]) => [longhand, keyword]);
+			return expandShorthand(property, property === "font" ? "medium serif" : property === "white-space" ? "normal" : "medium").map(([longhand]) => [longhand, keyword]);
 		}
 		switch (property) {
 			case "margin":
@@ -12280,6 +12307,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			case "font-variant": return [["font-variant-caps", wordsOf(value).some((word) => /^(?:all-)?small-caps$/i.test(word)) ? "small-caps" : "normal"]];
 			case "background": return background(value);
 			case "text-decoration": return textDecoration(value);
+			case "white-space": return whiteSpace(value);
 			case "list-style": return listStyle(value);
 			case "page-break-before":
 			case "page-break-after":
@@ -14165,7 +14193,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	var isBlockDisplay = (display) => !INLINE_DISPLAYS.has(display);
 	/** Whether inline content has anything to show, rather than only spaces that are collapsed away and bookmarks */
-	var hasContent = (content) => content.some((item) => item.type === "atom" || item.type === "break" || item.type === "note" || item.type === "text" && (/[^ \t\n\r\f]/.test(item.text) || item.whiteSpace !== "normal" && item.whiteSpace !== "nowrap" && item.text !== ""));
+	var hasContent = (content) => content.some((item) => item.type === "atom" || item.type === "break" || item.type === "note" || item.type === "text" && (/[^ \t\n\r\f]/.test(item.text) || item.whiteSpaceCollapse !== "collapse" && item.text !== ""));
 	/**
 	* Groups content into blocks: blocks as they are, and the inline content between them in paragraphs of the format
 	* given. Bookmarks in inline content with nothing else go in the next paragraph, or the last if there is none after.
@@ -14243,7 +14271,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		type: "text",
 		text,
 		format: state.format,
-		whiteSpace: state.style.whiteSpace
+		whiteSpaceCollapse: state.style.whiteSpaceCollapse
 	}, state.style.textTransform === "lowercase" || state.style.textTransform === "capitalize" ? { transform: state.style.textTransform } : {}), state.inline.link ? { link: state.inline.link } : {}), state.inline.revision ? { revision: state.inline.revision } : {});
 	var atom = (child, state) => _objectSpread2({
 		type: "atom",
@@ -14504,7 +14532,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			type: "text",
 			text: " ",
 			format: {},
-			whiteSpace: "pre"
+			whiteSpaceCollapse: "preserve"
 		};
 		note.content = written.map((block, index) => {
 			if (block.type === "table") return block;
@@ -15192,7 +15220,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			previous = "￼";
 			inWord = false;
 		} else if (item.type === "break") addBreak(item.format, item.link);
-		else if (item.whiteSpace === "pre" || item.whiteSpace === "pre-wrap" || item.whiteSpace === "break-spaces") for (const [index, line] of item.text.split(NEW_LINE).entries()) {
+		else if (item.whiteSpaceCollapse === "preserve" || item.whiteSpaceCollapse === "break-spaces") for (const [index, line] of item.text.split(NEW_LINE).entries()) {
 			if (index > 0) addBreak(item.format, item.link);
 			for (const [partIndex, part] of line.split("	").entries()) {
 				if (partIndex > 0) {
@@ -15211,7 +15239,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			}
 		}
 		else {
-			const lines = item.whiteSpace === "pre-line" ? item.text.split(NEW_LINE) : [item.text];
+			const lines = item.whiteSpaceCollapse === "preserve-breaks" ? item.text.split(NEW_LINE) : [item.text];
 			for (const [index, line] of lines.entries()) {
 				if (index > 0) addBreak(item.format, item.link);
 				for (const part of line.replace(COLLAPSIBLE, " ").split(/( )/)) if (part === " ") {
