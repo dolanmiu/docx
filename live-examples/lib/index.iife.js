@@ -24791,13 +24791,15 @@ MAX: 9026 };
 	* itself (`""`) refers to.
 	*/
 	var relatedPart = (files, from, types) => {
-		const relationships = files.get(relationshipsPathOf(from));
+		const relationships = files.get(pathIn(relationshipsPathOf(from), files));
 		const target = attribute(relationships && childElements(child(parseXml(decode$1(relationships)), "Relationships")).find((item) => {
 			var _attribute;
 			return types.has((_attribute = attribute(item, "Type")) !== null && _attribute !== void 0 ? _attribute : "");
 		}), "Target");
 		return target === void 0 ? void 0 : resolveTarget(from, target);
 	};
+	/** The path of a package's main part, such as word/document.xml in a Word document */
+	var mainPartPathOf = (files) => relatedPart(files, "", MAIN_PART_TYPES);
 	/**
 	* The path of the theme a part of a package refers to, such as word/theme/theme1.xml for a Word document's
 	* word/document.xml.
@@ -24810,7 +24812,7 @@ MAX: 9026 };
 	*/
 	var packageThemeXml = (bytes) => {
 		const relationships = unzipFiles(bytes, (path) => path.endsWith(".rels"));
-		const mainPart = relatedPart(relationships, "", MAIN_PART_TYPES);
+		const mainPart = mainPartPathOf(relationships);
 		if (mainPart === void 0) throw new Error("Invalid file: a zip file that isn't a Word, PowerPoint or Excel file or an Office theme (.thmx)");
 		const themePath = themePathOf(relationships, mainPart);
 		const theme = themePath === void 0 ? void 0 : [...unzipFiles(bytes, (path) => isSamePart(path, themePath)).values()][0];
@@ -28113,6 +28115,7 @@ MAX: 9026 };
 		return (_Object$keys$find = Object.keys(attributes).find((name) => name.endsWith(":Ignorable") && attributes[`xmlns:${name.slice(0, -10)}`] === DocumentAttributeNamespaces.mc)) !== null && _Object$keys$find !== void 0 ? _Object$keys$find : "mc:Ignorable";
 	};
 	// src/patcher/relationship-manager.ts
+	var OFFICE_RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 	/**
 	* Extracts the numeric ID from a relationship ID string.
 	*
@@ -28201,6 +28204,24 @@ MAX: 9026 };
 			elements: []
 		}]
 	});
+	/** The path of the first part of a type that a part refers to, or that the package itself (`""`) does */
+	var relatedPathOf = (parts, from, type, defaultPath) => {
+		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(from), parts))).find(({ attributes }) => (attributes === null || attributes === void 0 ? void 0 : attributes.Type) === `${OFFICE_RELATIONSHIPS}/${type}`);
+		return pathIn(relationship ? resolveTarget(from, String(relationship.attributes.Target)) : defaultPath, parts);
+	};
+	/**
+	* The path of the document's main part, which has its body. It isn't always word/document.xml, such as in documents from
+	* Word for the web, whose can be word/document2.xml.
+	*
+	* @param parts - The document's XML parts, parsed, by their paths
+	*/
+	var documentPathOf = (parts) => relatedPathOf(parts, "", "officeDocument", "word/document.xml");
+	/**
+	* The path of the document's styles, which isn't always word/styles.xml either.
+	*
+	* @param parts - The document's XML parts, parsed, by their paths
+	*/
+	var stylesPathOf = (parts) => relatedPathOf(parts, documentPathOf(parts), "styles", "word/styles.xml");
 	// src/patcher/notes.ts
 	/**
 	* Footnotes and endnotes for content inserted into an existing document.
@@ -28208,7 +28229,6 @@ MAX: 9026 };
 	* @module
 	*/
 	var formatter$3 = new Formatter();
-	var DOCUMENT_PATH$3 = "word/document.xml";
 	var FOOTNOTES = {
 		path: "word/footnotes.xml",
 		rootName: "w:footnotes",
@@ -28283,11 +28303,12 @@ MAX: 9026 };
 	* @param helpers - The patcher's helpers for the part's relationship and content type
 	*/
 	var findOrAddPart = (parts, { path: defaultPath, relationshipType, contentType, create }, { createContext, addContentTypeOverride }) => {
-		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$3), parts))).find((element) => {
+		const documentPath = documentPathOf(parts);
+		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(documentPath), parts))).find((element) => {
 			var _element$attributes2;
 			return ((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2.Type) === relationshipType;
 		});
-		const path = pathIn(relationship ? resolveTarget(DOCUMENT_PATH$3, String(relationship.attributes.Target)) : defaultPath, parts);
+		const path = pathIn(relationship ? resolveTarget(documentPath, String(relationship.attributes.Target)) : defaultPath, parts);
 		if (!parts.has(path)) {
 			parts.set(path, {
 				declaration: { attributes: {
@@ -28299,7 +28320,7 @@ MAX: 9026 };
 			});
 			addContentTypeOverride(contentType, `/${path}`);
 		}
-		if (!relationship) createContext(DOCUMENT_PATH$3).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(DOCUMENT_PATH$3, path));
+		if (!relationship) createContext(documentPath).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(documentPath, path));
 		return path;
 	};
 	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberTrackedChanges, renumberDrawings, renumberFitText, renumberLists, useStyles }) => {
@@ -28333,7 +28354,7 @@ MAX: 9026 };
 				attributes: { "w:id": String(id) },
 				elements: [...renumberBookmarks(renumberTrackedChanges(renumberDrawings(contentOfNote.get(note))))]
 			})));
-			const stylesPart = parts.get("word/styles.xml");
+			const stylesPart = parts.get(stylesPathOf(parts));
 			if (stylesPart) {
 				const styles = getFirstLevelElements(stylesPart, "w:styles");
 				const styleIds = new Set(styles.map((style) => {
@@ -28706,7 +28727,6 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var BODY_PATH = "word/document.xml";
 	var COMMENTS = {
 		path: "word/comments.xml",
 		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments",
@@ -28849,8 +28869,9 @@ MAX: 9026 };
 	var patchComments = (comments, parts, helpers) => {
 		if (comments.some(({ text }) => !text)) throw new Error("A comment's text, which it is put on, must not be empty");
 		if (comments.length === 0) return;
-		const body = parts.get(BODY_PATH);
-		const bodyContext = helpers.createContext(BODY_PATH);
+		const bodyPath = documentPathOf(parts);
+		const body = parts.get(bodyPath);
+		const bodyContext = helpers.createContext(bodyPath);
 		const nextId = commentIdsAfter(parts);
 		const commentOfId = /* @__PURE__ */ new Map();
 		const texts = /* @__PURE__ */ new Map();
@@ -28864,7 +28885,7 @@ MAX: 9026 };
 			}
 		}
 		if (commentOfId.size === 0) return;
-		helpers.markChanged(BODY_PATH);
+		helpers.markChanged(bodyPath);
 		writeComments(commentOfId, parts, helpers);
 	};
 	/**
@@ -29539,7 +29560,6 @@ MAX: 9026 };
 	* @module
 	*/
 	var formatter$1 = new Formatter();
-	var DOCUMENT_PATH$2 = "word/document.xml";
 	var NUMBERING_PATH = "word/numbering.xml";
 	var NUMBERING_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml";
 	var NUMBERING_RELATIONSHIP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering";
@@ -29560,11 +29580,12 @@ MAX: 9026 };
 	var patchNumbering = (numbering, parts, { createContext, addContentTypeOverride }) => {
 		const newNumIds = /* @__PURE__ */ new Map();
 		let highestNumId;
-		const numberingRelationship = () => relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH$2), parts))).find((element) => {
+		const documentPath = documentPathOf(parts);
+		const numberingRelationship = () => relationshipsOf(parts.get(pathIn(relationshipsPathOf(documentPath), parts))).find((element) => {
 			var _element$attributes;
 			return ((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes.Type) === NUMBERING_RELATIONSHIP;
 		});
-		const numberingPath = (relationship = numberingRelationship()) => pathIn(relationship ? resolveTarget(DOCUMENT_PATH$2, String(relationship.attributes.Target)) : NUMBERING_PATH, parts);
+		const numberingPath = (relationship = numberingRelationship()) => pathIn(relationship ? resolveTarget(documentPath, String(relationship.attributes.Target)) : NUMBERING_PATH, parts);
 		const idsInTemplate = (name, attribute) => {
 			var _parts$get;
 			return getFirstLevelElements((_parts$get = parts.get(numberingPath())) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:numbering").filter((element) => element.name === name).map((element) => Number(element.attributes[attribute]));
@@ -29607,7 +29628,7 @@ MAX: 9026 };
 				});
 				addContentTypeOverride(NUMBERING_CONTENT_TYPE, `/${path}`);
 			}
-			if (!relationship) createContext(DOCUMENT_PATH$2).viewWrapper.Relationships.addRelationship(uniqueId(), NUMBERING_RELATIONSHIP, relativeTarget(DOCUMENT_PATH$2, path));
+			if (!relationship) createContext(documentPath).viewWrapper.Relationships.addRelationship(uniqueId(), NUMBERING_RELATIONSHIP, relativeTarget(documentPath, path));
 			return path;
 		};
 		const write = () => {
@@ -29649,7 +29670,6 @@ MAX: 9026 };
 	* @module
 	*/
 	var formatter = new Formatter();
-	var STYLES_PATH$1 = "word/styles.xml";
 	var REFERENCES = /* @__PURE__ */ new Set([
 		"w:pStyle",
 		"w:rStyle",
@@ -29706,13 +29726,14 @@ MAX: 9026 };
 	*/
 	var patchStyles = (parts, createContext) => {
 		var _parts$get;
-		const templateElements = getFirstLevelElements((_parts$get = parts.get(STYLES_PATH$1)) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:styles");
+		const stylesPath = stylesPathOf(parts);
+		const templateElements = getFirstLevelElements((_parts$get = parts.get(stylesPath)) !== null && _parts$get !== void 0 ? _parts$get : {}, "w:styles");
 		const templateStyles = templateElements.filter((element) => element.name === "w:style");
 		const templateIds = new Set(templateStyles.map(idOf));
 		let defaultStyles;
 		const defaultStyleOf = (id) => {
 			var _defaultStyles;
-			(_defaultStyles = defaultStyles) !== null && _defaultStyles !== void 0 || (defaultStyles = formatDefaultStyles(createContext(STYLES_PATH$1), normalSizeOf(templateElements)));
+			(_defaultStyles = defaultStyles) !== null && _defaultStyles !== void 0 || (defaultStyles = formatDefaultStyles(createContext(stylesPath), normalSizeOf(templateElements)));
 			return defaultStyles.get(id);
 		};
 		const missingIds = /* @__PURE__ */ new Set();
@@ -29738,7 +29759,7 @@ MAX: 9026 };
 			return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(withIdsInDocument) });
 		};
 		const write = () => {
-			const stylesPart = parts.get(STYLES_PATH$1);
+			const stylesPart = parts.get(stylesPath);
 			if (!stylesPart) return;
 			const styles = getFirstLevelElements(stylesPart, "w:styles");
 			const ids = new Set(styles.map(idOf));
@@ -29766,8 +29787,8 @@ MAX: 9026 };
 	* @returns The theme's colors, or `undefined` if the document has no theme that can be read
 	*/
 	var readThemeColors = (files) => {
-		var _find;
-		const path = themePathOf(files, "word/document.xml");
+		var _mainPartPathOf, _find;
+		const path = themePathOf(files, (_mainPartPathOf = mainPartPathOf(files)) !== null && _mainPartPathOf !== void 0 ? _mainPartPathOf : "word/document.xml");
 		const theme = path === void 0 ? void 0 : (_find = [...files].find(([name]) => isSamePart(name, path))) === null || _find === void 0 ? void 0 : _find[1];
 		return theme === void 0 || isUtf16(theme) ? void 0 : themeColorValues(readThemeColorValues(decodeUtf8(theme)));
 	};
@@ -29887,7 +29908,6 @@ MAX: 9026 };
 	var imageReplacer = new ImageReplacer();
 	var UTF16LE = new Uint8Array([255, 254]);
 	var UTF16BE = new Uint8Array([254, 255]);
-	var DOCUMENT_PATH$1 = "word/document.xml";
 	var CONTENT_PART_ROOTS = /* @__PURE__ */ new Set([
 		"w:document",
 		"w:hdr",
@@ -29955,6 +29975,7 @@ MAX: 9026 };
 			if (compareByteArrays(startBytes, UTF16LE) || compareByteArrays(startBytes, UTF16BE) || !path.endsWith(".xml") && !isRelationshipsPath(path)) binaryParts.set(path, bytes);
 			else parts.set(path, toJson(decodeUtf8(bytes)));
 		}
+		const documentPath = documentPathOf(parts);
 		const parsedPaths = new Set(parts.keys());
 		const changedPaths = /* @__PURE__ */ new Set();
 		const markChanged = (path) => {
@@ -30009,7 +30030,7 @@ MAX: 9026 };
 			footnotes,
 			endnotes
 		}, parts, helpers);
-		const carryNote = (kind, reference, note, context) => context.viewWrapper === viewWrapperOf(DOCUMENT_PATH$1) ? notes.carry(kind, reference, note) : void 0;
+		const carryNote = (kind, reference, note, context) => context.viewWrapper === viewWrapperOf(documentPath) ? notes.carry(kind, reference, note) : void 0;
 		const prepareContentFor = (path) => {
 			const removeShapeTypes = removeShapeTypesIn(parts.get(path));
 			return (elements, replaced) => {
@@ -30498,7 +30519,6 @@ MAX: 9026 };
 			}];
 		}
 	};
-	var DOCUMENT = "word/document.xml";
 	var IMPORT = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk";
 	var ZIP = [
 		80,
@@ -30574,7 +30594,8 @@ MAX: 9026 };
 	var fillTemplatePageNumbers = function() {
 		var _ref3 = _asyncToGenerator(function* (parts, estimator, binaryParts = /* @__PURE__ */ new Map()) {
 			var _rootOf$elements2, _rootOf2;
-			const document = rootOf(parts.get(DOCUMENT));
+			const documentPath = documentPathOf(parts);
+			const document = rootOf(parts.get(documentPath));
 			if (!document) return;
 			const importedDocuments = yield readImportedDocuments(parts, binaryParts);
 			const estimate = estimator(_objectSpread2({
@@ -30582,9 +30603,9 @@ MAX: 9026 };
 				binaryParts
 			}, importedDocuments.size > 0 ? { importedDocuments } : {}));
 			const partPageCounts = fillBodyFields(PARSED, document, estimate, { blank: true });
-			const relationships = (_rootOf$elements2 = (_rootOf2 = rootOf(parts.get(relationshipsPathOf(DOCUMENT)))) === null || _rootOf2 === void 0 ? void 0 : _rootOf2.elements) !== null && _rootOf$elements2 !== void 0 ? _rootOf$elements2 : [];
+			const relationships = (_rootOf$elements2 = (_rootOf2 = rootOf(parts.get(pathIn(relationshipsPathOf(documentPath), parts)))) === null || _rootOf2 === void 0 ? void 0 : _rootOf2.elements) !== null && _rootOf$elements2 !== void 0 ? _rootOf$elements2 : [];
 			for (const { attributes = {} } of relationships) {
-				const part = /\/(header|footer)$/.test(String(attributes.Type)) ? rootOf(parts.get(resolveTarget(DOCUMENT, String(attributes.Target)))) : void 0;
+				const part = /\/(header|footer)$/.test(String(attributes.Type)) ? rootOf(parts.get(pathIn(resolveTarget(documentPath, String(attributes.Target)), parts))) : void 0;
 				if (part) fillPartFields(PARSED, part, estimate, {
 					blank: true,
 					sectionPageCount: partPageCounts.get(String(attributes.Id))
@@ -32096,8 +32117,6 @@ MAX: 9026 };
 		});
 	};
 	// src/patcher/open-document-package.ts
-	var DOCUMENT_PATH = "word/document.xml";
-	var STYLES_PATH = "word/styles.xml";
 	var DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 	/**
 	* Opens an existing document, to read its body or change it in place and save it. `docx/editor` is built on it, and
@@ -32117,19 +32136,20 @@ MAX: 9026 };
 				var _element$elements;
 				return element === null || element === void 0 || (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((child) => child.name === name);
 			};
-			const body = childOf(childOf(parts.get(DOCUMENT_PATH), "w:document"), "w:body");
-			if (!body) throw new Error(`The file isn't a Word document docx can open: it has no body in ${DOCUMENT_PATH}`);
-			const context = helpers.createContext(DOCUMENT_PATH);
+			const documentPath = documentPathOf(parts);
+			const body = childOf(childOf(parts.get(documentPath), "w:document"), "w:body");
+			if (!body) throw new Error(`The file isn't a Word document docx can open: it has no body in ${documentPath}`);
+			const context = helpers.createContext(documentPath);
 			let prepareContent;
 			let nextCommentId;
 			const comments = /* @__PURE__ */ new Map();
 			let isSaved = false;
 			return {
 				body,
-				styles: childOf(parts.get(STYLES_PATH), "w:styles"),
+				styles: childOf(parts.get(stylesPathOf(parts)), "w:styles"),
 				format: (content) => {
 					var _prepareContent;
-					return formatChildren(content, context, (_prepareContent = prepareContent) !== null && _prepareContent !== void 0 ? _prepareContent : prepareContent = openedPackage.prepareContentFor(DOCUMENT_PATH));
+					return formatChildren(content, context, (_prepareContent = prepareContent) !== null && _prepareContent !== void 0 ? _prepareContent : prepareContent = openedPackage.prepareContentFor(documentPath));
 				},
 				addComment: (comment) => {
 					var _nextCommentId;
