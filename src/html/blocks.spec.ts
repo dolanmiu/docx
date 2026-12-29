@@ -439,10 +439,20 @@ describe("htmlToContent: blocks", () => {
                 paragraphs(rightToLeft("1. שלום a"), rightToLeft("مرحبا"), paragraph("a שלום"), paragraph("123")),
             );
             expect(html('<div dir="rtl"><p dir="auto">a</p></div>')).toBe(paragraphs(paragraph("a")));
+            // A Roman numeral is written from left to right, and an Arabic letter mark is from right to left
+            expect(html('<p dir="auto">Ⅰ. שלום</p>')).not.toContain("<w:bidi/>");
+            expect(html('<p dir="auto">\u061C1 a</p>')).toContain("<w:bidi/>");
+        });
+
+        it("reads a dir with white space around it as no dir, as a browser does", () => {
+            expect(html('<div dir="rtl"><p dir=" auto ">a</p></div>')).toContain("<w:bidi/>");
+            expect(html('<p>a <bdi dir="ltr">שלום</bdi></p>')).not.toContain("<w:rtl/>");
         });
 
         it("finds the direction of dir=auto without the text of <bdi>s, <script>s and elements with a dir of their own", () => {
-            expect(html('<p dir="auto"><script>a</script><bdi>b</bdi><span dir="ltr">c</span>ש</p>')).toMatch(/^<w:p><w:pPr><w:bidi\/>/);
+            expect(html('<p dir="auto"><script>a</script><bdi>b</bdi><span dir="ltr">c</span><b>ש</b></p>')).toMatch(
+                /^<w:p><w:pPr><w:bidi\/>/,
+            );
         });
 
         it("writes a <bdi> in the direction of its first letter", () => {

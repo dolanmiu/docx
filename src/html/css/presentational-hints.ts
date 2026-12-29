@@ -8,7 +8,7 @@
 // cspell:ignore bgcolor
 import type { Element } from "domhandler";
 
-import { descendantsOf, textOf } from "../dom";
+import { isElement, textOf } from "../dom";
 import { parseColor } from "./css-color";
 import type { Declaration } from "./css-syntax";
 
@@ -117,9 +117,11 @@ const tableBorderOf = (table: Element): number | undefined => {
 };
 
 // The first letter or direction mark of a text, which its direction is that of, and those written from right to left
-const STRONG = /[\p{L}\u200E\u200F]/u;
+const STRONG = /[\p{L}\p{Nl}\u061C\u200E\u200F]/u;
 const RIGHT_TO_LEFT =
-    /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}\u200F]/u;
+    /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}\u061C\u200F]/u;
+const DIRECTIONS = /^(?:ltr|rtl|auto)$/i;
+const WITHOUT_DIRECTION: ReadonlySet<string> = new Set(["bdi", "script", "style", "textarea"]);
 
 /**
  * The direction of `dir="auto"`, which a `<bdi>` with no `dir` has too: that of the first letter in the element, but for
@@ -128,15 +130,16 @@ const RIGHT_TO_LEFT =
  * @see https://html.spec.whatwg.org/multipage/dom.html#auto-directionality
  */
 const autoDirectionOf = (element: Element): string | undefined => {
-    const direction = element.attribs.dir?.trim().toLowerCase();
-    if (direction !== "auto" && (element.name !== "bdi" || direction === "ltr" || direction === "rtl")) {
+    const { dir = "" } = element.attribs;
+    const isAuto = element.name === "bdi" ? !/^(?:ltr|rtl)$/i.test(dir) : /^auto$/i.test(dir);
+    if (!isAuto) {
         return undefined;
     }
-    const isolated = descendantsOf(element).filter(
-        ({ name, attribs }) => ["bdi", "script", "style", "textarea"].includes(name) || /^(?:ltr|rtl|auto)$/i.test(attribs.dir ?? ""),
-    );
-    const text = textOf(element, new Set(isolated.filter((other) => other !== element)));
-    return RIGHT_TO_LEFT.test(STRONG.exec(text)?.[0] ?? "") ? "rtl" : "ltr";
+    const text = textOf(element, {
+        has: (node) => node !== element && isElement(node) && (WITHOUT_DIRECTION.has(node.name) || DIRECTIONS.test(node.attribs.dir ?? "")),
+    });
+    const strong = STRONG.exec(text);
+    return strong && RIGHT_TO_LEFT.test(strong[0]) ? "rtl" : "ltr";
 };
 
 /** A declaration if what it stands for is given, or none */
