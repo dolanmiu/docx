@@ -30,6 +30,12 @@ describe("Properties", () => {
             expect(tree["cp:coreProperties"]).to.deep.include({ "dc:title": ["test document"] });
         });
 
+        it("should create properties with a revision of zero", () => {
+            const properties = new CoreProperties({ revision: 0 });
+            const tree = new Formatter().format(properties);
+            expect(tree["cp:coreProperties"]).to.deep.include({ "cp:revision": ["0"] });
+        });
+
         it("should create properties with all the attributes given", () => {
             const properties = new CoreProperties({
                 title: "test document",
