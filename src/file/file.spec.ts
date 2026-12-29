@@ -4,7 +4,9 @@ import { Formatter } from "@export/formatter";
 import type { IXmlableObject } from "@file/xml-components";
 
 import { sectionMarginDefaults, sectionPageSizeDefaults } from "./document";
+import type { Endnotes } from "./endnotes/endnotes";
 import { File } from "./file";
+import type { FootNotes } from "./footnotes/footnotes";
 import { Footer, Header } from "./header";
 import { Paragraph, TextRun } from "./paragraph";
 import { createDefaultStyles } from "./styles/factory";
@@ -189,6 +191,41 @@ describe("File", () => {
             expect(first).to.include("First");
             expect(first.indexOf(`{"w:pStyle":`)).to.be.lessThan(first.indexOf(`{"w:numPr":`));
             expect(first.indexOf(`{"w:numPr":`)).to.be.lessThan(first.indexOf(`{"w:sectPr":`));
+        });
+    });
+
+    describe("ids of footnotes and endnotes", () => {
+        it.each([
+            { ids: [1, -2], separatorIds: [-1, 0] },
+            { ids: [0, 1], separatorIds: [-1, -2] },
+            { ids: [-1], separatorIds: [-2, 0] },
+            { ids: [0, -1, -3], separatorIds: [-2, -4] },
+            { ids: [0, -1, Number.MIN_SAFE_INTEGER], separatorIds: [-2, -3] },
+        ])("should keep the ids $ids and give the separators $separatorIds", ({ ids, separatorIds }) => {
+            const notes = Object.fromEntries(ids.map((id) => [id, { children: [new Paragraph(`Note ${id}`)] }]));
+            const other = { 5: { children: [new Paragraph("Note 5")] } };
+            const idsIn = (part: FootNotes | Endnotes): readonly string[] =>
+                Array.from(JSON.stringify(new Formatter().format(part)).matchAll(/"w:id":(-?\d+)/g), ([, id]) => id);
+            const expected = [...separatorIds, ...Object.keys(notes)].map(String);
+
+            const withFootnotes = new File({ footnotes: notes, endnotes: other, sections: [] });
+            expect(idsIn(withFootnotes.FootNotes.View)).to.deep.equal(expected);
+            expect(idsIn(withFootnotes.Endnotes.View)).to.deep.equal(["-1", "0", "5"]);
+
+            const withEndnotes = new File({ footnotes: other, endnotes: notes, sections: [] });
+            expect(idsIn(withEndnotes.FootNotes.View)).to.deep.equal(["-1", "0", "5"]);
+            expect(idsIn(withEndnotes.Endnotes.View)).to.deep.equal(expected);
+        });
+
+        it("should count the notes a map inherits", () => {
+            const inherited = { 0: { children: [new Paragraph("Inherited")] } };
+            const notes = Object.assign(Object.create(inherited), { 1: { children: [new Paragraph("Own")] } });
+            const file = new File({ footnotes: notes, endnotes: notes, sections: [] });
+
+            for (const part of [file.FootNotes.View, file.Endnotes.View]) {
+                const xml = JSON.stringify(new Formatter().format(part));
+                expect(Array.from(xml.matchAll(/"w:id":(-?\d+)/g), ([, id]) => id)).to.deep.equal(["-1", "-2", "1", "0"]);
+            }
         });
     });
 

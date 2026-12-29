@@ -29,8 +29,8 @@ export class FootnotesWrapper implements IViewWrapper {
     private readonly footnotess: FootNotes;
     private readonly relationships: Relationships;
 
-    public constructor() {
-        this.footnotess = new FootNotes();
+    public constructor(noteIds?: readonly number[]) {
+        this.footnotess = new FootNotes(noteIds);
         this.relationships = new Relationships();
     }
 

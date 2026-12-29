@@ -4,6 +4,7 @@ import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-comp
 import { ContinuationSeperatorRun } from "../footnotes/footnote/run/continuation-seperator-run";
 import type { NoteContent } from "../footnotes/footnote/run/reference-run";
 import { SeperatorRun } from "../footnotes/footnote/run/seperator-run";
+import { separatorIdsBeside } from "../footnotes/separator-ids";
 import { LineRuleType, Paragraph } from "../paragraph";
 import { Endnote, EndnoteType } from "./endnote/endnote";
 import { EndnotesAttributes } from "./endnotes-attributes";
@@ -14,8 +15,13 @@ export class Endnotes extends XmlComponent {
     // The highest id of the endnotes, so the one after it is free
     private highestId = 0;
 
-    public constructor() {
+    /**
+     * @param noteIds - The ids of the endnotes to be added, which the separators don't take
+     */
+    public constructor(noteIds: readonly number[] = []) {
         super("w:endnotes");
+
+        const [separatorId, continuationSeparatorId] = separatorIdsBeside(noteIds);
 
         this.root.push(
             new EndnotesAttributes({
@@ -40,7 +46,7 @@ export class Endnotes extends XmlComponent {
         );
 
         const begin = new Endnote({
-            id: -1,
+            id: separatorId,
             type: EndnoteType.SEPARATOR,
             children: [
                 new Paragraph({
@@ -57,7 +63,7 @@ export class Endnotes extends XmlComponent {
         this.root.push(begin);
 
         const spacing = new Endnote({
-            id: 0,
+            id: continuationSeparatorId,
             type: EndnoteType.CONTINUATION_SEPARATOR,
             children: [
                 new Paragraph({

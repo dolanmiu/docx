@@ -6,8 +6,8 @@ export class EndnotesWrapper implements IViewWrapper {
     private readonly endnotes: Endnotes;
     private readonly relationships: Relationships;
 
-    public constructor() {
-        this.endnotes = new Endnotes();
+    public constructor(noteIds?: readonly number[]) {
+        this.endnotes = new Endnotes(noteIds);
         this.relationships = new Relationships();
     }
 

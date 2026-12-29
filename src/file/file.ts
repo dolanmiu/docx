@@ -20,6 +20,7 @@ import { EndnotesWrapper } from "./endnotes-wrapper";
 import type { FileChild } from "./file-child";
 import { FontWrapper } from "./fonts/font-wrapper";
 import { FooterWrapper, type IDocumentFooter } from "./footer-wrapper";
+import type { NoteContent } from "./footnotes";
 import { FootnotesWrapper } from "./footnotes-wrapper";
 import type { Footer, Header } from "./header";
 import { HeaderWrapper, type IDocumentHeader } from "./header-wrapper";
@@ -35,6 +36,17 @@ import { ExternalStylesFactory } from "./styles/external-styles-factory";
 import { DefaultStylesFactory, createDefaultStyles } from "./styles/factory";
 import { Theme } from "./theme";
 import type { XmlComponent } from "./xml-components";
+
+/** The notes of the `footnotes` or `endnotes` option, with their ids */
+const notesIn = (notes: IPropertiesOptions["footnotes"]): readonly (readonly [number, NoteContent["children"]])[] => {
+    const list: (readonly [number, NoteContent["children"]])[] = [];
+    // eslint-disable-next-line guard-for-in
+    for (const key in notes) {
+        // eslint-disable-next-line functional/immutable-data
+        list.push([parseFloat(key), notes[key].children]);
+    }
+    return list;
+};
 
 /**
  * Options for a document section.
@@ -246,8 +258,10 @@ export class File {
         this.fileRelationships = new Relationships();
         this.customProperties = new CustomProperties(options.customProperties ?? []);
         this.appProperties = new AppProperties();
-        this.footnotesWrapper = new FootnotesWrapper();
-        this.endnotesWrapper = new EndnotesWrapper();
+        const footnotes = notesIn(options.footnotes);
+        const endnotes = notesIn(options.endnotes);
+        this.footnotesWrapper = new FootnotesWrapper(footnotes.map(([id]) => id));
+        this.endnotesWrapper = new EndnotesWrapper(endnotes.map(([id]) => id));
         this.contentTypes = new ContentTypes({ macros: this.macros !== undefined });
         if (this.macros?.events !== undefined) {
             this.contentTypes.addOverride("application/vnd.ms-word.vbaData+xml", "/word/vbaData.xml");
@@ -338,18 +352,12 @@ export class File {
             this.addSection(section);
         }
 
-        if (options.footnotes) {
-            // eslint-disable-next-line guard-for-in
-            for (const key in options.footnotes) {
-                this.footnotesWrapper.View.createFootNote(parseFloat(key), options.footnotes[key].children);
-            }
+        for (const [id, children] of footnotes) {
+            this.footnotesWrapper.View.createFootNote(id, children);
         }
 
-        if (options.endnotes) {
-            // eslint-disable-next-line guard-for-in
-            for (const key in options.endnotes) {
-                this.endnotesWrapper.View.createEndnote(parseFloat(key), options.endnotes[key].children);
-            }
+        for (const [id, children] of endnotes) {
+            this.endnotesWrapper.View.createEndnote(id, children);
         }
 
         this.fontWrapper = new FontWrapper(options.fonts ?? []);
