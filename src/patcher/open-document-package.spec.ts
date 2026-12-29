@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/naming-convention -- The keys of objects here are paths of parts in a package */
 import { describe, expect, it } from "vitest";
 
+import { FootnoteReferenceRun } from "@file/footnotes";
 import { Paragraph } from "@file/paragraph";
 import { bodyOf, paragraph, wordDocument } from "tests/word-document";
-import { textOf, unzip, zip } from "tests/zip";
+import { relationshipTargetsOf, textOf, unzip, zip } from "tests/zip";
 
 import { openDocumentPackage } from "./open-document-package";
 
@@ -51,6 +52,38 @@ describe("openDocumentPackage", () => {
         expect(textOf(unzip(await save("uint8array")), "word/comments.xml")).toMatch(
             /<w:comment w:id="5" w:author="Jane".*First.*<w:comment w:id="6" w:author="Jane".*Second/,
         );
+    });
+
+    it("should find the body and styles by their relationships, as Word for the web names the body word/document2.xml", async () => {
+        const files = unzip(wordDocument(paragraph("One"), `<w:style w:type="paragraph" w:styleId="Own"/>`));
+        const data = zip(
+            Object.fromEntries(
+                [...files].map(([path, bytes]) => [
+                    path.replace(/(document|styles)\.xml/, "$12.xml"),
+                    path.endsWith(".rels") ? textOf(files, path)!.replace(/(document|styles)\.xml/, "$12.xml") : bytes,
+                ]),
+            ),
+        );
+        const { body, styles, format, addComment, save } = await openDocumentPackage(data, {
+            numbering: { config: [{ reference: "steps", levels: [{ level: 0, text: "%1)" }] }] },
+        });
+        const note = new FootnoteReferenceRun({ children: [new Paragraph("Note")] });
+        // eslint-disable-next-line functional/immutable-data
+        body.elements = [
+            ...body.elements!,
+            ...format([new Paragraph({ children: [note], heading: "Heading1", numbering: { reference: "steps", level: 0 } })]),
+        ];
+        addComment({ children: [new Paragraph("Comment")] });
+
+        const saved = unzip(await save("uint8array"));
+
+        expect(styles?.elements?.[0].attributes).toMatchObject({ "w:styleId": "Own" });
+        expect(textOf(saved, "word/document2.xml")).toMatch(/One.*<w:footnoteReference /);
+        expect(textOf(saved, "word/styles2.xml")).toMatch(/"Own".*"Heading1"/);
+        expect(new Set([...relationshipTargetsOf(saved, "word/_rels/document2.xml.rels").values()].flat())).toEqual(
+            new Set(["styles2.xml", "footnotes.xml", "numbering.xml", "comments.xml"]),
+        );
+        expect([...saved.keys()].filter((path) => /(document|styles)\.xml/.test(path))).toEqual([]);
     });
 
     it("should only be saved once, as what the content refers to would be added again", async () => {

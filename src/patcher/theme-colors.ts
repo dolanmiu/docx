@@ -5,7 +5,7 @@
  * @module
  */
 import { type ThemeColorValues, themeColorValues } from "@file/theme/color-scheme";
-import { readThemeColorValues, themePathOf } from "@file/theme/read-theme";
+import { mainPartPathOf, readThemeColorValues, themePathOf } from "@file/theme/read-theme";
 import { isSamePart } from "@util/package-paths";
 
 import { decodeUtf8 } from "./util";
@@ -19,7 +19,7 @@ const isUtf16 = (bytes: Uint8Array): boolean => (bytes[0] === 0xff && bytes[1] =
  * @returns The theme's colors, or `undefined` if the document has no theme that can be read
  */
 export const readThemeColors = (files: ReadonlyMap<string, Uint8Array>): ThemeColorValues | undefined => {
-    const path = themePathOf(files, "word/document.xml");
+    const path = themePathOf(files, mainPartPathOf(files) ?? "word/document.xml");
     const theme = path === undefined ? undefined : [...files].find(([name]) => isSamePart(name, path))?.[1];
     return theme === undefined || isUtf16(theme) ? undefined : themeColorValues(readThemeColorValues(decodeUtf8(theme)));
 };

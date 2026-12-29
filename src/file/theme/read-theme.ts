@@ -5,7 +5,7 @@
  * @module
  */
 // cspell:ignore hlink Hlink purl oclc thmx dotm
-import { isSamePart, relationshipsPathOf, resolveTarget } from "@util/package-paths";
+import { isSamePart, pathIn, relationshipsPathOf, resolveTarget } from "@util/package-paths";
 import { type XmlElement, parseXml } from "@util/xml";
 import { unzipFiles } from "@util/zip";
 
@@ -79,13 +79,17 @@ const defined = <T extends object>(object: T): T =>
  * itself (`""`) refers to.
  */
 const relatedPart = (files: ReadonlyMap<string, Uint8Array>, from: string, types: ReadonlySet<string>): string | undefined => {
-    const relationships = files.get(relationshipsPathOf(from));
+    // Found without regard to case, as the part's own path can be from a relationship's target, in other case than the package's
+    const relationships = files.get(pathIn(relationshipsPathOf(from), files));
     const relationship =
         relationships &&
         childElements(child(parseXml(decode(relationships)), "Relationships")).find((item) => types.has(attribute(item, "Type") ?? ""));
     const target = attribute(relationship, "Target");
     return target === undefined ? undefined : resolveTarget(from, target);
 };
+
+/** The path of a package's main part, such as word/document.xml in a Word document */
+export const mainPartPathOf = (files: ReadonlyMap<string, Uint8Array>): string | undefined => relatedPart(files, "", MAIN_PART_TYPES);
 
 /**
  * The path of the theme a part of a package refers to, such as word/theme/theme1.xml for a Word document's
@@ -102,7 +106,7 @@ export const themePathOf = (files: ReadonlyMap<string, Uint8Array>, part: string
 const packageThemeXml = (bytes: Uint8Array): string => {
     // Only the package's relationships are inflated, and then its theme, however large its other parts are
     const relationships = unzipFiles(bytes, (path) => path.endsWith(".rels"));
-    const mainPart = relatedPart(relationships, "", MAIN_PART_TYPES);
+    const mainPart = mainPartPathOf(relationships);
     if (mainPart === undefined) {
         throw new Error("Invalid file: a zip file that isn't a Word, PowerPoint or Excel file or an Office theme (.thmx)");
     }

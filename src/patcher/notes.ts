@@ -27,13 +27,11 @@ import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 import type { RenumberBookmarks } from "./bookmark-ids";
 import type { RenumberDrawings } from "./drawing-ids";
 import type { RenumberFitText } from "./fit-text-ids";
-import { relationshipsOf } from "./relationship-manager";
+import { documentPathOf, relationshipsOf, stylesPathOf } from "./relationship-manager";
 import type { RenumberTrackedChanges } from "./tracked-change-ids";
 import { getFirstLevelElements, toJson } from "./util";
 
 const formatter = new Formatter();
-
-const DOCUMENT_PATH = "word/document.xml";
 
 /**
  * The notes of one kind that patches refer to, by the id their reference runs are given, such as 1 for
@@ -191,10 +189,11 @@ export const findOrAddPart = (
     },
     { createContext, addContentTypeOverride }: Pick<NotesHelpers, "createContext" | "addContentTypeOverride">,
 ): string => {
-    const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH), parts))).find(
+    const documentPath = documentPathOf(parts);
+    const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(documentPath), parts))).find(
         (element) => element.attributes?.Type === relationshipType,
     );
-    const target = relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes!.Target)) : defaultPath;
+    const target = relationship ? resolveTarget(documentPath, String(relationship.attributes!.Target)) : defaultPath;
     // Part names are compared without regard to case, so the relationship can name the part with other case than its own
     const path = pathIn(target, parts);
 
@@ -207,10 +206,10 @@ export const findOrAddPart = (
         addContentTypeOverride(contentType, `/${path}`);
     }
     if (!relationship) {
-        createContext(DOCUMENT_PATH).viewWrapper.Relationships.addRelationship(
+        createContext(documentPath).viewWrapper.Relationships.addRelationship(
             uniqueId(),
             relationshipType,
-            relativeTarget(DOCUMENT_PATH, path),
+            relativeTarget(documentPath, path),
         );
     }
     return path;
@@ -284,7 +283,7 @@ const patchNotesOfKind = (
             })),
         );
 
-        const stylesPart = parts.get("word/styles.xml");
+        const stylesPart = parts.get(stylesPathOf(parts));
         if (stylesPart) {
             const styles = getFirstLevelElements(stylesPart, "w:styles");
             const styleIds = new Set(styles.map((style) => style.attributes?.["w:styleId"]));

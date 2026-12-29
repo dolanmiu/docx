@@ -12,12 +12,11 @@ import { uniqueId } from "@util/convenience-functions";
 import { pathIn, relationshipsPathOf, relativeTarget, resolveTarget } from "@util/package-paths";
 import { type XmlElement as Element, escapeAttribute, stringifyXmlable } from "@util/xml";
 
-import { relationshipsOf } from "./relationship-manager";
+import { documentPathOf, relationshipsOf } from "./relationship-manager";
 import { getFirstLevelElements, ignorableNameIn, toJson } from "./util";
 
 const formatter = new Formatter();
 
-const DOCUMENT_PATH = "word/document.xml";
 // Where the numbering part goes in a document that doesn't have one
 const NUMBERING_PATH = "word/numbering.xml";
 const NUMBERING_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml";
@@ -80,14 +79,15 @@ export const patchNumbering = (
     // its lists' ids when a patch inserts a paragraph in a list
     let highestNumId: number | undefined;
 
+    const documentPath = documentPathOf(parts);
     const numberingRelationship = (): Element | undefined =>
-        relationshipsOf(parts.get(pathIn(relationshipsPathOf(DOCUMENT_PATH), parts))).find(
+        relationshipsOf(parts.get(pathIn(relationshipsPathOf(documentPath), parts))).find(
             (element) => element.attributes?.Type === NUMBERING_RELATIONSHIP,
         );
     // The package's own name for the part, which the relationship can give in other case, as part names are compared
     // without regard to case
     const numberingPath = (relationship = numberingRelationship()): string =>
-        pathIn(relationship ? resolveTarget(DOCUMENT_PATH, String(relationship.attributes!.Target)) : NUMBERING_PATH, parts);
+        pathIn(relationship ? resolveTarget(documentPath, String(relationship.attributes!.Target)) : NUMBERING_PATH, parts);
     const idsInTemplate = (name: string, attribute: string): readonly number[] =>
         getFirstLevelElements(parts.get(numberingPath()) ?? {}, "w:numbering")
             .filter((element) => element.name === name)
@@ -150,10 +150,10 @@ export const patchNumbering = (
             addContentTypeOverride(NUMBERING_CONTENT_TYPE, `/${path}`);
         }
         if (!relationship) {
-            createContext(DOCUMENT_PATH).viewWrapper.Relationships.addRelationship(
+            createContext(documentPath).viewWrapper.Relationships.addRelationship(
                 uniqueId(),
                 NUMBERING_RELATIONSHIP,
-                relativeTarget(DOCUMENT_PATH, path),
+                relativeTarget(documentPath, path),
             );
         }
         return path;
