@@ -206,6 +206,11 @@ describe("column-widths", () => {
             expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 9000 })).to.deep.equal([2500, 1500, 1000, 1000]);
         });
 
+        it("keeps the widths of narrow and wide spanning cells that overlap, without making the table wider", () => {
+            const rows = [row(cell(dxa(6000), 4)), row(cell(), cell(dxa(3000), 2), cell()), row(cell(dxa(5000), 2), cell(dxa(1000), 2))];
+            expect(resolveColumnWidths({ rows, width: dxa(6000), availableWidth: 9000 })).to.deep.equal([2500, 2500, 500, 500]);
+        });
+
         it("does not let a spanning cell override columns that single cells already resolved", () => {
             const rows = [row(cell(dxa(6000), 2), cell(dxa(4000))), row(cell(dxa(1000)), cell(dxa(5000)), cell(dxa(4000)))];
 

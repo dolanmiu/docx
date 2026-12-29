@@ -189,9 +189,10 @@ export const resolveColumnWidths = ({
 
     const columnCells = widths.flatMap((columnWidth, start) => (columnWidth === undefined ? [] : [{ start, span: 1, width: columnWidth }]));
     const groups = spanningCells.length > 0 ? groupColumns([...columnCells, ...spanningCells], columnCount, tableWidth) : [];
-    // The smallest first, as the others share what those leave. The sort keeps the order of those that span as many columns, so
-    // the cells come before the groups, whose equal shares could take the width that a cell asks for.
-    for (const { start, span, width: cellWidth } of [...spanningCells, ...groups].sort((group, other) => group.span - other.span)) {
+    // The smallest first, and of those that span as many columns the narrowest, as the others share what those leave. An equal
+    // share of a wide cell could be more than a narrow one that overlaps it has.
+    const smallestFirst = [...spanningCells, ...groups].sort((group, other) => group.span - other.span || group.width - other.width);
+    for (const { start, span, width: cellWidth } of smallestFirst) {
         const columns = Array.from({ length: span }, (_, i) => start + i).filter((column) => column < columnCount);
         const unresolvedSpanColumns = columns.filter((column) => widths[column] === undefined);
         const remaining = cellWidth - columns.reduce((sum, column) => sum + (widths[column] ?? 0), 0);
