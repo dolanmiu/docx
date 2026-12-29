@@ -15,9 +15,7 @@ import { uniqueId } from "@util/convenience-functions";
 import type { CheckBox } from "../checkbox";
 import { TargetModeType } from "../relationships/relationship/relationship";
 import type {
-    DeletedMath,
     DeletedTextRun,
-    InsertedMath,
     InsertedTextRun,
     MoveFromRangeEnd,
     MoveFromRangeStart,
@@ -68,8 +66,6 @@ export type ParagraphChild =
     | MoveToRangeStart
     | MoveToRangeEnd
     | Math
-    | InsertedMath
-    | DeletedMath
     | SimpleField
     | SimpleMailMergeField
     | Comments

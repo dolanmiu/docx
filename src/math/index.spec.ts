@@ -7,6 +7,8 @@ import * as math from ".";
 
 // docx/math's own components and functions, which docx doesn't export
 const OWN = [
+    "DeletedMath",
+    "InsertedMath",
     "MathAccent",
     "MathBar",
     "MathBox",
@@ -53,6 +55,8 @@ describe("docx/math", () => {
         expectTypeOf(math.latexToMath).returns.toExtend<docx.IMathOptions["children"]>();
         expectTypeOf<docx.Math>().toExtend<docx.ParagraphChild>();
         expectTypeOf<math.MathParagraph>().toExtend<docx.ParagraphChild>();
+        expectTypeOf<math.InsertedMath>().toExtend<docx.ParagraphChild>();
+        expectTypeOf<math.DeletedMath>().toExtend<docx.ParagraphChild>();
 
         const paragraph = new docx.Paragraph({
             children: [

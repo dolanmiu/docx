@@ -6,6 +6,7 @@
 import { BuilderElement, type IContext, type IXmlableObject, Math as OfficeMath, type XmlComponent } from "docx";
 
 import { checkOneOf, createValueElement } from "./math-elements";
+import { MathTrackChange } from "./math-track-change";
 
 /**
  * How a {@link MathParagraph} lines up its equations on the page (`m:jc`), as Word's equation options name them:
@@ -73,6 +74,11 @@ export class MathParagraph extends OfficeMath {
             if (child instanceof MathParagraph) {
                 throw new Error(
                     `MathParagraph: child ${index + 1} is a MathParagraph, which can't go in another. Give the Math in its children instead`,
+                );
+            }
+            if (child instanceof MathTrackChange) {
+                throw new Error(
+                    `MathParagraph: child ${index + 1} is an InsertedMath or a DeletedMath, which can't go in a MathParagraph. Put the MathParagraph in it instead`,
                 );
             }
         });

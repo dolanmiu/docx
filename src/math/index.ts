@@ -7,7 +7,7 @@
  * Math comes with the `docx` package, from `docx/math`. Everything else, such as the document and its paragraphs,
  * comes from `docx`. `docx` still exports the math it had before `docx/math`, as the same classes, not copies, so the
  * two can be mixed. Matrices, cases, equation arrays, brackets of any characters, accents, bars, braces, boxes,
- * phantoms, large operators, display math and `latexToMath` come from `docx/math` only.
+ * phantoms, large operators, display math, tracked changes of math and `latexToMath` come from `docx/math` only.
  *
  * @module
  *
@@ -111,4 +111,5 @@ export {
 } from "./math-matrix";
 export { MathPhantom, type MathPhantomOptions } from "./math-phantom";
 export { MathParagraph, type MathParagraphAlignment, type MathParagraphOptions } from "./math-paragraph";
+export { DeletedMath, InsertedMath, type MathTrackChangeOptions } from "./math-track-change";
 export { latexToMath } from "./latex-to-math";

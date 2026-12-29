@@ -735,10 +735,11 @@ The `insertion` and `deletion` options accept the same properties as text track 
 
 ## Equation Revisions
 
-Put a `Math`, or a `MathParagraph` from `docx/math`, in an `InsertedMath` or a `DeletedMath`:
+Put a `Math` or a `MathParagraph` in an `InsertedMath` or a `DeletedMath`, which come from `docx/math`, as [the rest of math](usage/math.md) does:
 
 ```ts live
-import { DeletedMath, Document, InsertedMath, Math, MathRun, Paragraph } from "docx";
+import { Document, Paragraph } from "docx";
+import { DeletedMath, InsertedMath, Math, MathRun } from "docx/math";
 
 const change = { author: "Firstname Lastname", date: "2020-10-06T09:00:00Z" };
 
