@@ -14084,6 +14084,18 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		"portal",
 		"fencedframe"
 	]);
+	var SHOWN_WITHOUT_TEXT = /* @__PURE__ */ new Set([
+		"img",
+		"svg",
+		"math",
+		"input",
+		"hr"
+	]);
+	/** Whether an element that `visibility: hidden` hides is left out whole: math, and an image with nothing visible in it */
+	var isHiddenWhole = (element) => element.name === "svg" ? !descendantsOf(element).some(({ attribs }) => {
+		var _attribs$style;
+		return attribs.visibility === "visible" || /visibility\s*:\s*visible/i.test((_attribs$style = attribs.style) !== null && _attribs$style !== void 0 ? _attribs$style : "");
+	}) : SHOWN_WITHOUT_TEXT.has(element.name) || editorLatexOf(element) !== void 0;
 	var LISTS = /* @__PURE__ */ new Set([
 		"ul",
 		"ol",
@@ -14254,6 +14266,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const tracked = conversion.options.trackChanges !== void 0 && (element.name === "ins" || element.name === "del");
 		const isItem = ITEM_CONTAINERS.has(parentState.style.display) && INLINE_DISPLAYS.has(computed.display) && computed.display !== "contents" && hasText(element) && !isNextToIcon(element);
 		const style = _objectSpread2(_objectSpread2(_objectSpread2({}, computed), tracked ? { decorations: parentState.style.decorations } : {}), isItem ? { display: (_exec$ = (_exec = /^inline-(flex|grid)$/.exec(computed.display)) === null || _exec === void 0 ? void 0 : _exec[1]) !== null && _exec$ !== void 0 ? _exec$ : "block" } : {});
+		if (style.hidden && isHiddenWhole(element)) return style.display === "none" ? [] : endingLine([], style, parentState);
 		if (element.name === "script" && /^math\/tex\b/i.test((_element$attribs$type2 = element.attribs.type) !== null && _element$attribs$type2 !== void 0 ? _element$attribs$type2 : "")) return mathContent(element, style, parentState, conversion, () => (0, docx_math.latexToMath)(textOf(element)), textOf(element));
 		if (style.display === "none" || /mso-list:\s*ignore/i.test((_element$attribs$styl = element.attribs.style) !== null && _element$attribs$styl !== void 0 ? _element$attribs$styl : "") || isMathRendering(element)) return [];
 		const { name } = element;
