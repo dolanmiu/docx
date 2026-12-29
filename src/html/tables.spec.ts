@@ -386,6 +386,17 @@ describe("htmlToContent: tables", () => {
             expect(table("<td>a</td>")).toBe(table("<td>a</td><td></td>"));
         });
 
+        it("writes the borders at the start and end of a right-to-left row, or its group, on the cells there", () => {
+            const table = (groupCss: string, rowCss: string, firstCss: string, lastCss: string): string =>
+                html(
+                    `<table dir="rtl" style="border-collapse: collapse"><tbody style="${groupCss}"><tr style="${rowCss}"><td style="${firstCss}">a</td><td style="${lastCss}">b</td></tr></tbody></table>`,
+                );
+            const [start, end] = ["border-inline-start: 1px solid red", "border-inline-end: 2px solid blue"];
+            const expected = table("", "", start, end);
+            expect(table("", `${start}; ${end}`, "", "")).toBe(expected);
+            expect(table(`${start}; ${end}`, "", "", "")).toBe(expected);
+        });
+
         it("leaves out the borders of rows when the table's borders are separate, as a browser does", () => {
             expect(html('<table><tr style="border-bottom: 1px solid red"><td>a</td></tr></table>')).toBe(
                 html("<table><tr><td>a</td></tr></table>"),
