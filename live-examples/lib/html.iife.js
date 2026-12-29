@@ -13659,6 +13659,21 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			limit: argumentOf(over)
 		})] : withUnder;
 	};
+	/** Math, with a zero-width space when it is empty, as Word shows a dotted box in its place and LibreOffice can't read the equation */
+	var orSpace = (children) => children.length === 0 ? [new docx.MathRun("​")] : children;
+	/** The scripts of an `<mmultiscripts>` as pairs of a subscript and a superscript, from left to right */
+	var scriptPairsOf = (scripts) => Array.from({ length: Math.ceil(scripts.length / 2) }, (_, pair) => ({
+		subScript: orSpace(argumentOf(scripts[pair * 2])),
+		superScript: orSpace(argumentOf(scripts[pair * 2 + 1]))
+	}));
+	/** An `<mmultiscripts>`: a base with pairs of scripts after it and, after an `<mprescripts>`, before it, as in an isotope */
+	var multiScriptsOf = ([base, ...scripts]) => {
+		const split = scripts.findIndex(({ name }) => name === "mprescripts");
+		const after = scriptPairsOf(split === -1 ? scripts : scripts.slice(0, split));
+		const before = scriptPairsOf(split === -1 ? [] : scripts.slice(split + 1));
+		const withAfter = after.reduce((children, pair) => [new docx.MathSubSuperScript(_objectSpread2({ children }, pair))], orSpace(argumentOf(base)));
+		return before.reduceRight((children, pair) => [new docx.MathPreSubSuperScript(_objectSpread2({ children }, pair))], withAfter);
+	};
 	/**
 	* MathML's presentation markup as docx's math components. Elements it doesn't know have their content read, so their
 	* text is kept.
@@ -13705,11 +13720,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				subScript: argumentOf(second),
 				superScript: argumentOf(third)
 			})];
-			case "mmultiscripts": return [new docx.MathSubSuperScript({
-				children: argumentOf(first),
-				subScript: argumentOf(second),
-				superScript: argumentOf(third)
-			})];
+			case "mmultiscripts": return multiScriptsOf(children);
 			case "munder":
 			case "mover":
 			case "munderover": return underOverOf(element, children);
@@ -13743,15 +13754,32 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			if (found) return found;
 		}
 	};
+	var ANNOTATIONS = /* @__PURE__ */ new Set(["annotation", "annotation-xml"]);
 	/**
-	* A `<math>`'s components: from its LaTeX, if it keeps it, or its MathML. The error of LaTeX that can't be read is
-	* thrown, and its MathML is used instead.
+	* Whether MathML nests deeper than it is read. An element is one deeper than the one it is in, and an `<mmultiscripts>`
+	* is one deeper for each of its pairs of scripts, as each is written around those before it
+	*/
+	var isTooDeep = (math) => {
+		const depths = /* @__PURE__ */ new Map();
+		for (const element of descendantsOf(math)) {
+			var _depths$get;
+			const levels = element.name === "mmultiscripts" ? Math.ceil(elementsOf(element).length / 2) : 1;
+			const depth = ANNOTATIONS.has(element.name) ? -1e400 : ((_depths$get = depths.get(element.parent)) !== null && _depths$get !== void 0 ? _depths$get : 0) + levels;
+			if (depth > 512) return true;
+			depths.set(element, depth);
+		}
+		return false;
+	};
+	/**
+	* A `<math>`'s components: from its LaTeX, if it keeps it, or its MathML. LaTeX that can't be read has its MathML used
+	* instead, and MathML that is too deep throws an error.
 	*/
 	var mathOf = (math) => {
 		const latex = latexIn(math);
 		if (latex !== void 0) try {
 			return (0, docx_math.latexToMath)(latex);
 		} catch (_unused) {}
+		if (isTooDeep(math)) throw new Error(`It nests more than 512 deep`);
 		return mathMlOf(math);
 	};
 	/**
