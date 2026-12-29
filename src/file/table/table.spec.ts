@@ -487,6 +487,47 @@ describe("Table", () => {
     });
 
     describe("#rowSpan", () => {
+        describe("with rows that are used again", () => {
+            const cell = (text: string, rowSpan?: number): TableCell => new TableCell({ rowSpan, children: [new Paragraph(text)] });
+            const mergedRows = (): readonly TableRow[] => [
+                new TableRow({ children: [cell("a", 3), cell("b")] }),
+                new TableRow({ children: [cell("c")] }),
+                new TableRow({ cantSplit: true, children: [cell("d")] }),
+            ];
+            const cellCounts = (table: Table): readonly number[] => {
+                const { "w:tbl": children } = new Formatter().format(table) as any;
+                return children
+                    .filter((child: any) => child["w:tr"])
+                    .map((row: any) => row["w:tr"].filter((child: any) => child["w:tc"]).length);
+            };
+
+            it("writes the same table from the same rows each time", () => {
+                const expected = new Formatter().format(new Table({ rows: mergedRows() }));
+                const rows = mergedRows();
+                const tables = [new Table({ rows }), new Table({ rows })];
+
+                expect(tables.map(cellCounts)).to.deep.equal([
+                    [2, 2, 2],
+                    [2, 2, 2],
+                ]);
+                expect(tables.map((table) => new Formatter().format(table))).to.deep.equal([expected, expected]);
+            });
+
+            it("adds the cells below a merged cell once to a row that is in the table twice", () => {
+                const rows = mergedRows();
+
+                expect(cellCounts(new Table({ rows: [...rows, ...rows] }))).to.deep.equal([2, 2, 2, 2, 2, 2]);
+            });
+
+            it("leaves the rows it is given as they were", () => {
+                const rows = mergedRows();
+                const cells = rows.map((row) => row.cells);
+                new Table({ rows });
+
+                expect(rows.map((row) => row.cells)).to.deep.equal(cells);
+            });
+        });
+
         // The first cell of each row of a table, as formatted
         const firstCellsOf = (table: Table): readonly any[] => {
             const tree = new Formatter().format(table);

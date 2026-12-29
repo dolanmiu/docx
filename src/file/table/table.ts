@@ -72,6 +72,16 @@ export type ITableOptions = {
 };
 
 /**
+ * A copy of a row that cells can be added to without adding them to the row itself. The cells are the same ones.
+ *
+ * The row can be from another copy of docx, or of a class that extends `TableRow`, so the copy keeps its prototype.
+ */
+const copyRow = (row: TableRow): TableRow => {
+    const { root } = row as unknown as { readonly root: readonly unknown[] };
+    return Object.assign(Object.create(Object.getPrototypeOf(row)), row, { root: [...root] });
+};
+
+/**
  * Represents a table in a WordprocessingML document.
  *
  * A table is a set of paragraphs (and other block-level content) arranged in rows and columns.
@@ -120,7 +130,7 @@ export class Table extends FileChild {
     private resolvedColumnWidths: readonly number[];
 
     public constructor({
-        rows,
+        rows: givenRows,
         width,
         columnWidths,
         columnWidthsRevision,
@@ -138,6 +148,7 @@ export class Table extends FileChild {
     }: ITableOptions) {
         super("w:tbl");
 
+        const rows = [...givenRows];
         this.rows = rows;
         this.width = width ?? { size: 100 };
         // They are added up for the cells that span them, which strings would be joined by
@@ -148,6 +159,11 @@ export class Table extends FileChild {
             if (rowIndex === rows.length - 1) {
                 // don't process the end row
                 return;
+            }
+            if (row.cells.some(({ options: { rowSpan } }) => rowSpan && rowSpan > 1)) {
+                // The row below gets cells of this table's own, so they go in a copy of it. The caller can use the row again,
+                // in another table or further down this one, where they would be added a second time
+                rows[rowIndex + 1] = copyRow(rows[rowIndex + 1]);
             }
             let columnIndex = 0;
             row.cells.forEach((cell) => {
