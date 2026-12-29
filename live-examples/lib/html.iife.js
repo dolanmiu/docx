@@ -12610,6 +12610,31 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const { border } = table.attribs;
 		return border === void 0 ? void 0 : Number(/^\s*(\d*)/.exec(border)[1] || "1");
 	};
+	var STRONG = new RegExp("[\\p{L}\\p{Nl}\\u061C\\u200E\\u200F]", "u");
+	var RIGHT_TO_LEFT = new RegExp("[\\p{Script=Hebrew}\\p{Script=Arabic}\\p{Script=Syriac}\\p{Script=Thaana}\\p{Script=Nko}\\p{Script=Samaritan}\\p{Script=Mandaic}\\p{Script=Adlam}\\p{Script=Hanifi_Rohingya}\\u061C\\u200F]", "u");
+	var DIRECTIONS = /^(?:ltr|rtl|auto)$/i;
+	var WITHOUT_DIRECTION = /* @__PURE__ */ new Set([
+		"bdi",
+		"script",
+		"style",
+		"textarea"
+	]);
+	/**
+	* The direction of `dir="auto"`, which a `<bdi>` with no `dir` has too: that of the first letter in the element, but for
+	* those in elements whose direction is their own
+	*
+	* @see https://html.spec.whatwg.org/multipage/dom.html#auto-directionality
+	*/
+	var autoDirectionOf = (element) => {
+		const { dir = "" } = element.attribs;
+		if (!(element.name === "bdi" ? !/^(?:ltr|rtl)$/i.test(dir) : /^auto$/i.test(dir))) return;
+		const text = textOf(element, { has: (node) => {
+			var _node$attribs$dir;
+			return node !== element && isElement(node) && (WITHOUT_DIRECTION.has(node.name) || DIRECTIONS.test((_node$attribs$dir = node.attribs.dir) !== null && _node$attribs$dir !== void 0 ? _node$attribs$dir : ""));
+		} });
+		const strong = STRONG.exec(text);
+		return strong && RIGHT_TO_LEFT.test(strong[0]) ? "rtl" : "ltr";
+	};
 	/** A declaration if what it stands for is given, or none */
 	var hint = (property, value) => value ? [{
 		property,
@@ -12654,7 +12679,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 			...hint("color", name === "font" && colorOf(attribs.color)),
 			...hint("font-family", name === "font" && attribs.face),
 			...hint("font-size", name === "font" && attribs.size !== void 0 && fontSizeOf(attribs.size)),
-			...hint("list-style-type", (name === "ol" || name === "ul" || name === "li") && listTypeOf(name, attribs.type))
+			...hint("list-style-type", (name === "ol" || name === "ul" || name === "li") && listTypeOf(name, attribs.type)),
+			...hint("direction", autoDirectionOf(element))
 		];
 	};
 	// src/html/css/user-agent-styles.ts
