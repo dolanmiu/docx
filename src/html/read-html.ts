@@ -387,8 +387,11 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         // It keeps its place, so one that is a block, such as an <hr>, still ends the line
         return style.display === "none" ? [] : endingLine([], style, parentState);
     }
-    if (element.name === "script" && /^math\/tex\b/i.test(element.attribs.type ?? "")) {
-        return mathContent(element, style, parentState, conversion, () => latexToMath(textOf(element)), textOf(element));
+    const scriptType = element.name === "script" ? (element.attribs.type ?? "") : "";
+    if (/^math\/tex\b/i.test(scriptType)) {
+        // A script has no display of its own, so its type says whether the formula is a block, as in MathJax 2
+        const display = /[;\s]mode\s*=\s*display(?:[;\s]|$)/i.test(scriptType) ? "block" : "inline";
+        return mathContent(element, { ...style, display }, parentState, conversion, () => latexToMath(textOf(element)), textOf(element));
     }
     if (style.display === "none" || /mso-list:\s*ignore/i.test(element.attribs.style ?? "") || isMathRendering(element)) {
         return [];

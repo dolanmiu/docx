@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { Bookmark, CheckBox, Document, ExternalHyperlink, InternalHyperlink, Packer, Paragraph, TextRun, UnderlineType } from "docx";
+import {
+    Bookmark,
+    CheckBox,
+    Document,
+    Math as DocxMath,
+    ExternalHyperlink,
+    InternalHyperlink,
+    MathRun,
+    Packer,
+    Paragraph,
+    TextRun,
+    UnderlineType,
+} from "docx";
 import { formatted } from "tests/html";
 import { textOf, unzip } from "tests/zip";
 
@@ -473,6 +485,22 @@ describe("htmlToContent: math", () => {
         ]) {
             expect(html(source), source).toContain(
                 "<m:oMath><m:sSup><m:sSupPr/><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:oMath>",
+            );
+        }
+    });
+
+    it("writes a MathJax script in line with its text, unless its type says mode=display", () => {
+        const formula = (): DocxMath => new DocxMath({ children: [new MathRun("x")] });
+        expect(html('<p>so <script type="math/tex">x</script> is</p>')).toBe(
+            formatted([new Paragraph({ children: [text("so "), formula(), text(" is")] })]),
+        );
+        for (const type of ["math/tex; mode=display", "math/tex;mode=display"]) {
+            expect(html(`<p>so <script type="${type}">x</script> is</p>`), type).toBe(
+                formatted([
+                    new Paragraph({ children: [text("so")] }),
+                    new Paragraph({ children: [formula()] }),
+                    new Paragraph({ children: [text("is")] }),
+                ]),
             );
         }
     });
