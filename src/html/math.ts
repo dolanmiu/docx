@@ -17,6 +17,7 @@ import {
     MathFraction,
     MathLimitLower,
     MathLimitUpper,
+    MathPreSubSuperScript,
     MathRadical,
     MathRun,
     type MathRunOptions,
@@ -36,7 +37,7 @@ import {
     latexToMath,
 } from "docx/math";
 
-import { elementsOf, hasClass, textOf } from "./dom";
+import { descendantsOf, elementsOf, hasClass, textOf } from "./dom";
 
 // The large operators MathML writes as an `<mo>` under and over limits, by their characters
 const LARGE_OPERATORS: ReadonlyMap<string, MathLargeOperatorName> = new Map([
@@ -177,6 +178,31 @@ const underOverOf = (element: Element, [base, first, second]: readonly Element[]
     return over ? [new MathLimitUpper({ children: withUnder, limit: argumentOf(over) })] : withUnder;
 };
 
+/** Math, with a zero-width space when it is empty, as Word shows a dotted box in its place and LibreOffice can't read the equation */
+const orSpace = (children: readonly MathComponent[]): readonly MathComponent[] =>
+    children.length === 0 ? [new MathRun("\u200B")] : children;
+
+/** The scripts of an `<mmultiscripts>` as pairs of a subscript and a superscript, from left to right */
+const scriptPairsOf = (
+    scripts: readonly Element[],
+): readonly { readonly subScript: readonly MathComponent[]; readonly superScript: readonly MathComponent[] }[] =>
+    Array.from({ length: Math.ceil(scripts.length / 2) }, (_, pair) => ({
+        subScript: orSpace(argumentOf(scripts[pair * 2])),
+        superScript: orSpace(argumentOf(scripts[pair * 2 + 1])),
+    }));
+
+/** An `<mmultiscripts>`: a base with pairs of scripts after it and, after an `<mprescripts>`, before it, as in an isotope */
+const multiScriptsOf = ([base, ...scripts]: readonly Element[]): readonly MathComponent[] => {
+    const split = scripts.findIndex(({ name }) => name === "mprescripts");
+    const after = scriptPairsOf(split === -1 ? scripts : scripts.slice(0, split));
+    const before = scriptPairsOf(split === -1 ? [] : scripts.slice(split + 1));
+    const withAfter = after.reduce<readonly MathComponent[]>(
+        (children, pair) => [new MathSubSuperScript({ children, ...pair })],
+        orSpace(argumentOf(base)),
+    );
+    return before.reduceRight<readonly MathComponent[]>((children, pair) => [new MathPreSubSuperScript({ children, ...pair })], withAfter);
+};
+
 /**
  * MathML's presentation markup as docx's math components. Elements it doesn't know have their content read, so their
  * text is kept.
@@ -219,8 +245,7 @@ export const mathMlOf = (element: Element): readonly MathComponent[] => {
         case "msubsup":
             return [new MathSubSuperScript({ children: argumentOf(first), subScript: argumentOf(second), superScript: argumentOf(third) })];
         case "mmultiscripts":
-            // The scripts after the base; those before it, after <mprescripts>, are rare and left out
-            return [new MathSubSuperScript({ children: argumentOf(first), subScript: argumentOf(second), superScript: argumentOf(third) })];
+            return multiScriptsOf(children);
         case "munder":
         case "mover":
         case "munderover":
@@ -274,9 +299,34 @@ const findAnnotation = (element: Element): Element | undefined => {
     return undefined;
 };
 
+/** The deepest that MathML is read, as the elements of a deeper equation run out of stack when the document is packed */
+export const DEEPEST_MATH = 512;
+
+// The annotations of MathML, such as its meaning as content MathML, which aren't read
+const ANNOTATIONS: ReadonlySet<string> = new Set(["annotation", "annotation-xml"]);
+
 /**
- * A `<math>`'s components: from its LaTeX, if it keeps it, or its MathML. The error of LaTeX that can't be read is
- * thrown, and its MathML is used instead.
+ * Whether MathML nests deeper than it is read. An element is one deeper than the one it is in, and an `<mmultiscripts>`
+ * is one deeper for each of its pairs of scripts, as each is written around those before it
+ */
+const isTooDeep = (math: Element): boolean => {
+    const depths = new Map<unknown, number>();
+    for (const element of descendantsOf(math)) {
+        const levels = element.name === "mmultiscripts" ? Math.ceil(elementsOf(element).length / 2) : 1;
+        // Nothing in an annotation is deep, however many elements it is in
+        const depth = ANNOTATIONS.has(element.name) ? -Infinity : (depths.get(element.parent) ?? 0) + levels;
+        if (depth > DEEPEST_MATH) {
+            return true;
+        }
+        // eslint-disable-next-line functional/immutable-data
+        depths.set(element, depth);
+    }
+    return false;
+};
+
+/**
+ * A `<math>`'s components: from its LaTeX, if it keeps it, or its MathML. LaTeX that can't be read has its MathML used
+ * instead, and MathML that is too deep throws an error.
  */
 export const mathOf = (math: Element): readonly MathComponent[] => {
     const latex = latexIn(math);
@@ -286,6 +336,9 @@ export const mathOf = (math: Element): readonly MathComponent[] => {
         } catch {
             // The MathML is read instead
         }
+    }
+    if (isTooDeep(math)) {
+        throw new Error(`It nests more than ${DEEPEST_MATH} deep`);
     }
     return mathMlOf(math);
 };

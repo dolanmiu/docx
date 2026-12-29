@@ -11,6 +11,7 @@ import {
     MathFraction,
     MathLimitLower,
     MathLimitUpper,
+    MathPreSubSuperScript,
     MathRadical,
     MathRun,
     MathSubScript,
@@ -19,7 +20,7 @@ import {
 } from "docx";
 import { MathAccent, MathBar, MathBrackets, MathLargeOperator, MathMatrix, MathPhantom } from "docx/math";
 
-import { editorLatexOf, isMathRendering, mathMlOf, mathOf } from "./math";
+import { DEEPEST_MATH, editorLatexOf, isMathRendering, mathMlOf, mathOf } from "./math";
 
 /** The first element with a name in parsed HTML */
 const elementIn = (html: string, name: string): Element => {
@@ -38,6 +39,7 @@ const written = (...children: readonly MathComponent[]): string => stringifyXmla
 const read = (mathMl: string): string => written(...mathOf(elementIn(`<math>${mathMl}</math>`, "math")));
 const run = (text: string, options: Omit<ConstructorParameters<typeof MathRun>[0] & object, "text"> = {}): MathRun =>
     new MathRun({ text, ...options });
+const space = run("\u200B");
 
 describe("math", () => {
     describe("MathML", () => {
@@ -123,10 +125,72 @@ describe("math", () => {
             );
         });
 
-        it("writes the scripts after the base of <mmultiscripts>", () => {
+        it("writes the scripts after and before the base of <mmultiscripts>", () => {
             expect(read("<mmultiscripts><mi>F</mi><mi>a</mi><mi>b</mi><mprescripts/><mi>c</mi><mi>d</mi></mmultiscripts>")).toBe(
+                written(
+                    new MathPreSubSuperScript({
+                        children: [new MathSubSuperScript({ children: [run("F")], subScript: [run("a")], superScript: [run("b")] })],
+                        subScript: [run("c")],
+                        superScript: [run("d")],
+                    }),
+                ),
+            );
+        });
+
+        it("writes <mmultiscripts> without <mprescripts> as scripts after its base", () => {
+            expect(read("<mmultiscripts><mi>F</mi><mi>a</mi><mi>b</mi></mmultiscripts>")).toBe(
                 written(new MathSubSuperScript({ children: [run("F")], subScript: [run("a")], superScript: [run("b")] })),
             );
+        });
+
+        it("writes <mmultiscripts> with scripts only before its base, as an isotope has", () => {
+            expect(read("<mmultiscripts><mi>C</mi><mprescripts/><mn>6</mn><mn>14</mn></mmultiscripts>")).toBe(
+                written(new MathPreSubSuperScript({ children: [run("C")], subScript: [run("6")], superScript: [run("14")] })),
+            );
+        });
+
+        it("writes a zero-width space in an empty script or base of <mmultiscripts>, so Word doesn't show a dotted box", () => {
+            expect(read("<mmultiscripts><mi>C</mi><mprescripts/><none/><mn>14</mn></mmultiscripts>")).toBe(
+                written(new MathPreSubSuperScript({ children: [run("C")], subScript: [space], superScript: [run("14")] })),
+            );
+            expect(read("<mmultiscripts><mrow/><mi>a</mi></mmultiscripts>")).toBe(
+                written(new MathSubSuperScript({ children: [space], subScript: [run("a")], superScript: [space] })),
+            );
+        });
+
+        it("writes every pair of scripts of <mmultiscripts>, from left to right", () => {
+            expect(
+                read(
+                    "<mmultiscripts><mi>R</mi><mi>i</mi><none/><none/><mi>j</mi><mprescripts/><mi>a</mi><none/><none/><mi>b</mi></mmultiscripts>",
+                ),
+            ).toBe(
+                written(
+                    new MathPreSubSuperScript({
+                        children: [
+                            new MathPreSubSuperScript({
+                                children: [
+                                    new MathSubSuperScript({
+                                        children: [
+                                            new MathSubSuperScript({ children: [run("R")], subScript: [run("i")], superScript: [space] }),
+                                        ],
+                                        subScript: [space],
+                                        superScript: [run("j")],
+                                    }),
+                                ],
+                                subScript: [space],
+                                superScript: [run("b")],
+                            }),
+                        ],
+                        subScript: [run("a")],
+                        superScript: [space],
+                    }),
+                ),
+            );
+        });
+
+        it("reads math with an annotation, which it leaves out, that nests deeper than math is read", () => {
+            const annotation = `<annotation-xml>${"<mrow>".repeat(DEEPEST_MATH)}<mi>y</mi>${"</mrow>".repeat(DEEPEST_MATH)}</annotation-xml>`;
+            expect(read(`<semantics><mi>x</mi>${annotation}</semantics>`)).toBe(written(run("x")));
         });
 
         it("writes large operators with limits", () => {
