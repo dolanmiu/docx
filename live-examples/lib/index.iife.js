@@ -26517,16 +26517,16 @@ MAX: 9026 };
 	* anywhere on the page. Unlike regular paragraphs, textboxes support absolute positioning,
 	* custom dimensions, and text wrapping control.
 	*
-	* The textbox is implemented as a paragraph with a run containing a picture element (w:pict)
+	* A standalone textbox is a paragraph with a run containing a picture element (w:pict)
 	* with a VML shape (v:shape) that contains a VML textbox (v:textbox) with the actual content.
-	* In a paragraph's children, the textbox is only the run, in that paragraph, and its own
-	* paragraph options, such as its alignment, don't apply.
+	* As a child of a paragraph or hyperlink, the textbox is written as a run and its own
+	* paragraph options, such as alignment, are ignored.
 	*
 	* @publicApi
 	*
 	* ## XSD Schema
 	* The Textbox combines multiple OOXML elements:
-	* - w:p (paragraph container)
+	* - w:p (paragraph container for a standalone textbox)
 	* - w:r (run containing the picture)
 	* - w:pict (picture element containing VML)
 	* - v:shape (VML shape with styling)
@@ -26593,7 +26593,8 @@ MAX: 9026 };
 			this.root.push(this.run);
 		}
 		prepForXml(context) {
-			return elementOf(context.stack[context.stack.length - 1]) === "w:p" ? this.run.prepForXml(context) : super.prepForXml(context);
+			const parent = elementOf(context.stack[context.stack.length - 1]);
+			return parent === "w:p" || parent === "w:hyperlink" ? this.run.prepForXml(context) : super.prepForXml(context);
 		}
 	};
 	// src/file/settings/character-spacing-control.ts

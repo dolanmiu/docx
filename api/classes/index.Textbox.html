@@ -16,17 +16,17 @@
 <p>A Textbox creates a floating text container using VML shapes that can be positioned
 anywhere on the page. Unlike regular paragraphs, textboxes support absolute positioning,
 custom dimensions, and text wrapping control.</p>
-<p>The textbox is implemented as a paragraph with a run containing a picture element (w:pict)
+<p>A standalone textbox is a paragraph with a run containing a picture element (w:pict)
 with a VML shape (v:shape) that contains a VML textbox (v:textbox) with the actual content.
-In a paragraph's children, the textbox is only the run, in that paragraph, and its own
-paragraph options, such as its alignment, don't apply.</p>
+As a child of a paragraph or hyperlink, the textbox is written as a run and its own
+paragraph options, such as alignment, are ignored.</p>
 </div>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-publicApi">
 <h4 class="tsd-anchor-link" id="public-api">Public Api<a href="#public-api" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><h2 id="xsd-schema" class="tsd-anchor-link">XSD Schema<a href="#xsd-schema" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>The Textbox combines multiple OOXML elements:</p>
 <ul>
-<li>w:p (paragraph container)</li>
+<li>w:p (paragraph container for a standalone textbox)</li>
 <li>w:r (run containing the picture)</li>
 <li>w:pict (picture element containing VML)</li>
 <li>v:shape (VML shape with styling)</li>
@@ -46,7 +46,7 @@ paragraph options, such as its alignment, don't apply.</p>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-hierarchy-target">Textbox</span></li></ul></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/efa70a3c3cd0cbba151ee49051ef7530283f61b2/src/file/textbox/textbox.ts#L100">file/textbox/textbox.ts:100</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/fee4ebdc7989c46110ce3ba2e1acc8566bdc4fe7/src/file/textbox/textbox.ts#L100">file/textbox/textbox.ts:100</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -85,7 +85,7 @@ paragraph options, such as its alignment, don't apply.</p>
 <h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">Textbox</a></h4><aside class="tsd-sources">
 <p>Overrides <a href="index.FileChild.html">FileChild</a>.<a href="index.FileChild.html#constructor">constructor</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/efa70a3c3cd0cbba151ee49051ef7530283f61b2/src/file/textbox/textbox.ts#L103">file/textbox/textbox.ts:103</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/fee4ebdc7989c46110ce3ba2e1acc8566bdc4fe7/src/file/textbox/textbox.ts#L103">file/textbox/textbox.ts:103</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -96,7 +96,7 @@ paragraph options, such as its alignment, don't apply.</p>
 </div><aside class="tsd-sources">
 <p>Inherited from <a href="index.FileChild.html">FileChild</a>.<a href="index.FileChild.html#filechild">fileChild</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/efa70a3c3cd0cbba151ee49051ef7530283f61b2/src/file/file-child.ts#L19">file/file-child.ts:19</a></li></ul></aside></section></section></details>
+<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/fee4ebdc7989c46110ce3ba2e1acc8566bdc4fe7/src/file/file-child.ts#L19">file/file-child.ts:19</a></li></ul></aside></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Accessors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="accessors-1">Accessors<a href="#accessors-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -112,7 +112,7 @@ such as a run with another run in its children. Undefined when it is written as 
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-keyword">readonly</span> <a href="index.BaseXmlComponent.html" class="tsd-signature-type tsd-kind-class">BaseXmlComponent</a><span class="tsd-signature-symbol">[]</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span></h4><aside class="tsd-sources">
 <p>Inherited from FileChild.writtenAs</p>
 <ul>
-<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/efa70a3c3cd0cbba151ee49051ef7530283f61b2/src/file/xml-components/base.ts#L83">file/xml-components/base.ts:83</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/fee4ebdc7989c46110ce3ba2e1acc8566bdc4fe7/src/file/xml-components/base.ts#L83">file/xml-components/base.ts:83</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -138,7 +138,7 @@ such as a run with another run in its children. Undefined when it is written as 
 </div></div><aside class="tsd-sources">
 <p>Inherited from <a href="index.FileChild.html">FileChild</a>.<a href="index.FileChild.html#addchildelement">addChildElement</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/efa70a3c3cd0cbba151ee49051ef7530283f61b2/src/file/xml-components/xml-component.ts#L152">file/xml-components/xml-component.ts:152</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/fee4ebdc7989c46110ce3ba2e1acc8566bdc4fe7/src/file/xml-components/xml-component.ts#L152">file/xml-components/xml-component.ts:152</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="prepforxml"><span>prep<wbr/>For<wbr/>Xml</span><a href="#prepforxml" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -169,7 +169,7 @@ or execute side effects during serialization (e.g., creating relationships).</p>
 </div></div><aside class="tsd-sources">
 <p>Overrides <a href="index.FileChild.html">FileChild</a>.<a href="index.FileChild.html#prepforxml">prepForXml</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/efa70a3c3cd0cbba151ee49051ef7530283f61b2/src/file/textbox/textbox.ts#L123">file/textbox/textbox.ts:123</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/dolanmiu/docx/blob/fee4ebdc7989c46110ce3ba2e1acc8566bdc4fe7/src/file/textbox/textbox.ts#L123">file/textbox/textbox.ts:123</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
