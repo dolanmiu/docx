@@ -15016,6 +15016,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			}
 		}
 		if (width === 0) return captionBlocks;
+		const givenSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent)).slice(0, width);
+		const columnWidths = columnWidthsOf(givenSizes, width);
+		const columnSizes = style.width && givenSizes.length === width && givenSizes.every(Boolean) && givenSizes.some(isPercentage) ? givenSizes.map((size) => isPercentage(size) ? size : void 0) : givenSizes;
 		/**
 		* A cell's border on one of Word's sides: its own, or that of the row or row group whose edge the side is on, if that is
 		* wider, when the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
@@ -15038,7 +15041,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			});
 		};
 		const cellBlockOf = (cell) => {
-			var _ref2, _ref3, _cellStyle$background;
+			var _ref2, _ref3, _cellStyle$background, _cellStyle$width;
 			const cellStyle = cell.state.style;
 			const rowStyle = rowStates[cell.row].state.style;
 			const { groupStyle } = cell;
@@ -15049,6 +15052,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				groupStyle.verticalAlign
 			].find((align) => align === "top" || align === "middle" || align === "bottom");
 			const { padding } = cellStyle;
+			const spannedSizes = Array.from({ length: cell.columns }, (_, index) => columnSizes[cell.column + index]);
+			const cellWidth = (_cellStyle$width = cellStyle.width) !== null && _cellStyle$width !== void 0 ? _cellStyle$width : columnWidths ? void 0 : sumOf(spannedSizes);
 			const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border)]);
 			const fillsTable = width === 1 && cellStyle.width !== void 0 && (style.width !== void 0 || "percent" in cellStyle.width);
 			return {
@@ -15056,7 +15061,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					type: docx.ShadingType.CLEAR,
 					fill: background,
 					color: "auto"
-				} } : {}), verticalAlign ? { verticalAlign: VERTICAL_ALIGNMENTS[verticalAlign] } : {}), cellStyle.width ? { width: widthOf(cellStyle.width) } : {}), SIDES.some((side) => padding[side] > 0) ? { margins: {
+				} } : {}), verticalAlign ? { verticalAlign: VERTICAL_ALIGNMENTS[verticalAlign] } : {}), cellWidth ? { width: widthOf(cellWidth) } : {}), SIDES.some((side) => padding[side] > 0) ? { margins: {
 					top: twips(padding.top),
 					right: twips(padding.right),
 					bottom: twips(padding.bottom),
@@ -15102,7 +15107,6 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			const border = style.border[pageSides[side]];
 			return border ? borderOf(border) : NO_BORDER;
 		};
-		const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
 		const table = {
 			type: "table",
 			options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, style.width ? { width: widthOf(style.width) } : {}), tableAlign === "center" ? { alignment: docx.AlignmentType.CENTER } : tableAlign === pageSides.right ? { alignment: docx.AlignmentType.RIGHT } : {}), indent > 0 ? { indent: {
@@ -15170,9 +15174,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		size: 0,
 		color: "auto"
 	};
-	/** The widths of a table's columns from its `<col>`s, in twips, when they give every column a width that isn't a percentage */
-	var columnWidthsOf = (children, width, styleOf) => {
-		const widths = children.filter(({ name }) => name === "colgroup").flatMap((group) => {
+	var isPercentage = (size) => size !== void 0 && "percent" in size;
+	/** The widths that a table's `<col>`s give its columns */
+	var columnSizesOf = (children, styleOf) => {
+		return children.filter(({ name }) => name === "colgroup").flatMap((group) => {
 			const groupState = styleOf(group);
 			const inGroup = elementsOf(group).map((column) => ({
 				column,
@@ -15184,12 +15189,17 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			}];
 		}).flatMap(({ column, style }) => {
 			var _column$attribs$span;
-			const span = Math.max(Number.parseInt((_column$attribs$span = column.attribs.span) !== null && _column$attribs$span !== void 0 ? _column$attribs$span : "1", 10) || 1, 1);
-			const size = style.width;
-			return Array.from({ length: span }, () => size && "points" in size ? twips(size.points) : void 0);
+			const span = Math.min(Math.max(Number.parseInt((_column$attribs$span = column.attribs.span) !== null && _column$attribs$span !== void 0 ? _column$attribs$span : "1", 10) || 1, 1), 1e3);
+			return Array.from({ length: span }, () => style.width);
 		});
-		return widths.length === width && widths.every((value) => value !== void 0) ? widths : void 0;
 	};
+	/** The widths of a table's columns in twips, when its `<col>`s give every column a width that isn't a percentage */
+	var columnWidthsOf = (sizes, width) => {
+		const widths = sizes.flatMap((size) => size && "points" in size ? [twips(size.points)] : []);
+		return widths.length === width ? widths : void 0;
+	};
+	/** The width of columns next to each other, when each has one and they are all percentages, or none is */
+	var sumOf = (sizes) => sizes.reduce((sum, size) => sum && size && "percent" in sum && "percent" in size ? { percent: sum.percent + size.percent } : sum && size && "points" in sum && "points" in size ? { points: sum.points + size.points } : void 0);
 	/**
 	* Reads HTML into blocks.
 	*

@@ -15648,6 +15648,36 @@ MAX: 9026 };
 	*/
 	var countGridColumns = (rows) => Math.max(0, ...rows.map((row) => row.cells.reduce((count, cell) => count + columnSpanOf(cell), 0)));
 	/**
+	* Splits a table's columns at each edge between them whose place the widths of its cells give, from the left edge of the
+	* table, and then from the right one. Cells that span different columns in different rows give the widths of columns that
+	* no cell has alone: 20% and 80% above 60% and 40% are columns of 20%, 40% and 40%.
+	*/
+	var groupColumns = (cells, columnCount, tableWidth) => {
+		const edges = /* @__PURE__ */ new Map();
+		for (const [column, place] of [[0, 0], [columnCount, tableWidth]]) {
+			if (!edges.has(column)) edges.set(column, place);
+			let size = 0;
+			while (size !== edges.size) {
+				({size} = edges);
+				for (const { start, span, width } of cells) {
+					const left = edges.get(start);
+					const right = edges.get(start + span);
+					if (left !== void 0 && right === void 0) edges.set(start + span, left + width);
+					else if (left === void 0 && right !== void 0) edges.set(start, right - width);
+				}
+			}
+		}
+		const places = [...edges].sort(([column], [other]) => column - other);
+		return places.slice(1).map(([column, place], index) => {
+			const [start, left] = places[index];
+			return {
+				start,
+				span: column - start,
+				width: place - left
+			};
+		});
+	};
+	/**
 	* Derives the widths of a table's grid columns, in twips.
 	*
 	* The algorithm mirrors what Word writes into `w:tblGrid` after laying a table out:
@@ -15656,7 +15686,7 @@ MAX: 9026 };
 	* 2. Each column takes the preferred width of the first cell (top to bottom) that
 	*    occupies exactly that column. Percentages are relative to the table width.
 	* 3. Cells spanning several columns share their width among the spanned columns that
-	*    are still unresolved.
+	*    are still unresolved, split first where cells in other rows start or end.
 	* 4. Any column still unresolved gets an equal share of what is left of the table
 	*    width (or an equal share of the table width if nothing is left).
 	*
@@ -15696,7 +15726,14 @@ MAX: 9026 };
 				column += span;
 			}
 		}
-		for (const { start, span, width: cellWidth } of spanningCells) {
+		const columnCells = widths.flatMap((columnWidth, start) => columnWidth === void 0 ? [] : [{
+			start,
+			span: 1,
+			width: columnWidth
+		}]);
+		const groups = spanningCells.length > 0 ? groupColumns([...columnCells, ...spanningCells], columnCount, tableWidth) : [];
+		const smallestFirst = [...spanningCells, ...groups].sort((group, other) => group.span - other.span || group.width - other.width);
+		for (const { start, span, width: cellWidth } of smallestFirst) {
 			const columns = Array.from({ length: span }, (_, i) => start + i).filter((column) => column < columnCount);
 			const unresolvedSpanColumns = columns.filter((column) => widths[column] === void 0);
 			const remaining = cellWidth - columns.reduce((sum, column) => {
