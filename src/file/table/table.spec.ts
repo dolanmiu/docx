@@ -748,6 +748,21 @@ describe("Table", () => {
                 expect(cellCounts(new Table({ rows }))).to.deep.equal([2, 2, 2]);
             });
 
+            it("takes its cells out of a row that fails as they are added to it", () => {
+                class FailingToAddRow extends TableRow {
+                    public addCellToIndex(added: TableCell, index: number): void {
+                        super.addCellToIndex(added, index);
+                        throw new Error("Can't add a cell");
+                    }
+                }
+                const row = new FailingToAddRow({ children: [cell("c")] });
+
+                expect(() => new Table({ rows: [new TableRow({ children: [cell("a", 2), cell("b")] }), row] })).to.throw(
+                    "Can't add a cell",
+                );
+                expect(row.cells).to.have.lengthOf(1);
+            });
+
             it("leaves a row as it was when writing it fails", () => {
                 class FailingRow extends TableRow {
                     public prepForXml(): IXmlableObject | undefined {

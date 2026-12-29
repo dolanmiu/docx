@@ -147,10 +147,10 @@ class RowInTable extends XmlComponent {
             return use();
         }
         const { root } = this.row;
-        for (const { cell, columnIndex } of this.added) {
-            this.row.addCellToColumnIndex(cell, columnIndex);
-        }
         try {
+            for (const { cell, columnIndex } of this.added) {
+                this.row.addCellToColumnIndex(cell, columnIndex);
+            }
             return use();
         } finally {
             // Only the table's cells are taken out, so the row keeps a cell its class adds as it is written. Its own array
