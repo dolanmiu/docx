@@ -689,6 +689,37 @@ describe("Table", () => {
                 expect(cellCounts(table)).to.deep.equal([2, 2]);
             });
 
+            it("writes a cell added to a row below a merged cell, after the table is made", () => {
+                const row = new TableRow({ children: [cell("c")] });
+                const table = new Table({ rows: [new TableRow({ children: [cell("a", 2), cell("b"), cell("d")] }), row] });
+                row.addCellToIndex(cell("e"), row.cells.length);
+
+                expect(cellCounts(table)).to.deep.equal([3, 3]);
+            });
+
+            it("writes a cell a class that extends TableRow only adds the first time it is written, in each table", () => {
+                class AddingOnceRow extends TableRow {
+                    private hasAdded = false;
+                    public prepForXml(context: IContext): IXmlableObject | undefined {
+                        if (!this.hasAdded) {
+                            // eslint-disable-next-line functional/immutable-data
+                            this.hasAdded = true;
+                            this.addCellToIndex(cell("e"), this.cells.length);
+                        }
+                        return super.prepForXml(context);
+                    }
+                }
+                const row = new AddingOnceRow({ children: [cell("c")] });
+                const tables = [1, 2].map(
+                    () => new Table({ rows: [new TableRow({ children: [cell("a", 2), cell("b"), cell("d")] }), row] }),
+                );
+
+                expect(tables.map(cellCounts)).to.deep.equal([
+                    [3, 3],
+                    [3, 3],
+                ]);
+            });
+
             it("gives a row below a merged cell its cell however the row holds its cells", () => {
                 class ReplacingRow extends TableRow {
                     public addCellToIndex(added: TableCell, index: number): void {

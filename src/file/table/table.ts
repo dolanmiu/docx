@@ -94,8 +94,8 @@ const setColumnWidths = (cells: readonly TableCell[], columnWidths: readonly num
  */
 class RowInTable extends XmlComponent {
     private readonly row: { root: unknown[] } & Pick<TableRow, "addCellToColumnIndex" | "cells" | "prepForXml" | "writtenAs">;
-    /** Whether the table has added cells to the row here. Without any, it is the row as it is, with what is added to it later */
-    private hasAddedCells = false;
+    /** The cells the table adds to the row here. The row's own cells aren't kept, so what is added to it later is written too */
+    private readonly added: { readonly cell: TableCell; readonly columnIndex: number }[] = [];
     private setWidths: (() => void) | undefined;
     /** Whether the row is being written at this place in the table */
     public isBeingWritten = false;
@@ -111,12 +111,8 @@ class RowInTable extends XmlComponent {
     }
 
     public addCellToColumnIndex(cell: TableCell, columnIndex: number): void {
-        if (!this.hasAddedCells) {
-            this.root = [...this.row.root];
-            // eslint-disable-next-line functional/immutable-data
-            this.hasAddedCells = true;
-        }
-        this.withCells(() => this.row.addCellToColumnIndex(cell, columnIndex));
+        // eslint-disable-next-line functional/immutable-data
+        this.added.push({ cell, columnIndex });
     }
 
     public setColumnWidths(columnWidths: readonly number[], scale: number): void {
@@ -147,18 +143,20 @@ class RowInTable extends XmlComponent {
     }
 
     private withCells<T>(use: () => T): T {
-        if (!this.hasAddedCells) {
+        if (this.added.length === 0) {
             return use();
         }
-        // The row's own array is filled and put back, rather than replaced, so this works for a frozen row too
         const { root } = this.row;
-        const given = [...root];
-        root.splice(0, root.length, ...this.root);
+        for (const { cell, columnIndex } of this.added) {
+            this.row.addCellToColumnIndex(cell, columnIndex);
+        }
         try {
             return use();
         } finally {
-            this.root = [...this.row.root];
-            root.splice(0, root.length, ...given);
+            // Only the table's cells are taken out, so the row keeps a cell its class adds as it is written. Its own array
+            // is changed, rather than replaced, so this works for a frozen row too
+            const own = this.row.root.filter((child) => !this.added.some(({ cell }) => cell === child));
+            root.splice(0, root.length, ...own);
             // A class that extends TableRow can add a cell by giving the row a new array
             if (this.row.root !== root) {
                 this.row.root = root;
