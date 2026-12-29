@@ -14199,6 +14199,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	/**
 	* Groups content into blocks: blocks as they are, and the inline content between them in paragraphs of the format
 	* given. Bookmarks in inline content with nothing else go in the next paragraph, or the last if there is none after.
+	*
+	* @returns The blocks, and the bookmarks after them if there is no paragraph for them to go in
 	*/
 	var toBlocks = (contents, format) => {
 		const blocks = [];
@@ -14233,10 +14235,16 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			if (last !== -1) {
 				const paragraph = blocks[last];
 				blocks[last] = _objectSpread2(_objectSpread2({}, paragraph), {}, { content: [...paragraph.content, ...bookmarks] });
+				bookmarks = [];
 			}
 		}
-		return blocks;
+		return [...blocks, ...bookmarks];
 	};
+	/** Blocks, and the bookmarks after them that have no paragraph to go in, apart */
+	var withoutBookmarks = (contents) => ({
+		blocks: contents.filter((content) => content.type !== "bookmark"),
+		bookmarks: contents.filter((content) => content.type === "bookmark")
+	});
 	/** The indent of a list's text at a depth in lists, in twips, or nothing out of lists */
 	var listIndentOf = (flow) => flow.listDepth === void 0 ? 0 : 720 * (flow.listDepth + 1);
 	var points = (value) => typeof value === "number" ? value : 0;
@@ -14533,19 +14541,20 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const note = conversion.notes.notes.get(element);
 		if (note === void 0) return false;
 		const textStyle = note.kind === "endnote" ? "EndnoteText" : "FootnoteText";
-		const blocks = blocksOfNote(readBlock(element, style, _objectSpread2(_objectSpread2({}, state), {}, {
+		const { blocks: read, bookmarks } = withoutBookmarks(readBlock(element, style, _objectSpread2(_objectSpread2({}, state), {}, {
 			inline: {},
 			flow: {
 				indentLeft: 0,
 				indentRight: 0
 			}
-		}), conversion, { box: false }), textStyle);
+		}), conversion, { box: false }));
+		const blocks = blocksOfNote(read, textStyle);
 		const written = [
 			...((_blocks$ = blocks[0]) === null || _blocks$ === void 0 ? void 0 : _blocks$.type) === "paragraph" ? [] : [emptyParagraph(textStyle)],
 			...blocks,
 			...((_blocks = blocks[blocks.length - 1]) === null || _blocks === void 0 ? void 0 : _blocks.type) === "table" ? [emptyParagraph(textStyle)] : []
 		];
-		const bookmark = withBookmark(element, [], conversion);
+		const bookmark = withBookmark(element, bookmarks, conversion);
 		const space = {
 			type: "text",
 			text: " ",
@@ -14670,7 +14679,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/**
 	* Reads a block: its content, in paragraphs of its format, with the indents of its margins and padding, its
-	* background and its borders, its margins above and below it, and its page breaks.
+	* background and its borders, its margins above and below it, and its page breaks. Bookmarks that it has no paragraph
+	* for are after its blocks, to go in the next paragraph after it.
 	*
 	* @param box - Whether the block's own margins, padding, background and borders are its paragraphs', which a table
 	* cell's aren't, as the cell has them
@@ -14697,12 +14707,15 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const contents = readChildren(element.children, inner, conversion);
 		const heading = (_HEADINGS$element$nam = HEADINGS[element.name]) !== null && _HEADINGS$element$nam !== void 0 ? _HEADINGS$element$nam : element.attribs.role === "heading" ? HEADINGS[`h${(_element$attribs$aria = element.attribs["aria-level"]) !== null && _element$attribs$aria !== void 0 ? _element$attribs$aria : "2"}`] : void 0;
 		const format = _objectSpread2(_objectSpread2({}, paragraphFormatOf(style, flow, listIndentOf(flow))), style.wordStyle ? { style: style.wordStyle } : heading ? { heading } : {});
-		let blocks = toBlocks(contents, format);
-		if (blocks.length === 0 && PARAGRAPHS.has(element.name)) blocks = [{
-			type: "paragraph",
-			format,
-			content: contents.filter((content) => content.type === "bookmark")
-		}];
+		let { blocks, bookmarks } = withoutBookmarks(toBlocks(contents, format));
+		if (blocks.length === 0 && PARAGRAPHS.has(element.name)) {
+			blocks = [{
+				type: "paragraph",
+				format,
+				content: bookmarks
+			}];
+			bookmarks = [];
+		}
 		if (box) {
 			const before = twips(Math.max(points(style.margin.top) + (style.border.top ? 0 : style.padding.top), 0));
 			const after = twips(Math.max(points(style.margin.bottom) + (style.border.bottom ? 0 : style.padding.bottom), 0));
@@ -14719,7 +14732,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			...style.breakAfter ? [{
 				type: "block-break",
 				kind: style.breakAfter
-			}] : []
+			}] : [],
+			...bookmarks
 		];
 	};
 	/** Blocks with space added before the first paragraph, or after the last, when it is one */
@@ -14807,7 +14821,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	/** Reads a list item: its paragraphs, the first of which starts it, and its checkbox, if it has one */
 	var readItem = (element, style, state, conversion, item, checkbox) => {
 		const readChildren = (children, inner) => [...checkbox === void 0 ? [] : [atom(new docx.CheckBox({ checked: checkbox }), inner), textItem(" ", inner)], ...readNodes(children, inner, conversion)];
-		const blocks = readBlock(element, style, state, conversion, { readChildren });
+		const { blocks, bookmarks } = withoutBookmarks(readBlock(element, style, state, conversion, { readChildren }));
 		const firstIndex = blocks.findIndex((block) => block.type !== "block-break");
 		const first = blocks[firstIndex];
 		const marked = (paragraph) => {
@@ -14828,7 +14842,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		] : [marked({
 			type: "paragraph",
 			format: paragraphFormatOf(style, state.flow, 0),
-			content: []
+			content: bookmarks
 		}), ...blocks];
 	};
 	/** Reads an item that isn't in a list, such as an `<li>` on its own, or a paragraph that Word's HTML puts in a list */
@@ -15026,14 +15040,14 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					bottom: twips(padding.bottom),
 					left: twips(padding.left)
 				} } : {}), cellBordersOf(cellBorders)),
-				content: readBlock(cell.element, cellStyle, _objectSpread2(_objectSpread2({}, cell.state), {}, {
+				content: readCell(cell.element, cellStyle, _objectSpread2(_objectSpread2({}, cell.state), {}, {
 					style: rowStyle,
 					wrappers: rowStates[cell.row].state.wrappers,
 					flow: {
 						indentLeft: 0,
 						indentRight: 0
 					}
-				}), conversion, { box: false })
+				}), conversion)
 			};
 		};
 		const rows = rowStates.map(({ state: rowState, header }, rowNumber) => {
@@ -15091,6 +15105,39 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				type: "block-break",
 				kind: style.breakAfter
 			}] : []
+		];
+	};
+	/** Reads a cell's blocks, with the bookmarks that have no paragraph to go in at their start */
+	var readCell = (element, style, state, conversion) => {
+		const { blocks, bookmarks } = withoutBookmarks(readBlock(element, style, state, conversion, { box: false }));
+		return bookmarks.length === 0 ? blocks : bookmarkedCell(blocks, bookmarks);
+	};
+	/**
+	* A cell's blocks with bookmarks at their start: in the first paragraph, or in the first cell of a table that starts them.
+	* They aren't in the paragraph that Word needs after that table, as LibreOffice shows it as an empty line if it has any.
+	* A cell with nothing in it has them in the empty paragraph that Word needs there, which docx adds otherwise.
+	*/
+	var bookmarkedCell = (blocks, bookmarks) => {
+		const index = blocks.findIndex((block) => block.type !== "block-break");
+		const first = blocks[index];
+		if (first === void 0) return [{
+			type: "paragraph",
+			format: {},
+			content: bookmarks,
+			isCellEnd: true
+		}];
+		if (first.type === "paragraph") return [
+			...blocks.slice(0, index),
+			_objectSpread2(_objectSpread2({}, first), {}, { content: [...bookmarks, ...first.content] }),
+			...blocks.slice(index + 1)
+		];
+		const [row, ...rows] = first.rows;
+		const [cell, ...cells] = row.cells;
+		const marked = _objectSpread2(_objectSpread2({}, cell), {}, { content: bookmarkedCell(cell.content, bookmarks) });
+		return [
+			...blocks.slice(0, index),
+			_objectSpread2(_objectSpread2({}, first), {}, { rows: [_objectSpread2(_objectSpread2({}, row), {}, { cells: [marked, ...cells] }), ...rows] }),
+			...blocks.slice(index + 1)
 		];
 	};
 	/** A cell's borders, with none on the sides that have none, so they don't have the table's */
@@ -15176,7 +15223,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const bodyStyle = computeStyle(cascade(body, rootState.style.customProperties), rootState.style, body.attribs.lang);
 		if (bodyStyle.display === "none") return [];
 		const state = stateIn(bodyStyle, rootState, {});
-		return toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0));
+		return withoutBookmarks(toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0))).blocks;
 	};
 	// src/html/write-inline.ts
 	/**
@@ -15483,9 +15530,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* ```
 	*/
 	var htmlToContent = (html, options = {}) => writeBlocks(readHtml(html, options), nextRevisionId);
-	/** The content of blocks, with a line break between each block's and the next's, and tables' cells' in order */
+	/** The paragraphs of blocks, with those of tables' cells in order */
 	var flatten = (blocks) => blocks.flatMap((block) => {
-		if (block.type === "paragraph") return [block.content];
+		if (block.type === "paragraph") return [block];
 		return block.type === "table" ? block.rows.flatMap((row) => row.cells.flatMap((cell) => flatten(cell.content))) : [];
 	});
 	/**
@@ -15513,7 +15560,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				message: "A paragraph can't have the HTML's tables and lists, so their content is kept without them"
 			});
 		}
-		const lines = flatten(blocks);
+		const paragraphs = flatten(blocks);
+		const lastLine = paragraphs.map((paragraph) => paragraph.isCellEnd === true).lastIndexOf(false);
 		const breakAfter = (line) => {
 			var _last$format;
 			const last = [...line].reverse().find((item) => item.type === "text");
@@ -15522,7 +15570,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				format: (_last$format = last === null || last === void 0 ? void 0 : last.format) !== null && _last$format !== void 0 ? _last$format : {}
 			};
 		};
-		return writeInline(withNotes(lines.flatMap((line, index) => index === lines.length - 1 ? line : [...line, breakAfter(line)]), nextRevisionId), nextRevisionId);
+		return writeInline(withNotes(paragraphs.flatMap(({ content, isCellEnd }, index) => index === lastLine || isCellEnd ? content : [...content, breakAfter(content)]), nextRevisionId), nextRevisionId);
 	};
 	exports.htmlToContent = htmlToContent;
 	exports.htmlToRuns = htmlToRuns;
