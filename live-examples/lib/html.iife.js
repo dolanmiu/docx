@@ -9531,6 +9531,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			textIndent: inheritedFrom("text-indent", (value) => pointsOf(wordsOf(value)[0], baseFontSize, rootFontSize), parent.textIndent),
 			whiteSpace: inheritedFrom("white-space", keywordOf("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"), parent.whiteSpace, "normal"),
 			direction,
+			captionSide: inheritedFrom("caption-side", keywordOf("top", "bottom"), parent.captionSide),
 			listStyleType: inheritedFrom("list-style-type", (value) => /^["']/.test(value.trim()) ? value.trim() : /^[a-z-]+$/i.test(value.trim()) ? value.trim().toLowerCase() : void 0, parent.listStyleType),
 			hidden: inheritedFrom("visibility", (value) => {
 				const keyword = keywordOf("visible", "hidden", "collapse")(value);
@@ -14732,7 +14733,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	/**
 	* Reads a table, with the cells of its rows placed as HTML places them: each in the first column of its row that a
 	* cell above doesn't span, spanning the columns and rows it says, within its rows' group. Rows with fewer cells are
-	* given empty ones, so each row has as many columns as the table. Its caption is a paragraph before it.
+	* given empty ones, so each row has as many columns as the table. Its caption is a paragraph before it, or after it when its
+	* `caption-side` is `bottom`.
 	*/
 	var readTable = (element, style, state, conversion) => {
 		const inner = stateIn(style, state, {}, {
@@ -14744,7 +14746,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			return stateIn(computeStyle(conversion.cascade(child, parent.style.customProperties), parent.style, child.attribs.lang), parent, {});
 		};
 		const caption = children.find((child) => child.name === "caption");
-		const captionBlocks = caption ? readBlock(caption, styleOf(caption, inner).style, inner, conversion).map((block) => block.type === "paragraph" ? _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { keepNext: true }) }) : block) : [];
+		const captionStyle = caption && styleOf(caption, inner).style;
+		const isBelow = (captionStyle === null || captionStyle === void 0 ? void 0 : captionStyle.captionSide) === "bottom";
+		const captionBlocks = captionStyle ? readBlock(caption, captionStyle, inner, conversion).map((block) => block.type === "paragraph" && !isBelow ? _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { keepNext: true }) }) : block) : [];
 		const groups = children.filter((child) => [
 			"thead",
 			"tbody",
@@ -14877,8 +14881,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				type: "block-break",
 				kind: style.breakBefore
 			}] : [],
-			...captionBlocks,
-			table,
+			...isBelow ? [table, ...captionBlocks] : [...captionBlocks, table],
 			...style.breakAfter ? [{
 				type: "block-break",
 				kind: style.breakAfter
