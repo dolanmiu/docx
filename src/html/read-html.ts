@@ -1182,7 +1182,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
 
     const { left, right } = style.margin;
     const indent = twips(indentsOf(state.flow, style.direction === "rtl").start + points(left)) + listIndentOf(state.flow);
-    const columnWidths = columnWidthsOf(children, width, (column) => styleOf(column, inner).style);
+    const columnWidths = columnWidthsOf(children, width, (column, parent = inner) => styleOf(column, parent));
     const table: Block = {
         type: "table",
         options: {
@@ -1226,15 +1226,19 @@ const NO_BORDER: IBorderOptions = { style: BorderStyle.NONE, size: 0, color: "au
 const columnWidthsOf = (
     children: readonly Element[],
     width: number,
-    styleOf: (column: Element) => ComputedStyle,
+    styleOf: (column: Element, state?: State) => State,
 ): readonly number[] | undefined => {
-    const columns = children.flatMap((child) =>
-        // The parser puts each <col> in a <colgroup>, which gives the width of its columns when it has no <col>s
-        child.name === "colgroup" ? (elementsOf(child).length > 0 ? elementsOf(child) : [child]) : [],
-    );
-    const widths = columns.flatMap((column) => {
+    // The parser puts each <col> in a <colgroup>, which gives the width of its columns when it has no <col>s
+    const columns = children
+        .filter(({ name }) => name === "colgroup")
+        .flatMap((group) => {
+            const groupState = styleOf(group);
+            const inGroup = elementsOf(group).map((column) => ({ column, style: styleOf(column, groupState).style }));
+            return inGroup.length > 0 ? inGroup : [{ column: group, style: groupState.style }];
+        });
+    const widths = columns.flatMap(({ column, style }) => {
         const span = Math.max(Number.parseInt(column.attribs.span ?? "1", 10) || 1, 1);
-        const size = styleOf(column).width;
+        const size = style.width;
         return Array.from({ length: span }, () => (size && "points" in size ? twips(size.points) : undefined));
     });
     return widths.length === width && widths.every((value) => value !== undefined) ? (widths as readonly number[]) : undefined;
