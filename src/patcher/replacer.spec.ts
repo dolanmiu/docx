@@ -7,6 +7,7 @@ import { FootnoteReferenceRun } from "@file/footnotes/footnote/run/reference-run
 import { Bookmark, ConcreteHyperlink, Paragraph, type ParagraphChild, TextRun } from "@file/paragraph";
 import { WpsShapeRun } from "@file/paragraph/run/wps-shape-run";
 import { Table, TableCell, TableRow } from "@file/table";
+import { Textbox } from "@file/textbox";
 import type { XmlElement as Element } from "@util/xml";
 
 import { type IPatch, PatchType } from "./from-docx";
@@ -937,6 +938,30 @@ describe("replacer", () => {
             });
         });
 
+        describe("document type with a text box", () => {
+            it("should write the text box as a paragraph of its own, with its paragraph options", () => {
+                const run: Element = {
+                    type: "element",
+                    name: "w:r",
+                    elements: [{ type: "element", name: "w:t", elements: [{ type: "text", text: "{{ph}}" }] }],
+                };
+                const body: Element = { type: "element", name: "w:body", elements: [{ type: "element", name: "w:p", elements: [run] }] };
+
+                replacer({
+                    json: { elements: [body] },
+                    patch: {
+                        type: PatchType.DOCUMENT,
+                        children: [new Textbox({ alignment: "center", children: [new Paragraph("in the box")] })],
+                    },
+                    patchText: "{{ph}}",
+                    context: { file: {} as unknown as File, viewWrapper: { Relationships: {} } as unknown as IViewWrapper, stack: [] },
+                });
+
+                expect(body.elements!.map((e) => e.name)).to.deep.equal(["w:p"]);
+                expect(body.elements![0].elements!.map((e) => e.name)).to.deep.equal(["w:pPr", "w:r"]);
+            });
+        });
+
         describe("document type in a table cell", () => {
             const createParagraph = (text: string): Element => ({
                 type: "element",
@@ -1028,6 +1053,30 @@ describe("replacer", () => {
                     .to.include("w:footnoteReference")
                     .and.not.include("w:r");
                 expect(textsOf({ elements: [paragraph] })).to.deep.equal(["X"]);
+            });
+
+            it("should write a text box as a run in the paragraph, rather than a paragraph in a paragraph", () => {
+                const paragraph = createParagraph(createRun(italic, createText("before {{ph}} and {{ph}} after")));
+                const textbox = new Textbox({ alignment: "center", children: [new Paragraph("in the box")] });
+
+                replaceWith({ elements: [paragraph] }, [new TextRun("X"), textbox]);
+
+                expect(namesOf(paragraph.elements)).to.deep.equal(Array.from({ length: 7 }, () => "w:r"));
+                // The run takes the placeholder's formatting, as other runs do, and the text in the box doesn't
+                expect([2, 5].map((i) => namesOf(paragraph.elements![i].elements))).to.deep.equal([
+                    ["w:rPr", "w:pict"],
+                    ["w:rPr", "w:pict"],
+                ]);
+                expect(textsOf({ elements: [paragraph] })).to.deep.equal(["before X and X after", "in the box", "in the box"]);
+            });
+
+            it("should write a bookmarked text box as a run between the bookmark's markers", () => {
+                const paragraph = createParagraph(createRun(createText("{{ph}}")));
+                const textbox = new Textbox({ children: [new Paragraph("in the box")] });
+
+                replaceWith({ elements: [paragraph] }, [new Bookmark({ id: "box", children: [textbox] })]);
+
+                expect(namesOf(paragraph.elements)).to.deep.equal(["w:r", "w:bookmarkStart", "w:r", "w:bookmarkEnd", "w:r"]);
             });
 
             it("should replace every occurrence in a paragraph", () => {
