@@ -936,6 +936,14 @@ describe("htmlToContent: tables", () => {
             );
             expect(written).toContain("<w:tc><w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p></w:tc>");
             expect(written.match(/<w:pageBreakBefore\/>/g)).toHaveLength(1);
+            // A page break in the cell is written rather than the column break before the table, as in a cell with text
+            for (const content of ["", "<p>x</p>"]) {
+                const mixed = html(
+                    `<div style="break-before: column"><table><tr><td><div style="break-before: page"></div>${content}</td></tr></table></div>`,
+                );
+                expect(mixed).toContain("<w:tc><w:p><w:pPr><w:pageBreakBefore/></w:pPr>");
+                expect(mixed).not.toContain("<w:br");
+            }
         });
 
         it("writes text the HTML has in a table but not in a cell before the table, as HTML parses it", () => {

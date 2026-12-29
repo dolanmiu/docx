@@ -11,13 +11,11 @@ import { numberLists } from "./lists";
 import { writeInline } from "./write-inline";
 
 /** A table's first cell with the break before the table, as Word moves the table with it. An empty cell gets a paragraph for it */
-const withBreakBefore = (content: readonly Block[], kind: "page" | "column"): readonly Block[] =>
-    content.some((block) => block.type !== "block-break")
-        ? [{ type: "block-break", kind }, ...content]
-        : [
-              { type: "block-break", kind },
-              { type: "paragraph", format: {}, content: [] },
-          ];
+const withBreakBefore = (content: readonly Block[], kind: "page" | "column"): readonly Block[] => [
+    { type: "block-break", kind },
+    ...content,
+    ...(content.some((block) => block.type !== "block-break") ? [] : [{ type: "paragraph", format: {}, content: [] } as const]),
+];
 
 /**
  * Writes blocks. A break that ends the blocks is left out, as it would start a page or column with nothing on it.
