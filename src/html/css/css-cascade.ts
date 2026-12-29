@@ -42,6 +42,8 @@ type OriginRank = (typeof Origin)[keyof typeof Origin];
 export type CascadedStyle = {
     /** Each property's values, the one that wins first, then those it wins over, which are used if it isn't valid */
     readonly values: ReadonlyMap<string, readonly string[]>;
+    /** The same when the element is right-to-left, which has its logical properties, such as `margin-inline-start`, on the other sides */
+    readonly rightToLeftValues: ReadonlyMap<string, readonly string[]>;
     /** The element's custom properties, such as `--accent`, its own and those it inherits, with `var()` worked out */
     readonly customProperties: ReadonlyMap<string, string>;
 };
@@ -323,6 +325,10 @@ export const createCascade = (
         const customProperties = customPropertiesOf(custom, inherited);
 
         const values = new Map<string, readonly string[]>();
+        const rightToLeftValues = new Map<string, readonly string[]>();
+        // The left and right of a right-to-left table are its start and end in a Word file, so its logical properties, and its
+        // cells', are left as those of left-to-right text
+        const isTable = ["table", "td", "th"].includes(element.name);
         for (const { declaration } of candidates) {
             const value = declaration.property.startsWith("--")
                 ? undefined
@@ -331,9 +337,15 @@ export const createCascade = (
             for (const [property, longhandValue] of (value?.trim() ? expandShorthand(declaration.property, value) : undefined) ?? []) {
                 // eslint-disable-next-line functional/immutable-data
                 values.set(property, [...(values.get(property) ?? []), longhandValue]);
+                const rightToLeftProperty =
+                    declaration.property.includes("-inline") && !isTable
+                        ? property.replace(/left|right/, (side) => (side === "left" ? "right" : "left"))
+                        : property;
+                // eslint-disable-next-line functional/immutable-data
+                rightToLeftValues.set(rightToLeftProperty, [...(rightToLeftValues.get(rightToLeftProperty) ?? []), longhandValue]);
             }
         }
-        return { values, customProperties };
+        return { values, rightToLeftValues, customProperties };
     };
 };
 

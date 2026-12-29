@@ -50,6 +50,28 @@ describe("Table of Contents", () => {
             expect(tree).to.be.deep.equal(TOC_WITH_CHILDREN);
         });
 
+        it("should write each string given in contentChildren as a paragraph", () => {
+            const toc = new TableOfContents("My TOC", { contentChildren: ["First", new Paragraph("Second"), ""] });
+            const tree = new Formatter().format(toc);
+            expect(tree["w:sdt"][1]["w:sdtContent"]).to.deep.equal([
+                {
+                    "w:p": [
+                        {
+                            "w:r": [
+                                { "w:fldChar": { _attr: { "w:fldCharType": "begin", "w:dirty": true } } },
+                                { "w:instrText": [{ _attr: { "xml:space": "preserve" } }, "TOC"] },
+                                { "w:fldChar": { _attr: { "w:fldCharType": "separate" } } },
+                            ],
+                        },
+                    ],
+                },
+                { "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "First"] }] }] },
+                { "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "Second"] }] }] },
+                { "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, ""] }] }] },
+                { "w:p": [{ "w:r": [{ "w:fldChar": { _attr: { "w:fldCharType": "end" } } }] }] },
+            ]);
+        });
+
         it("should be a content control of Word's Table of Contents gallery, so Word shows Update Table on it rather than its alias", () => {
             const tree = new Formatter().format(new TableOfContents("Summary"));
             expect((tree["w:sdt"] as readonly unknown[])[0]).to.deep.equal({

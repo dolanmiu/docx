@@ -128,6 +128,13 @@ export type Flow = {
     readonly listDepth?: number;
 };
 
+/**
+ * How far a paragraph or a table is indented from its start and its end by the blocks it is in, in points. Its start is
+ * on the right when it is right-to-left, and is what `w:ind`'s `left` and `w:tblInd` are from (ECMA-376 17.3.1.12, 17.4.50)
+ */
+export const indentsOf = ({ indentLeft, indentRight }: Flow, rightToLeft: boolean): { readonly start: number; readonly end: number } =>
+    rightToLeft ? { start: indentRight, end: indentLeft } : { start: indentLeft, end: indentRight };
+
 /** A paragraph's line spacing. A multiple is of a browser's normal line height, 1.2 times the font size, as Word's single spacing is about the same */
 const lineSpacingOf = (lineHeight: NonNullable<ComputedStyle["lineHeight"]>): ParagraphFormat["spacing"] => {
     if ("points" in lineHeight) {
@@ -149,8 +156,9 @@ const lineSpacingOf = (lineHeight: NonNullable<ComputedStyle["lineHeight"]>): Pa
  * @param listIndent - The indent of a list's text at the paragraph's depth, in twips
  */
 export const paragraphFormatOf = (style: ComputedStyle, flow: Flow, listIndent: number): ParagraphFormat => {
-    const left = twips(flow.indentLeft) + listIndent;
-    const right = twips(flow.indentRight);
+    const { start, end } = indentsOf(flow, style.direction === "rtl");
+    const left = twips(start) + listIndent;
+    const right = twips(end);
     const textIndent = style.textIndent === undefined ? 0 : twips(style.textIndent);
     const indent = {
         ...(left !== 0 ? { left } : {}),
