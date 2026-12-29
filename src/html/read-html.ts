@@ -31,6 +31,7 @@ import {
     type BookmarkInline,
     type CellBlock,
     type Content,
+    type EmptyBlock,
     type Inline,
     type Link,
     type ListItem,
@@ -275,6 +276,14 @@ const withoutBookmarks = (
     bookmarks: contents.filter((content) => content.type === "bookmark"),
 });
 
+/** The bookmarks in a block, which are kept where the block itself is left out */
+const bookmarksIn = (block: Block | EmptyBlock): readonly BookmarkInline[] =>
+    block.type === "paragraph"
+        ? block.content.filter((item) => item.type === "bookmark")
+        : block.type === "table"
+          ? block.rows.flatMap(({ cells }) => cells.flatMap(({ content }) => content.flatMap(bookmarksIn)))
+          : [];
+
 /** The indent of a list's text at a depth in lists, in twips, or nothing out of lists */
 const listIndentOf = (flow: Flow): number => (flow.listDepth === undefined ? 0 : LIST_INDENT * (flow.listDepth + 1));
 
@@ -461,7 +470,10 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
     if (note) {
         // A note's reference, which is written as it is in the HTML if the note isn't read, such as when it's hidden
         const inLink = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
-        return [{ type: "note", note, fallback: readNodes(element.children, inLink, conversion).filter((item) => !isBlock(item)) }];
+        const fallback = readNodes(element.children, inLink, conversion).flatMap((item): readonly Inline[] =>
+            isBlock(item) ? bookmarksIn(item) : [item],
+        );
+        return [{ type: "note", note, fallback }];
     }
     return withBookmark(element, readShown(element, style, parentState, conversion, cascaded), conversion);
 };
@@ -1228,8 +1240,8 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     }[] = [];
     const taken = new Set<string>();
     let width = 0;
-    // The bookmarks of row groups and rows, which go in the next cell
-    let bookmarks: readonly BookmarkInline[] = [];
+    // The bookmarks of column groups, row groups and rows, which go in the next cell
+    let bookmarks = children.filter(({ name }) => name === "colgroup").flatMap((group) => bookmarkOf(group, conversion));
 
     for (const group of ordered) {
         const groupState = styleOf(group, inner);

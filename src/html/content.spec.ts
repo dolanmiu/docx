@@ -437,7 +437,7 @@ describe("htmlToContent: links", () => {
         const outline = (source: string): string =>
             [
                 ...html(source).matchAll(
-                    /<w:bookmarkStart w:name="([^"]*)"|<w:t [^>]*>([^<]*)<|(<(?:w:drawing|m:oMath|w:br)\b)|<\/w:p>|(<\/w:tc>)/g,
+                    /<w:bookmarkStart w:name="([^"]*)"|<w:t [^>]*>([^<]*)<|(<(?:w:drawing|m:oMath|w:br|w:pageBreakBefore)\b)|<\/w:p>|(<\/w:tc>)/g,
                 ),
             ]
                 .map(([, bookmark, value, element, cell]) =>
@@ -453,14 +453,14 @@ describe("htmlToContent: links", () => {
             ["an input", '<p>a<input id="x" value="b"></p>', "a{x}b¶"],
             ["a quote", '<p>a<q id="x">b</q></p>', "a{x}“b”¶"],
             ["a line break", '<p>a<br id="x">b</p>', "a{x}<w:br>b¶"],
-            ["a page break", '<p>a</p><br id="x" style="break-before: page"><p>b</p>', "a¶{x}b¶"],
+            ["a page break", '<p>a</p><br id="x" style="break-before: page"><p>b</p>', "a¶<w:pageBreakBefore>{x}b¶"],
             ["a rule", '<p>a</p><hr id="x">', "a¶{x}¶"],
             ["an element that is left out", '<p>a<video id="x"></video>b</p>', "a{x}b¶"],
             ["an empty block", 'a<div id="x"></div>b', "a¶{x}b¶"],
             ["an item with only a list in it", '<ul><li id="x"><ul><li>a</li></ul></li></ul>', "{x}a¶"],
             ["the body", '<body id="x"><p>a</p></body>', "{x}a¶"],
             ["a table", 'a<table id="x"><tr><td>b</td><td>c</td></tr></table>', "a¶{x}b¶|c¶|"],
-            ["a table on a new page", '<table id="x" style="break-before: page"><tr><td>a</td></tr></table>', "{x}a¶|"],
+            ["a table on a new page", '<table id="x" style="break-before: page"><tr><td>a</td></tr></table>', "<w:pageBreakBefore>{x}a¶|"],
             ["a table with a caption", '<table id="x"><caption>a</caption><tr><td>b</td></tr></table>', "{x}a¶b¶|"],
             ["a block that starts with a table", '<div id="x"><table><tr><td>a</td></tr></table></div><p>b</p>', "{x}a¶|b¶"],
             ["an anchor with a space before its table", '<a name="x"> <table><tr><td>a</td></tr></table></a><p>b</p>', "{x}a¶|b¶"],
@@ -470,6 +470,7 @@ describe("htmlToContent: links", () => {
                 "{x}a¶|{y}b¶",
             ],
             ["a caption", '<table><caption id="x">a</caption><tr><td>b</td></tr></table>', "{x}a¶b¶|"],
+            ["a column group", '<table><colgroup id="x"><col></colgroup><tr><td>a</td></tr></table>', "{x}a¶|"],
             ["a row group", '<table><tr><td>a</td></tr><tbody id="x"><tr><td>b</td></tr></tbody></table>', "a¶|{x}b¶|"],
             ["a row", '<table><tr><td>a</td></tr><tr id="x"><td>b</td><td>c</td></tr></table>', "a¶||{x}b¶|c¶|"],
             ["a cell", '<table><tr><td>a</td><td id="x">b</td></tr></table>', "a¶|{x}b¶|"],
@@ -491,6 +492,16 @@ describe("htmlToContent: links", () => {
             expect(outline(`<table>${spanned}<tr><td>b</td></tr></table><p><a href="#x"></a></p>`)).toBe("a¶||{x}b¶|");
             expect(outline(`<table>${spanned}</table><p><a href="#x"></a></p>`)).toBe("a¶||{x}¶");
             expect(outline('<table><tbody id="x"></tbody></table><p><a href="#x"></a></p>')).toBe("{x}¶");
+        });
+
+        it("writes the bookmarks in the blocks that are left out of a hidden note's reference", () => {
+            const reference = (block: string): string =>
+                outline(
+                    `<div>a<a role="doc-noteref" href="#n">${block}</a>b</div><aside id="n" role="doc-footnote" style="display: none">c</aside><p><a href="#x"></a></p>`,
+                );
+            expect(reference('<div id="x"><table><tr><td>1</td></tr></table></div>')).toBe("a{x}b¶");
+            expect(reference('<table><tr><td>1</td><td><p id="x">2</p></td></tr></table>')).toBe("a{x}b¶");
+            expect(reference('<div id="x">1</div>')).toBe("a{x}b¶");
         });
 
         it("leaves out a bookmark with no paragraph to go in", () => {
