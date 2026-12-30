@@ -11,8 +11,8 @@ import type { ZipFileData } from "@util/zip";
 import { copyChartsIn } from "../../patcher/chart-copies";
 import { toJson } from "../../patcher/util";
 
-// The chart of a drawing, whose XML can be formatted over several lines
-const DRAWN_CHART = /<a:graphicData [^>]*>\s*<c:chart [^>]*r:id="([^"]+)"/g;
+// The chart of a drawing, with any prefixes, as XML that can be formatted over several lines
+const DRAWN_CHART = /<(?:[\w.-]+:)?graphicData [^>]*>\s*<(?:[\w.-]+:)?chart [^>]*:id="([^"]+)"/g;
 
 // A chart and the parts it refers to are XML or bytes. Pictures, which copies of a chart share, can be an ArrayBuffer
 const isXmlOrBytes = (file: [string, ZipFileData]): file is [string, string | Uint8Array] =>
@@ -46,7 +46,7 @@ export const copyRepeatedCharts = (
     const binaryParts = new Map<string, Uint8Array>();
     const packageParts = new PackageParts(
         contentTypes,
-        new Set([...files.keys()].filter((path) => path.startsWith("word/")).map((path) => path.slice("word/".length))),
+        new Set([...files.keys()].filter((path) => path.toLowerCase().startsWith("word/")).map((path) => path.slice("word/".length))),
     );
     // Made before there are any parts, as none of the drawings of a chart are a template's own
     const copyCharts = copyChartsIn({

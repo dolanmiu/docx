@@ -82,7 +82,7 @@ describe("copyRepeatedCharts", () => {
         expect(textOf(await pack(file), "word/_rels/header1.xml.rels")).to.equal(textOf(files, "word/_rels/header1.xml.rels"));
     });
 
-    it("should copy a chart that isn't a ChartRun's, with the parts it refers to, from any folder", async () => {
+    it.each(["c", "q"])("should copy a chart that isn't a ChartRun's, written as %s:chart, with the parts it refers to", async (prefix) => {
         const part = (folder: string, name: string, content: BuilderElement): PackagePart =>
             new PackagePart({
                 folder,
@@ -105,7 +105,7 @@ describe("copyRepeatedCharts", () => {
                     new BuilderElement<{ readonly uri: string }>({
                         name: "a:graphicData",
                         attributes: { uri: { key: "uri", value: "chart" } },
-                        children: [new PartReference("c:chart", own)],
+                        children: [new PartReference(`${prefix}:chart`, own)],
                     }),
                 );
             }
@@ -123,6 +123,15 @@ describe("copyRepeatedCharts", () => {
             "word/graphs/graph2.xml",
         ]);
         expect(textOf(files, "word/graphs/_rels/graph2.xml.rels")).to.contain('Target="../drawings/drawing2.xml"');
+    });
+
+    it("should not name a copy as a part in a folder in other case is named", async () => {
+        const sales = chart("Sales");
+        const file = new File({ sections: [{ children: [paragraph(sales, sales)] }] });
+        const files = unzip(await Packer.toBuffer(file, undefined, [{ path: "WORD/charts/chart2.xml", data: "<other/>" }]));
+
+        expect(chartsIn(files, "document.xml").map(([path]) => path)).to.deep.equal(["charts/chart1.xml", "charts/chart3.xml"]);
+        expect(textOf(files, "WORD/charts/chart2.xml")).to.equal("<other/>");
     });
 
     it("should leave the files of a document without a chart in more than one place as they are", () => {
