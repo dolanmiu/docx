@@ -1858,6 +1858,7 @@ var docxMath = (function(exports, docx) {
 	*/
 	var parseLatex = (source, from, to) => {
 		let index = from;
+		let isInOperatorName = false;
 		const fail = (problem, at = index) => {
 			const start = Math.max(from, at - 30);
 			const end = Math.min(to, at + 30);
@@ -2186,6 +2187,7 @@ var docxMath = (function(exports, docx) {
 				index += digits.length;
 				return text(value + digits, font);
 			}
+			if (isInOperatorName && (value === "-" || value === "*")) return text(value, { normalText: true });
 			const character = CHARACTERS.get(value);
 			return character === void 0 ? text(value, font, roleOf(value)) : text(character.text, font, character.role);
 		};
@@ -2602,7 +2604,11 @@ var docxMath = (function(exports, docx) {
 				}
 				case "operatorname": {
 					const below = readStar();
-					return functionAtom(readArgument({ style: "plain" }, what), below);
+					const wasInOperatorName = isInOperatorName;
+					isInOperatorName = true;
+					const operatorName = readArgument({ style: "plain" }, what);
+					isInOperatorName = wasInOperatorName;
+					return functionAtom(operatorName, below);
 				}
 				case "boxed": return {
 					kind: "built",
