@@ -108,6 +108,12 @@ const INFIX_FRACTIONS: Readonly<Record<string, { readonly type?: MathFractionTyp
     brack: { type: "noBar", brackets: ["[", "]"] },
 };
 
+/** The parts of the symbols that `\dots` is centered before */
+const OPERATOR_ROLES: ReadonlySet<SymbolRole | undefined> = new Set(["binary", "additive", "relation"]);
+
+/** The other commands that `\dots` is centered before, which aren't symbols, besides large operators and arrows that stretch */
+const OPERATOR_COMMANDS: ReadonlySet<string> = new Set(["not", "mathbin", "mathrel", "stackrel"]);
+
 /** Commands that are nothing to Word: sizes, spacing it works out itself, and labels */
 const IGNORED: ReadonlySet<string> = new Set([
     "displaystyle",
@@ -602,6 +608,25 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         return undefined;
     };
 
+    /**
+     * Whether an operator or a relation comes next. `\dots` is centered before one, as in `1 + 2 + \dots + n`, and on the
+     * baseline before anything else, as in `1, 2, \dots, n`, as in amsmath.
+     */
+    const isBeforeOperator = (): boolean => {
+        const token = peek();
+        if (token?.type !== "command") {
+            return token !== undefined && OPERATOR_ROLES.has(CHARACTERS.get(token.value)?.role ?? roleOf(token.value));
+        }
+        const { name } = token;
+        return (
+            // A \colon is punctuation, unlike a : typed as it is
+            (OPERATOR_ROLES.has(SYMBOLS.get(name)?.role) && name !== "colon") ||
+            OPERATOR_COMMANDS.has(name) ||
+            hasEntry(LARGE_OPERATOR_COMMANDS, name) ||
+            hasEntry(EXTENSIBLE_ARROWS, name)
+        );
+    };
+
     const functionAtom = (name: readonly Atom[], limitsBelow: boolean, readBefore?: AtomWithLimits["limits"]): AtomWithLimits => {
         const limits = readLimits() ?? readBefore;
         return { kind: "function", name, limitsBelow: limits === undefined ? limitsBelow : limits === "aboveBelow", limits };
@@ -892,7 +917,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         if (hasEntry(ITALIC_GREEK, name)) {
             return text(ITALIC_GREEK[name], isPlainFont(font) ? { style: "italic" } : font);
         }
-        const symbol = SYMBOLS.get(name);
+        const symbol = SYMBOLS.get(name === "dots" && isBeforeOperator() ? "dotsb" : name);
         if (symbol !== undefined) {
             return text(symbol.text, font, symbol.role);
         }
