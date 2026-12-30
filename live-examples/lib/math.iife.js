@@ -1753,6 +1753,19 @@ var docxMath = (function(exports, docx) {
 			brackets: ["[", "]"]
 		}
 	};
+	/** The parts of the symbols that `\dots` is centered before */
+	var OPERATOR_ROLES = /* @__PURE__ */ new Set([
+		"binary",
+		"additive",
+		"relation"
+	]);
+	/** The other commands that `\dots` is centered before, which aren't symbols, besides large operators and arrows that stretch */
+	var OPERATOR_COMMANDS = /* @__PURE__ */ new Set([
+		"not",
+		"mathbin",
+		"mathrel",
+		"stackrel"
+	]);
 	/** Commands that are nothing to Word: sizes, spacing it works out itself, and labels */
 	var IGNORED = /* @__PURE__ */ new Set([
 		"displaystyle",
@@ -2188,6 +2201,20 @@ var docxMath = (function(exports, docx) {
 				return "side";
 			}
 		};
+		/**
+		* Whether an operator or a relation comes next. `\dots` is centered before one, as in `1 + 2 + \dots + n`, and on the
+		* baseline before anything else, as in `1, 2, \dots, n`, as in amsmath.
+		*/
+		const isBeforeOperator = () => {
+			var _SYMBOLS$get;
+			const token = peek();
+			if ((token === null || token === void 0 ? void 0 : token.type) !== "command") {
+				var _CHARACTERS$get$role, _CHARACTERS$get;
+				return token !== void 0 && OPERATOR_ROLES.has((_CHARACTERS$get$role = (_CHARACTERS$get = CHARACTERS.get(token.value)) === null || _CHARACTERS$get === void 0 ? void 0 : _CHARACTERS$get.role) !== null && _CHARACTERS$get$role !== void 0 ? _CHARACTERS$get$role : roleOf(token.value));
+			}
+			const { name } = token;
+			return OPERATOR_ROLES.has((_SYMBOLS$get = SYMBOLS.get(name)) === null || _SYMBOLS$get === void 0 ? void 0 : _SYMBOLS$get.role) && name !== "colon" || OPERATOR_COMMANDS.has(name) || hasEntry(LARGE_OPERATOR_COMMANDS, name) || hasEntry(EXTENSIBLE_ARROWS, name);
+		};
 		const functionAtom = (name, limitsBelow, readBefore) => {
 			var _readLimits;
 			const limits = (_readLimits = readLimits()) !== null && _readLimits !== void 0 ? _readLimits : readBefore;
@@ -2431,7 +2458,7 @@ var docxMath = (function(exports, docx) {
 			if (name === "&" || name === "#") return text(name, _objectSpread2(_objectSpread2({}, font), {}, { literal: true }));
 			if (hasEntry(UPRIGHT_GREEK, name)) return text(UPRIGHT_GREEK[name], isPlainFont(font) ? { style: "plain" } : font);
 			if (hasEntry(ITALIC_GREEK, name)) return text(ITALIC_GREEK[name], isPlainFont(font) ? { style: "italic" } : font);
-			const symbol = SYMBOLS.get(name);
+			const symbol = SYMBOLS.get(name === "dots" && isBeforeOperator() ? "dotsb" : name);
 			if (symbol !== void 0) return text(symbol.text, font, symbol.role);
 			const width = SPACES.get(name);
 			if (width !== void 0) return width === "" ? void 0 : text(width, font);
@@ -2677,9 +2704,9 @@ var docxMath = (function(exports, docx) {
 						"&",
 						"$"
 					].includes(negated.value)) {
-						var _CHARACTERS$get$text, _CHARACTERS$get;
+						var _CHARACTERS$get$text, _CHARACTERS$get2;
 						next();
-						return negation((_CHARACTERS$get$text = (_CHARACTERS$get = CHARACTERS.get(negated.value)) === null || _CHARACTERS$get === void 0 ? void 0 : _CHARACTERS$get.text) !== null && _CHARACTERS$get$text !== void 0 ? _CHARACTERS$get$text : negated.value);
+						return negation((_CHARACTERS$get$text = (_CHARACTERS$get2 = CHARACTERS.get(negated.value)) === null || _CHARACTERS$get2 === void 0 ? void 0 : _CHARACTERS$get2.text) !== null && _CHARACTERS$get$text !== void 0 ? _CHARACTERS$get$text : negated.value);
 					}
 					if ((negated === null || negated === void 0 ? void 0 : negated.type) === "command" && SYMBOLS.has(negated.name)) {
 						next();
