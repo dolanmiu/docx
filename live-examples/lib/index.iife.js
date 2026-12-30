@@ -21323,6 +21323,9 @@ MAX: 9026 };
 	* as word/charts/chart1.xml and word/charts/chart2.xml. The XML that refers to the part calls {@link addTo} from its
 	* `prepForXml`, and writes the relationship id it returns.
 	*
+	* A chart is the exception: Word can't open a document with two drawings of one, so each drawing after the first gets a
+	* copy of the chart's part, and of the parts it refers to, once the document is written.
+	*
 	* @publicApi
 	*
 	* @example
@@ -27218,6 +27221,701 @@ MAX: 9026 };
 		if (parts.length === 0) return [];
 		return [...parts.flatMap(({ part, path }) => xmlifyPackagePart(file, part, path, prettify)), ...xmlifyPackageParts(file, prettify, from + parts.length)];
 	};
+	// src/patcher/util.ts
+	/**
+	* Utility functions for XML manipulation in document patching.
+	*
+	* @module
+	*/
+	/**
+	* The text of a part, which is UTF-8. A byte order mark at its start is kept, as JSZip, which docx used to unzip with,
+	* kept it.
+	*
+	* @param bytes - The part's bytes
+	* @returns The part's text
+	*/
+	var decodeUtf8 = (bytes) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+	/**
+	* Converts XML string to JSON element structure.
+	*
+	* Parses XML text into a JavaScript object representation that can be
+	* manipulated programmatically. Preserves spaces between elements for
+	* accurate text handling.
+	*
+	* @param xmlData - The XML string to parse
+	* @returns Parsed XML as an Element object
+	*
+	* @example
+	* ```typescript
+	* const element = toJson('<w:p><w:r><w:t>Hello</w:t></w:r></w:p>');
+	* ```
+	*/
+	var toJson = (xmlData) => {
+		return parseXml(xmlData, { keepWhitespaceText: true });
+	};
+	/**
+	* Creates text element contents from a text string.
+	*
+	* Generates the element contents of a text node (w:t), which are empty for
+	* empty text. Used when creating new text runs during replacement operations.
+	*
+	* @param text - The text content to wrap in element structure
+	* @returns Array of XML elements representing the text
+	*
+	* @example
+	* ```typescript
+	* const elements = createTextElementContents("Hello World");
+	* // Returns XML elements for <w:t>Hello World</w:t>
+	* ```
+	*/
+	var createTextElementContents = (text) => text ? [{
+		type: "text",
+		text
+	}] : [];
+	/**
+	* Adds xml:space="preserve" attribute to an element.
+	*
+	* The xml:space attribute instructs XML processors to preserve whitespace
+	* in the element's content. This is important when text contains leading
+	* or trailing spaces that must be maintained.
+	*
+	* @param element - The element to patch
+	* @returns New element with xml:space attribute added
+	*
+	* @example
+	* ```typescript
+	* const patched = patchSpaceAttribute(textElement);
+	* // Adds xml:space="preserve" to maintain whitespace
+	* ```
+	*/
+	var patchSpaceAttribute = (element) => _objectSpread2(_objectSpread2({}, element), {}, { attributes: { "xml:space": "preserve" } });
+	/**
+	* An element's name without its namespace prefix, which a document may choose, such as "Relationships" for
+	* `pr:Relationships`.
+	*/
+	var localName = (element) => {
+		var _element$name;
+		return (_element$name = element.name) === null || _element$name === void 0 ? void 0 : _element$name.slice(element.name.indexOf(":") + 1);
+	};
+	/**
+	* The children of the root of one of the package's own parts, its content types or a part's relationships, which can be
+	* added to, with the name to give a new child: its local name in the root's namespace, such as `pr:Relationship` in a
+	* `pr:Relationships`.
+	*
+	* The root is found by its local name, as the Open Packaging Conventions allow it any prefix, though Word, LibreOffice
+	* and docx write none. A part without the root has no children, and what is added to them isn't kept.
+	*
+	* @param part - The part, parsed
+	* @param root - The root's local name
+	*/
+	var packageElementsOf = (part, root) => {
+		var _part$elements, _element$elements;
+		const element = (_part$elements = part.elements) === null || _part$elements === void 0 ? void 0 : _part$elements.find((child) => localName(child) === root);
+		if (element === void 0) return {
+			elements: [],
+			nameOf: (name) => name
+		};
+		(_element$elements = element.elements) !== null && _element$elements !== void 0 || (element.elements = []);
+		const prefix = element.name.slice(0, element.name.indexOf(":") + 1);
+		return {
+			elements: element.elements,
+			nameOf: (name) => `${prefix}${name}`
+		};
+	};
+	/**
+	* Retrieves first-level child elements by parent element name.
+	*
+	* Finds the first element with the specified name and returns its children, which elements can be added to.
+	* Used to access collections like relationship elements or content type definitions.
+	*
+	* @param relationships - The parent XML element to search
+	* @param id - The element name to find
+	* @returns Array of child elements
+	*
+	* @example
+	* ```typescript
+	* const rels = getFirstLevelElements(relationshipsXml, "Relationships");
+	* // Returns array of Relationship elements
+	* ```
+	*/
+	var getFirstLevelElements = (relationships, id) => {
+		var _relationships$elemen, _parent$elements;
+		const parent = (_relationships$elemen = relationships.elements) === null || _relationships$elemen === void 0 ? void 0 : _relationships$elemen.find((e) => e.name === id);
+		if (parent === void 0) return [];
+		(_parent$elements = parent.elements) !== null && _parent$elements !== void 0 || (parent.elements = []);
+		return parent.elements;
+	};
+	/**
+	* Checks the delimiters of a template's placeholders, which must be more than spaces.
+	*
+	* @param delimiters - The delimiters, such as `{{` and `}}`
+	* @throws Error if either delimiter is empty or only spaces
+	*/
+	var checkPlaceholderDelimiters = (delimiters) => {
+		if (!(delimiters === null || delimiters === void 0 ? void 0 : delimiters.start.trim()) || !(delimiters === null || delimiters === void 0 ? void 0 : delimiters.end.trim())) throw new Error("Both start and end delimiters must be non-empty strings.");
+	};
+	/**
+	* The name a part's root gives `mc:Ignorable`, which can only be there once. The prefix isn't always "mc", such as in
+	* documents from Word 2008 for Mac, whose is "ve".
+	*/
+	var ignorableNameIn = (attributes = {}) => {
+		var _Object$keys$find;
+		return (_Object$keys$find = Object.keys(attributes).find((name) => name.endsWith(":Ignorable") && attributes[`xmlns:${name.slice(0, -10)}`] === DocumentAttributeNamespaces.mc)) !== null && _Object$keys$find !== void 0 ? _Object$keys$find : "mc:Ignorable";
+	};
+	// src/patcher/content-types-manager.ts
+	/**
+	* Content types manager for OOXML [Content_Types].xml management.
+	*
+	* @module
+	*/
+	/**
+	* Appends a content type definition to the [Content_Types].xml structure.
+	*
+	* The [Content_Types].xml file declares the MIME types for all file extensions
+	* in the OOXML package. This function adds a new content type if it doesn't
+	* already exist, ensuring that newly added media files are properly declared.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param contentType - The MIME type (e.g., "image/png")
+	* @param extension - The file extension (e.g., "png")
+	*
+	* @example
+	* ```typescript
+	* appendContentType(contentTypesElement, "image/png", "png");
+	* appendContentType(contentTypesElement, "image/jpeg", "jpg");
+	* ```
+	*/
+	var appendContentType = (element, contentType, extension) => {
+		const { elements, nameOf } = packageElementsOf(element, "Types");
+		if (elements.some((el) => {
+			var _el$attributes, _el$attributes2;
+			return el.type === "element" && localName(el) === "Default" && (el === null || el === void 0 || (_el$attributes = el.attributes) === null || _el$attributes === void 0 ? void 0 : _el$attributes.ContentType) === contentType && (el === null || el === void 0 || (_el$attributes2 = el.attributes) === null || _el$attributes2 === void 0 ? void 0 : _el$attributes2.Extension) === extension;
+		})) return;
+		elements.push({
+			attributes: {
+				ContentType: contentType,
+				Extension: extension
+			},
+			name: nameOf("Default"),
+			type: "element"
+		});
+	};
+	/**
+	* Appends a content type for one part of the package to the [Content_Types].xml structure, such as a chart a patch
+	* adds, unless the part already has one.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param contentType - The part's MIME type (e.g., "application/vnd.openxmlformats-officedocument.drawingml.chart+xml")
+	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
+	*/
+	var appendContentTypeOverride = (element, contentType, partName) => {
+		const { elements, nameOf } = packageElementsOf(element, "Types");
+		if (elements.some((el) => {
+			var _el$attributes3;
+			return el.type === "element" && localName(el) === "Override" && isSamePart(String((_el$attributes3 = el.attributes) === null || _el$attributes3 === void 0 ? void 0 : _el$attributes3.PartName), partName);
+		})) return;
+		elements.push({
+			attributes: {
+				ContentType: contentType,
+				PartName: partName
+			},
+			name: nameOf("Override"),
+			type: "element"
+		});
+	};
+	/**
+	* Gives a copy of a part of the package the content type the part has, such as a chart's. A part without one of its own has
+	* the one of its extension, and so does its copy, whatever the package says of a part it doesn't have at the copy's path.
+	* Part names are compared without case.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
+	* @param copyName - The copy's path (e.g., "/word/charts/chart2.xml")
+	*/
+	var copyContentTypeOverride = (element, partName, copyName) => {
+		const override = packageElementsOf(element, "Types").elements.find((el) => {
+			var _el$attributes4;
+			return localName(el) === "Override" && isSamePart(String((_el$attributes4 = el.attributes) === null || _el$attributes4 === void 0 ? void 0 : _el$attributes4.PartName), partName);
+		});
+		removeContentTypeOverride(element, copyName);
+		if (override) appendContentTypeOverride(element, String(override.attributes.ContentType), copyName);
+	};
+	/**
+	* Removes the content type of one part of the package from the [Content_Types].xml structure, such as a part a patch
+	* removes. Part names are compared without case.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param partName - The part's path in the package (e.g., "/word/embeddings/Microsoft_Excel_Worksheet1.xlsx")
+	*/
+	var removeContentTypeOverride = (element, partName) => {
+		var _element$elements;
+		const types = (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((el) => localName(el) === "Types");
+		if ((types === null || types === void 0 ? void 0 : types.elements) === void 0) return;
+		types.elements = types.elements.filter((el) => {
+			var _el$attributes$PartNa, _el$attributes5;
+			return !(localName(el) === "Override" && isSamePart(String((_el$attributes$PartNa = (_el$attributes5 = el.attributes) === null || _el$attributes5 === void 0 ? void 0 : _el$attributes5.PartName) !== null && _el$attributes$PartNa !== void 0 ? _el$attributes$PartNa : ""), partName));
+		});
+	};
+	// src/patcher/relationship-manager.ts
+	var OFFICE_RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+	/**
+	* Extracts the numeric ID from a relationship ID string.
+	*
+	* @param relationshipId - Relationship ID in format "rId123"
+	* @returns The numeric portion of the ID
+	*/
+	var getIdFromRelationshipId = (relationshipId) => {
+		const output = parseInt(relationshipId.substring(3), 10);
+		return isNaN(output) ? 0 : output;
+	};
+	/**
+	* Determines the next available relationship ID number.
+	*
+	* Scans all existing relationships and returns the next sequential ID number
+	* to use when adding a new relationship.
+	*
+	* @param relationships - The relationships XML element
+	* @returns The next available relationship ID number
+	*
+	* @example
+	* ```typescript
+	* const nextId = getNextRelationshipIndex(relationshipsElement);
+	* // If highest existing ID is rId5, returns 6
+	* ```
+	*/
+	var getNextRelationshipIndex = (relationships) => packageElementsOf(relationships, "Relationships").elements.map((e) => {
+		var _e$attributes$Id$toSt, _e$attributes;
+		return getIdFromRelationshipId((_e$attributes$Id$toSt = (_e$attributes = e.attributes) === null || _e$attributes === void 0 || (_e$attributes = _e$attributes.Id) === null || _e$attributes === void 0 ? void 0 : _e$attributes.toString()) !== null && _e$attributes$Id$toSt !== void 0 ? _e$attributes$Id$toSt : "");
+	}).reduce((acc, curr) => Math.max(acc, curr), 0) + 1;
+	/**
+	* Appends a new relationship to a .rels file structure.
+	*
+	* Relationships define connections between parts of an OOXML package,
+	* such as linking documents to images, hyperlinks, or other resources.
+	*
+	* @param relationships - The relationships XML element
+	* @param id - The relationship ID (number or string)
+	* @param type - The relationship type URI
+	* @param target - The target path or URI
+	* @param targetMode - Optional target mode (Internal or External)
+	* @returns The updated relationship elements array
+	*
+	* @example
+	* ```typescript
+	* appendRelationship(
+	*   relationshipsElement,
+	*   6,
+	*   "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+	*   "media/image1.png"
+	* );
+	* ```
+	*/
+	var appendRelationship = (relationships, id, type, target, targetMode) => {
+		const { elements, nameOf } = packageElementsOf(relationships, "Relationships");
+		elements.push({
+			attributes: {
+				Id: `rId${id}`,
+				Type: type,
+				Target: target,
+				TargetMode: targetMode
+			},
+			name: nameOf("Relationship"),
+			type: "element"
+		});
+		return elements;
+	};
+	/**
+	* The relationships of a relationships part, whatever the prefix of its root, `Relationships`.
+	*
+	* @param relationships - The relationships part, parsed, or undefined for a part without relationships
+	*/
+	var relationshipsOf = (relationships) => relationships === void 0 ? [] : packageElementsOf(relationships, "Relationships").elements.filter((element) => localName(element) === "Relationship");
+	/**
+	* Creates an empty relationships part, for a part that has none.
+	*/
+	var createRelationshipFile = () => ({
+		declaration: { attributes: {
+			version: "1.0",
+			encoding: "UTF-8",
+			standalone: "yes"
+		} },
+		elements: [{
+			type: "element",
+			name: "Relationships",
+			attributes: { xmlns: "http://schemas.openxmlformats.org/package/2006/relationships" },
+			elements: []
+		}]
+	});
+	/** The path of the first part of a type that a part refers to, or that the package itself (`""`) does */
+	var relatedPathOf = (parts, from, type, defaultPath) => {
+		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(from), parts))).find(({ attributes }) => (attributes === null || attributes === void 0 ? void 0 : attributes.Type) === `${OFFICE_RELATIONSHIPS}/${type}`);
+		return pathIn(relationship ? resolveTarget(from, String(relationship.attributes.Target)) : defaultPath, parts);
+	};
+	/**
+	* The path of the document's main part, which has its body. It isn't always word/document.xml, such as in documents from
+	* Word for the web, whose can be word/document2.xml.
+	*
+	* @param parts - The document's XML parts, parsed, by their paths
+	*/
+	var documentPathOf = (parts) => relatedPathOf(parts, "", "officeDocument", "word/document.xml");
+	/**
+	* The path of the document's styles, which isn't always word/styles.xml either.
+	*
+	* @param parts - The document's XML parts, parsed, by their paths
+	*/
+	var stylesPathOf = (parts) => relatedPathOf(parts, documentPathOf(parts), "styles", "word/styles.xml");
+	// src/patcher/core-properties.ts
+	var PACKAGE_RELATIONSHIPS_PATH = "_rels/.rels";
+	var NAMESPACES = {
+		cp: "http://schemas.openxmlformats.org/package/2006/metadata/core-properties",
+		dc: "http://purl.org/dc/elements/1.1/"
+	};
+	var ELEMENTS = {
+		title: {
+			namespace: "dc",
+			name: "title"
+		},
+		subject: {
+			namespace: "dc",
+			name: "subject"
+		},
+		creator: {
+			namespace: "dc",
+			name: "creator"
+		},
+		keywords: {
+			namespace: "cp",
+			name: "keywords"
+		},
+		description: {
+			namespace: "dc",
+			name: "description"
+		},
+		lastModifiedBy: {
+			namespace: "cp",
+			name: "lastModifiedBy"
+		},
+		revision: {
+			namespace: "cp",
+			name: "revision"
+		}
+	};
+	var textOf = (value) => value === "" ? [] : [{
+		type: "text",
+		text: String(value)
+	}];
+	/**
+	* The prefix, with its colon, that the root gives a namespace, or none if it's the default one. A root without the
+	* namespace is given it with its usual prefix, or with that prefix and a number if the root gives the prefix to another
+	* namespace.
+	*
+	* @param namespace - The namespace's URI
+	* @param usualPrefix - The prefix the namespace usually has, without its colon
+	*/
+	var prefixOf = (root, namespace, usualPrefix) => {
+		var _Object$entries$find;
+		const declaration = (_Object$entries$find = Object.entries(_objectSpread2({}, root.attributes)).find(([name, value]) => (name === "xmlns" || name.startsWith("xmlns:")) && value === namespace)) === null || _Object$entries$find === void 0 ? void 0 : _Object$entries$find[0];
+		if (declaration === void 0) {
+			var _root$attributes;
+			let prefix = usualPrefix;
+			for (let count = 1; ((_root$attributes = root.attributes) === null || _root$attributes === void 0 ? void 0 : _root$attributes[`xmlns:${prefix}`]) !== void 0; count++) prefix = `${usualPrefix}${count}`;
+			root.attributes = _objectSpread2(_objectSpread2({}, root.attributes), {}, { [`xmlns:${prefix}`]: namespace });
+			return `${prefix}:`;
+		}
+		return declaration === "xmlns" ? "" : `${declaration.slice(6)}:`;
+	};
+	/**
+	* The text of a part, in UTF-16, from its byte order mark, or else in UTF-8.
+	*/
+	var decode = (bytes) => {
+		const encoding = bytes[0] === 255 && bytes[1] === 254 ? "utf-16le" : bytes[0] === 254 && bytes[1] === 255 ? "utf-16be" : "utf-8";
+		return new TextDecoder(encoding).decode(bytes);
+	};
+	/**
+	* The package's part at a path, if it has one. The patcher keeps a part in UTF-16, or one whose name doesn't end in
+	* .xml, with its other parts, as it found it, so that is read and moved to its XML parts, to be written in UTF-8 with
+	* them, rather than written over them as it was.
+	*
+	* The path is the package's own name for the part, found with {@link pathIn}: part names are compared without regard to
+	* case, so a relationship can name a part in other case than the package does.
+	*/
+	var readPart = (parts, binaryParts, path) => {
+		var _part$declaration;
+		const found = pathIn(path, parts, binaryParts);
+		const bytes = binaryParts.get(found);
+		if (bytes === void 0) return parts.get(found);
+		const part = toJson(decode(bytes));
+		if ((_part$declaration = part.declaration) === null || _part$declaration === void 0 ? void 0 : _part$declaration.attributes) part.declaration.attributes.encoding = "UTF-8";
+		binaryParts.delete(found);
+		parts.set(found, part);
+		return part;
+	};
+	var CORE_PROPERTIES_PART = {
+		relationshipType: "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+		contentType: "application/vnd.openxmlformats-package.core-properties+xml",
+		path: "docProps/core.xml",
+		create: () => ({
+			declaration: { attributes: {
+				version: "1.0",
+				encoding: "UTF-8",
+				standalone: "yes"
+			} },
+			elements: [{
+				type: "element",
+				name: "cp:coreProperties",
+				attributes: { "xmlns:cp": NAMESPACES.cp },
+				elements: []
+			}]
+		})
+	};
+	/**
+	* The path of one of the package's properties parts, found from its relationships, which are read as any part is, in
+	* UTF-16 too: the package's own name for the part, which the relationship can give in other case. A package without one
+	* is given a relationship to the part's usual path.
+	*/
+	var propertiesPathOf = (parts, binaryParts, { relationshipType, path }) => {
+		var _readPart, _relationshipsOf$find;
+		const relationshipsPath = pathIn(PACKAGE_RELATIONSHIPS_PATH, parts, binaryParts);
+		const relationships = (_readPart = readPart(parts, binaryParts, relationshipsPath)) !== null && _readPart !== void 0 ? _readPart : createRelationshipFile();
+		const target = (_relationshipsOf$find = relationshipsOf(relationships).find((relationship) => {
+			var _relationship$attribu;
+			return ((_relationship$attribu = relationship.attributes) === null || _relationship$attribu === void 0 ? void 0 : _relationship$attribu.Type) === relationshipType;
+		})) === null || _relationshipsOf$find === void 0 || (_relationshipsOf$find = _relationshipsOf$find.attributes) === null || _relationshipsOf$find === void 0 ? void 0 : _relationshipsOf$find.Target;
+		if (typeof target === "string") return pathIn(resolveTarget("", target), parts, binaryParts);
+		appendRelationship(relationships, getNextRelationshipIndex(relationships), relationshipType, path);
+		parts.set(relationshipsPath, relationships);
+		return path;
+	};
+	/**
+	* One of the package's properties parts, with its path, found from the package's relationships. A package without the
+	* part is given it, with a relationship to it and its content type.
+	*
+	* @param parts - The package's XML parts, by their paths, which the part is set in
+	* @param binaryParts - The package's other parts, by their paths, which the part is taken from if it's one of them
+	* @param addContentTypeOverride - Adds the content type of the part, if it's new
+	*/
+	var readPropertiesPart = (parts, binaryParts, propertiesPart, addContentTypeOverride) => {
+		const path = propertiesPathOf(parts, binaryParts, propertiesPart);
+		const existing = readPart(parts, binaryParts, path);
+		if (existing !== void 0) return {
+			path,
+			part: existing
+		};
+		const part = propertiesPart.create();
+		parts.set(path, part);
+		addContentTypeOverride(propertiesPart.contentType, `/${path}`);
+		return {
+			path,
+			part
+		};
+	};
+	/**
+	* Sets the given properties of a document in its core properties part, replacing the template's, and leaves the
+	* others as they are. A template without the part is given one.
+	*
+	* @param parts - The package's XML parts, by their paths, which the part is set in
+	* @param binaryParts - The package's other parts, by their paths, which the part is taken from if it's one of them
+	* @param addContentTypeOverride - Adds the content type of the part, if it's new
+	*/
+	var patchCoreProperties = (parts, binaryParts, properties, { addContentTypeOverride }) => {
+		var _part$elements, _root$elements;
+		const { path, part } = readPropertiesPart(parts, binaryParts, CORE_PROPERTIES_PART, addContentTypeOverride);
+		const root = (_part$elements = part.elements) === null || _part$elements === void 0 ? void 0 : _part$elements.find((element) => localName(element) === "coreProperties");
+		if (root === void 0) throw new Error(`Could not find the core properties in ${path}`);
+		(_root$elements = root.elements) !== null && _root$elements !== void 0 || (root.elements = []);
+		for (const [key, { namespace, name }] of Object.entries(ELEMENTS)) {
+			const value = properties[key];
+			if (value === void 0) continue;
+			const element = root.elements.find((item) => localName(item) === name);
+			if (element) element.elements = textOf(value);
+			else root.elements.push({
+				type: "element",
+				name: `${prefixOf(root, NAMESPACES[namespace], namespace)}${name}`,
+				elements: textOf(value)
+			});
+		}
+	};
+	// src/patcher/chart-copies.ts
+	/**
+	* Copies of the charts that a document has more than once, such as in each copy of a row that a patch repeats.
+	*
+	* @module
+	*/
+	var CHARTS = /* @__PURE__ */ new Set(["http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart", "http://schemas.microsoft.com/office/2014/relationships/chartEx"]);
+	var IMAGE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
+	var copyOf$2 = (element) => JSON.parse(JSON.stringify(element));
+	var partsWithCharts = (parts) => [...parts].flatMap(([relationshipsPath, relationships]) => {
+		if (!isRelationshipsPath(relationshipsPath)) return [];
+		const charts = relationshipsOf(relationships).filter(({ attributes }) => CHARTS.has(attributes === null || attributes === void 0 ? void 0 : attributes.Type));
+		const path = pathIn(sourceOfRelationships(relationshipsPath), parts);
+		const part = charts.length > 0 ? parts.get(path) : void 0;
+		return part ? [{
+			path,
+			part,
+			relationships,
+			charts: new Map(charts.map((chart) => [String(chart.attributes.Id), chart]))
+		}] : [];
+	});
+	/**
+	* Gives each drawing of a chart in a part, in order, the id to refer to its chart by. A choice and its fallback
+	* (`mc:AlternateContent`) are one thing written in two ways, so the first drawing of a chart in the one is the first in the
+	* other, and is given the same id. The two can have different ids of one chart.
+	*/
+	var setChartIds = ({ path, part, charts }, idFor) => {
+		const pathOfChart = new Map([...charts].map(([id, { attributes }]) => [id, resolveTarget(path, String(attributes.Target))]));
+		const visit = ({ name, attributes = {}, elements = [] }, idOf) => {
+			const key = localName({ name }) === "chart" ? Object.keys(attributes).find((attribute) => attribute.endsWith(":id") && charts.has(String(attributes[attribute]))) : void 0;
+			if (key !== void 0) {
+				var _idOf;
+				const id = String(attributes[key]);
+				attributes[key] = (_idOf = idOf(id)) !== null && _idOf !== void 0 ? _idOf : id;
+			}
+			if (localName({ name }) !== "AlternateContent") {
+				elements.forEach((child) => visit(child, idOf));
+				return;
+			}
+			const ids = /* @__PURE__ */ new Map();
+			for (const alternative of elements) {
+				const counts = /* @__PURE__ */ new Map();
+				visit(alternative, (id) => {
+					var _counts$get;
+					const chart = pathOfChart.get(id);
+					const count = ((_counts$get = counts.get(chart)) !== null && _counts$get !== void 0 ? _counts$get : 0) + 1;
+					const drawing = `${chart} ${count}`;
+					const newId = ids.has(drawing) ? ids.get(drawing) : idOf(id);
+					counts.set(chart, count);
+					ids.set(drawing, newId);
+					return newId;
+				});
+			}
+		};
+		visit(part, idFor);
+	};
+	/**
+	* Creates a function that gives each drawing of a chart that content added, when the package has one of it already, a chart
+	* of its own: a copy of the chart's part and of those it refers to, such as its workbook, style and colors, with their
+	* content types and relationships. Only images are shared.
+	*
+	* Word can't open a document with two drawings of one chart, nor with two charts of one workbook. It copies the chart and
+	* its workbook when a drawing of it is copied. A chart that the document itself draws more than once is left as it is.
+	*
+	* It is created before the document is patched, and called once, when all of the content is in.
+	*/
+	var copyChartsIn = ({ parts, binaryParts, takePath }) => {
+		/** The path the package has the part of a relationship at, if it is in the package */
+		const partOf = (from, { attributes }, addedParts) => {
+			const path = pathIn(resolveTarget(from, String(attributes === null || attributes === void 0 ? void 0 : attributes.Target)), parts, binaryParts, addedParts);
+			return (attributes === null || attributes === void 0 ? void 0 : attributes.TargetMode) !== "External" && [
+				parts,
+				binaryParts,
+				addedParts
+			].some((some) => some.has(path)) ? path : void 0;
+		};
+		const drawings = /* @__PURE__ */ new Map();
+		for (const withCharts of partsWithCharts(parts)) setChartIds(withCharts, (id) => {
+			var _drawings$get;
+			const chart = partOf(withCharts.path, withCharts.charts.get(id), /* @__PURE__ */ new Map());
+			drawings.set(chart, ((_drawings$get = drawings.get(chart)) !== null && _drawings$get !== void 0 ? _drawings$get : 0) + 1);
+		});
+		return (addedParts) => {
+			/** Puts a copy of a part, and of those it refers to, in the package, and returns its path */
+			const copyPart = (path, copies) => {
+				var _ref, _parts$get, _readPart;
+				const existing = copies.get(path);
+				if (existing !== void 0) return existing;
+				const [, folder = "charts", name, extension = "bin"] = /(?:([^/]+)\/)?([^/]*?)\d*(?:\.([^./]+))?$/.exec(path);
+				const newPath = `word/${takePath(folder, name, extension)}`;
+				const content = (_ref = (_parts$get = parts.get(path)) !== null && _parts$get !== void 0 ? _parts$get : binaryParts.get(path)) !== null && _ref !== void 0 ? _ref : addedParts.get(path);
+				copies.set(path, newPath);
+				if (content instanceof Uint8Array) binaryParts.set(newPath, content);
+				else parts.set(newPath, typeof content === "string" ? toJson(content) : copyOf$2(content));
+				copyContentTypeOverride((_readPart = readPart(parts, binaryParts, "[Content_Types].xml")) !== null && _readPart !== void 0 ? _readPart : {}, `/${path}`, `/${newPath}`);
+				const added = addedParts.get(relationshipsPathOf(path));
+				const relationships = added === void 0 ? readPart(parts, binaryParts, relationshipsPathOf(path)) : toJson(String(added));
+				if (relationships) {
+					const copy = copyOf$2(relationships);
+					for (const relationship of relationshipsOf(copy)) {
+						const target = partOf(path, relationship, addedParts);
+						if (target !== void 0) {
+							const isShared = relationship.attributes.Type === IMAGE;
+							relationship.attributes.Target = relativeTarget(newPath, isShared ? target : copyPart(target, copies));
+						}
+					}
+					parts.set(relationshipsPathOf(newPath), copy);
+				}
+				return newPath;
+			};
+			const drawn = /* @__PURE__ */ new Set();
+			for (const withCharts of partsWithCharts(parts)) {
+				const { path, relationships, charts } = withCharts;
+				const usedIds = /* @__PURE__ */ new Set();
+				let nextIndex = getNextRelationshipIndex(relationships);
+				setChartIds(withCharts, (id) => {
+					var _drawings$get2;
+					const relationship = charts.get(id);
+					const chart = partOf(path, relationship, addedParts);
+					if (chart === void 0 || ((_drawings$get2 = drawings.get(chart)) !== null && _drawings$get2 !== void 0 ? _drawings$get2 : 0) > 1) return;
+					const isFirst = !usedIds.has(id);
+					usedIds.add(id);
+					if (!drawn.has(chart)) {
+						drawn.add(chart);
+						return;
+					}
+					const copy = copyPart(chart, /* @__PURE__ */ new Map());
+					drawn.add(copy);
+					const Target = relativeTarget(path, copy);
+					if (isFirst) {
+						relationship.attributes.Target = Target;
+						return id;
+					}
+					const newId = `rId${nextIndex++}`;
+					packageElementsOf(relationships, "Relationships").elements.push(_objectSpread2(_objectSpread2({}, relationship), {}, { attributes: _objectSpread2(_objectSpread2({}, relationship.attributes), {}, {
+						Id: newId,
+						Target
+					}) }));
+					return newId;
+				});
+			}
+		};
+	};
+	// src/export/packer/repeated-charts.ts
+	var DRAWN_CHART = /<(?:[\w.-]+:)?graphicData [^>]*>\s*<(?:[\w.-]+:)?chart [^>]*:id="([^"]+)"/g;
+	var isXmlOrBytes = (file) => typeof file[1] === "string" || file[1] instanceof Uint8Array;
+	/**
+	* Gives each place that a document has a chart in, after the first, a copy of the chart's part and workbook, as
+	* `patchDocument` does. A chart is added to the package once, however many times it is written, and Word can't open a
+	* document with two drawings of one chart.
+	*
+	* The parts are only read again when a chart is in more than one place, so any other document is written as it was.
+	*
+	* @param files - The package's files, by their paths
+	* @param contentTypes - The document's content types, which the package's have been written from
+	* @returns The files, with the copies after them
+	*/
+	var copyRepeatedCharts = (files, contentTypes) => {
+		const chartIdsIn = (data) => typeof data === "string" ? [...data.matchAll(DRAWN_CHART)].map(([, id]) => id) : [];
+		const withCharts = [...files].filter(([, data]) => chartIdsIn(data).length > 0);
+		const ids = withCharts.flatMap(([, data]) => chartIdsIn(data));
+		if (new Set(ids).size === ids.length) return files;
+		const parts = /* @__PURE__ */ new Map();
+		const binaryParts = /* @__PURE__ */ new Map();
+		const packageParts = new PackageParts(contentTypes, new Set([...files.keys()].filter((path) => path.toLowerCase().startsWith("word/")).map((path) => path.slice(5))));
+		const copyCharts = copyChartsIn({
+			parts,
+			binaryParts,
+			takePath: (folder, name, extension) => packageParts.takePath(folder, name, extension)
+		});
+		const paths = [...files.keys()].filter((path) => path === "[Content_Types].xml" || path.startsWith("word/_rels/"));
+		for (const path of [...withCharts.map(([withChart]) => withChart), ...paths]) parts.set(path, toJson(String(files.get(path))));
+		const before = new Map([...parts].map(([path, part]) => [path, stringifyElement(part)]));
+		copyCharts(new Map([...files].filter(isXmlOrBytes)));
+		const changed = [...parts].map(([path, part]) => [path, stringifyElement(part)]).filter(([path, xml]) => xml !== before.get(path));
+		return new Map([
+			...files,
+			...changed,
+			...binaryParts
+		]);
+	};
 	// src/export/packer/next-compiler.ts
 	var _excluded$1 = ["PackageParts"];
 	/**
@@ -27264,14 +27962,14 @@ MAX: 9026 };
 		compile(file, prettifyXml, overrides = []) {
 			const _this$xmlifyFile = this.xmlifyFile(file, prettifyXml), { PackageParts: packageParts } = _this$xmlifyFile, xmlifiedFileMapping = _objectWithoutProperties(_this$xmlifyFile, _excluded$1);
 			const xmlifiedFiles = Object.values(xmlifiedFileMapping).flatMap((obj) => Array.isArray(obj) ? obj : [obj]);
-			return new Map([
+			return copyRepeatedCharts(new Map([
 				...xmlifiedFiles.map(({ path, data }) => [path, data]),
 				...packageParts.map(({ path, data }) => [path, data]),
 				...overrides.map(({ path, data }) => [path, data]),
 				...file.Macros === void 0 ? [] : [["word/vbaProject.bin", file.Macros.project]],
 				...file.Media.Array.map((data) => [`word/media/${data.fileName}`, data.data]),
 				...file.FontTable.files.map(({ data: buffer, fontKey }, i) => [`word/fonts/font${i + 1}.odttf`, obfuscate(buffer, fontKey)])
-			]);
+			]), file.ContentTypes);
 		}
 		xmlifyFile(file, prettify) {
 			var _file$Macros;
@@ -28305,255 +29003,6 @@ MAX: 9026 };
 		}
 	};
 	_defineProperty(Packer, "compiler", new Compiler());
-	// src/patcher/util.ts
-	/**
-	* Utility functions for XML manipulation in document patching.
-	*
-	* @module
-	*/
-	/**
-	* The text of a part, which is UTF-8. A byte order mark at its start is kept, as JSZip, which docx used to unzip with,
-	* kept it.
-	*
-	* @param bytes - The part's bytes
-	* @returns The part's text
-	*/
-	var decodeUtf8 = (bytes) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
-	/**
-	* Converts XML string to JSON element structure.
-	*
-	* Parses XML text into a JavaScript object representation that can be
-	* manipulated programmatically. Preserves spaces between elements for
-	* accurate text handling.
-	*
-	* @param xmlData - The XML string to parse
-	* @returns Parsed XML as an Element object
-	*
-	* @example
-	* ```typescript
-	* const element = toJson('<w:p><w:r><w:t>Hello</w:t></w:r></w:p>');
-	* ```
-	*/
-	var toJson = (xmlData) => {
-		return parseXml(xmlData, { keepWhitespaceText: true });
-	};
-	/**
-	* Creates text element contents from a text string.
-	*
-	* Generates the element contents of a text node (w:t), which are empty for
-	* empty text. Used when creating new text runs during replacement operations.
-	*
-	* @param text - The text content to wrap in element structure
-	* @returns Array of XML elements representing the text
-	*
-	* @example
-	* ```typescript
-	* const elements = createTextElementContents("Hello World");
-	* // Returns XML elements for <w:t>Hello World</w:t>
-	* ```
-	*/
-	var createTextElementContents = (text) => text ? [{
-		type: "text",
-		text
-	}] : [];
-	/**
-	* Adds xml:space="preserve" attribute to an element.
-	*
-	* The xml:space attribute instructs XML processors to preserve whitespace
-	* in the element's content. This is important when text contains leading
-	* or trailing spaces that must be maintained.
-	*
-	* @param element - The element to patch
-	* @returns New element with xml:space attribute added
-	*
-	* @example
-	* ```typescript
-	* const patched = patchSpaceAttribute(textElement);
-	* // Adds xml:space="preserve" to maintain whitespace
-	* ```
-	*/
-	var patchSpaceAttribute = (element) => _objectSpread2(_objectSpread2({}, element), {}, { attributes: { "xml:space": "preserve" } });
-	/**
-	* An element's name without its namespace prefix, which a document may choose, such as "Relationships" for
-	* `pr:Relationships`.
-	*/
-	var localName = (element) => {
-		var _element$name;
-		return (_element$name = element.name) === null || _element$name === void 0 ? void 0 : _element$name.slice(element.name.indexOf(":") + 1);
-	};
-	/**
-	* The children of the root of one of the package's own parts, its content types or a part's relationships, which can be
-	* added to, with the name to give a new child: its local name in the root's namespace, such as `pr:Relationship` in a
-	* `pr:Relationships`.
-	*
-	* The root is found by its local name, as the Open Packaging Conventions allow it any prefix, though Word, LibreOffice
-	* and docx write none. A part without the root has no children, and what is added to them isn't kept.
-	*
-	* @param part - The part, parsed
-	* @param root - The root's local name
-	*/
-	var packageElementsOf = (part, root) => {
-		var _part$elements, _element$elements;
-		const element = (_part$elements = part.elements) === null || _part$elements === void 0 ? void 0 : _part$elements.find((child) => localName(child) === root);
-		if (element === void 0) return {
-			elements: [],
-			nameOf: (name) => name
-		};
-		(_element$elements = element.elements) !== null && _element$elements !== void 0 || (element.elements = []);
-		const prefix = element.name.slice(0, element.name.indexOf(":") + 1);
-		return {
-			elements: element.elements,
-			nameOf: (name) => `${prefix}${name}`
-		};
-	};
-	/**
-	* Retrieves first-level child elements by parent element name.
-	*
-	* Finds the first element with the specified name and returns its children, which elements can be added to.
-	* Used to access collections like relationship elements or content type definitions.
-	*
-	* @param relationships - The parent XML element to search
-	* @param id - The element name to find
-	* @returns Array of child elements
-	*
-	* @example
-	* ```typescript
-	* const rels = getFirstLevelElements(relationshipsXml, "Relationships");
-	* // Returns array of Relationship elements
-	* ```
-	*/
-	var getFirstLevelElements = (relationships, id) => {
-		var _relationships$elemen, _parent$elements;
-		const parent = (_relationships$elemen = relationships.elements) === null || _relationships$elemen === void 0 ? void 0 : _relationships$elemen.find((e) => e.name === id);
-		if (parent === void 0) return [];
-		(_parent$elements = parent.elements) !== null && _parent$elements !== void 0 || (parent.elements = []);
-		return parent.elements;
-	};
-	/**
-	* Checks the delimiters of a template's placeholders, which must be more than spaces.
-	*
-	* @param delimiters - The delimiters, such as `{{` and `}}`
-	* @throws Error if either delimiter is empty or only spaces
-	*/
-	var checkPlaceholderDelimiters = (delimiters) => {
-		if (!(delimiters === null || delimiters === void 0 ? void 0 : delimiters.start.trim()) || !(delimiters === null || delimiters === void 0 ? void 0 : delimiters.end.trim())) throw new Error("Both start and end delimiters must be non-empty strings.");
-	};
-	/**
-	* The name a part's root gives `mc:Ignorable`, which can only be there once. The prefix isn't always "mc", such as in
-	* documents from Word 2008 for Mac, whose is "ve".
-	*/
-	var ignorableNameIn = (attributes = {}) => {
-		var _Object$keys$find;
-		return (_Object$keys$find = Object.keys(attributes).find((name) => name.endsWith(":Ignorable") && attributes[`xmlns:${name.slice(0, -10)}`] === DocumentAttributeNamespaces.mc)) !== null && _Object$keys$find !== void 0 ? _Object$keys$find : "mc:Ignorable";
-	};
-	// src/patcher/relationship-manager.ts
-	var OFFICE_RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-	/**
-	* Extracts the numeric ID from a relationship ID string.
-	*
-	* @param relationshipId - Relationship ID in format "rId123"
-	* @returns The numeric portion of the ID
-	*/
-	var getIdFromRelationshipId = (relationshipId) => {
-		const output = parseInt(relationshipId.substring(3), 10);
-		return isNaN(output) ? 0 : output;
-	};
-	/**
-	* Determines the next available relationship ID number.
-	*
-	* Scans all existing relationships and returns the next sequential ID number
-	* to use when adding a new relationship.
-	*
-	* @param relationships - The relationships XML element
-	* @returns The next available relationship ID number
-	*
-	* @example
-	* ```typescript
-	* const nextId = getNextRelationshipIndex(relationshipsElement);
-	* // If highest existing ID is rId5, returns 6
-	* ```
-	*/
-	var getNextRelationshipIndex = (relationships) => packageElementsOf(relationships, "Relationships").elements.map((e) => {
-		var _e$attributes$Id$toSt, _e$attributes;
-		return getIdFromRelationshipId((_e$attributes$Id$toSt = (_e$attributes = e.attributes) === null || _e$attributes === void 0 || (_e$attributes = _e$attributes.Id) === null || _e$attributes === void 0 ? void 0 : _e$attributes.toString()) !== null && _e$attributes$Id$toSt !== void 0 ? _e$attributes$Id$toSt : "");
-	}).reduce((acc, curr) => Math.max(acc, curr), 0) + 1;
-	/**
-	* Appends a new relationship to a .rels file structure.
-	*
-	* Relationships define connections between parts of an OOXML package,
-	* such as linking documents to images, hyperlinks, or other resources.
-	*
-	* @param relationships - The relationships XML element
-	* @param id - The relationship ID (number or string)
-	* @param type - The relationship type URI
-	* @param target - The target path or URI
-	* @param targetMode - Optional target mode (Internal or External)
-	* @returns The updated relationship elements array
-	*
-	* @example
-	* ```typescript
-	* appendRelationship(
-	*   relationshipsElement,
-	*   6,
-	*   "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-	*   "media/image1.png"
-	* );
-	* ```
-	*/
-	var appendRelationship = (relationships, id, type, target, targetMode) => {
-		const { elements, nameOf } = packageElementsOf(relationships, "Relationships");
-		elements.push({
-			attributes: {
-				Id: `rId${id}`,
-				Type: type,
-				Target: target,
-				TargetMode: targetMode
-			},
-			name: nameOf("Relationship"),
-			type: "element"
-		});
-		return elements;
-	};
-	/**
-	* The relationships of a relationships part, whatever the prefix of its root, `Relationships`.
-	*
-	* @param relationships - The relationships part, parsed, or undefined for a part without relationships
-	*/
-	var relationshipsOf = (relationships) => relationships === void 0 ? [] : packageElementsOf(relationships, "Relationships").elements.filter((element) => localName(element) === "Relationship");
-	/**
-	* Creates an empty relationships part, for a part that has none.
-	*/
-	var createRelationshipFile = () => ({
-		declaration: { attributes: {
-			version: "1.0",
-			encoding: "UTF-8",
-			standalone: "yes"
-		} },
-		elements: [{
-			type: "element",
-			name: "Relationships",
-			attributes: { xmlns: "http://schemas.openxmlformats.org/package/2006/relationships" },
-			elements: []
-		}]
-	});
-	/** The path of the first part of a type that a part refers to, or that the package itself (`""`) does */
-	var relatedPathOf = (parts, from, type, defaultPath) => {
-		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(from), parts))).find(({ attributes }) => (attributes === null || attributes === void 0 ? void 0 : attributes.Type) === `${OFFICE_RELATIONSHIPS}/${type}`);
-		return pathIn(relationship ? resolveTarget(from, String(relationship.attributes.Target)) : defaultPath, parts);
-	};
-	/**
-	* The path of the document's main part, which has its body. It isn't always word/document.xml, such as in documents from
-	* Word for the web, whose can be word/document2.xml.
-	*
-	* @param parts - The document's XML parts, parsed, by their paths
-	*/
-	var documentPathOf = (parts) => relatedPathOf(parts, "", "officeDocument", "word/document.xml");
-	/**
-	* The path of the document's styles, which isn't always word/styles.xml either.
-	*
-	* @param parts - The document's XML parts, parsed, by their paths
-	*/
-	var stylesPathOf = (parts) => relatedPathOf(parts, documentPathOf(parts), "styles", "word/styles.xml");
 	// src/patcher/patch-type.ts
 	/**
 	* The types of patch `patchDocument` applies.
@@ -28813,7 +29262,7 @@ MAX: 9026 };
 				const copy = {
 					type: "element",
 					name: "w:tbl",
-					elements: [...index === 0 ? rows.elements.map(copyOf$2) : renumberIds(withoutIds(rows.elements))]
+					elements: [...index === 0 ? rows.elements.map(copyOf$1) : renumberIds(withoutIds(rows.elements))]
 				};
 				const fieldPatches = new Map(Object.entries(row).flatMap(([field, p]) => p === void 0 ? [] : [[field, p]]));
 				for (const [field, fieldPatch] of fieldPatches) patchPlaceholder(copy, `${key}.${field}`, fieldPatch);
@@ -28889,7 +29338,7 @@ MAX: 9026 };
 		}));
 		return [...new Set(fields)];
 	};
-	var copyOf$2 = (element) => JSON.parse(JSON.stringify(element));
+	var copyOf$1 = (element) => JSON.parse(JSON.stringify(element));
 	var ATTRIBUTES_TO_REMOVE = ["w14:paraId", "w14:textId"];
 	var ELEMENTS_TO_REMOVE = ["w:bookmarkStart", "w:bookmarkEnd"];
 	/**
@@ -29457,177 +29906,6 @@ MAX: 9026 };
 			});
 		}));
 	};
-	// src/patcher/core-properties.ts
-	var PACKAGE_RELATIONSHIPS_PATH = "_rels/.rels";
-	var NAMESPACES = {
-		cp: "http://schemas.openxmlformats.org/package/2006/metadata/core-properties",
-		dc: "http://purl.org/dc/elements/1.1/"
-	};
-	var ELEMENTS = {
-		title: {
-			namespace: "dc",
-			name: "title"
-		},
-		subject: {
-			namespace: "dc",
-			name: "subject"
-		},
-		creator: {
-			namespace: "dc",
-			name: "creator"
-		},
-		keywords: {
-			namespace: "cp",
-			name: "keywords"
-		},
-		description: {
-			namespace: "dc",
-			name: "description"
-		},
-		lastModifiedBy: {
-			namespace: "cp",
-			name: "lastModifiedBy"
-		},
-		revision: {
-			namespace: "cp",
-			name: "revision"
-		}
-	};
-	var textOf = (value) => value === "" ? [] : [{
-		type: "text",
-		text: String(value)
-	}];
-	/**
-	* The prefix, with its colon, that the root gives a namespace, or none if it's the default one. A root without the
-	* namespace is given it with its usual prefix, or with that prefix and a number if the root gives the prefix to another
-	* namespace.
-	*
-	* @param namespace - The namespace's URI
-	* @param usualPrefix - The prefix the namespace usually has, without its colon
-	*/
-	var prefixOf = (root, namespace, usualPrefix) => {
-		var _Object$entries$find;
-		const declaration = (_Object$entries$find = Object.entries(_objectSpread2({}, root.attributes)).find(([name, value]) => (name === "xmlns" || name.startsWith("xmlns:")) && value === namespace)) === null || _Object$entries$find === void 0 ? void 0 : _Object$entries$find[0];
-		if (declaration === void 0) {
-			var _root$attributes;
-			let prefix = usualPrefix;
-			for (let count = 1; ((_root$attributes = root.attributes) === null || _root$attributes === void 0 ? void 0 : _root$attributes[`xmlns:${prefix}`]) !== void 0; count++) prefix = `${usualPrefix}${count}`;
-			root.attributes = _objectSpread2(_objectSpread2({}, root.attributes), {}, { [`xmlns:${prefix}`]: namespace });
-			return `${prefix}:`;
-		}
-		return declaration === "xmlns" ? "" : `${declaration.slice(6)}:`;
-	};
-	/**
-	* The text of a part, in UTF-16, from its byte order mark, or else in UTF-8.
-	*/
-	var decode = (bytes) => {
-		const encoding = bytes[0] === 255 && bytes[1] === 254 ? "utf-16le" : bytes[0] === 254 && bytes[1] === 255 ? "utf-16be" : "utf-8";
-		return new TextDecoder(encoding).decode(bytes);
-	};
-	/**
-	* The package's part at a path, if it has one. The patcher keeps a part in UTF-16, or one whose name doesn't end in
-	* .xml, with its other parts, as it found it, so that is read and moved to its XML parts, to be written in UTF-8 with
-	* them, rather than written over them as it was.
-	*
-	* The path is the package's own name for the part, found with {@link pathIn}: part names are compared without regard to
-	* case, so a relationship can name a part in other case than the package does.
-	*/
-	var readPart = (parts, binaryParts, path) => {
-		var _part$declaration;
-		const found = pathIn(path, parts, binaryParts);
-		const bytes = binaryParts.get(found);
-		if (bytes === void 0) return parts.get(found);
-		const part = toJson(decode(bytes));
-		if ((_part$declaration = part.declaration) === null || _part$declaration === void 0 ? void 0 : _part$declaration.attributes) part.declaration.attributes.encoding = "UTF-8";
-		binaryParts.delete(found);
-		parts.set(found, part);
-		return part;
-	};
-	var CORE_PROPERTIES_PART = {
-		relationshipType: "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
-		contentType: "application/vnd.openxmlformats-package.core-properties+xml",
-		path: "docProps/core.xml",
-		create: () => ({
-			declaration: { attributes: {
-				version: "1.0",
-				encoding: "UTF-8",
-				standalone: "yes"
-			} },
-			elements: [{
-				type: "element",
-				name: "cp:coreProperties",
-				attributes: { "xmlns:cp": NAMESPACES.cp },
-				elements: []
-			}]
-		})
-	};
-	/**
-	* The path of one of the package's properties parts, found from its relationships, which are read as any part is, in
-	* UTF-16 too: the package's own name for the part, which the relationship can give in other case. A package without one
-	* is given a relationship to the part's usual path.
-	*/
-	var propertiesPathOf = (parts, binaryParts, { relationshipType, path }) => {
-		var _readPart, _relationshipsOf$find;
-		const relationshipsPath = pathIn(PACKAGE_RELATIONSHIPS_PATH, parts, binaryParts);
-		const relationships = (_readPart = readPart(parts, binaryParts, relationshipsPath)) !== null && _readPart !== void 0 ? _readPart : createRelationshipFile();
-		const target = (_relationshipsOf$find = relationshipsOf(relationships).find((relationship) => {
-			var _relationship$attribu;
-			return ((_relationship$attribu = relationship.attributes) === null || _relationship$attribu === void 0 ? void 0 : _relationship$attribu.Type) === relationshipType;
-		})) === null || _relationshipsOf$find === void 0 || (_relationshipsOf$find = _relationshipsOf$find.attributes) === null || _relationshipsOf$find === void 0 ? void 0 : _relationshipsOf$find.Target;
-		if (typeof target === "string") return pathIn(resolveTarget("", target), parts, binaryParts);
-		appendRelationship(relationships, getNextRelationshipIndex(relationships), relationshipType, path);
-		parts.set(relationshipsPath, relationships);
-		return path;
-	};
-	/**
-	* One of the package's properties parts, with its path, found from the package's relationships. A package without the
-	* part is given it, with a relationship to it and its content type.
-	*
-	* @param parts - The package's XML parts, by their paths, which the part is set in
-	* @param binaryParts - The package's other parts, by their paths, which the part is taken from if it's one of them
-	* @param addContentTypeOverride - Adds the content type of the part, if it's new
-	*/
-	var readPropertiesPart = (parts, binaryParts, propertiesPart, addContentTypeOverride) => {
-		const path = propertiesPathOf(parts, binaryParts, propertiesPart);
-		const existing = readPart(parts, binaryParts, path);
-		if (existing !== void 0) return {
-			path,
-			part: existing
-		};
-		const part = propertiesPart.create();
-		parts.set(path, part);
-		addContentTypeOverride(propertiesPart.contentType, `/${path}`);
-		return {
-			path,
-			part
-		};
-	};
-	/**
-	* Sets the given properties of a document in its core properties part, replacing the template's, and leaves the
-	* others as they are. A template without the part is given one.
-	*
-	* @param parts - The package's XML parts, by their paths, which the part is set in
-	* @param binaryParts - The package's other parts, by their paths, which the part is taken from if it's one of them
-	* @param addContentTypeOverride - Adds the content type of the part, if it's new
-	*/
-	var patchCoreProperties = (parts, binaryParts, properties, { addContentTypeOverride }) => {
-		var _part$elements, _root$elements;
-		const { path, part } = readPropertiesPart(parts, binaryParts, CORE_PROPERTIES_PART, addContentTypeOverride);
-		const root = (_part$elements = part.elements) === null || _part$elements === void 0 ? void 0 : _part$elements.find((element) => localName(element) === "coreProperties");
-		if (root === void 0) throw new Error(`Could not find the core properties in ${path}`);
-		(_root$elements = root.elements) !== null && _root$elements !== void 0 || (root.elements = []);
-		for (const [key, { namespace, name }] of Object.entries(ELEMENTS)) {
-			const value = properties[key];
-			if (value === void 0) continue;
-			const element = root.elements.find((item) => localName(item) === name);
-			if (element) element.elements = textOf(value);
-			else root.elements.push({
-				type: "element",
-				name: `${prefixOf(root, NAMESPACES[namespace], namespace)}${name}`,
-				elements: textOf(value)
-			});
-		}
-	};
 	// src/patcher/custom-properties.ts
 	/**
 	* The custom properties of a patched document, which Word shows in File > Properties > Custom.
@@ -29892,243 +30170,6 @@ MAX: 9026 };
 		return {
 			renumber,
 			pairInOrder
-		};
-	};
-	// src/patcher/content-types-manager.ts
-	/**
-	* Content types manager for OOXML [Content_Types].xml management.
-	*
-	* @module
-	*/
-	/**
-	* Appends a content type definition to the [Content_Types].xml structure.
-	*
-	* The [Content_Types].xml file declares the MIME types for all file extensions
-	* in the OOXML package. This function adds a new content type if it doesn't
-	* already exist, ensuring that newly added media files are properly declared.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param contentType - The MIME type (e.g., "image/png")
-	* @param extension - The file extension (e.g., "png")
-	*
-	* @example
-	* ```typescript
-	* appendContentType(contentTypesElement, "image/png", "png");
-	* appendContentType(contentTypesElement, "image/jpeg", "jpg");
-	* ```
-	*/
-	var appendContentType = (element, contentType, extension) => {
-		const { elements, nameOf } = packageElementsOf(element, "Types");
-		if (elements.some((el) => {
-			var _el$attributes, _el$attributes2;
-			return el.type === "element" && localName(el) === "Default" && (el === null || el === void 0 || (_el$attributes = el.attributes) === null || _el$attributes === void 0 ? void 0 : _el$attributes.ContentType) === contentType && (el === null || el === void 0 || (_el$attributes2 = el.attributes) === null || _el$attributes2 === void 0 ? void 0 : _el$attributes2.Extension) === extension;
-		})) return;
-		elements.push({
-			attributes: {
-				ContentType: contentType,
-				Extension: extension
-			},
-			name: nameOf("Default"),
-			type: "element"
-		});
-	};
-	/**
-	* Appends a content type for one part of the package to the [Content_Types].xml structure, such as a chart a patch
-	* adds, unless the part already has one.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param contentType - The part's MIME type (e.g., "application/vnd.openxmlformats-officedocument.drawingml.chart+xml")
-	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
-	*/
-	var appendContentTypeOverride = (element, contentType, partName) => {
-		const { elements, nameOf } = packageElementsOf(element, "Types");
-		if (elements.some((el) => {
-			var _el$attributes3;
-			return el.type === "element" && localName(el) === "Override" && isSamePart(String((_el$attributes3 = el.attributes) === null || _el$attributes3 === void 0 ? void 0 : _el$attributes3.PartName), partName);
-		})) return;
-		elements.push({
-			attributes: {
-				ContentType: contentType,
-				PartName: partName
-			},
-			name: nameOf("Override"),
-			type: "element"
-		});
-	};
-	/**
-	* Gives a copy of a part of the package the content type the part has, such as a chart's. A part without one of its own has
-	* the one of its extension, and so does its copy, whatever the package says of a part it doesn't have at the copy's path.
-	* Part names are compared without case.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
-	* @param copyName - The copy's path (e.g., "/word/charts/chart2.xml")
-	*/
-	var copyContentTypeOverride = (element, partName, copyName) => {
-		const override = packageElementsOf(element, "Types").elements.find((el) => {
-			var _el$attributes4;
-			return localName(el) === "Override" && isSamePart(String((_el$attributes4 = el.attributes) === null || _el$attributes4 === void 0 ? void 0 : _el$attributes4.PartName), partName);
-		});
-		removeContentTypeOverride(element, copyName);
-		if (override) appendContentTypeOverride(element, String(override.attributes.ContentType), copyName);
-	};
-	/**
-	* Removes the content type of one part of the package from the [Content_Types].xml structure, such as a part a patch
-	* removes. Part names are compared without case.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param partName - The part's path in the package (e.g., "/word/embeddings/Microsoft_Excel_Worksheet1.xlsx")
-	*/
-	var removeContentTypeOverride = (element, partName) => {
-		var _element$elements;
-		const types = (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((el) => localName(el) === "Types");
-		if ((types === null || types === void 0 ? void 0 : types.elements) === void 0) return;
-		types.elements = types.elements.filter((el) => {
-			var _el$attributes$PartNa, _el$attributes5;
-			return !(localName(el) === "Override" && isSamePart(String((_el$attributes$PartNa = (_el$attributes5 = el.attributes) === null || _el$attributes5 === void 0 ? void 0 : _el$attributes5.PartName) !== null && _el$attributes$PartNa !== void 0 ? _el$attributes$PartNa : ""), partName));
-		});
-	};
-	// src/patcher/chart-copies.ts
-	/**
-	* Copies of the charts that a patched document has more than once, such as in each copy of a row that a patch repeats.
-	*
-	* @module
-	*/
-	var CHARTS = /* @__PURE__ */ new Set(["http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart", "http://schemas.microsoft.com/office/2014/relationships/chartEx"]);
-	var IMAGE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
-	var copyOf$1 = (element) => JSON.parse(JSON.stringify(element));
-	var partsWithCharts = (parts) => [...parts].flatMap(([relationshipsPath, relationships]) => {
-		if (!isRelationshipsPath(relationshipsPath)) return [];
-		const charts = relationshipsOf(relationships).filter(({ attributes }) => CHARTS.has(attributes === null || attributes === void 0 ? void 0 : attributes.Type));
-		const path = pathIn(sourceOfRelationships(relationshipsPath), parts);
-		const part = charts.length > 0 ? parts.get(path) : void 0;
-		return part ? [{
-			path,
-			part,
-			relationships,
-			charts: new Map(charts.map((chart) => [String(chart.attributes.Id), chart]))
-		}] : [];
-	});
-	/**
-	* Gives each drawing of a chart in a part, in order, the id to refer to its chart by. A choice and its fallback
-	* (`mc:AlternateContent`) are one thing written in two ways, so the first drawing of a chart in the one is the first in the
-	* other, and is given the same id. The two can have different ids of one chart.
-	*/
-	var setChartIds = ({ path, part, charts }, idFor) => {
-		const pathOfChart = new Map([...charts].map(([id, { attributes }]) => [id, resolveTarget(path, String(attributes.Target))]));
-		const visit = ({ name, attributes = {}, elements = [] }, idOf) => {
-			const key = localName({ name }) === "chart" ? Object.keys(attributes).find((attribute) => attribute.endsWith(":id") && charts.has(String(attributes[attribute]))) : void 0;
-			if (key !== void 0) {
-				var _idOf;
-				const id = String(attributes[key]);
-				attributes[key] = (_idOf = idOf(id)) !== null && _idOf !== void 0 ? _idOf : id;
-			}
-			if (localName({ name }) !== "AlternateContent") {
-				elements.forEach((child) => visit(child, idOf));
-				return;
-			}
-			const ids = /* @__PURE__ */ new Map();
-			for (const alternative of elements) {
-				const counts = /* @__PURE__ */ new Map();
-				visit(alternative, (id) => {
-					var _counts$get;
-					const chart = pathOfChart.get(id);
-					const count = ((_counts$get = counts.get(chart)) !== null && _counts$get !== void 0 ? _counts$get : 0) + 1;
-					const drawing = `${chart} ${count}`;
-					const newId = ids.has(drawing) ? ids.get(drawing) : idOf(id);
-					counts.set(chart, count);
-					ids.set(drawing, newId);
-					return newId;
-				});
-			}
-		};
-		visit(part, idFor);
-	};
-	/**
-	* Creates a function that gives each drawing of a chart that patches added, when the package has one of it already, a chart
-	* of its own: a copy of the chart's part and of those it refers to, such as its workbook, style and colors, with their
-	* content types and relationships. Only images are shared.
-	*
-	* Word can't open a document with two drawings of one chart, nor with two charts of one workbook. It copies the chart and
-	* its workbook when a drawing of it is copied. A chart that the document itself draws more than once is left as it is.
-	*
-	* It is created before the document is patched, and called once, when all of the content is in.
-	*/
-	var copyChartsIn = ({ parts, binaryParts, takePath }) => {
-		/** The path the package has the part of a relationship at, if it is in the package */
-		const partOf = (from, { attributes }, addedParts) => {
-			const path = pathIn(resolveTarget(from, String(attributes === null || attributes === void 0 ? void 0 : attributes.Target)), parts, binaryParts, addedParts);
-			return (attributes === null || attributes === void 0 ? void 0 : attributes.TargetMode) !== "External" && [
-				parts,
-				binaryParts,
-				addedParts
-			].some((some) => some.has(path)) ? path : void 0;
-		};
-		const drawings = /* @__PURE__ */ new Map();
-		for (const withCharts of partsWithCharts(parts)) setChartIds(withCharts, (id) => {
-			var _drawings$get;
-			const chart = partOf(withCharts.path, withCharts.charts.get(id), /* @__PURE__ */ new Map());
-			drawings.set(chart, ((_drawings$get = drawings.get(chart)) !== null && _drawings$get !== void 0 ? _drawings$get : 0) + 1);
-		});
-		return (addedParts) => {
-			/** Puts a copy of a part, and of those it refers to, in the package, and returns its path */
-			const copyPart = (path, copies) => {
-				var _ref, _parts$get, _readPart;
-				const existing = copies.get(path);
-				if (existing !== void 0) return existing;
-				const [, folder = "charts", name, extension = "bin"] = /(?:([^/]+)\/)?([^/]*?)\d*(?:\.([^./]+))?$/.exec(path);
-				const newPath = `word/${takePath(folder, name, extension)}`;
-				const content = (_ref = (_parts$get = parts.get(path)) !== null && _parts$get !== void 0 ? _parts$get : binaryParts.get(path)) !== null && _ref !== void 0 ? _ref : addedParts.get(path);
-				copies.set(path, newPath);
-				if (content instanceof Uint8Array) binaryParts.set(newPath, content);
-				else parts.set(newPath, typeof content === "string" ? toJson(content) : copyOf$1(content));
-				copyContentTypeOverride((_readPart = readPart(parts, binaryParts, "[Content_Types].xml")) !== null && _readPart !== void 0 ? _readPart : {}, `/${path}`, `/${newPath}`);
-				const added = addedParts.get(relationshipsPathOf(path));
-				const relationships = added === void 0 ? readPart(parts, binaryParts, relationshipsPathOf(path)) : toJson(String(added));
-				if (relationships) {
-					const copy = copyOf$1(relationships);
-					for (const relationship of relationshipsOf(copy)) {
-						const target = partOf(path, relationship, addedParts);
-						if (target !== void 0) {
-							const isShared = relationship.attributes.Type === IMAGE;
-							relationship.attributes.Target = relativeTarget(newPath, isShared ? target : copyPart(target, copies));
-						}
-					}
-					parts.set(relationshipsPathOf(newPath), copy);
-				}
-				return newPath;
-			};
-			const drawn = /* @__PURE__ */ new Set();
-			for (const withCharts of partsWithCharts(parts)) {
-				const { path, relationships, charts } = withCharts;
-				const usedIds = /* @__PURE__ */ new Set();
-				let nextIndex = getNextRelationshipIndex(relationships);
-				setChartIds(withCharts, (id) => {
-					var _drawings$get2;
-					const relationship = charts.get(id);
-					const chart = partOf(path, relationship, addedParts);
-					if (chart === void 0 || ((_drawings$get2 = drawings.get(chart)) !== null && _drawings$get2 !== void 0 ? _drawings$get2 : 0) > 1) return;
-					const isFirst = !usedIds.has(id);
-					usedIds.add(id);
-					if (!drawn.has(chart)) {
-						drawn.add(chart);
-						return;
-					}
-					const copy = copyPart(chart, /* @__PURE__ */ new Map());
-					drawn.add(copy);
-					const Target = relativeTarget(path, copy);
-					if (isFirst) {
-						relationship.attributes.Target = Target;
-						return id;
-					}
-					const newId = `rId${nextIndex++}`;
-					packageElementsOf(relationships, "Relationships").elements.push(_objectSpread2(_objectSpread2({}, relationship), {}, { attributes: _objectSpread2(_objectSpread2({}, relationship.attributes), {}, {
-						Id: newId,
-						Target
-					}) }));
-					return newId;
-				});
-			}
 		};
 	};
 	// src/patcher/comment-copies.ts
