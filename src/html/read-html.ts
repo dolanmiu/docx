@@ -576,7 +576,7 @@ const readInline = (
     conversion: Conversion,
 ): readonly Content[] => {
     const contents = element.children.map((child) => readNode(child, inner, conversion));
-    const content = (element.name === "ruby" ? rubyOf(element, contents, inner) : undefined) ?? contents.flat();
+    const content = (element.name === "ruby" ? rubyOf(element, contents) : undefined) ?? contents.flat();
     return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
 };
 
@@ -615,64 +615,70 @@ const withBookmark = <T extends Content>(
 /** Whether a `<ruby>` has brackets of its own for its guides, in `<rp>` */
 const hasRp = (ruby: Element): boolean => ruby.children.some((child) => isElement(child) && child.name === "rp");
 
+type TextInline = Extract<Inline, { readonly type: "text" }>;
+
 /** The text of items, with its white space collapsed */
-const collapsedTextOf = (items: readonly { readonly text: string }[]): string =>
+const collapsedTextOf = (items: readonly TextInline[]): string =>
     items
-        .map((item) => item.text)
+        .map(({ text }) => text)
         .join("")
         .replace(/[ \t\n\r\f]+/g, " ");
+
+/** Items without those at either end that are only white space */
+const withoutEdgeSpaces = (items: readonly TextInline[]): readonly TextInline[] => {
+    const shown = items.map(({ text }) => /[^ \t\n\r\f]/.test(text));
+    return items.slice(shown.indexOf(true), shown.lastIndexOf(true) + 1);
+};
 
 /**
  * A `<ruby>`'s texts with their guides over them, from what each of its children is read as, or undefined for one that
  * Word's guides can't have all of, which keeps its guides in brackets: one with other than plain text of one formatting
- * and link in a text, a guide without a text, a tracked one, or one of a size that only its Word style has
+ * and link in a text or a guide, a guide without a text, a tracked one, or one of a size that only its Word style has.
+ * A guide has the formatting of its text
  */
-const rubyOf = (element: Element, contents: readonly (readonly Content[])[], state: State): readonly Content[] | undefined => {
+const rubyOf = (element: Element, contents: readonly (readonly Content[])[]): readonly Content[] | undefined => {
+    const names = element.children.map((child) => (isElement(child) ? child.name : undefined));
+    const isPlain = (item: Content): item is TextInline =>
+        item.type === "text" &&
+        !item.transform &&
+        !item.revision &&
+        (item.whiteSpaceCollapse === "collapse" || !/[ \t\n\r\f]/.test(item.text));
+    const parts = contents.map((content, index) => (names[index] === "rp" ? [] : content.filter(isPlain)));
+    if (parts.some((part, index) => names[index] !== "rp" && part.length < contents[index].length)) {
+        return undefined;
+    }
     const written: Content[] = [];
-    let base: Extract<Inline, { readonly type: "text" }>[] = [];
-    for (const [index, child] of element.children.entries()) {
-        const name = isElement(child) ? child.name : undefined;
-        if (name === "rp") {
+    let start = 0;
+    for (const [index, part] of parts.entries()) {
+        if (names[index] !== "rt") {
             continue;
         }
-        const texts = contents[index].filter(
-            (item) =>
-                item.type === "text" &&
-                !item.transform &&
-                !item.revision &&
-                (item.whiteSpaceCollapse === "collapse" || !/[ \t\n\r\f]/.test(item.text)),
-        ) as typeof base;
-        if (texts.length < contents[index].length) {
-            return undefined;
-        }
-        if (name !== "rt") {
-            base = [...base, ...texts];
-            continue;
-        }
-        const text = collapsedTextOf(base);
+        const base = parts.slice(start, index).flat();
+        const [first, ...others] = withoutEdgeSpaces(base);
         // Without its brackets, which are its first and last text
-        const guides = hasRp(element) ? texts : texts.slice(1, -1);
-        const ruby = collapsedTextOf(guides).replace(/^ | $/g, "");
-        const [first, ...others] = base.filter((item) => /[^ \t\n\r\f]/.test(item.text));
+        const [guide, ...otherGuides] = withoutEdgeSpaces(names.includes("rp") ? part : part.slice(1, -1));
         if (
             typeof first?.format.size !== "number" ||
-            ruby === "" ||
-            others.some(({ format }) => !sameFormat(format, first.format)) ||
-            others.some(({ link }) => link !== first.link) ||
-            guides.some(({ link }) => link && link !== first.link)
+            !guide ||
+            others.some(({ format, link }) => link !== first.link || !sameFormat(format, first.format)) ||
+            otherGuides.some(({ format, link }) => link !== guide.link || !sameFormat(format, guide.format)) ||
+            (guide.link && guide.link !== first.link)
         ) {
             return undefined;
         }
-        const run = new RubyRun({ ...first.format, size: first.format.size, text: text.replace(/^ | $/g, ""), ruby });
+        const text = collapsedTextOf(base);
+        const ruby = collapsedTextOf([guide, ...otherGuides]);
+        const [trimmedText, trimmedRuby] = [text, ruby].map((value) => value.replace(/^ | $/g, ""));
+        const run = new RubyRun({ ...first.format, size: first.format.size, text: trimmedText, ruby: trimmedRuby });
         // eslint-disable-next-line functional/immutable-data
         written.push(
-            ...(text.startsWith(" ") ? [textItem(" ", state)] : []),
+            ...(text.startsWith(" ") ? [{ ...base[0], text: " " }] : []),
             { type: "atom", child: run, ...(first.link ? { link: first.link } : {}) },
-            ...(text.endsWith(" ") ? [textItem(" ", state)] : []),
+            ...(text.endsWith(" ") ? [{ ...base[base.length - 1], text: " " }] : []),
         );
-        base = [];
+        start = index + 1;
     }
-    return [...written, ...base];
+    return [...written, ...parts.slice(start).flat()];
 };
 
 /** The inline formatting of an inline element's content: its link, background, script, character style and revision */

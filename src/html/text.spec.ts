@@ -263,6 +263,8 @@ describe("htmlToContent: text", () => {
                 paragraphs(paragraph(text("a", { size }), text("b", { size, bold: true }), text("(c)", { size }))),
             );
             expect(sized("<ruby>a<br>b<rt>c</rt></ruby>")).not.toContain("<w:ruby>");
+            expect(sized("<ruby>漢<rt>a<b>b</b></rt></ruby>")).not.toContain("<w:ruby>");
+            expect(sized("<ruby>a<u> </u>b<rt>ab</rt></ruby>")).not.toContain("<w:ruby>");
             expect(sized("<ruby>a<rt></rt></ruby>")).toBe(paragraphs(paragraph(text("a()", { size }))));
             expect(sized("<ins><ruby>漢<rt>kan</rt></ruby></ins>", { trackChanges: { author: "A" } })).not.toContain("<w:ruby>");
             expect(sized('<ruby><span style="font-size: initial">漢</span><rt>kan</rt></ruby>')).not.toContain("<w:ruby>");
