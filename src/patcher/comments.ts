@@ -295,8 +295,16 @@ export const writeComments = (
     parts: Map<string, Element>,
     helpers: NotesHelpers,
 ): void => {
-    const { createContext, renumberBookmarks, renumberTrackedChanges, renumberDrawings, renumberFitText, renumberLists, useStyles } =
-        helpers;
+    const {
+        createContext,
+        renumberBookmarks,
+        renumberTrackedChanges,
+        renumberDrawings,
+        renumberObjects,
+        renumberFitText,
+        renumberLists,
+        useStyles,
+    } = helpers;
     const path = findOrAddPart(parts, COMMENTS, helpers);
     const context = createContext(path);
     // A comment is written once for each place it is on, but formatted once, so its relationships are only added once
@@ -322,8 +330,8 @@ export const writeComments = (
             return {
                 ...written,
                 attributes: { ...written.attributes, "w:id": String(id) },
-                // Each copy of a comment gets tracked changes and drawings of its own, as they can't share an id
-                elements: [...renumberTrackedChanges(renumberDrawings(removeShapeTypes(content)))],
+                // Each copy of a comment gets tracked changes, drawings and embedded files of its own, as they can't share an id
+                elements: [...renumberTrackedChanges(renumberObjects(renumberDrawings(removeShapeTypes(content))))],
             };
         }),
     );
