@@ -96,6 +96,27 @@ describe("CSS", () => {
             expect(isForPrint("screen")).toBe(false);
             expect(isForPrint("all and (min-width: 600px)")).toBe(false);
             expect(isForPrint("not print")).toBe(false);
+            expect(isForPrint("not screen")).toBe(true);
+            expect(isForPrint("screen, NOT SPEECH")).toBe(true);
+            expect(isForPrint("not all")).toBe(false);
+            expect(isForPrint("not (color)")).toBe(false);
+            expect(isForPrint("only not screen")).toBe(false);
+            expect(isForPrint("not /* comment */ screen")).toBe(true);
+            expect(isForPrint("not/**/screen")).toBe(true);
+            expect(isForPrint("screen, NOT /* comment */ SPEECH")).toBe(true);
+            expect(isForPrint("/* first */ not speech /* last */")).toBe(true);
+            expect(isForPrint("not /* comment */ print")).toBe(false);
+            expect(isForPrint("not /* screen, print */ print")).toBe(false);
+            expect(isForPrint("not screen/**/")).toBe(true);
+            expect(isForPrint("/* comment only */")).toBe(true);
+            expect(isForPrint("no/**/t screen")).toBe(false);
+            // cspell:disable-next-line
+            expect(isForPrint("not sc/**/reen")).toBe(false);
+            expect(isForPrint("not\u00a0screen")).toBe(false);
+            expect(isForPrint("not\u2003screen")).toBe(false);
+            expect(isForPrint("\u00a0not screen")).toBe(false);
+            expect(isForPrint("not\vscreen")).toBe(false);
+            expect(isForPrint("not\t\n\f\rscreen")).toBe(true);
         });
     });
 

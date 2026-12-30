@@ -150,15 +150,24 @@ export const parseDeclarations = (css: string): readonly Declaration[] =>
  * its queries is for print, or for all media without conditions, as docx/html writes a document to be printed. A
  * query that only holds on screens of some width can't be known, and isn't.
  */
-export const isForPrint = (media: string): boolean =>
-    media.trim() === "" ||
-    splitTopLevel(media.toLowerCase(), ",").some((query) => {
-        const words = query
-            .trim()
-            .replace(/^only\s+/, "")
-            .split(/\s+/);
-        return words[0] === "print" || (words.length === 1 && words[0] === "all");
-    });
+export const isForPrint = (media: string): boolean => {
+    const uncommented = withoutComments(media);
+    return (
+        uncommented.trim() === "" ||
+        splitTopLevel(uncommented.toLowerCase(), ",").some((query) => {
+            // Print is neither screen nor speech, even without knowing the document's size or other media features.
+            // Only CSS's whitespace separates the negation from the media type.
+            if (/^[ \t\r\n\f]*not[ \t\r\n\f]+(?:screen|speech)[ \t\r\n\f]*$/.test(query)) {
+                return true;
+            }
+            const words = query
+                .trim()
+                .replace(/^only\s+/, "")
+                .split(/\s+/);
+            return words[0] === "print" || (words.length === 1 && words[0] === "all");
+        })
+    );
+};
 
 // The rules in these at-rules' blocks are used: @media's when it is for print (see isForPrint), and @supports' and
 // @layer's, as the features docx/html reads are supported

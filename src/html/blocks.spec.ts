@@ -755,6 +755,26 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it.each([
+            "<style>@media not screen { .receipt { display: block } }</style>",
+            '<style media="not screen">.receipt { display: block }</style>',
+            "<style>@media not /* comment */ screen { .receipt { display: block } }</style>",
+            '<style media="not /* comment */ screen">.receipt { display: block }</style>',
+            '<style media="not/**/screen">.receipt { display: block }</style>',
+        ])("keeps print content revealed by %s", (printStyle) => {
+            const source = `<style>.receipt { display: none }</style>${printStyle}<p>Invoice</p><p class="receipt">Total: 42</p>`;
+            expect(html(source)).toBe(paragraphs(paragraph("Invoice"), paragraph("Total: 42")));
+        });
+
+        it.each(["not\u00a0screen", "not\u2003screen", "not\vscreen", "not /* comment */ print", "no/**/t screen", "not sc/**/reen"])(
+            "does not reveal print content under a non-matching media query %j",
+            (query) => {
+                const source = `<style>.receipt { display: none }</style><style media="${query}">.receipt { display: block }</style>
+                <p>Invoice</p><p class="receipt">Total: 42</p>`;
+                expect(html(source)).toBe(paragraphs(paragraph("Invoice")));
+            },
+        );
+
         it("uses @media print and @media all, and @supports and @layer, but not @media screen", () => {
             const css =
                 "@media screen { p { color: red } } @media print { p { font-weight: bold } } @media all { p { font-style: italic } } @supports (display: grid) { p { text-align: center } } @layer base { p { font-size: 10pt } } @media (max-width: 600px) { p { color: blue } }";
