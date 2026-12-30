@@ -80,7 +80,7 @@ new InsertedTextRun({
 });
 ```
 
-?> The `deletion` of an `InsertedTextRun` needs docx 9.23.0, which isn't released yet.
+?> The `deletion` of an `InsertedTextRun` needs docx 9.23.0.
 
 In addition to marking text as inserted or deleted, change tracking can also be added via the document settings. This will enable new changes to be tracked as well.
 
@@ -759,7 +759,7 @@ const doc = new Document({
 });
 ```
 
-?> `InsertedMath` and `DeletedMath` need docx 9.23.0, which isn't released yet.
+?> `InsertedMath` and `DeletedMath` need docx 9.23.0.
 
 ## Demo
 
