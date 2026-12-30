@@ -483,7 +483,7 @@ var docx = (function(exports) {
 		return e;
 	}
 	// src/util/xml/parse.ts
-	var _excluded$7 = ["elements"];
+	var _excluded$8 = ["elements"];
 	var PREDEFINED_ENTITIES = /* @__PURE__ */ new Map([
 		["amp", "&"],
 		["lt", "<"],
@@ -619,7 +619,7 @@ var docx = (function(exports) {
 			});
 		}
 		if (open.length > 0) throw new Error(`Invalid XML: <${open[open.length - 1].name}> isn't closed`);
-		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$7);
+		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$8);
 		return elements === void 0 ? rest : _objectSpread2(_objectSpread2({}, rest), {}, { elements });
 	};
 	/**
@@ -4717,7 +4717,7 @@ DOT: "dot" };
 	*
 	* @module
 	*/
-	var _excluded$6 = ["text", "ruby"];
+	var _excluded$7 = ["text", "ruby"];
 	/**
 	* Represents text with a phonetic guide over it, Word's "Phonetic Guide", in a WordprocessingML document.
 	*
@@ -4755,7 +4755,7 @@ DOT: "dot" };
 	var RubyRun = class extends Run {
 		constructor(_ref) {
 			var _ref2, _language$eastAsia;
-			let { text, ruby } = _ref, options = _objectWithoutProperties(_ref, _excluded$6);
+			let { text, ruby } = _ref, options = _objectWithoutProperties(_ref, _excluded$7);
 			super(options);
 			const { size, language } = options;
 			const rubySize = Math.round(size / 2);
@@ -12559,7 +12559,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$5 = [
+	var _excluded$6 = [
 		"text",
 		"normalText",
 		"script",
@@ -12623,7 +12623,7 @@ MAX: 9026 };
 			var _rest$style;
 			super("m:r");
 			const _ref = typeof options === "string" ? { text: options } : options, { text, normalText, script, literal } = _ref;
-			const style = (_rest$style = _objectWithoutProperties(_ref, _excluded$5).style) !== null && _rest$style !== void 0 ? _rest$style : script === void 0 || script === "roman" ? void 0 : "plain";
+			const style = (_rest$style = _objectWithoutProperties(_ref, _excluded$6).style) !== null && _rest$style !== void 0 ? _rest$style : script === void 0 || script === "roman" ? void 0 : "plain";
 			if (normalText && (style !== void 0 || script !== void 0)) throw new Error("MathRun: normalText can't be given with style or script, which are for math. Give one or the other");
 			if (style !== void 0 && !Object.keys(STYLES).includes(style)) throw new Error(`MathRun: style is "${style}", which isn't one of ${Object.keys(STYLES).join(", ")}`);
 			if (script !== void 0 && !Object.keys(SCRIPTS).includes(script)) throw new Error(`MathRun: script is "${script}", which isn't one of ${Object.keys(SCRIPTS).join(", ")}`);
@@ -22538,7 +22538,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$4 = [
+	var _excluded$5 = [
 		"paragraph",
 		"run",
 		"table"
@@ -22600,7 +22600,7 @@ MAX: 9026 };
 	*/
 	var StyleForTable = class extends Style {
 		constructor(_ref) {
-			let { paragraph, run, table } = _ref, options = _objectWithoutProperties(_ref, _excluded$4);
+			let { paragraph, run, table } = _ref, options = _objectWithoutProperties(_ref, _excluded$5);
 			super({
 				type: "table",
 				styleId: options.id
@@ -25716,7 +25716,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$3 = [
+	var _excluded$4 = [
 		"contentChildren",
 		"cachedEntries",
 		"beginDirty",
@@ -25762,7 +25762,7 @@ MAX: 9026 };
 	*/
 	var TableOfContents = class extends FileChild {
 		constructor(alias = "Table of Contents", _ref = {}) {
-			let { contentChildren = [], cachedEntries = [], beginDirty, tabLeader = LeaderType.DOT } = _ref, properties = _objectWithoutProperties(_ref, _excluded$3);
+			let { contentChildren = [], cachedEntries = [], beginDirty, tabLeader = LeaderType.DOT } = _ref, properties = _objectWithoutProperties(_ref, _excluded$4);
 			super("w:sdt");
 			_defineProperty(
 				this,
@@ -26728,7 +26728,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$2 = ["style", "children"];
+	var _excluded$3 = ["style", "children"];
 	/**
 	* Represents a textbox in a WordprocessingML document.
 	*
@@ -26797,7 +26797,7 @@ MAX: 9026 };
 	*/
 	var Textbox = class extends FileChild {
 		constructor(_ref) {
-			let { style, children } = _ref, rest = _objectWithoutProperties(_ref, _excluded$2);
+			let { style, children } = _ref, rest = _objectWithoutProperties(_ref, _excluded$3);
 			super("w:p");
 			_defineProperty(this, "run", void 0);
 			this.root.push(new ParagraphProperties(rest));
@@ -27744,13 +27744,33 @@ MAX: 9026 };
 	};
 	// src/patcher/chart-copies.ts
 	/**
-	* Copies of the charts that a document has more than once, such as in each copy of a row that a patch repeats.
+	* Copies of the charts and SmartArt that a document has more than once, such as in each copy of a row that a patch repeats.
 	*
 	* @module
 	*/
-	var CHARTS = /* @__PURE__ */ new Set(["http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart", "http://schemas.microsoft.com/office/2014/relationships/chartEx"]);
-	var IMAGE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
+	var _excluded$2 = ["attributes"];
+	var OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+	var SMART_ART_DATA = `${OFFICE}/diagramData`;
+	var CHARTS = /* @__PURE__ */ new Set([
+		`${OFFICE}/chart`,
+		"http://schemas.microsoft.com/office/2014/relationships/chartEx",
+		SMART_ART_DATA,
+		`${OFFICE}/diagramLayout`,
+		`${OFFICE}/diagramQuickStyle`,
+		`${OFFICE}/diagramColors`
+	]);
+	var IMAGE = `${OFFICE}/image`;
+	var REFERENCES$1 = /* @__PURE__ */ new Map([["chart", /:id$/], ["relIds", /:(dm|lo|qs|cs)$/]]);
 	var copyOf$2 = (element) => JSON.parse(JSON.stringify(element));
+	/** The first element in an element with a name, whatever its prefix */
+	var findElement = (element, name) => {
+		var _element$elements;
+		if (localName(element) === name) return element;
+		for (const child of (_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []) {
+			const found = findElement(child, name);
+			if (found) return found;
+		}
+	};
 	var partsWithCharts = (parts) => [...parts].flatMap(([relationshipsPath, relationships]) => {
 		if (!isRelationshipsPath(relationshipsPath)) return [];
 		const charts = relationshipsOf(relationships).filter(({ attributes }) => CHARTS.has(attributes === null || attributes === void 0 ? void 0 : attributes.Type));
@@ -27771,11 +27791,13 @@ MAX: 9026 };
 	var setChartIds = ({ path, part, charts }, idFor) => {
 		const pathOfChart = new Map([...charts].map(([id, { attributes }]) => [id, resolveTarget(path, String(attributes.Target))]));
 		const visit = ({ name, attributes = {}, elements = [] }, idOf) => {
-			const key = localName({ name }) === "chart" ? Object.keys(attributes).find((attribute) => attribute.endsWith(":id") && charts.has(String(attributes[attribute]))) : void 0;
-			if (key !== void 0) {
-				var _idOf;
+			const reference = REFERENCES$1.get(localName({ name }));
+			for (const key of reference ? Object.keys(attributes) : []) {
 				const id = String(attributes[key]);
-				attributes[key] = (_idOf = idOf(id)) !== null && _idOf !== void 0 ? _idOf : id;
+				if (reference.test(key) && charts.has(id)) {
+					var _idOf;
+					attributes[key] = (_idOf = idOf(id)) !== null && _idOf !== void 0 ? _idOf : id;
+				}
 			}
 			if (localName({ name }) !== "AlternateContent") {
 				elements.forEach((child) => visit(child, idOf));
@@ -27801,7 +27823,7 @@ MAX: 9026 };
 	/**
 	* Creates a function that gives each drawing of a chart that content added, when the package has one of it already, a chart
 	* of its own: a copy of the chart's part and of those it refers to, such as its workbook, style and colors, with their
-	* content types and relationships. Only images are shared.
+	* content types and relationships. Only images are shared. SmartArt is given its own parts in the same way.
 	*
 	* Word can't open a document with two drawings of one chart, nor with two charts of one workbook. It copies the chart and
 	* its workbook when a drawing of it is copied. A chart that the document itself draws more than once is left as it is.
@@ -27857,6 +27879,29 @@ MAX: 9026 };
 				const { path, relationships, charts } = withCharts;
 				const usedIds = /* @__PURE__ */ new Set();
 				let nextIndex = getNextRelationshipIndex(relationships);
+				/** Adds a relationship to a copy of what another refers to, and returns its id */
+				const addRelationshipTo = (copy, _ref2) => {
+					let { attributes } = _ref2, relationship = _objectWithoutProperties(_ref2, _excluded$2);
+					const Id = `rId${nextIndex++}`;
+					packageElementsOf(relationships, "Relationships").elements.push(_objectSpread2(_objectSpread2({}, relationship), {}, { attributes: _objectSpread2(_objectSpread2({}, attributes), {}, {
+						Id,
+						Target: relativeTarget(path, copy)
+					}) }));
+					return Id;
+				};
+				/**
+				* Gives a copy of SmartArt's data a copy of the picture Word keeps of the SmartArt, for applications that can't
+				* lay it out. The data names it by the id of a relationship of the part the SmartArt is in, not of its own.
+				*/
+				const copyPictureOf = (data) => {
+					const extension = findElement(readPart(parts, binaryParts, data), "dataModelExt");
+					const relationship = extension && relationshipsOf(relationships).find(({ attributes }) => {
+						var _extension$attributes;
+						return (attributes === null || attributes === void 0 ? void 0 : attributes.Id) === ((_extension$attributes = extension.attributes) === null || _extension$attributes === void 0 ? void 0 : _extension$attributes.relId);
+					});
+					const picture = relationship && partOf(path, relationship, addedParts);
+					if (picture !== void 0) extension.attributes.relId = addRelationshipTo(copyPart(picture, /* @__PURE__ */ new Map()), relationship);
+				};
 				setChartIds(withCharts, (id) => {
 					var _drawings$get2;
 					const relationship = charts.get(id);
@@ -27870,17 +27915,12 @@ MAX: 9026 };
 					}
 					const copy = copyPart(chart, /* @__PURE__ */ new Map());
 					drawn.add(copy);
-					const Target = relativeTarget(path, copy);
+					if (relationship.attributes.Type === SMART_ART_DATA) copyPictureOf(copy);
 					if (isFirst) {
-						relationship.attributes.Target = Target;
+						relationship.attributes.Target = relativeTarget(path, copy);
 						return id;
 					}
-					const newId = `rId${nextIndex++}`;
-					packageElementsOf(relationships, "Relationships").elements.push(_objectSpread2(_objectSpread2({}, relationship), {}, { attributes: _objectSpread2(_objectSpread2({}, relationship.attributes), {}, {
-						Id: newId,
-						Target
-					}) }));
-					return newId;
+					return addRelationshipTo(copy, relationship);
 				});
 			}
 		};
