@@ -5,7 +5,7 @@ import { Packer } from "@export/packer/packer";
 import type { ICustomPropertyOptions } from "@file/custom-properties";
 import { File } from "@file/file";
 import { Paragraph } from "@file/paragraph";
-import { textOf, unzip, zip } from "tests/zip";
+import { textOf, unzip, utf16, zip } from "tests/zip";
 
 import { patchDocument } from "./from-docx";
 
@@ -27,17 +27,6 @@ const templateWithCustomProperties = (custom: string): Uint8Array =>
         "_rels/.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${CUSTOM_PROPERTIES_RELATIONSHIP_TYPE}" Target="docProps/custom.xml"/></Relationships>`,
         "docProps/custom.xml": custom,
     });
-
-// Text in UTF-16, little-endian, with its byte order mark
-const utf16LittleEndian = (text: string): Uint8Array => {
-    const bytes = new Uint8Array(2 + text.length * 2);
-    const view = new DataView(bytes.buffer);
-    view.setUint16(0, 0xfeff, true);
-    for (let i = 0; i < text.length; i++) {
-        view.setUint16(2 + i * 2, text.charCodeAt(i), true);
-    }
-    return bytes;
-};
 
 const property = (pid: number, name: string, value: string): string =>
     `<property fmtid="${FORMAT_ID}" pid="${pid}" name="${name}"><vt:lpwstr>${value}</vt:lpwstr></property>`;
@@ -200,7 +189,7 @@ describe("patchDocument's customProperties", () => {
         const template = zip({
             "[Content_Types].xml": CONTENT_TYPES,
             "word/document.xml": DOCUMENT,
-            "_rels/.rels": utf16LittleEndian(relationships),
+            "_rels/.rels": utf16(relationships),
         });
         const output = await patch(template, [{ name: "Client", value: "Acme" }]);
 
@@ -212,7 +201,7 @@ describe("patchDocument's customProperties", () => {
 
     it("should add the content type of the custom properties to content types in UTF-16, and write them in UTF-8", async () => {
         const template = zip({
-            "[Content_Types].xml": utf16LittleEndian(`<?xml version="1.0" encoding="UTF-16" standalone="yes"?>${CONTENT_TYPES}`),
+            "[Content_Types].xml": utf16(`<?xml version="1.0" encoding="UTF-16" standalone="yes"?>${CONTENT_TYPES}`),
             "word/document.xml": DOCUMENT,
         });
         const output = await patch(template, [{ name: "Client", value: "Acme" }]);

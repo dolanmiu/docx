@@ -5,7 +5,7 @@ import { PackagePart } from "@file/package-part";
 import { ExternalHyperlink, ImageRun, TextRun } from "@file/paragraph";
 import { BuilderElement } from "@file/xml-components";
 import type { XmlElement as Element } from "@util/xml";
-import { textOf, unzip, zip } from "tests/zip";
+import { textOf, unzip, utf16, zip } from "tests/zip";
 
 import { DrawingPatch, type TemplateDrawing, type TemplatePackage, altTextOf, findDrawings } from "./drawing-patch";
 import { type IPatch, PatchType, patchDocument } from "./from-docx";
@@ -894,8 +894,21 @@ describe("drawing-patch", () => {
                 expect(output.has("word/charts/chart1.xml")).to.equal(true);
             });
 
-            it("should keep the part when another part refers to it in other capitals, or with escapes", async () => {
-                for (const target of ["Charts/CHART1.xml", "/word/charts/chart%31.xml"]) {
+            it("should remove the content types of the parts it removes from content types in UTF-16", async () => {
+                const output = await patch(templateWith({ "[Content_Types].xml": utf16(CONTENT_TYPES.replace("UTF-8", "UTF-16")) }), {
+                    chart: repoint(),
+                });
+
+                expect(output.has("word/charts/chart1.xml")).to.equal(false);
+                const contentTypes = read(output, "[Content_Types].xml");
+                expect(contentTypes).to.contain('encoding="UTF-8"');
+                expect(contentTypes).to.contain("/word/document.xml");
+                expect(contentTypes).to.not.contain("chart1.xml");
+                expect(contentTypes).to.not.contain("Microsoft_Excel_Worksheet1.xlsx");
+            });
+
+            it("should keep the part when another part refers to it in other capitals, with escapes, or both", async () => {
+                for (const target of ["Charts/CHART1.xml", "/word/charts/chart%31.xml", "Charts/CHART%31.xml"]) {
                     const output = await patch(
                         templateWith({ "word/_rels/header1.xml.rels": relationshipsOf(relationship("rId5", CHART_RELATIONSHIP, target)) }),
                         { chart: repoint() },
