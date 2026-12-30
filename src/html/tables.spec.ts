@@ -68,6 +68,61 @@ describe("htmlToContent: tables", () => {
         );
     });
 
+    describe("a <th>'s alignment", () => {
+        /** The alignment of the paragraph with the text */
+        const alignmentOf = (source: string, value = "a"): string | undefined =>
+            new RegExp(`<w:p>(?:<w:pPr>(?:(?!</w:pPr>).)*?<w:jc w:val="(\\w+)"/></w:pPr>)?<w:r>(?:(?!<w:p>).)*>${value}</w:t>`).exec(
+                html(source),
+            )?.[1];
+
+        it.each([
+            ["the table", 'style="text-align: right"', "", ""],
+            ["the row group", "", 'align="right"', ""],
+            ["the row", "", "", 'align="right"'],
+            ["the row, in CSS", "", "", 'style="text-align: right"'],
+        ])("is that of %s when it has one", (_, table, group, tableRow) => {
+            for (const name of ["thead", "tbody"]) {
+                expect(alignmentOf(`<table ${table}><${name} ${group}><tr ${tableRow}><th>a</th></tr></${name}></table>`)).toBe("right");
+            }
+        });
+
+        it("is that of the text around the table, which the table inherits, but not of a <center> or align around it", () => {
+            const table = "<table><tr><th>a</th></tr></table>";
+            expect(alignmentOf(`<div style="text-align: left">${table}</div>`)).toBe("left");
+            expect(alignmentOf(`<div style="text-align: justify">${table}</div>`)).toBe("both");
+            expect(alignmentOf(`<div align="right">${table}</div>`)).toBe("center");
+            expect(alignmentOf(`<div align="left">${table}</div>`)).toBe("center");
+        });
+
+        it.each(["start", "initial", "inherit", "unset"])("is the center when its table's is %s, as with none", (align) => {
+            expect(alignmentOf(`<table style="text-align: ${align}"><tr><th>a</th></tr></table>`)).toBe("center");
+        });
+
+        it.each([
+            ['align="left"', "left"],
+            ['style="text-align: center"', "center"],
+            ['style="text-align: start"', "start"],
+            // Bootstrap's
+            ['style="text-align: inherit; text-align: -webkit-match-parent"', "right"],
+        ])("is its own with %s", (attributes, alignment) => {
+            expect(alignmentOf(`<table><tr align="right"><th ${attributes}>a</th></tr></table>`)).toBe(alignment);
+        });
+
+        it("is that of its row in a right-to-left table, on the side of the page it says", () => {
+            // Word reads the left of a right-to-left paragraph as its start, on the right
+            expect(alignmentOf('<table dir="rtl"><tr align="right"><th>a</th></tr></table>')).toBe("left");
+            expect(alignmentOf('<table dir="rtl"><tr><th>a</th></tr></table>')).toBe("center");
+        });
+
+        it("places the tables in it when it is from align, but not when it is the center for want of another", () => {
+            const inHeader = (attributes: string): string =>
+                html(`<table><tr ${attributes}><th><table><tr><td>a</td></tr></table></th></tr></table>`);
+            expect(inHeader('align="right"')).toMatch(/<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc w:val="right"\/>/);
+            expect(inHeader('style="text-align: right"')).not.toMatch(/<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc/);
+            expect(inHeader("")).not.toMatch(/<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc/);
+        });
+    });
+
     it("places cells as HTML does, each in the first column cells above don't span", () => {
         expect(
             grid(

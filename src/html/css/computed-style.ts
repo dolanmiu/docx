@@ -130,6 +130,12 @@ export type ComputedStyle = {
  */
 export const WORD_STYLE = "-docx-word-style";
 
+/**
+ * The `text-align` that the user agent's style sheet gives a `<th>`: the center, unless the text of the row it is in is
+ * aligned, which it inherits: https://html.spec.whatwg.org/multipage/rendering.html#tables-2. It can't be a value of CSS's
+ */
+const UNALIGNED_CENTER = "-docx-center";
+
 /** The default font size, 16 pixels, which is what relative sizes in HTML are relative to unless the HTML says */
 export const DEFAULT_FONT_SIZE = 12;
 
@@ -475,6 +481,9 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
                 .trim()
                 .toLowerCase()
                 .replace(/^-(?:webkit|moz)-/, "");
+            if (keyword === UNALIGNED_CENTER) {
+                return parent.textAlign === undefined || parent.textAlign === "start" ? "center" : parent.textAlign;
+            }
             return keyword === "match-parent" ? parent.textAlign : TEXT_ALIGN(keyword);
         },
         parent.textAlign,
@@ -488,7 +497,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
                 return keywordOf("left", "center", "right")(prefixed[1]);
             }
             // CSS's own values align only text, and ones that aren't valid are left out
-            return keywordOf("match-parent")(value) ? (parent.blockAlign ?? "none") : TEXT_ALIGN(value) && "none";
+            return keywordOf("match-parent", UNALIGNED_CENTER)(value) ? (parent.blockAlign ?? "none") : TEXT_ALIGN(value) && "none";
         },
         parent.blockAlign,
     );
