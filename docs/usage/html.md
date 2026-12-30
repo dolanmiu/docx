@@ -57,7 +57,7 @@ Paragraphs, headings, lists and links are written in the Word document's own sty
 
 Word needs the size of text to put a phonetic guide over it. When the HTML doesn't say it, give it in `stylesheet`, such as `ruby { font-size: 12pt }`, to have `<ruby>` written as guides rather than in brackets. It stays in brackets in tracked changes, and where a text or its guide has more than plain text of one formatting. A guide has the formatting of its text.
 
-?> `<ruby>` as phonetic guides needs docx 9.23.0, which isn't released yet.
+?> `<ruby>` as phonetic guides needs docx 9.23.0.
 
 ## Formatting
 
@@ -363,7 +363,7 @@ htmlToContent(html, {
 
 ## What isn't read
 
-CSS layout, such as flex and grid containers' columns, floats other than images' and tables', and positions, isn't read: their content is written in order, with each item of a flex or grid container that has text in a paragraph of its own, unless it is next to an icon, picture or checkbox, which it stays in line with. This needs docx 9.22.0. From docx 9.23.0, which isn't released yet, a table that floats is on that side of the page, with the text after it below rather than beside it. Neither are forms, other than checkboxes, radio buttons and the values of inputs, nor `<canvas>`, `<video>`, `<audio>` and `<iframe>`. Styles for the screen, in `@media screen`, aren't used, and those for print are.
+CSS layout, such as flex and grid containers' columns, floats other than images' and tables', and positions, isn't read: their content is written in order, with each item of a flex or grid container that has text in a paragraph of its own, unless it is next to an icon, picture or checkbox, which it stays in line with. This needs docx 9.22.0. From docx 9.23.0, a table that floats is on that side of the page, with the text after it below rather than beside it. Neither are forms, other than checkboxes, radio buttons and the values of inputs, nor `<canvas>`, `<video>`, `<audio>` and `<iframe>`. Styles for the screen, in `@media screen`, aren't used, and those for print are.
 
 HTML is read with [parse5](https://github.com/inikulin/parse5), as browsers read it. Nothing in it is run or downloaded, so HTML from anyone can be read, though HTML with a great many elements in each other takes longer to read. The characters XML doesn't allow, which would make Word say the document is unreadable, such as control characters and U+FFFE, are left out of its text and attributes, and of the `stylesheet` option, whether they are written as they are or as character references.
 
@@ -401,7 +401,7 @@ _Source: https://github.com/dolanmiu/docx/blob/master/demo/html/footnotes.ts_
 
 ### More demos
 
-?> These are written for docx as it is on GitHub. Some of what they show needs docx 9.23.0, which isn't released yet.
+?> These are written for docx as it is on GitHub. Some of what they show needs docx 9.23.0.
 
 - [An email](https://github.com/dolanmiu/docx/blob/master/demo/html/email.ts): an order's confirmation, laid out with tables, `align`, `bgcolor` and `<font>`
 - [A page made with Tailwind CSS](https://github.com/dolanmiu/docx/blob/master/demo/html/tailwind.ts): cascade layers, `calc()`, custom properties and `oklch()` colours, with the style sheet Tailwind 4 writes
