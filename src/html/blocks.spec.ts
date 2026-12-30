@@ -31,6 +31,23 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it.each([1, 2, 3, 4, 5, 6])("keeps the size of the Heading %i style in an element with a font size", (level) => {
+            expect(html(`<div style="font-size: 14px"><h${level}>a <b>b</b></h${level}><p>c</p></div>`)).toBe(
+                paragraphs(
+                    new Paragraph({ heading: `Heading${level}` as "Heading1", children: [text("a "), text("b", { bold: true })] }),
+                    new Paragraph({ children: [text("c", { size: 21 })] }),
+                ),
+            );
+        });
+
+        it("writes the font size that a heading's own CSS gives it, relative to the text around it", () => {
+            const sizeOf = (css: string): string => html("<body><h1>a</h1></body>", { stylesheet: `body { font-size: 14px } ${css}` });
+            const heading = (size: number): string => paragraphs(new Paragraph({ heading: "Heading1", children: [text("a", { size })] }));
+            expect(sizeOf("h1 { font-size: 24px }")).toBe(heading(36));
+            expect(sizeOf("h1 { font-size: 2em }")).toBe(heading(42));
+            expect(sizeOf("h1 { font-size: inherit }")).toBe(heading(21));
+        });
+
         it("doesn't write heading formatting into the paragraph after a heading", () => {
             expect(html("<h1>a</h1>b")).toBe(paragraphs(paragraph("a", { heading: "Heading1" }), paragraph("b")));
         });

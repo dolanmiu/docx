@@ -3,7 +3,8 @@
  *
  * It gives elements what they mean, such as `<b>`'s bold and `<p>`'s being a block, but not a browser's sizes and
  * margins: paragraphs, headings and links are written in the Word document's own styles instead, so they look like the
- * rest of the document. Elements that are never shown, such as `<script>`, aren't shown.
+ * rest of the document. Headings don't inherit a font size, as they have one of their own in a browser's too. Elements
+ * that are never shown, such as `<script>`, aren't shown.
  *
  * It also has the styles of the classes rich-text editors write, which are in their own style sheets rather than in
  * the HTML they give, so their content looks as it did in the editor: CKEditor 5's markers, pens, text sizes, image
@@ -34,6 +35,7 @@ noscript, [hidden], dialog:not([open]) {
     display: none;
 }
 
+h1, h2, h3, h4, h5, h6 { font-size: initial; }
 b, strong { font-weight: bold; }
 i, em, cite, dfn, var, address { font-style: italic; }
 u, ins { text-decoration: underline; }
