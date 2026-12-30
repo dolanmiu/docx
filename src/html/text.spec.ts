@@ -265,6 +265,35 @@ describe("htmlToContent: text", () => {
             expect(sized("<ruby>a<br>b<rt>c</rt></ruby>")).not.toContain("<w:ruby>");
             expect(sized("<ruby>a<rt></rt></ruby>")).toBe(paragraphs(paragraph(text("a()", { size }))));
             expect(sized("<ins><ruby>漢<rt>kan</rt></ruby></ins>", { trackChanges: { author: "A" } })).not.toContain("<w:ruby>");
+            expect(sized('<ruby><span style="font-size: initial">漢</span><rt>kan</rt></ruby>')).not.toContain("<w:ruby>");
+            expect(sized('<ruby style="white-space: pre">a  b<rt>c</rt></ruby>')).toBe(paragraphs(paragraph(text("a  b(c)", { size }))));
+            expect(sized('<ruby><a href="https://example.com">a</a>b<rt>c</rt></ruby>')).not.toContain("<w:ruby>");
+            expect(sized('<ruby>a<rt><a href="https://example.com">b</a></rt></ruby>')).toContain("<w:hyperlink ");
+            // A block is a paragraph of its own
+            expect(sized('a<ruby style="display: block">b<rt>c</rt></ruby>d')).toBe(
+                paragraphs(paragraph(text("a", { size })), paragraph(text("b(c)", { size })), paragraph(text("d", { size }))),
+            );
+        });
+
+        it("keeps the spaces and the link of the text under a phonetic guide", () => {
+            const size = 24;
+            const sized = (source: string): string => html(`<p style="font-size: 12pt">${source}</p>`);
+            expect(sized("<ruby>A <rt>a</rt>&nbsp;B<rt>b</rt></ruby>")).toBe(
+                paragraphs(
+                    paragraph(
+                        new RubyRun({ text: "A", ruby: "a", size }),
+                        text(" ", { size }),
+                        new RubyRun({ text: "\u00A0B", ruby: "b", size }),
+                    ),
+                ),
+            );
+            expect(sized('<ruby style="white-space: pre">漢<rt>kan</rt></ruby>')).toContain("<w:ruby>");
+            expect(sized('<ruby><a href="https://example.com">漢</a><rt>kan</rt></ruby>')).toMatch(/<w:hyperlink .*<w:ruby>/s);
+        });
+
+        it("reads each <ruby> in another once", () => {
+            const nested = `${"<ruby>".repeat(100)}漢${"<rt>kan</rt></ruby>".repeat(100)}`;
+            expect(html(nested, { stylesheet: "ruby { font-size: 12pt }" }).match(/<w:ruby>/g)).toHaveLength(1);
         });
 
         it("writes the text of <abbr>, <bdi>, <span> and other inline elements as it is", () => {

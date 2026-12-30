@@ -534,17 +534,6 @@ const readShown = (
             const content = readInline(element, style, parentState, insideQuote, conversion);
             return [textItem(open, insideQuote), ...content, textItem(close, insideQuote)];
         }
-        case "ruby": {
-            const ruby = rubyOf(
-                element,
-                stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded)),
-                conversion,
-            );
-            if (ruby) {
-                return ruby;
-            }
-            break;
-        }
         case "rt": {
             const insideRuby = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
             const content = readInline(element, style, parentState, insideRuby, conversion);
@@ -586,7 +575,8 @@ const readInline = (
     inner: State,
     conversion: Conversion,
 ): readonly Content[] => {
-    const content = readNodes(element.children, inner, conversion);
+    const contents = element.children.map((child) => readNode(child, inner, conversion));
+    const content = (element.name === "ruby" ? rubyOf(element, contents, inner) : undefined) ?? contents.flat();
     return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
 };
 
@@ -633,23 +623,26 @@ const collapsedTextOf = (items: readonly { readonly text: string }[]): string =>
         .replace(/[ \t\n\r\f]+/g, " ");
 
 /**
- * A `<ruby>`'s texts with their guides over them, or undefined for one Word can't have so, which keeps its guides in
- * brackets: one with other than plain text in it, or a guide without a text, one that is tracked, or of a size that only its Word style has
+ * A `<ruby>`'s texts with their guides over them, from what each of its children is read as, or undefined for one that
+ * Word's guides can't have all of, which keeps its guides in brackets: one with other than plain text of one formatting
+ * and link in a text, a guide without a text, a tracked one, or one of a size that only its Word style has
  */
-const rubyOf = (element: Element, state: State, conversion: Conversion): readonly Inline[] | undefined => {
-    if (state.inline.revision || state.format.size === undefined) {
-        return undefined;
-    }
-    const written: Inline[] = [];
+const rubyOf = (element: Element, contents: readonly (readonly Content[])[], state: State): readonly Content[] | undefined => {
+    const written: Content[] = [];
     let base: Extract<Inline, { readonly type: "text" }>[] = [];
-    for (const child of element.children) {
+    for (const [index, child] of element.children.entries()) {
         const name = isElement(child) ? child.name : undefined;
         if (name === "rp") {
             continue;
         }
-        const content = readNode(child, state, conversion);
-        const texts = content.filter((item) => item.type === "text" && !item.transform && !item.revision) as typeof base;
-        if (texts.length < content.length) {
+        const texts = contents[index].filter(
+            (item) =>
+                item.type === "text" &&
+                !item.transform &&
+                !item.revision &&
+                (item.whiteSpaceCollapse === "collapse" || !/[ \t\n\r\f]/.test(item.text)),
+        ) as typeof base;
+        if (texts.length < contents[index].length) {
             return undefined;
         }
         if (name !== "rt") {
@@ -658,15 +651,24 @@ const rubyOf = (element: Element, state: State, conversion: Conversion): readonl
         }
         const text = collapsedTextOf(base);
         // Without its brackets, which are its first and last text
-        const ruby = collapsedTextOf(hasRp(element) ? texts : texts.slice(1, -1)).trim();
-        const [first, ...others] = base.filter((item) => item.text.trim() !== "");
-        if (!first || ruby === "" || others.some(({ format }) => !sameFormat(format, first.format))) {
+        const guides = hasRp(element) ? texts : texts.slice(1, -1);
+        const ruby = collapsedTextOf(guides).replace(/^ | $/g, "");
+        const [first, ...others] = base.filter((item) => /[^ \t\n\r\f]/.test(item.text));
+        if (
+            typeof first?.format.size !== "number" ||
+            ruby === "" ||
+            others.some(({ format }) => !sameFormat(format, first.format)) ||
+            others.some(({ link }) => link !== first.link) ||
+            guides.some(({ link }) => link && link !== first.link)
+        ) {
             return undefined;
         }
+        const run = new RubyRun({ ...first.format, size: first.format.size, text: text.replace(/^ | $/g, ""), ruby });
         // eslint-disable-next-line functional/immutable-data
         written.push(
             ...(text.startsWith(" ") ? [textItem(" ", state)] : []),
-            atom(new RubyRun({ ...first.format, size: first.format.size as number, text: text.trim(), ruby }), state),
+            { type: "atom", child: run, ...(first.link ? { link: first.link } : {}) },
+            ...(text.endsWith(" ") ? [textItem(" ", state)] : []),
         );
         base = [];
     }

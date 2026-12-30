@@ -25,7 +25,7 @@ export type IRubyRunOptions = {
     readonly ruby: string;
     /** The text's size in half-points, which the guide's size and height over the text are worked out from */
     readonly size: number;
-} & Omit<IRunOptions, "break" | "children" | "size" | "text">;
+} & Omit<IRunOptions, "break" | "children" | "size" | "sizeComplexScript" | "text">;
 
 /**
  * Represents text with a phonetic guide over it, Word's "Phonetic Guide", in a WordprocessingML document.

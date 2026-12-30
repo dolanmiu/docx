@@ -55,7 +55,7 @@ It reads HTML as a browser does: HTML that isn't valid is read as a browser read
 
 Paragraphs, headings, lists and links are written in the Word document's own styles, such as Normal, Heading 1, List Paragraph and Hyperlink. Only what the HTML says, such as a colour or a font size, is written as direct formatting, so the content looks like the rest of the document, and changes with its styles. A browser's own sizes and margins, such as a heading's size, aren't copied.
 
-Word needs the size of text to put a phonetic guide over it. When the HTML doesn't say it, give it in `stylesheet`, such as `ruby { font-size: 12pt }`, to have `<ruby>` written as guides rather than in brackets.
+Word needs the size of text to put a phonetic guide over it. When the HTML doesn't say it, give it in `stylesheet`, such as `ruby { font-size: 12pt }`, to have `<ruby>` written as guides rather than in brackets. It stays in brackets in tracked changes, and where a text or its guide has more than plain text of one formatting.
 
 ?> `<ruby>` as phonetic guides needs docx 9.23.0, which isn't released yet.
 
