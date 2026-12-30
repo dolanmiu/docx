@@ -36,7 +36,6 @@ noscript, [hidden], dialog:not([open]) {
 
 b, strong { font-weight: bold; }
 i, em, cite, dfn, var, address { font-style: italic; }
-a[href] { color: initial; }
 u, ins { text-decoration: underline; }
 s, strike, del { text-decoration: line-through; }
 sub { vertical-align: sub; }

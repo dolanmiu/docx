@@ -401,6 +401,18 @@ const isNextToIcon = (element: Element, wrappers: number): boolean =>
         return sibling !== null && isIcon(sibling);
     });
 
+/**
+ * An element's cascaded values, with those of a link, which has a colour of its own in a browser: the Hyperlink style's
+ * here, rather than the colour of the text around it. One that is left out is text as any other, so it has none
+ */
+const cascadedOf = (element: Element, { style }: State, conversion: Conversion): CascadedStyle => {
+    const cascaded = conversion.cascade(element, style.customProperties);
+    // Its warning is given when it is written, as it may not be shown
+    return element.name === "a" && linkOf(element, { ...conversion, warn: () => undefined })
+        ? { ...cascaded, values: new Map([...cascaded.values, ["color", [...(cascaded.values.get("color") ?? []), "initial"]]]) }
+        : cascaded;
+};
+
 const readElement = (element: Element, parentState: State, conversion: Conversion): readonly Content[] => {
     // Links back from notes to their references, and what goes with them
     if (conversion.notes.hidden.has(element)) {
@@ -413,7 +425,7 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         });
         return [textItem(textOf(element), parentState)];
     }
-    const cascaded = conversion.cascade(element, parentState.style.customProperties);
+    const cascaded = cascadedOf(element, parentState, conversion);
     const computed = computeStyle(cascaded, parentState.style, element.attribs.lang);
     // Word shows tracked changes as its own, without a browser's underline and line through
     const tracked = conversion.options.trackChanges !== undefined && (element.name === "ins" || element.name === "del");
