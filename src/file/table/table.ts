@@ -71,13 +71,23 @@ export type ITableOptions = {
     readonly revision?: ITablePropertiesChangeOptions;
 };
 
-/** Gives each cell without a width of its own the width of the columns it spans, multiplied by the scale */
-const setColumnWidths = (cells: readonly TableCell[], columnWidths: readonly number[], scale: number): void => {
+type SavedWidths = Map<TableCell, XmlComponent | undefined>;
+
+/**
+ * Gives each cell without a width of its own the scaled width of its columns. While writing, take off and save
+ * another table's width only the first time we see the cell, so we keep a width this table gives it.
+ */
+const setColumnWidths = (cells: readonly TableCell[], columnWidths: readonly number[], scale: number, saved?: SavedWidths): void => {
     let column = 0;
     for (const cell of cells) {
         const span = cell.options.columnSpan || 1;
         const spanned = columnWidths.slice(column, column + span);
         const cellWidth = Math.round(spanned.reduce((sum, columnWidth) => sum + columnWidth, 0) * scale);
+        if (saved && !saved.has(cell)) {
+            // A cell from an older copy of docx may not have this method.
+            // eslint-disable-next-line functional/immutable-data
+            saved.set(cell, cell.swapColumnWidth?.());
+        }
         if (spanned.length === span && cellWidth > 0) {
             cell.setColumnWidth(cellWidth);
         }
@@ -127,10 +137,10 @@ class RowInTable extends XmlComponent {
         });
     }
 
-    public setColumnWidths(columnWidths: readonly number[], scale: number): void {
+    public setColumnWidths(columnWidths: readonly number[], scale: number, saved?: SavedWidths): void {
         // eslint-disable-next-line functional/immutable-data
         this.setWidths = () => setColumnWidths(this.row.cells, columnWidths, scale);
-        this.withCells(this.setWidths);
+        this.withCells(() => setColumnWidths(this.row.cells, columnWidths, scale, saved));
     }
 
     public prepForXml(context: IContext): IXmlableObject | undefined {
@@ -374,39 +384,49 @@ export class Table extends FileChild {
      * serializing.
      */
     public prepForXml(context: IContext): IXmlableObject | undefined {
-        this.setCellWidths(this.resolveAvailableWidth(context));
+        const availableWidth = this.resolveAvailableWidth(context);
         if (this.columnWidths === undefined) {
             // eslint-disable-next-line functional/immutable-data
             this.resolvedColumnWidths = resolveColumnWidths({
                 rows: this.rows,
                 width: this.width,
-                availableWidth: this.resolveAvailableWidth(context),
+                availableWidth,
             });
             const gridIndex = this.root.findIndex((component) => component instanceof TableGrid);
             this.root[gridIndex] = new TableGrid(this.resolvedColumnWidths, this.columnWidthsRevision);
         }
 
-        return super.prepForXml(context);
+        const saved: SavedWidths = new Map();
+        try {
+            this.setCellWidths(availableWidth, saved);
+            return super.prepForXml(context);
+        } finally {
+            for (const [cell, width] of saved) {
+                cell.swapColumnWidth?.(width);
+            }
+        }
     }
 
     /**
      * Gives each cell without a width of its own the width of the `columnWidths` it spans, as Word sizes the columns of
      * cells without a width to their content, whatever the grid says. When the table's width is wider than the columns
      * add up to, they are scaled up to fill it, as Word and LibreOffice lay them out, so columns given as proportions
-     * keep them.
+     * keep them. While writing, cells given no width lose any width from another table. It is put back afterwards
+     * because the table around a nested table may still have to write the same row.
      */
-    private setCellWidths(availableWidth: number): void {
-        if (this.columnWidths === undefined) {
+    private setCellWidths(availableWidth: number, saved?: SavedWidths): void {
+        if (this.columnWidths === undefined && !saved) {
             return;
         }
-        const total = this.columnWidths.reduce((sum, columnWidth) => sum + columnWidth, 0);
-        const tableWidth = resolvePreferredWidth(this.width, availableWidth) ?? 0;
+        const columnWidths = this.columnWidths ?? [];
+        const total = columnWidths.reduce((sum, columnWidth) => sum + columnWidth, 0);
+        const tableWidth = total > 0 ? (resolvePreferredWidth(this.width, availableWidth) ?? 0) : 0;
         const scale = total > 0 && tableWidth > total ? tableWidth / total : 1;
         for (const row of this.rows) {
             if (row instanceof RowInTable) {
-                row.setColumnWidths(this.columnWidths, scale);
+                row.setColumnWidths(columnWidths, scale, saved);
             } else {
-                setColumnWidths(row.cells, this.columnWidths, scale);
+                setColumnWidths(row.cells, columnWidths, scale, saved);
             }
         }
     }

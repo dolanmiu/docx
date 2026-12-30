@@ -99,6 +99,15 @@ export class TableCell extends XmlComponent {
         this.properties.setColumnWidth(twips);
     }
 
+    /**
+     * Sets or removes the width given by a table, and returns the one it gave before.
+     *
+     * @internal
+     */
+    public swapColumnWidth(width?: XmlComponent): XmlComponent | undefined {
+        return this.properties.swapColumnWidth(width);
+    }
+
     public prepForXml(context: IContext): IXmlableObject | undefined {
         // Cells must end with a paragraph, which may be from another copy of docx. It is known by its element, so a cell
         // ending with another copy's paragraph isn't given an empty one after it, which shows as a blank line at the
