@@ -9266,6 +9266,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* can't be a property of CSS's, or a custom property, which is inherited
 	*/
 	var WORD_STYLE = "-docx-word-style";
+	/**
+	* The `text-align` that the user agent's style sheet gives a `<th>`: the center, unless the text of the row it is in is
+	* aligned, which it inherits: https://html.spec.whatwg.org/multipage/rendering.html#tables-2. It can't be a value of CSS's
+	*/
+	var UNALIGNED_CENTER = "-docx-center";
 	/** The largest font size, 10,000 pixels, as in browsers, so `em`s in elements in each other can't grow without end */
 	var LARGEST_FONT_SIZE = 7500;
 	/** The style of the root of a document, which every element's is worked out from */
@@ -9535,13 +9540,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}, parent.lineHeight);
 		const textAlign = inheritedFrom("text-align", (value) => {
 			const keyword = value.trim().toLowerCase().replace(/^-(?:webkit|moz)-/, "");
+			if (keyword === UNALIGNED_CENTER) return parent.textAlign === void 0 || parent.textAlign === "start" ? "center" : parent.textAlign;
 			return keyword === "match-parent" ? parent.textAlign : TEXT_ALIGN(keyword);
 		}, parent.textAlign);
 		const blockAlign = inheritedFrom("text-align", (value) => {
 			var _parent$blockAlign;
 			const prefixed = /^\s*-(?:webkit|moz)-(left|center|right)\s*$/i.exec(value);
 			if (prefixed) return keywordOf("left", "center", "right")(prefixed[1]);
-			return keywordOf("match-parent")(value) ? (_parent$blockAlign = parent.blockAlign) !== null && _parent$blockAlign !== void 0 ? _parent$blockAlign : "none" : TEXT_ALIGN(value) && "none";
+			return keywordOf("match-parent", UNALIGNED_CENTER)(value) ? (_parent$blockAlign = parent.blockAlign) !== null && _parent$blockAlign !== void 0 ? _parent$blockAlign : "none" : TEXT_ALIGN(value) && "none";
 		}, parent.blockAlign);
 		const backgroundColor = own("background-color", (value) => colorOf$1(value, currentColor, "000000"), parent.backgroundColor);
 		return _objectSpread2(_objectSpread2(_objectSpread2({
@@ -12794,7 +12800,7 @@ pre, listing, xmp, plaintext { white-space: pre; }
 textarea { white-space: pre-wrap; }
 nobr { white-space: nowrap; }
 center { text-align: -webkit-center; }
-th { font-weight: bold; text-align: center; }
+th { font-weight: bold; text-align: -docx-center; }
 caption { text-align: center; }
 blockquote { margin-left: 0.5in; margin-right: 0.5in; }
 dd { margin-inline-start: 0.5in; }
