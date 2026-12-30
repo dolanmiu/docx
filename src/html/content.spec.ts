@@ -70,6 +70,44 @@ describe("htmlToContent: links", () => {
         );
     });
 
+    it("keeps the Hyperlink style's colour in text with a colour", () => {
+        const linkOf = (source: string, options?: HtmlOptions): string => html(`<p>${source}</p>`, options);
+        const colored = (color?: string): string =>
+            formatted([
+                new Paragraph({
+                    children: [
+                        text("a ", { color: "333333" }),
+                        new ExternalHyperlink({ link: "https://example.com", children: [link("b", color ? { color } : {})] }),
+                    ],
+                }),
+            ]);
+        const stylesheet = "p { color: #333 }";
+        expect(linkOf('a <a href="https://example.com">b</a>', { stylesheet })).toBe(colored());
+        expect(linkOf('<span style="color: #333">a <a href="https://example.com">b</a></span>')).toBe(colored());
+        // Its own colour, or the text's when its CSS says it inherits it
+        expect(linkOf('a <a href="https://example.com"><span style="color: red">b</span></a>', { stylesheet })).toBe(colored("FF0000"));
+        expect(linkOf('a <a href="https://example.com">b</a>', { stylesheet: `${stylesheet} a { color: inherit }` })).toBe(
+            colored("333333"),
+        );
+    });
+
+    it("gives a link to an id the document hasn't the Hyperlink style's colour", () => {
+        expect(html('<p style="color: #333"><a href="#missing">a</a></p>')).toBe(
+            formatted([new Paragraph({ children: [new InternalHyperlink({ anchor: "missing", children: [link("a")] })] })]),
+        );
+    });
+
+    it("gives an <a> that isn't written as a link the colour of the text around it", () => {
+        const colored = (color: string): string => formatted([new Paragraph({ children: [text("a", { color })] })]);
+        for (const attribute of ['name="top-of-page"', 'href=""', 'href="javascript:alert(1)"']) {
+            expect(html(`<p style="color: #333"><a ${attribute}>a</a></p>`)).toBe(colored("333333"));
+            expect(html(`<p style="color: #333"><a ${attribute}>a</a></p>`, { stylesheet: "a { color: red }" })).toBe(colored("FF0000"));
+        }
+        // A note's reference, when the note is hidden
+        const reference = '<p style="color: #333"><a href="#note" id="reference">a</a></p>';
+        expect(html(`${reference}<p id="note" hidden>a <a href="#reference">Back</a></p>`)).toBe(colored("333333"));
+    });
+
     it("writes a link in formatting, and formatting in a link, as links", () => {
         expect(
             html(
