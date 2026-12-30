@@ -32,6 +32,17 @@ export const relationshipTargetsOf = (files: ReadonlyMap<string, Uint8Array>, pa
     return new Map(relationships.map((relationship) => [relationship.getAttribute("Id")!, targetsOf(relationship.getAttribute("Id"))]));
 };
 
+/** Text in UTF-16, with its byte order mark, as a part of a package can be */
+export const utf16 = (text: string, byteOrder: "little" | "big" = "little"): Uint8Array => {
+    const bytes = new Uint8Array(2 + text.length * 2);
+    const view = new DataView(bytes.buffer);
+    view.setUint16(0, 0xfeff, byteOrder === "little");
+    for (let i = 0; i < text.length; i++) {
+        view.setUint16(2 + i * 2, text.charCodeAt(i), byteOrder === "little");
+    }
+    return bytes;
+};
+
 /** A zip file of files given as text, which is written as UTF-8, or bytes, such as a template to patch */
 export const zip = (files: Readonly<Record<string, ZipFileData>>): Uint8Array => zipFiles(Object.entries(files));
 

@@ -36,7 +36,7 @@ import { appendRelationship, createRelationshipFile, documentPathOf, getNextRela
 import { patchStyles } from "./styles";
 import { readThemeColors } from "./theme-colors";
 import { findTrackedChanges, trackedChangeIdsAvoiding } from "./tracked-change-ids";
-import { decodeUtf8, ignorableNameIn, toJson } from "./util";
+import { decodeUtf8, ignorableNameIn, isUtf16, parsePart } from "./util";
 import { removeShapeTypesIn } from "./vml-shape-types";
 
 /**
@@ -71,7 +71,7 @@ export type PackageContentOptions = {
 export type OpenedPackage = {
     /** The document's XML parts, parsed, by their paths */
     readonly parts: Map<string, Element>;
-    /** Its other parts, by their paths, such as its pictures and any XML in UTF-16, which is left as it is */
+    /** Its other parts, by their paths, such as its pictures, and any XML in UTF-16 but relationships, which is left as it is */
     readonly binaryParts: Map<string, Uint8Array>;
     /** What docx's content is written as part of, in place of a `Document` */
     readonly file: File;
@@ -99,23 +99,9 @@ export type OpenedPackage = {
 };
 
 const imageReplacer = new ImageReplacer();
-const UTF16LE = new Uint8Array([0xff, 0xfe]);
-const UTF16BE = new Uint8Array([0xfe, 0xff]);
 
 // The root elements of the parts content is put in, which are given the namespaces of docx's content
 const CONTENT_PART_ROOTS: ReadonlySet<string> = new Set(["w:document", "w:hdr", "w:ftr", "w:footnotes", "w:endnotes", "w:comments"]);
-
-const compareByteArrays = (a: Uint8Array, b: Uint8Array): boolean => {
-    if (a.length !== b.length) {
-        return false;
-    }
-    for (let i = 0; i < a.length; i++) {
-        if (a[i] !== b[i]) {
-            return false;
-        }
-    }
-    return true;
-};
 
 /**
  * Gives the root of a part that content can be put in, such as the document, a header or the notes, the namespaces that
@@ -178,15 +164,14 @@ export const openPackage = (
     const parts = new Map<string, Element>();
     const binaryParts = new Map<string, Uint8Array>();
     for (const [path, bytes] of files) {
-        const startBytes = bytes.slice(0, 2);
-        const isUtf16 = compareByteArrays(startBytes, UTF16LE) || compareByteArrays(startBytes, UTF16BE);
-        // A relationships part is read whatever the case of its extension, so the relationships content adds go in it
-        if (isUtf16 || (!path.endsWith(".xml") && !isRelationshipsPath(path))) {
+        // A relationships part is read whatever its encoding and the case of its extension, so the relationships content
+        // adds go in it
+        if (isRelationshipsPath(path) || (path.endsWith(".xml") && !isUtf16(bytes))) {
             // eslint-disable-next-line functional/immutable-data
-            binaryParts.set(path, bytes);
+            parts.set(path, parsePart(bytes));
         } else {
             // eslint-disable-next-line functional/immutable-data
-            parts.set(path, toJson(decodeUtf8(bytes)));
+            binaryParts.set(path, bytes);
         }
     }
     const documentPath = documentPathOf(parts);
@@ -393,10 +378,9 @@ export const openPackage = (
         }
         if (!changedPaths.has(path)) {
             const bytes = files.get(path)!;
-            const text = decodeUtf8(bytes);
             const xml = stringifyElement(part);
             // Most parts are written as they were read, so few are parsed again
-            if (xml === text || xml === stringifyElement(toJson(text))) {
+            if (xml === decodeUtf8(bytes) || xml === stringifyElement(parsePart(bytes))) {
                 return bytes;
             }
         }

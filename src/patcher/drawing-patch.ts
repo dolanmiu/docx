@@ -24,6 +24,7 @@ import {
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
 import { removeContentTypeOverride } from "./content-types-manager";
+import { readPart } from "./core-properties";
 import { PatchType } from "./patch-type";
 import { createRelationshipFile, getNextRelationshipIndex, relationshipsOf } from "./relationship-manager";
 import { localName, packageElementsOf, toJson } from "./util";
@@ -227,8 +228,8 @@ type TemplateContents = {
 const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8Array>): TemplateContents => {
     const has = (path: string): boolean => parts.has(path) || binaryParts.has(path);
 
-    // The path the package has a part at: as given, with its escapes decoded, or in other capitals, since part names
-    // are compared without case
+    // The path the package has a part at: as given, with its escapes decoded, or either in other capitals, since part
+    // names are compared without case
     const findPath = (path: string): string | undefined => {
         if (has(path)) {
             return path;
@@ -243,8 +244,8 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
         if (decoded !== undefined && has(decoded)) {
             return decoded;
         }
-        const lower = path.toLowerCase();
-        return [...parts.keys(), ...binaryParts.keys()].find((key) => key.toLowerCase() === lower);
+        const names = [path, decoded ?? path].map((name) => name.toLowerCase());
+        return [...parts.keys(), ...binaryParts.keys()].find((key) => names.includes(key.toLowerCase()));
     };
 
     // The path of a part's relationships part, which the package can name in other case than the part
@@ -278,19 +279,8 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
             });
         });
 
-    // A relationships part kept as bytes, such as one in UTF-16, isn't read, so it may refer to any part
-    const hasUnreadRelationships = (): boolean => [...binaryParts.keys()].some(isRelationshipsPath);
-
     const removeIfUnreferenced = (from: string, path: string | undefined): void => {
-        if (
-            path === undefined ||
-            path === from ||
-            path === CONTENT_TYPES ||
-            isRelationshipsPath(path) ||
-            isReferenced(path) ||
-            // Kept when what refers to it can't all be read, as a part another part may show isn't removed
-            hasUnreadRelationships()
-        ) {
+        if (path === undefined || path === from || path === CONTENT_TYPES || isRelationshipsPath(path) || isReferenced(path)) {
             return;
         }
         const relationshipsPath = relationshipsPathFor(path);
@@ -300,7 +290,8 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
         binaryParts.delete(path);
         parts.delete(relationshipsPath);
         /* eslint-enable functional/immutable-data */
-        const contentTypes = parts.get(CONTENT_TYPES);
+        // Read as any part is, in UTF-16 too
+        const contentTypes = readPart(parts, binaryParts, CONTENT_TYPES);
         if (contentTypes !== undefined) {
             removeContentTypeOverride(contentTypes, `/${path}`);
         }

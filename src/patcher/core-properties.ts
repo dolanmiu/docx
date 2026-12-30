@@ -9,7 +9,7 @@ import { pathIn, resolveTarget } from "@util/package-paths";
 import type { XmlElement as Element } from "@util/xml";
 
 import { appendRelationship, createRelationshipFile, getNextRelationshipIndex, relationshipsOf } from "./relationship-manager";
-import { localName, toJson } from "./util";
+import { localName, parsePart } from "./util";
 
 /**
  * The properties of a document that `patchDocument` sets, with the names `Document` gives them. Word shows `keywords`
@@ -65,14 +65,6 @@ export const prefixOf = (root: Element, namespace: string, usualPrefix: string):
 };
 
 /**
- * The text of a part, in UTF-16, from its byte order mark, or else in UTF-8.
- */
-const decode = (bytes: Uint8Array): string => {
-    const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
-    return new TextDecoder(encoding).decode(bytes);
-};
-
-/**
  * The package's part at a path, if it has one. The patcher keeps a part in UTF-16, or one whose name doesn't end in
  * .xml, with its other parts, as it found it, so that is read and moved to its XML parts, to be written in UTF-8 with
  * them, rather than written over them as it was.
@@ -87,11 +79,7 @@ export const readPart = (parts: Map<string, Element>, binaryParts: Map<string, U
         return parts.get(found);
     }
 
-    const part = toJson(decode(bytes));
-    if (part.declaration?.attributes) {
-        // eslint-disable-next-line functional/immutable-data
-        part.declaration.attributes.encoding = "UTF-8";
-    }
+    const part = parsePart(bytes);
     // eslint-disable-next-line functional/immutable-data
     binaryParts.delete(found);
     // eslint-disable-next-line functional/immutable-data

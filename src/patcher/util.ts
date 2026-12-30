@@ -36,6 +36,28 @@ export const toJson = (xmlData: string): Element => {
     return xmlObj;
 };
 
+/** Whether a part is in UTF-16, which its byte order mark says */
+export const isUtf16 = (bytes: Uint8Array): boolean => (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff);
+
+/**
+ * Parses a part, in UTF-16 or UTF-8, as XML can be in either. Parts are written in UTF-8, so that is the encoding the XML
+ * declaration of one in UTF-16 is given.
+ *
+ * @param bytes - The part's bytes
+ * @returns The part's XML
+ */
+export const parsePart = (bytes: Uint8Array): Element => {
+    if (!isUtf16(bytes)) {
+        return toJson(decodeUtf8(bytes));
+    }
+    const part = toJson(new TextDecoder(bytes[0] === 0xff ? "utf-16le" : "utf-16be").decode(bytes));
+    if (part.declaration?.attributes) {
+        // eslint-disable-next-line functional/immutable-data
+        part.declaration.attributes.encoding = "UTF-8";
+    }
+    return part;
+};
+
 /**
  * Creates text element contents from a text string.
  *

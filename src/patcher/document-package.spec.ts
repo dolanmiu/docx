@@ -2,9 +2,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { FileChild } from "@file/file-child";
-import { ConcreteHyperlink, Paragraph, TextRun } from "@file/paragraph";
+import { ConcreteHyperlink, ExternalHyperlink, ImageRun, Paragraph, TextRun } from "@file/paragraph";
 import { stringifyElement } from "@util/xml";
-import { relationshipTargetsOf, textOf, unzip, zip } from "tests/zip";
+import { relationshipTargetsOf, textOf, unzip, utf16, zip } from "tests/zip";
 
 import { openPackage } from "./document-package";
 import { DrawingPatch, type TemplateDrawing, type TemplatePackage } from "./drawing-patch";
@@ -153,6 +153,69 @@ describe("patchDocument with a part that changes without content being put in it
 
         expect(pathsChanged(template, output)).toEqual(["word/document.xml"]);
         expect(textOf(output, "word/document.xml")).not.toContain("w:tbl");
+    });
+});
+
+describe("patchDocument with relationships in UTF-16", () => {
+    const relationships = (content: string): string =>
+        `<?xml version="1.0" encoding="UTF-16" standalone="yes"?><Relationships xmlns="${RELATIONSHIPS}">${content}</Relationships>`;
+    const link = `<Relationship Id="rId1" Type="${OFFICE_RELATIONSHIPS}/hyperlink" Target="https://example.com/old" TargetMode="External"/>`;
+    const templateIn = (byteOrder: "little" | "big"): ReadonlyMap<string, Uint8Array> =>
+        unzip(
+            zip({
+                ...files(textRun("{{name}}")),
+                "_rels/.rels": utf16(
+                    relationships(`<Relationship Id="rId1" Type="${OFFICE_RELATIONSHIPS}/officeDocument" Target="word/document.xml"/>`),
+                    byteOrder,
+                ),
+                "word/_rels/document.xml.rels": utf16(
+                    relationships(`<Relationship Id="rId1" Type="${OFFICE_RELATIONSHIPS}/header" Target="header1.xml"/>`),
+                    byteOrder,
+                ),
+                "word/_rels/header1.xml.rels": utf16(relationships(link), byteOrder),
+            }),
+        );
+    const patchFiles = async (
+        template: ReadonlyMap<string, Uint8Array>,
+        patches: PatchDocumentOptions["patches"],
+    ): Promise<ReadonlyMap<string, Uint8Array>> =>
+        unzip(await patchDocument({ data: zip(Object.fromEntries(template)), patches, outputType: "uint8array" }));
+
+    it.each(["little", "big"] as const)(
+        "should add what content refers to to them, and write them in UTF-8, %s-endian",
+        async (byteOrder) => {
+            const output = await patchFiles(templateIn(byteOrder), {
+                name: {
+                    type: PatchType.PARAGRAPH,
+                    children: [
+                        new ExternalHyperlink({ link: "https://example.com/new", children: [new TextRun("Site")] }),
+                        new ImageRun({ type: "png", data: new Uint8Array([1]), transformation: { width: 1, height: 1 } }),
+                    ],
+                },
+            });
+
+            for (const [part, target] of [
+                ["document", "header1.xml"],
+                ["header1", "https://example.com/old"],
+            ]) {
+                const xml = textOf(output, `word/${part}.xml`)!;
+                const targets = relationshipTargetsOf(output, `word/_rels/${part}.xml.rels`);
+                expect(targets.get("rId1")).toEqual([target]);
+                expect(targets.get(/<w:hyperlink [^>]*r:id="([^"]+)"/.exec(xml)![1])).toEqual(["https://example.com/new"]);
+                expect(targets.get(/<a:blip [^>]*r:embed="([^"]+)"/.exec(xml)![1])).toEqual(["media/image1.png"]);
+                expect(textOf(output, `word/_rels/${part}.xml.rels`)).toMatch(/^<\?xml version="1.0" encoding="UTF-8" standalone="yes"\?>/);
+            }
+        },
+    );
+
+    it("should keep the bytes of those that nothing is added to", async () => {
+        const template = templateIn("little");
+
+        const output = await patchFiles(template, { name: { type: PatchType.PARAGRAPH, children: [new TextRun("New")] } });
+
+        for (const path of ["_rels/.rels", "word/_rels/document.xml.rels", "word/_rels/header1.xml.rels"]) {
+            expect(output.get(path)).toEqual(template.get(path));
+        }
     });
 });
 
