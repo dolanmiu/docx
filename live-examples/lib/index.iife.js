@@ -21418,7 +21418,7 @@ MAX: 9026 };
 			_defineProperty(this, "taken", void 0);
 			_defineProperty(this, "folders", /* @__PURE__ */ new WeakMap());
 			this.contentTypes = contentTypes;
-			this.taken = new Set(existingPaths);
+			this.taken = new Set([...existingPaths].map((path) => path.toLowerCase()));
 		}
 		/**
 		* Adds a part, and its content type, once.
@@ -21446,9 +21446,9 @@ MAX: 9026 };
 		*/
 		takePath(folder, name, extension) {
 			let index = 1;
-			while (this.taken.has(`${folder}/${name}${index}.${extension}`)) index++;
+			while (this.taken.has(`${folder}/${name}${index}.${extension}`.toLowerCase())) index++;
 			const path = `${folder}/${name}${index}.${extension}`;
-			this.taken.add(path);
+			this.taken.add(path.toLowerCase());
 			return path;
 		}
 		/**
@@ -28813,7 +28813,7 @@ MAX: 9026 };
 				const copy = {
 					type: "element",
 					name: "w:tbl",
-					elements: [...index === 0 ? rows.elements.map(copyOf$1) : renumberIds(withoutIds(rows.elements))]
+					elements: [...index === 0 ? rows.elements.map(copyOf$2) : renumberIds(withoutIds(rows.elements))]
 				};
 				const fieldPatches = new Map(Object.entries(row).flatMap(([field, p]) => p === void 0 ? [] : [[field, p]]));
 				for (const [field, fieldPatch] of fieldPatches) patchPlaceholder(copy, `${key}.${field}`, fieldPatch);
@@ -28889,7 +28889,7 @@ MAX: 9026 };
 		}));
 		return [...new Set(fields)];
 	};
-	var copyOf$1 = (element) => JSON.parse(JSON.stringify(element));
+	var copyOf$2 = (element) => JSON.parse(JSON.stringify(element));
 	var ATTRIBUTES_TO_REMOVE = ["w14:paraId", "w14:textId"];
 	var ELEMENTS_TO_REMOVE = ["w:bookmarkStart", "w:bookmarkEnd"];
 	/**
@@ -29894,6 +29894,243 @@ MAX: 9026 };
 			pairInOrder
 		};
 	};
+	// src/patcher/content-types-manager.ts
+	/**
+	* Content types manager for OOXML [Content_Types].xml management.
+	*
+	* @module
+	*/
+	/**
+	* Appends a content type definition to the [Content_Types].xml structure.
+	*
+	* The [Content_Types].xml file declares the MIME types for all file extensions
+	* in the OOXML package. This function adds a new content type if it doesn't
+	* already exist, ensuring that newly added media files are properly declared.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param contentType - The MIME type (e.g., "image/png")
+	* @param extension - The file extension (e.g., "png")
+	*
+	* @example
+	* ```typescript
+	* appendContentType(contentTypesElement, "image/png", "png");
+	* appendContentType(contentTypesElement, "image/jpeg", "jpg");
+	* ```
+	*/
+	var appendContentType = (element, contentType, extension) => {
+		const { elements, nameOf } = packageElementsOf(element, "Types");
+		if (elements.some((el) => {
+			var _el$attributes, _el$attributes2;
+			return el.type === "element" && localName(el) === "Default" && (el === null || el === void 0 || (_el$attributes = el.attributes) === null || _el$attributes === void 0 ? void 0 : _el$attributes.ContentType) === contentType && (el === null || el === void 0 || (_el$attributes2 = el.attributes) === null || _el$attributes2 === void 0 ? void 0 : _el$attributes2.Extension) === extension;
+		})) return;
+		elements.push({
+			attributes: {
+				ContentType: contentType,
+				Extension: extension
+			},
+			name: nameOf("Default"),
+			type: "element"
+		});
+	};
+	/**
+	* Appends a content type for one part of the package to the [Content_Types].xml structure, such as a chart a patch
+	* adds, unless the part already has one.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param contentType - The part's MIME type (e.g., "application/vnd.openxmlformats-officedocument.drawingml.chart+xml")
+	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
+	*/
+	var appendContentTypeOverride = (element, contentType, partName) => {
+		const { elements, nameOf } = packageElementsOf(element, "Types");
+		if (elements.some((el) => {
+			var _el$attributes3;
+			return el.type === "element" && localName(el) === "Override" && isSamePart(String((_el$attributes3 = el.attributes) === null || _el$attributes3 === void 0 ? void 0 : _el$attributes3.PartName), partName);
+		})) return;
+		elements.push({
+			attributes: {
+				ContentType: contentType,
+				PartName: partName
+			},
+			name: nameOf("Override"),
+			type: "element"
+		});
+	};
+	/**
+	* Gives a copy of a part of the package the content type the part has, such as a chart's. A part without one of its own has
+	* the one of its extension, and so does its copy, whatever the package says of a part it doesn't have at the copy's path.
+	* Part names are compared without case.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
+	* @param copyName - The copy's path (e.g., "/word/charts/chart2.xml")
+	*/
+	var copyContentTypeOverride = (element, partName, copyName) => {
+		const override = packageElementsOf(element, "Types").elements.find((el) => {
+			var _el$attributes4;
+			return localName(el) === "Override" && isSamePart(String((_el$attributes4 = el.attributes) === null || _el$attributes4 === void 0 ? void 0 : _el$attributes4.PartName), partName);
+		});
+		removeContentTypeOverride(element, copyName);
+		if (override) appendContentTypeOverride(element, String(override.attributes.ContentType), copyName);
+	};
+	/**
+	* Removes the content type of one part of the package from the [Content_Types].xml structure, such as a part a patch
+	* removes. Part names are compared without case.
+	*
+	* @param element - The [Content_Types].xml root element
+	* @param partName - The part's path in the package (e.g., "/word/embeddings/Microsoft_Excel_Worksheet1.xlsx")
+	*/
+	var removeContentTypeOverride = (element, partName) => {
+		var _element$elements;
+		const types = (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((el) => localName(el) === "Types");
+		if ((types === null || types === void 0 ? void 0 : types.elements) === void 0) return;
+		types.elements = types.elements.filter((el) => {
+			var _el$attributes$PartNa, _el$attributes5;
+			return !(localName(el) === "Override" && isSamePart(String((_el$attributes$PartNa = (_el$attributes5 = el.attributes) === null || _el$attributes5 === void 0 ? void 0 : _el$attributes5.PartName) !== null && _el$attributes$PartNa !== void 0 ? _el$attributes$PartNa : ""), partName));
+		});
+	};
+	// src/patcher/chart-copies.ts
+	/**
+	* Copies of the charts that a patched document has more than once, such as in each copy of a row that a patch repeats.
+	*
+	* @module
+	*/
+	var CHARTS = /* @__PURE__ */ new Set(["http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart", "http://schemas.microsoft.com/office/2014/relationships/chartEx"]);
+	var IMAGE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
+	var copyOf$1 = (element) => JSON.parse(JSON.stringify(element));
+	var partsWithCharts = (parts) => [...parts].flatMap(([relationshipsPath, relationships]) => {
+		if (!isRelationshipsPath(relationshipsPath)) return [];
+		const charts = relationshipsOf(relationships).filter(({ attributes }) => CHARTS.has(attributes === null || attributes === void 0 ? void 0 : attributes.Type));
+		const path = pathIn(sourceOfRelationships(relationshipsPath), parts);
+		const part = charts.length > 0 ? parts.get(path) : void 0;
+		return part ? [{
+			path,
+			part,
+			relationships,
+			charts: new Map(charts.map((chart) => [String(chart.attributes.Id), chart]))
+		}] : [];
+	});
+	/**
+	* Gives each drawing of a chart in a part, in order, the id to refer to its chart by. A choice and its fallback
+	* (`mc:AlternateContent`) are one thing written in two ways, so the first drawing of a chart in the one is the first in the
+	* other, and is given the same id. The two can have different ids of one chart.
+	*/
+	var setChartIds = ({ path, part, charts }, idFor) => {
+		const pathOfChart = new Map([...charts].map(([id, { attributes }]) => [id, resolveTarget(path, String(attributes.Target))]));
+		const visit = ({ name, attributes = {}, elements = [] }, idOf) => {
+			const key = localName({ name }) === "chart" ? Object.keys(attributes).find((attribute) => attribute.endsWith(":id") && charts.has(String(attributes[attribute]))) : void 0;
+			if (key !== void 0) {
+				var _idOf;
+				const id = String(attributes[key]);
+				attributes[key] = (_idOf = idOf(id)) !== null && _idOf !== void 0 ? _idOf : id;
+			}
+			if (localName({ name }) !== "AlternateContent") {
+				elements.forEach((child) => visit(child, idOf));
+				return;
+			}
+			const ids = /* @__PURE__ */ new Map();
+			for (const alternative of elements) {
+				const counts = /* @__PURE__ */ new Map();
+				visit(alternative, (id) => {
+					var _counts$get;
+					const chart = pathOfChart.get(id);
+					const count = ((_counts$get = counts.get(chart)) !== null && _counts$get !== void 0 ? _counts$get : 0) + 1;
+					const drawing = `${chart} ${count}`;
+					const newId = ids.has(drawing) ? ids.get(drawing) : idOf(id);
+					counts.set(chart, count);
+					ids.set(drawing, newId);
+					return newId;
+				});
+			}
+		};
+		visit(part, idFor);
+	};
+	/**
+	* Creates a function that gives each drawing of a chart that patches added, when the package has one of it already, a chart
+	* of its own: a copy of the chart's part and of those it refers to, such as its workbook, style and colors, with their
+	* content types and relationships. Only images are shared.
+	*
+	* Word can't open a document with two drawings of one chart, nor with two charts of one workbook. It copies the chart and
+	* its workbook when a drawing of it is copied. A chart that the document itself draws more than once is left as it is.
+	*
+	* It is created before the document is patched, and called once, when all of the content is in.
+	*/
+	var copyChartsIn = ({ parts, binaryParts, takePath }) => {
+		/** The path the package has the part of a relationship at, if it is in the package */
+		const partOf = (from, { attributes }, addedParts) => {
+			const path = pathIn(resolveTarget(from, String(attributes === null || attributes === void 0 ? void 0 : attributes.Target)), parts, binaryParts, addedParts);
+			return (attributes === null || attributes === void 0 ? void 0 : attributes.TargetMode) !== "External" && [
+				parts,
+				binaryParts,
+				addedParts
+			].some((some) => some.has(path)) ? path : void 0;
+		};
+		const drawings = /* @__PURE__ */ new Map();
+		for (const withCharts of partsWithCharts(parts)) setChartIds(withCharts, (id) => {
+			var _drawings$get;
+			const chart = partOf(withCharts.path, withCharts.charts.get(id), /* @__PURE__ */ new Map());
+			drawings.set(chart, ((_drawings$get = drawings.get(chart)) !== null && _drawings$get !== void 0 ? _drawings$get : 0) + 1);
+		});
+		return (addedParts) => {
+			/** Puts a copy of a part, and of those it refers to, in the package, and returns its path */
+			const copyPart = (path, copies) => {
+				var _ref, _parts$get, _readPart;
+				const existing = copies.get(path);
+				if (existing !== void 0) return existing;
+				const [, folder = "charts", name, extension = "bin"] = /(?:([^/]+)\/)?([^/]*?)\d*(?:\.([^./]+))?$/.exec(path);
+				const newPath = `word/${takePath(folder, name, extension)}`;
+				const content = (_ref = (_parts$get = parts.get(path)) !== null && _parts$get !== void 0 ? _parts$get : binaryParts.get(path)) !== null && _ref !== void 0 ? _ref : addedParts.get(path);
+				copies.set(path, newPath);
+				if (content instanceof Uint8Array) binaryParts.set(newPath, content);
+				else parts.set(newPath, typeof content === "string" ? toJson(content) : copyOf$1(content));
+				copyContentTypeOverride((_readPart = readPart(parts, binaryParts, "[Content_Types].xml")) !== null && _readPart !== void 0 ? _readPart : {}, `/${path}`, `/${newPath}`);
+				const added = addedParts.get(relationshipsPathOf(path));
+				const relationships = added === void 0 ? readPart(parts, binaryParts, relationshipsPathOf(path)) : toJson(String(added));
+				if (relationships) {
+					const copy = copyOf$1(relationships);
+					for (const relationship of relationshipsOf(copy)) {
+						const target = partOf(path, relationship, addedParts);
+						if (target !== void 0) {
+							const isShared = relationship.attributes.Type === IMAGE;
+							relationship.attributes.Target = relativeTarget(newPath, isShared ? target : copyPart(target, copies));
+						}
+					}
+					parts.set(relationshipsPathOf(newPath), copy);
+				}
+				return newPath;
+			};
+			const drawn = /* @__PURE__ */ new Set();
+			for (const withCharts of partsWithCharts(parts)) {
+				const { path, relationships, charts } = withCharts;
+				const usedIds = /* @__PURE__ */ new Set();
+				let nextIndex = getNextRelationshipIndex(relationships);
+				setChartIds(withCharts, (id) => {
+					var _drawings$get2;
+					const relationship = charts.get(id);
+					const chart = partOf(path, relationship, addedParts);
+					if (chart === void 0 || ((_drawings$get2 = drawings.get(chart)) !== null && _drawings$get2 !== void 0 ? _drawings$get2 : 0) > 1) return;
+					const isFirst = !usedIds.has(id);
+					usedIds.add(id);
+					if (!drawn.has(chart)) {
+						drawn.add(chart);
+						return;
+					}
+					const copy = copyPart(chart, /* @__PURE__ */ new Map());
+					drawn.add(copy);
+					const Target = relativeTarget(path, copy);
+					if (isFirst) {
+						relationship.attributes.Target = Target;
+						return id;
+					}
+					const newId = `rId${nextIndex++}`;
+					packageElementsOf(relationships, "Relationships").elements.push(_objectSpread2(_objectSpread2({}, relationship), {}, { attributes: _objectSpread2(_objectSpread2({}, relationship.attributes), {}, {
+						Id: newId,
+						Target
+					}) }));
+					return newId;
+				});
+			}
+		};
+	};
 	// src/patcher/comment-copies.ts
 	var COMMENTS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
 	var COMMENTS_EXTENDED = "http://schemas.microsoft.com/office/2011/relationships/commentsExtended";
@@ -29999,83 +30236,6 @@ MAX: 9026 };
 			copy,
 			write
 		};
-	};
-	// src/patcher/content-types-manager.ts
-	/**
-	* Content types manager for OOXML [Content_Types].xml management.
-	*
-	* @module
-	*/
-	/**
-	* Appends a content type definition to the [Content_Types].xml structure.
-	*
-	* The [Content_Types].xml file declares the MIME types for all file extensions
-	* in the OOXML package. This function adds a new content type if it doesn't
-	* already exist, ensuring that newly added media files are properly declared.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param contentType - The MIME type (e.g., "image/png")
-	* @param extension - The file extension (e.g., "png")
-	*
-	* @example
-	* ```typescript
-	* appendContentType(contentTypesElement, "image/png", "png");
-	* appendContentType(contentTypesElement, "image/jpeg", "jpg");
-	* ```
-	*/
-	var appendContentType = (element, contentType, extension) => {
-		const { elements, nameOf } = packageElementsOf(element, "Types");
-		if (elements.some((el) => {
-			var _el$attributes, _el$attributes2;
-			return el.type === "element" && localName(el) === "Default" && (el === null || el === void 0 || (_el$attributes = el.attributes) === null || _el$attributes === void 0 ? void 0 : _el$attributes.ContentType) === contentType && (el === null || el === void 0 || (_el$attributes2 = el.attributes) === null || _el$attributes2 === void 0 ? void 0 : _el$attributes2.Extension) === extension;
-		})) return;
-		elements.push({
-			attributes: {
-				ContentType: contentType,
-				Extension: extension
-			},
-			name: nameOf("Default"),
-			type: "element"
-		});
-	};
-	/**
-	* Appends a content type for one part of the package to the [Content_Types].xml structure, such as a chart a patch
-	* adds, unless the part already has one.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param contentType - The part's MIME type (e.g., "application/vnd.openxmlformats-officedocument.drawingml.chart+xml")
-	* @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
-	*/
-	var appendContentTypeOverride = (element, contentType, partName) => {
-		const { elements, nameOf } = packageElementsOf(element, "Types");
-		if (elements.some((el) => {
-			var _el$attributes3;
-			return el.type === "element" && localName(el) === "Override" && isSamePart(String((_el$attributes3 = el.attributes) === null || _el$attributes3 === void 0 ? void 0 : _el$attributes3.PartName), partName);
-		})) return;
-		elements.push({
-			attributes: {
-				ContentType: contentType,
-				PartName: partName
-			},
-			name: nameOf("Override"),
-			type: "element"
-		});
-	};
-	/**
-	* Removes the content type of one part of the package from the [Content_Types].xml structure, such as a part a patch
-	* removes. Part names are compared without case.
-	*
-	* @param element - The [Content_Types].xml root element
-	* @param partName - The part's path in the package (e.g., "/word/embeddings/Microsoft_Excel_Worksheet1.xlsx")
-	*/
-	var removeContentTypeOverride = (element, partName) => {
-		var _element$elements;
-		const types = (_element$elements = element.elements) === null || _element$elements === void 0 ? void 0 : _element$elements.find((el) => localName(el) === "Types");
-		if ((types === null || types === void 0 ? void 0 : types.elements) === void 0) return;
-		types.elements = types.elements.filter((el) => {
-			var _el$attributes$PartNa, _el$attributes4;
-			return !(localName(el) === "Override" && isSamePart(String((_el$attributes$PartNa = (_el$attributes4 = el.attributes) === null || _el$attributes4 === void 0 ? void 0 : _el$attributes4.PartName) !== null && _el$attributes$PartNa !== void 0 ? _el$attributes$PartNa : ""), partName));
-		});
 	};
 	// src/patcher/drawing-ids.ts
 	var DRAWINGS = /* @__PURE__ */ new Set(["wp:inline", "wp:anchor"]);
@@ -30645,7 +30805,7 @@ MAX: 9026 };
 				partName
 			});
 		};
-		const packageParts = new PackageParts({ addOverride: addContentTypeOverride }, new Set([...files.keys()].filter((path) => path.startsWith("word/")).map((path) => path.slice(5))));
+		const packageParts = new PackageParts({ addOverride: addContentTypeOverride }, new Set([...files.keys()].filter((path) => /^word\//i.test(path)).map((path) => path.slice(5))));
 		const file = {
 			Media: new Media((extension) => packageParts.takePath("media", "image", extension)),
 			Numbering: new Numbering(numbering),
@@ -30662,6 +30822,11 @@ MAX: 9026 };
 			else parts.set(path, toJson(decodeUtf8(bytes)));
 		}
 		const documentPath = documentPathOf(parts);
+		const copyCharts = copyChartsIn({
+			parts,
+			binaryParts,
+			takePath: (folder, name, extension) => packageParts.takePath(folder, name, extension)
+		});
 		const parsedPaths = new Set(parts.keys());
 		const changedPaths = /* @__PURE__ */ new Set();
 		const markChanged = (path) => {
@@ -30804,6 +30969,7 @@ MAX: 9026 };
 		const toZip = () => {
 			const addedParts = xmlifyPackageParts(file, void 0);
 			writeContentTypes();
+			copyCharts(new Map(addedParts.map(({ path, data }) => [path, data])));
 			return zipFiles([
 				...[...parts].map(([path, part]) => [path, contentOf(path, part)]),
 				...binaryParts,
