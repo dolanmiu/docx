@@ -1504,8 +1504,10 @@ describe("Table", () => {
                 ],
             });
 
-            new Formatter().format(outer);
+            const tree = new Formatter().format(outer);
+            const cellA = tree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][0];
 
+            expect(gridOf(tablesIn(cellA, "w:tc")[0])).to.deep.equal([col(500), col(500)]);
             expect(inner.ColumnWidths).to.deep.equal([500, 500]);
         });
 
