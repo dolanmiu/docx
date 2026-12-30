@@ -162,7 +162,7 @@ const collapse = (content: readonly WrittenInline[]): readonly Piece[] => {
         : pieces;
 };
 
-const sameFormat = (a: RunFormat, b: RunFormat): boolean => JSON.stringify(a) === JSON.stringify(b);
+export const sameFormat = (a: RunFormat, b: RunFormat): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Runs of text, tabs and line breaks, with each stretch of one formatting and revision in one run */
 const runsOf = (pieces: readonly RunPiece[], idOf: () => number): readonly ParagraphChild[] => {

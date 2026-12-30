@@ -11,7 +11,7 @@ import type { IXmlableObject } from "@file/xml-components";
 const DELETED_NAMES: Readonly<Record<string, string>> = { "w:t": "w:delText", "w:instrText": "w:delInstrText" };
 
 // What the text is in. The text of a drawing, such as a shape, is in paragraphs of its own
-const HOLDERS: ReadonlySet<string> = new Set(["w:del", "w:r"]);
+const HOLDERS: ReadonlySet<string> = new Set(["w:del", "w:r", "w:ruby", "w:rt", "w:rubyBase"]);
 
 /** Writes the text and field codes in a `w:del` as deleted ones */
 export const withDeletedNames = (xml: IXmlableObject): IXmlableObject => {

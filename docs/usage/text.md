@@ -155,6 +155,35 @@ const doc = new Document({
 });
 ```
 
+### Phonetic Guide (Ruby)
+
+`RubyRun` writes a phonetic guide over text, such as furigana over kanji or pinyin over Chinese characters, as Word's **Phonetic Guide** does:
+
+```ts live
+import { Document, Paragraph, RubyRun, TextRun } from "docx";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new RubyRun({ text: "東京", ruby: "とうきょう", size: 24 }),
+                        new TextRun({ text: "に", size: 24 }),
+                        new RubyRun({ text: "行", ruby: "い", size: 24 }),
+                        new TextRun({ text: "く", size: 24 }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+It takes the options of a `TextRun`. The guide is half the text's `size`, and is raised to be over text of that size, so the `size` is required, also where the text's style gives it.
+
+?> `RubyRun` needs docx 9.23.0, which isn't released yet.
+
 ### Two Lines in One
 
 `eastAsianLayout` gives a run Word's East Asian typography (`w:eastAsianLayout`). `twoLinesInOne` sets the run's text in two lines within one line, each at half the text's size, as Word's Two Lines in One does, and `brackets` draws `"round"`, `"square"`, `"angle"` or `"curly"` brackets around it. Runs next to each other with the same `group` are set together, so the two lines can be formatted differently.

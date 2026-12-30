@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HighlightColor, LineRuleType, Paragraph, ShadingType, Tab, TextRun, UnderlineType } from "docx";
+import { HighlightColor, LineRuleType, Paragraph, type ParagraphChild, RubyRun, ShadingType, Tab, TextRun, UnderlineType } from "docx";
 import { formatted } from "tests/html";
 
 import { htmlToContent } from "./html-to-content";
@@ -10,7 +10,7 @@ const html = (source: string, options?: HtmlOptions): string => formatted(htmlTo
 const paragraphs = (...children: readonly Paragraph[]): string => formatted(children);
 const text = (value: string, options: Omit<ConstructorParameters<typeof TextRun>[0] & object, "children" | "text"> = {}): TextRun =>
     new TextRun({ ...options, children: [value] });
-const paragraph = (...children: readonly TextRun[]): Paragraph => new Paragraph({ children });
+const paragraph = (...children: readonly ParagraphChild[]): Paragraph => new Paragraph({ children });
 
 describe("htmlToContent: text", () => {
     describe("whitespace", () => {
@@ -237,10 +237,34 @@ describe("htmlToContent: text", () => {
             expect(html("<p><q>a <q>b</q> c</q></p>")).toBe(paragraphs(paragraph(text("“a ‘b’ c”"))));
         });
 
-        it("writes <ruby> with its text in brackets", () => {
+        it("writes <ruby> as phonetic guides over its text, where its size is known", () => {
+            const size = 24;
+            const options = { stylesheet: "ruby { font-size: 12pt }" };
+            const ruby = (base: string, guide: string, bold?: boolean): RubyRun => new RubyRun({ text: base, ruby: guide, size, bold });
+            expect(html("<p><ruby>漢<rt>kan</rt></ruby> and <ruby>字<rp>(</rp><rt>ji</rt><rp>)</rp></ruby></p>", options)).toBe(
+                paragraphs(paragraph(ruby("漢", "kan"), text(" and "), ruby("字", "ji"))),
+            );
+            expect(html("<p><ruby>\n<b>one</b><rt>1</rt> two<rt>2</rt> three</ruby></p>", options)).toBe(
+                paragraphs(paragraph(ruby("one", "1", true), text(" ", { size }), ruby("two", "2"), text(" three", { size }))),
+            );
+        });
+
+        it("writes <ruby> that can't be written as phonetic guides with them in brackets", () => {
+            // Its size is its Word style's, which isn't known
             expect(html("<p><ruby>漢<rt>kan</rt></ruby> and <ruby>字<rp>(</rp><rt>ji</rt><rp>)</rp></ruby></p>")).toBe(
                 paragraphs(paragraph(text("漢(kan) and 字(ji)"))),
             );
+            const sized = (source: string, options?: HtmlOptions): string => html(`<p style="font-size: 12pt">${source}</p>`, options);
+            const size = 24;
+            expect(sized("<ruby><rb>東</rb><rb>京</rb><rt>とう</rt><rt>きょう</rt></ruby>")).toBe(
+                paragraphs(paragraph(text("東京(とう)(きょう)", { size }))),
+            );
+            expect(sized("<ruby>a<b>b</b><rt>c</rt></ruby>")).toBe(
+                paragraphs(paragraph(text("a", { size }), text("b", { size, bold: true }), text("(c)", { size }))),
+            );
+            expect(sized("<ruby>a<br>b<rt>c</rt></ruby>")).not.toContain("<w:ruby>");
+            expect(sized("<ruby>a<rt></rt></ruby>")).toBe(paragraphs(paragraph(text("a()", { size }))));
+            expect(sized("<ins><ruby>漢<rt>kan</rt></ruby></ins>", { trackChanges: { author: "A" } })).not.toContain("<w:ruby>");
         });
 
         it("writes the text of <abbr>, <bdi>, <span> and other inline elements as it is", () => {

@@ -19,6 +19,7 @@ import {
     type IBorderOptions,
     Math as MathElement,
     type ParagraphChild,
+    RubyRun,
     ShadingType,
     TableLayoutType,
     VerticalAlignTable,
@@ -64,6 +65,7 @@ import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
 import { editorLatexOf, isMathRendering, mathOf } from "./math";
 import { type Notes, notesOf } from "./notes";
 import type { HtmlOptions, HtmlWarning } from "./options";
+import { sameFormat } from "./write-inline";
 
 /** How deep in elements content is read with its formatting. Deeper content's text is kept, as a browser stops nesting too */
 export const DEEPEST_ELEMENT = 512;
@@ -532,14 +534,21 @@ const readShown = (
             const content = readInline(element, style, parentState, insideQuote, conversion);
             return [textItem(open, insideQuote), ...content, textItem(close, insideQuote)];
         }
+        case "ruby": {
+            const ruby = rubyOf(
+                element,
+                stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded)),
+                conversion,
+            );
+            if (ruby) {
+                return ruby;
+            }
+            break;
+        }
         case "rt": {
             const insideRuby = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
             const content = readInline(element, style, parentState, insideRuby, conversion);
-            const parentHasRp =
-                element.parent &&
-                "children" in element.parent &&
-                element.parent.children.some((child) => isElement(child) && child.name === "rp");
-            return parentHasRp ? content : [textItem("(", insideRuby), ...content, textItem(")", insideRuby)];
+            return hasRp(element.parent as Element) ? content : [textItem("(", insideRuby), ...content, textItem(")", insideRuby)];
         }
         default:
             break;
@@ -611,6 +620,57 @@ const withBookmark = <T extends Content>(
     return first?.type === "paragraph" || first?.type === "table"
         ? [...content.slice(0, index), bookmarkedBlock(first, bookmark), ...content.slice(index + 1)]
         : [...content.slice(0, index), ...bookmark, ...content.slice(index)];
+};
+
+/** Whether a `<ruby>` has brackets of its own for its guides, in `<rp>` */
+const hasRp = (ruby: Element): boolean => ruby.children.some((child) => isElement(child) && child.name === "rp");
+
+/** The text of items, with its white space collapsed */
+const collapsedTextOf = (items: readonly { readonly text: string }[]): string =>
+    items
+        .map((item) => item.text)
+        .join("")
+        .replace(/[ \t\n\r\f]+/g, " ");
+
+/**
+ * A `<ruby>`'s texts with their guides over them, or undefined for one Word can't have so, which keeps its guides in
+ * brackets: one with other than plain text in it, or a guide without a text, one that is tracked, or of a size that only its Word style has
+ */
+const rubyOf = (element: Element, state: State, conversion: Conversion): readonly Inline[] | undefined => {
+    if (state.inline.revision || state.format.size === undefined) {
+        return undefined;
+    }
+    const written: Inline[] = [];
+    let base: Extract<Inline, { readonly type: "text" }>[] = [];
+    for (const child of element.children) {
+        const name = isElement(child) ? child.name : undefined;
+        if (name === "rp") {
+            continue;
+        }
+        const content = readNode(child, state, conversion);
+        const texts = content.filter((item) => item.type === "text" && !item.transform && !item.revision) as typeof base;
+        if (texts.length < content.length) {
+            return undefined;
+        }
+        if (name !== "rt") {
+            base = [...base, ...texts];
+            continue;
+        }
+        const text = collapsedTextOf(base);
+        // Without its brackets, which are its first and last text
+        const ruby = collapsedTextOf(hasRp(element) ? texts : texts.slice(1, -1)).trim();
+        const [first, ...others] = base.filter((item) => item.text.trim() !== "");
+        if (!first || ruby === "" || others.some(({ format }) => !sameFormat(format, first.format))) {
+            return undefined;
+        }
+        // eslint-disable-next-line functional/immutable-data
+        written.push(
+            ...(text.startsWith(" ") ? [textItem(" ", state)] : []),
+            atom(new RubyRun({ ...first.format, size: first.format.size as number, text: text.trim(), ruby }), state),
+        );
+        base = [];
+    }
+    return [...written, ...base];
 };
 
 /** The inline formatting of an inline element's content: its link, background, script, character style and revision */
