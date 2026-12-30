@@ -25109,7 +25109,7 @@ MAX: 9026 };
 		return value === void 0 ? void 0 : String(value);
 	};
 	var isZip = (bytes) => bytes[0] === 80 && bytes[1] === 75 && bytes[2] === 3 && bytes[3] === 4;
-	var decode$1 = (bytes) => new TextDecoder(bytes[0] === 255 && bytes[1] === 254 ? "utf-16le" : bytes[0] === 254 && bytes[1] === 255 ? "utf-16be" : "utf-8").decode(bytes);
+	var decode = (bytes) => new TextDecoder(bytes[0] === 255 && bytes[1] === 254 ? "utf-16le" : bytes[0] === 254 && bytes[1] === 255 ? "utf-16be" : "utf-8").decode(bytes);
 	var defined = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== void 0));
 	/**
 	* The part that a part's relationship of one of `types` refers to, such as the package's main part, which the package
@@ -25117,7 +25117,7 @@ MAX: 9026 };
 	*/
 	var relatedPart = (files, from, types) => {
 		const relationships = files.get(pathIn(relationshipsPathOf(from), files));
-		const target = attribute(relationships && childElements(child(parseXml(decode$1(relationships)), "Relationships")).find((item) => {
+		const target = attribute(relationships && childElements(child(parseXml(decode(relationships)), "Relationships")).find((item) => {
 			var _attribute;
 			return types.has((_attribute = attribute(item, "Type")) !== null && _attribute !== void 0 ? _attribute : "");
 		}), "Target");
@@ -25142,7 +25142,7 @@ MAX: 9026 };
 		const themePath = themePathOf(relationships, mainPart);
 		const theme = themePath === void 0 ? void 0 : [...unzipFiles(bytes, (path) => isSamePart(path, themePath)).values()][0];
 		if (theme === void 0) throw new Error(`The file has no theme: its main part, ${mainPart}, refers to none`);
-		return decode$1(theme);
+		return decode(theme);
 	};
 	/**
 	* A theme color's 6-digit hex color: an RGB color's value, or a system color's last value. Unless `withSystemColors`,
@@ -25192,7 +25192,7 @@ MAX: 9026 };
 	var xmlOf = (data) => {
 		if (typeof data === "string") return data;
 		const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
-		return isZip(bytes) ? packageThemeXml(bytes) : decode$1(bytes);
+		return isZip(bytes) ? packageThemeXml(bytes) : decode(bytes);
 	};
 	/**
 	* Reads a theme, such as the theme of a Word document or template, as the options of a document's `theme`. The new
@@ -27253,6 +27253,22 @@ MAX: 9026 };
 	var toJson = (xmlData) => {
 		return parseXml(xmlData, { keepWhitespaceText: true });
 	};
+	/** Whether a part is in UTF-16, which its byte order mark says */
+	var isUtf16 = (bytes) => bytes[0] === 255 && bytes[1] === 254 || bytes[0] === 254 && bytes[1] === 255;
+	/**
+	* Parses a part, in UTF-16 or UTF-8, as XML can be in either. Parts are written in UTF-8, so that is the encoding the XML
+	* declaration of one in UTF-16 is given.
+	*
+	* @param bytes - The part's bytes
+	* @returns The part's XML
+	*/
+	var parsePart = (bytes) => {
+		var _part$declaration;
+		if (!isUtf16(bytes)) return toJson(decodeUtf8(bytes));
+		const part = toJson(new TextDecoder(bytes[0] === 255 ? "utf-16le" : "utf-16be").decode(bytes));
+		if ((_part$declaration = part.declaration) === null || _part$declaration === void 0 ? void 0 : _part$declaration.attributes) part.declaration.attributes.encoding = "UTF-8";
+		return part;
+	};
 	/**
 	* Creates text element contents from a text string.
 	*
@@ -27625,13 +27641,6 @@ MAX: 9026 };
 		return declaration === "xmlns" ? "" : `${declaration.slice(6)}:`;
 	};
 	/**
-	* The text of a part, in UTF-16, from its byte order mark, or else in UTF-8.
-	*/
-	var decode = (bytes) => {
-		const encoding = bytes[0] === 255 && bytes[1] === 254 ? "utf-16le" : bytes[0] === 254 && bytes[1] === 255 ? "utf-16be" : "utf-8";
-		return new TextDecoder(encoding).decode(bytes);
-	};
-	/**
 	* The package's part at a path, if it has one. The patcher keeps a part in UTF-16, or one whose name doesn't end in
 	* .xml, with its other parts, as it found it, so that is read and moved to its XML parts, to be written in UTF-8 with
 	* them, rather than written over them as it was.
@@ -27640,12 +27649,10 @@ MAX: 9026 };
 	* case, so a relationship can name a part in other case than the package does.
 	*/
 	var readPart = (parts, binaryParts, path) => {
-		var _part$declaration;
 		const found = pathIn(path, parts, binaryParts);
 		const bytes = binaryParts.get(found);
 		if (bytes === void 0) return parts.get(found);
-		const part = toJson(decode(bytes));
-		if ((_part$declaration = part.declaration) === null || _part$declaration === void 0 ? void 0 : _part$declaration.attributes) part.declaration.attributes.encoding = "UTF-8";
+		const part = parsePart(bytes);
 		binaryParts.delete(found);
 		parts.set(found, part);
 		return part;
@@ -30667,7 +30674,6 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var isUtf16 = (bytes) => bytes[0] === 255 && bytes[1] === 254 || bytes[0] === 254 && bytes[1] === 255;
 	/**
 	* Reads the colors of the document's theme. Colors it doesn't give, or gives in a way that isn't read, are Office's.
 	*
@@ -30793,8 +30799,6 @@ MAX: 9026 };
 	* @module
 	*/
 	var imageReplacer = new ImageReplacer();
-	var UTF16LE = new Uint8Array([255, 254]);
-	var UTF16BE = new Uint8Array([254, 255]);
 	var CONTENT_PART_ROOTS = /* @__PURE__ */ new Set([
 		"w:document",
 		"w:hdr",
@@ -30803,11 +30807,6 @@ MAX: 9026 };
 		"w:endnotes",
 		"w:comments"
 	]);
-	var compareByteArrays = (a, b) => {
-		if (a.length !== b.length) return false;
-		for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-		return true;
-	};
 	/**
 	* Gives the root of a part that content can be put in, such as the document, a header or the notes, the namespaces that
 	* docx's content is written with. Other parts, such as the styles, are left as they are.
@@ -30857,11 +30856,8 @@ MAX: 9026 };
 		};
 		const parts = /* @__PURE__ */ new Map();
 		const binaryParts = /* @__PURE__ */ new Map();
-		for (const [path, bytes] of files) {
-			const startBytes = bytes.slice(0, 2);
-			if (compareByteArrays(startBytes, UTF16LE) || compareByteArrays(startBytes, UTF16BE) || !path.endsWith(".xml") && !isRelationshipsPath(path)) binaryParts.set(path, bytes);
-			else parts.set(path, toJson(decodeUtf8(bytes)));
-		}
+		for (const [path, bytes] of files) if (isRelationshipsPath(path) || path.endsWith(".xml") && !isUtf16(bytes)) parts.set(path, parsePart(bytes));
+		else binaryParts.set(path, bytes);
 		const documentPath = documentPathOf(parts);
 		const copyCharts = copyChartsIn({
 			parts,
@@ -31000,9 +30996,8 @@ MAX: 9026 };
 			if (!parsedPaths.has(path)) return stringifyElement(part);
 			if (!changedPaths.has(path)) {
 				const bytes = files.get(path);
-				const text = decodeUtf8(bytes);
 				const xml = stringifyElement(part);
-				if (xml === text || xml === stringifyElement(toJson(text))) return bytes;
+				if (xml === decodeUtf8(bytes) || xml === stringifyElement(parsePart(bytes))) return bytes;
 			}
 			addNamespaces(part);
 			return stringifyElement(part);
@@ -31140,8 +31135,8 @@ MAX: 9026 };
 				}
 			})();
 			if (decoded !== void 0 && has(decoded)) return decoded;
-			const lower = path.toLowerCase();
-			return [...parts.keys(), ...binaryParts.keys()].find((key) => key.toLowerCase() === lower);
+			const names = [path, decoded !== null && decoded !== void 0 ? decoded : path].map((name) => name.toLowerCase());
+			return [...parts.keys(), ...binaryParts.keys()].find((key) => names.includes(key.toLowerCase()));
 		};
 		const relationshipsPathFor = (from) => pathIn(relationshipsPathOf(from), parts);
 		const findRelationship = (from, id) => relationshipsOf(parts.get(relationshipsPathFor(from))).find((relationship) => {
@@ -31165,15 +31160,14 @@ MAX: 9026 };
 				return target !== void 0 && (isSamePart(target, path) || target.includes("%")) && findPath(target) === path;
 			});
 		});
-		const hasUnreadRelationships = () => [...binaryParts.keys()].some(isRelationshipsPath);
 		const removeIfUnreferenced = (from, path) => {
-			if (path === void 0 || path === from || path === CONTENT_TYPES$1 || isRelationshipsPath(path) || isReferenced(path) || hasUnreadRelationships()) return;
+			if (path === void 0 || path === from || path === CONTENT_TYPES$1 || isRelationshipsPath(path) || isReferenced(path)) return;
 			const relationshipsPath = relationshipsPathFor(path);
 			const relationships = parts.get(relationshipsPath);
 			parts.delete(path);
 			binaryParts.delete(path);
 			parts.delete(relationshipsPath);
-			const contentTypes = parts.get(CONTENT_TYPES$1);
+			const contentTypes = readPart(parts, binaryParts, CONTENT_TYPES$1);
 			if (contentTypes !== void 0) removeContentTypeOverride(contentTypes, `/${path}`);
 			for (const relationship of relationshipsOf(relationships)) removeIfUnreferenced(path, pathOf(path, relationship));
 		};
