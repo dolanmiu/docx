@@ -96,6 +96,11 @@ describe("CSS", () => {
             expect(isForPrint("screen")).toBe(false);
             expect(isForPrint("all and (min-width: 600px)")).toBe(false);
             expect(isForPrint("not print")).toBe(false);
+            expect(isForPrint("not screen")).toBe(true);
+            expect(isForPrint("screen, NOT SPEECH")).toBe(true);
+            expect(isForPrint("not all")).toBe(false);
+            expect(isForPrint("not (color)")).toBe(false);
+            expect(isForPrint("only not screen")).toBe(false);
         });
     });
 

@@ -153,10 +153,12 @@ export const parseDeclarations = (css: string): readonly Declaration[] =>
 export const isForPrint = (media: string): boolean =>
     media.trim() === "" ||
     splitTopLevel(media.toLowerCase(), ",").some((query) => {
-        const words = query
-            .trim()
-            .replace(/^only\s+/, "")
-            .split(/\s+/);
+        const trimmed = query.trim();
+        // Print is neither screen nor speech, even without knowing the document's size or other media features.
+        if (/^not\s+(?:screen|speech)$/.test(trimmed)) {
+            return true;
+        }
+        const words = trimmed.replace(/^only\s+/, "").split(/\s+/);
         return words[0] === "print" || (words.length === 1 && words[0] === "all");
     });
 
