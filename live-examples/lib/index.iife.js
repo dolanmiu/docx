@@ -28554,189 +28554,39 @@ MAX: 9026 };
 	* @param parts - The document's XML parts, parsed, by their paths
 	*/
 	var stylesPathOf = (parts) => relatedPathOf(parts, documentPathOf(parts), "styles", "word/styles.xml");
-	// src/patcher/notes.ts
+	// src/patcher/patch-type.ts
 	/**
-	* Footnotes and endnotes for content inserted into an existing document.
+	* The types of patch `patchDocument` applies.
 	*
 	* @module
 	*/
-	var formatter$3 = new Formatter();
-	var FOOTNOTES = {
-		path: "word/footnotes.xml",
-		rootName: "w:footnotes",
-		noteName: "w:footnote",
-		referenceName: "w:footnoteReference",
-		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
-		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes",
-		create: {
-			part: () => new FootNotes(),
-			mark: () => new FootnoteRefRun(),
-			styles: () => [
-				new FootnoteText({}),
-				new FootnoteTextChar({}),
-				new FootnoteReferenceStyle({})
-			]
-		}
-	};
-	var ENDNOTES = {
-		path: "word/endnotes.xml",
-		rootName: "w:endnotes",
-		noteName: "w:endnote",
-		referenceName: "w:endnoteReference",
-		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
-		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes",
-		create: {
-			part: () => new Endnotes(),
-			mark: () => new EndnoteRefRun(),
-			styles: () => [
-				new EndnoteText({}),
-				new EndnoteTextChar({}),
-				new EndnoteReferenceStyle({})
-			]
-		}
-	};
 	/**
-	* The element a component is written as, such as a note's paragraph, formatted for the part it goes in.
-	*/
-	var formatElement$1 = (component, context) => toJson(stringifyXmlable(formatter$3.format(component, context))).elements[0];
-	/**
-	* The whole number ids (w:id) of the elements with the names given, such as the document's notes and the references to
-	* them, in an element and everything in it.
-	*/
-	var findIds = (element, names) => {
-		var _element$name, _element$attributes, _element$elements;
-		const id = names.includes((_element$name = element.name) !== null && _element$name !== void 0 ? _element$name : "") ? Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]) : NaN;
-		return [...Number.isInteger(id) ? [id] : [], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap((child) => findIds(child, names))];
-	};
-	var withMark = (content, mark) => {
-		var _first$elements, _elements$;
-		if (content.length === 0) return content;
-		const [first, ...rest] = content;
-		if (first.name !== "w:p") return [{
-			type: "element",
-			name: "w:p",
-			elements: [mark]
-		}, ...content];
-		const elements = (_first$elements = first.elements) !== null && _first$elements !== void 0 ? _first$elements : [];
-		const index = ((_elements$ = elements[0]) === null || _elements$ === void 0 ? void 0 : _elements$.name) === "w:pPr" ? 1 : 0;
-		return [_objectSpread2(_objectSpread2({}, first), {}, { elements: [
-			...elements.slice(0, index),
-			mark,
-			...elements.slice(index)
-		] }), ...rest];
-	};
-	/**
-	* The path of one of the document's parts that its body refers to, such as its footnotes', which is added to the
-	* document, with its relationship and its content type, if it has none.
+	* Patch type enumeration.
 	*
-	* @param parts - The document's XML parts, parsed, by their paths
-	* @param part - The part's relationship type, content type, where it goes in a document that doesn't have one, and its
-	* root element, without content, for a document that doesn't have one
-	* @param helpers - The patcher's helpers for the part's relationship and content type
-	*/
-	var findOrAddPart = (parts, { path: defaultPath, relationshipType, contentType, create }, { createContext, addContentTypeOverride }) => {
-		const documentPath = documentPathOf(parts);
-		const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(documentPath), parts))).find((element) => {
-			var _element$attributes2;
-			return ((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2.Type) === relationshipType;
-		});
-		const path = pathIn(relationship ? resolveTarget(documentPath, String(relationship.attributes.Target)) : defaultPath, parts);
-		if (!parts.has(path)) {
-			parts.set(path, {
-				declaration: { attributes: {
-					version: "1.0",
-					encoding: "UTF-8",
-					standalone: "yes"
-				} },
-				elements: [formatElement$1(create(), createContext(path))]
-			});
-			addContentTypeOverride(contentType, `/${path}`);
-		}
-		if (!relationship) createContext(documentPath).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(documentPath, path));
-		return path;
-	};
-	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberTrackedChanges, renumberDrawings, renumberFitText, renumberLists, useStyles }) => {
-		const givenNotes = new Map(Object.entries(notes).map(([id, note]) => [Number(id), note]));
-		const carriedIds = /* @__PURE__ */ new Map();
-		let highestGivenId = [...givenNotes.keys()].filter(Number.isFinite).reduce((highest, id) => Math.max(highest, Math.floor(id)), 0);
-		const noteOfId = /* @__PURE__ */ new Map();
-		let highestId;
-		const renumber = (element) => {
-			var _element$attributes3, _highestId;
-			const note = element.name === kind.referenceName ? givenNotes.get(Number((_element$attributes3 = element.attributes) === null || _element$attributes3 === void 0 ? void 0 : _element$attributes3["w:id"])) : void 0;
-			if (note === void 0) return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(renumber) });
-			highestId = ((_highestId = highestId) !== null && _highestId !== void 0 ? _highestId : [...parts.values()].flatMap((part) => findIds(part, [kind.noteName, kind.referenceName])).reduce((highest, id) => Math.max(highest, id), 0)) + 1;
-			noteOfId.set(highestId, note);
-			return _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(highestId) }) });
-		};
-		const write = () => {
-			if (noteOfId.size === 0) return;
-			const path = findOrAddPart(parts, _objectSpread2(_objectSpread2({}, kind), {}, { create: kind.create.part }), {
-				createContext,
-				addContentTypeOverride
-			});
-			const context = createContext(path);
-			const contentOfNote = new Map([...new Set(noteOfId.values())].map((note) => {
-				const mark = formatElement$1(kind.create.mark(), context);
-				return [note, useStyles(renumberLists(renumberFitText(withMark(note.children.map((child) => formatElement$1(child, context)), mark))))];
-			}));
-			getFirstLevelElements(parts.get(path), kind.rootName).push(...[...noteOfId].map(([id, note]) => ({
-				type: "element",
-				name: kind.noteName,
-				attributes: { "w:id": String(id) },
-				elements: [...renumberBookmarks(renumberTrackedChanges(renumberDrawings(contentOfNote.get(note))))]
-			})));
-			const stylesPart = parts.get(stylesPathOf(parts));
-			if (stylesPart) {
-				const styles = getFirstLevelElements(stylesPart, "w:styles");
-				const styleIds = new Set(styles.map((style) => {
-					var _style$attributes;
-					return (_style$attributes = style.attributes) === null || _style$attributes === void 0 ? void 0 : _style$attributes["w:styleId"];
-				}));
-				styles.push(...kind.create.styles().map((style) => formatElement$1(style, context)).filter((style) => {
-					var _style$attributes2;
-					return !styleIds.has((_style$attributes2 = style.attributes) === null || _style$attributes2 === void 0 ? void 0 : _style$attributes2["w:styleId"]);
-				}));
-			}
-		};
-		const carry = (reference, note) => {
-			const existing = carriedIds.get(reference);
-			if (existing !== void 0) return existing;
-			highestGivenId++;
-			givenNotes.set(highestGivenId, note);
-			carriedIds.set(reference, highestGivenId);
-			return highestGivenId;
-		};
-		return {
-			renumber: (elements) => elements.map(renumber),
-			write,
-			carry
-		};
-	};
-	/**
-	* Creates the writer of the footnotes and endnotes that patches refer to.
+	* Determines how the replacement content should be inserted into the document.
 	*
-	* A patch refers to a note with a reference run, such as `new FootnoteReferenceRun(1)`, whose id is the note's in
-	* `footnotes`, or with a run that brings its note with it, such as `new FootnoteReferenceRun({ children })`, which is
-	* given an id with `carry` as it is written. Only references to these notes are renumbered, and only the notes that
-	* are referred to are written.
-	*
-	* @param notes - The footnotes and endnotes, by the id the patches' reference runs are given
-	* @param parts - The document's XML parts, parsed, by their paths, which the notes are written to
-	* @param helpers - The patcher's helpers for what the notes refer to
+	* @publicApi
 	*/
-	var patchNotes = ({ footnotes = {}, endnotes = {} }, parts, helpers) => {
-		const patchers = {
-			footnotes: patchNotesOfKind(FOOTNOTES, footnotes, parts, helpers),
-			endnotes: patchNotesOfKind(ENDNOTES, endnotes, parts, helpers)
-		};
-		return {
-			carry: (kind, reference, note) => patchers[kind].carry(reference, note),
-			renumber: (elements) => Object.values(patchers).reduce((renumbered, patcher) => patcher.renumber(renumbered), elements),
-			write: () => {
-				for (const patcher of Object.values(patchers)) patcher.write();
-			}
-		};
+	var PatchType = {
+		/** Replace entire file-level elements (e.g., whole paragraphs) */
+		DOCUMENT: "file",
+		/** Replace content within paragraphs (inline replacement) */
+		PARAGRAPH: "paragraph",
+		/**
+		* Repeat the rows of a table that hold the placeholder's fields, such as `{{items.name}}`, once for each row of
+		* data. See {@link TableRowsPatch}
+		*/
+		TABLE_ROWS: "tableRows",
+		/**
+		* Change a drawing whose alt text holds the placeholder, and the parts it refers to, such as the data of a chart made
+		* in Word. See {@link DrawingPatch}
+		*/
+		DRAWING: "drawing",
+		/**
+		* Replace the paragraph with content in sections of its own, such as a wide table on landscape pages, in the
+		* template's section. See {@link SectionsPatch}
+		*/
+		SECTIONS: "sections"
 	};
 	// src/patcher/run-renderer.ts
 	/**
@@ -28845,76 +28695,6 @@ MAX: 9026 };
 		};
 	};
 	var buildNodePath = (node) => node.parent ? [...buildNodePath(node.parent), node.index] : [node.index];
-	// src/patcher/paragraph-split-inject.ts
-	var TokenNotFoundError = class extends Error {
-		constructor(token) {
-			super(`Token ${token} not found`);
-			this.name = "TokenNotFoundError";
-		}
-	};
-	/**
-	* Finds the run element containing a specific token.
-	*
-	* Searches through all run (w:r) elements in a paragraph, including those in a link,
-	* content control or tracked insertion, to find which one contains the specified
-	* token text. This is used to locate where new content should be injected during
-	* replacement operations.
-	*
-	* @param paragraphElement - The paragraph element to search
-	* @param token - The token text to find
-	* @returns The position indices from the paragraph to the run element containing the token
-	* @throws Error if the token is not found in any run
-	*
-	* @example
-	* ```typescript
-	* const path = findRunElementPathWithToken(paragraph, "ɵ");
-	* // Returns [0] for the paragraph's first run, or [2, 1] for the second run in a link that is its third element
-	* ```
-	*/
-	var findRunElementPathWithToken = (paragraphElement, token) => {
-		const run = renderParagraphNode({
-			element: paragraphElement,
-			index: 0,
-			parent: void 0
-		}).runs.find(({ parts }) => parts.some(({ text }) => text.includes(token)));
-		if (!run) throw new TokenNotFoundError(token);
-		return run.path;
-	};
-	/**
-	* Splits a run element at a token position into left and right parts.
-	*
-	* Divides a run element at the location of a token, creating two separate
-	* runs. This allows new content to be injected between the split parts while
-	* preserving the original run's formatting properties.
-	*
-	* @param runElement - The run element to split
-	* @param token - The token text marking the split point
-	* @returns Object containing the left and right run elements
-	*
-	* @example
-	* ```typescript
-	* const { left, right } = splitRunElement(run, "ɵ");
-	* // If run contains "Helloɵworld", left contains "Hello" and right contains "world"
-	* ```
-	*/
-	var splitRunElement = (runElement, token) => {
-		var _runElement$elements$, _runElement$elements;
-		let splitIndex = -1;
-		const splitElements = (_runElement$elements$ = (_runElement$elements = runElement.elements) === null || _runElement$elements === void 0 ? void 0 : _runElement$elements.map((e, i) => {
-			if (splitIndex !== -1) return e;
-			if (e.type === "element" && e.name === "w:t") {
-				var _e$elements$0$text, _e$elements;
-				const splitText = ((_e$elements$0$text = (_e$elements = e.elements) === null || _e$elements === void 0 || (_e$elements = _e$elements[0]) === null || _e$elements === void 0 ? void 0 : _e$elements.text) !== null && _e$elements$0$text !== void 0 ? _e$elements$0$text : "").split(token);
-				const newElements = splitText.map((t) => _objectSpread2(_objectSpread2(_objectSpread2({}, e), patchSpaceAttribute(e)), {}, { elements: createTextElementContents(t) }));
-				if (splitText.length > 1) splitIndex = i;
-				return newElements;
-			} else return e;
-		}).flat()) !== null && _runElement$elements$ !== void 0 ? _runElement$elements$ : [];
-		return {
-			left: _objectSpread2(_objectSpread2({}, JSON.parse(JSON.stringify(runElement))), {}, { elements: splitElements.slice(0, splitIndex + 1) }),
-			right: _objectSpread2(_objectSpread2({}, JSON.parse(JSON.stringify(runElement))), {}, { elements: splitElements.slice(splitIndex + 1) })
-		};
-	};
 	// src/patcher/traverser.ts
 	var elementsToWrapper = (wrapper) => {
 		var _wrapper$element$elem, _wrapper$element$elem2;
@@ -29008,6 +28788,119 @@ MAX: 9026 };
 			return (_texts$get$includes = texts === null || texts === void 0 || (_texts$get = texts.get(element)) === null || _texts$get === void 0 ? void 0 : _texts$get.includes(text)) !== null && _texts$get$includes !== void 0 ? _texts$get$includes : true;
 		}).filter((p) => p.text.includes(text));
 	};
+	// src/patcher/table-rows.ts
+	var EMPTY = {
+		type: PatchType.PARAGRAPH,
+		children: []
+	};
+	/**
+	* Repeats the rows of the tables in an element that hold the patch's fields, such as `{{items.name}}` for the key
+	* "items", once for each of the patch's rows, and patches the fields in each copy with the row's patches.
+	*
+	* @param json - The element to patch, such as a part's root
+	* @param key - The patch's key, such as "items"
+	* @param patch - The rows of data
+	* @param delimiters - The placeholders' delimiters
+	* @param patchPlaceholder - Patches a field in a copy of the rows, as `patchDocument` patches a placeholder
+	* @param renumberIds - Gives the drawings, tracked changes, notes and comments in a copy of the rows ids no others in the
+	* document have
+	*/
+	var patchTableRows = ({ json, key, patch, delimiters: { start, end }, patchPlaceholder, renumberIds }) => {
+		const fieldStart = `${start}${key}.`;
+		for (const rows of findRowsToRepeat(json, fieldStart)) {
+			const fields = fieldsIn(rows.elements, fieldStart, end);
+			const copies = patch.rows.flatMap((row, index) => {
+				const copy = {
+					type: "element",
+					name: "w:tbl",
+					elements: [...index === 0 ? rows.elements.map(copyOf$1) : renumberIds(withoutIds(rows.elements))]
+				};
+				const fieldPatches = new Map(Object.entries(row).flatMap(([field, p]) => p === void 0 ? [] : [[field, p]]));
+				for (const [field, fieldPatch] of fieldPatches) patchPlaceholder(copy, `${key}.${field}`, fieldPatch);
+				for (const field of fields.filter((f) => !fieldPatches.has(f))) patchPlaceholder(copy, `${key}.${field}`, EMPTY);
+				return copy.elements;
+			});
+			rows.parent.elements.splice(rows.parent.elements.indexOf(rows.elements[0]), rows.elements.length, ...copies);
+			if (rows.table && !hasRows(rows.table.element)) rows.table.parent.elements.splice(rows.table.parent.elements.indexOf(rows.table.element), 1);
+		}
+	};
+	/**
+	* The rows that hold a field, grouped into the rows next to each other in a table, which are repeated together.
+	*/
+	var findRowsToRepeat = (json, fieldStart) => {
+		const found = findLocationOfText(json, fieldStart).flatMap((paragraph) => {
+			const row = rowHolding(json, paragraph.pathToParagraph);
+			return row ? [row] : [];
+		});
+		const rows = found.filter((row) => !found.some((other) => isInside(row.path, other.path))).filter((row, index, all) => all.findIndex((other) => other.row === row.row) === index);
+		return [...new Set(rows.map((row) => row.parent))].flatMap((parent) => {
+			const siblingRows = parent.elements.filter((e) => e.name === "w:tr");
+			const positions = rows.filter((row) => row.parent === parent).map((row) => siblingRows.indexOf(row.row)).sort((a, b) => a - b);
+			const { table } = rows.find((row) => row.parent === parent);
+			return positions.reduce((all, position) => {
+				const previous = all[all.length - 1];
+				return (previous === null || previous === void 0 ? void 0 : previous[previous.length - 1]) === position - 1 ? [...all.slice(0, -1), [...previous, position]] : [...all, [position]];
+			}, []).map((group) => {
+				const first = parent.elements.indexOf(siblingRows[group[0]]);
+				const last = parent.elements.indexOf(siblingRows[group[group.length - 1]]);
+				return {
+					parent,
+					table,
+					elements: parent.elements.slice(first, last + 1)
+				};
+			});
+		});
+	};
+	/**
+	* The row nearest to the paragraph at the end of the path that holds it, if it is in a table.
+	*/
+	var rowHolding = (json, pathToParagraph) => {
+		let element = json;
+		let row;
+		let table;
+		for (let i = 1; i < pathToParagraph.length; i++) {
+			const child = element.elements[pathToParagraph[i]];
+			if (child.name === "w:tbl") table = {
+				element: child,
+				parent: element
+			};
+			if (child.name === "w:tr") row = {
+				parent: element,
+				table,
+				row: child,
+				path: pathToParagraph.slice(0, i + 1)
+			};
+			element = child;
+		}
+		return row;
+	};
+	var isInside = (path, ancestorPath) => path.length > ancestorPath.length && ancestorPath.every((index, i) => path[i] === index);
+	var hasRows = (table) => {
+		var _table$elements;
+		return ((_table$elements = table.elements) !== null && _table$elements !== void 0 ? _table$elements : []).some((e) => e.name === "w:tr" || e.name !== "w:tblPr" && e.name !== "w:tblGrid" && hasRows(e));
+	};
+	/**
+	* The names of the fields in the elements, such as "name" for `{{items.name}}`.
+	*/
+	var fieldsIn = (elements, fieldStart, end) => {
+		const fields = findLocationOfText({ elements: [...elements] }, fieldStart).flatMap(({ text }) => text.split(fieldStart).slice(1).flatMap((after) => {
+			const fieldEnd = after.indexOf(end);
+			return fieldEnd > 0 ? [after.slice(0, fieldEnd)] : [];
+		}));
+		return [...new Set(fields)];
+	};
+	var copyOf$1 = (element) => JSON.parse(JSON.stringify(element));
+	var ATTRIBUTES_TO_REMOVE = ["w14:paraId", "w14:textId"];
+	var ELEMENTS_TO_REMOVE = ["w:bookmarkStart", "w:bookmarkEnd"];
+	/**
+	* A copy of elements without what must be unique in a document, so they can be in the document more than once.
+	*
+	* @param parent - The elements' parent, as a content control's id is an element in its properties
+	*/
+	var withoutIds = (elements, parent) => elements.filter((e) => {
+		var _e$name;
+		return !ELEMENTS_TO_REMOVE.includes((_e$name = e.name) !== null && _e$name !== void 0 ? _e$name : "") && !((parent === null || parent === void 0 ? void 0 : parent.name) === "w:sdtPr" && e.name === "w:id");
+	}).map((e) => _objectSpread2(_objectSpread2(_objectSpread2({}, e), e.attributes === void 0 ? {} : { attributes: Object.fromEntries(Object.entries(e.attributes).filter(([name]) => !ATTRIBUTES_TO_REMOVE.includes(name))) }), e.elements === void 0 ? {} : { elements: [...withoutIds(e.elements, e)] }));
 	// src/patcher/vml-shape-types.ts
 	var shapeTypeIdOf = (element) => {
 		var _element$attributes;
@@ -29050,6 +28943,315 @@ MAX: 9026 };
 		};
 		return (elements) => elements.flatMap(remove);
 	};
+	// src/patcher/notes.ts
+	/**
+	* Footnotes and endnotes for content inserted into an existing document.
+	*
+	* @module
+	*/
+	var formatter$3 = new Formatter();
+	var FOOTNOTES = {
+		path: "word/footnotes.xml",
+		rootName: "w:footnotes",
+		noteName: "w:footnote",
+		referenceName: "w:footnoteReference",
+		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes",
+		create: {
+			part: () => new FootNotes(),
+			mark: () => new FootnoteRefRun(),
+			styles: () => [
+				new FootnoteText({}),
+				new FootnoteTextChar({}),
+				new FootnoteReferenceStyle({})
+			]
+		}
+	};
+	var ENDNOTES = {
+		path: "word/endnotes.xml",
+		rootName: "w:endnotes",
+		noteName: "w:endnote",
+		referenceName: "w:endnoteReference",
+		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
+		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes",
+		create: {
+			part: () => new Endnotes(),
+			mark: () => new EndnoteRefRun(),
+			styles: () => [
+				new EndnoteText({}),
+				new EndnoteTextChar({}),
+				new EndnoteReferenceStyle({})
+			]
+		}
+	};
+	/**
+	* The element a component is written as, such as a note's paragraph, formatted for the part it goes in.
+	*/
+	var formatElement$1 = (component, context) => toJson(stringifyXmlable(formatter$3.format(component, context))).elements[0];
+	/**
+	* The whole number ids (w:id) of the elements with the names given, such as the document's notes and the references to
+	* them, in an element and everything in it.
+	*/
+	var findIds = (element, names) => {
+		var _element$name, _element$attributes, _element$elements;
+		const id = names.includes((_element$name = element.name) !== null && _element$name !== void 0 ? _element$name : "") ? Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]) : NaN;
+		return [...Number.isInteger(id) ? [id] : [], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap((child) => findIds(child, names))];
+	};
+	var withMark = (content, mark) => {
+		var _first$elements, _elements$;
+		if (content.length === 0) return content;
+		const [first, ...rest] = content;
+		if (first.name !== "w:p") return [{
+			type: "element",
+			name: "w:p",
+			elements: [mark]
+		}, ...content];
+		const elements = (_first$elements = first.elements) !== null && _first$elements !== void 0 ? _first$elements : [];
+		const index = ((_elements$ = elements[0]) === null || _elements$ === void 0 ? void 0 : _elements$.name) === "w:pPr" ? 1 : 0;
+		return [_objectSpread2(_objectSpread2({}, first), {}, { elements: [
+			...elements.slice(0, index),
+			mark,
+			...elements.slice(index)
+		] }), ...rest];
+	};
+	var relationshipOfType = (parts, type) => relationshipsOf(parts.get(pathIn(relationshipsPathOf(documentPathOf(parts)), parts))).find(({ attributes }) => (attributes === null || attributes === void 0 ? void 0 : attributes.Type) === type);
+	/**
+	* What is in the root of one of the document's parts that its body refers to, such as its footnotes, which can be added to.
+	* A document without the part has nothing, and what is added to it isn't kept.
+	*/
+	var elementsOfPart = (parts, relationshipType, rootName) => {
+		const relationship = relationshipOfType(parts, relationshipType);
+		const part = relationship && parts.get(pathIn(resolveTarget(documentPathOf(parts), String(relationship.attributes.Target)), parts));
+		return part ? getFirstLevelElements(part, rootName) : [];
+	};
+	/**
+	* The path of one of the document's parts that its body refers to, such as its footnotes', which is added to the
+	* document, with its relationship and its content type, if it has none.
+	*
+	* @param parts - The document's XML parts, parsed, by their paths
+	* @param part - The part's relationship type, content type, where it goes in a document that doesn't have one, and its
+	* root element, without content, for a document that doesn't have one
+	* @param helpers - The patcher's helpers for the part's relationship and content type
+	*/
+	var findOrAddPart = (parts, { path: defaultPath, relationshipType, contentType, create }, { createContext, addContentTypeOverride }) => {
+		const documentPath = documentPathOf(parts);
+		const relationship = relationshipOfType(parts, relationshipType);
+		const path = pathIn(relationship ? resolveTarget(documentPath, String(relationship.attributes.Target)) : defaultPath, parts);
+		if (!parts.has(path)) {
+			parts.set(path, {
+				declaration: { attributes: {
+					version: "1.0",
+					encoding: "UTF-8",
+					standalone: "yes"
+				} },
+				elements: [formatElement$1(create(), createContext(path))]
+			});
+			addContentTypeOverride(contentType, `/${path}`);
+		}
+		if (!relationship) createContext(documentPath).viewWrapper.Relationships.addRelationship(uniqueId(), relationshipType, relativeTarget(documentPath, path));
+		return path;
+	};
+	var patchNotesOfKind = (kind, notes, parts, { createContext, addContentTypeOverride, renumberBookmarks, renumberTrackedChanges, renumberDrawings, renumberObjects, renumberFitText, renumberLists, useStyles, prepareCopy }) => {
+		const givenNotes = new Map(Object.entries(notes).map(([id, note]) => [Number(id), note]));
+		const carriedIds = /* @__PURE__ */ new Map();
+		let highestGivenId = [...givenNotes.keys()].filter(Number.isFinite).reduce((highest, id) => Math.max(highest, Math.floor(id)), 0);
+		const noteOfId = /* @__PURE__ */ new Map();
+		let highestId;
+		const createId = () => {
+			var _highestId;
+			highestId = ((_highestId = highestId) !== null && _highestId !== void 0 ? _highestId : [...parts.values()].flatMap((part) => findIds(part, [kind.noteName, kind.referenceName])).reduce((highest, id) => Math.max(highest, id), 0)) + 1;
+			return highestId;
+		};
+		const originalIds = /* @__PURE__ */ new Map();
+		const copiedPatchNotes = /* @__PURE__ */ new Set();
+		const copy = (element) => {
+			var _element$attributes2;
+			if (element.name !== kind.referenceName) return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(copy) });
+			const copiedId = Number((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2["w:id"]);
+			const id = createId();
+			const note = noteOfId.get(copiedId);
+			if (note) {
+				noteOfId.set(id, note);
+				copiedPatchNotes.add(id);
+			} else {
+				var _originalIds$get;
+				originalIds.set(id, (_originalIds$get = originalIds.get(copiedId)) !== null && _originalIds$get !== void 0 ? _originalIds$get : copiedId);
+			}
+			return _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(id) }) });
+		};
+		const writeCopies = () => {
+			const notesInDocument = elementsOfPart(parts, kind.relationshipType, kind.rootName);
+			const noteWithId = new Map(notesInDocument.map((note) => {
+				var _note$attributes;
+				return [Number((_note$attributes = note.attributes) === null || _note$attributes === void 0 ? void 0 : _note$attributes["w:id"]), note];
+			}));
+			const removeShapeTypes = removeShapeTypesIn({ elements: notesInDocument });
+			for (const [id, originalId] of originalIds) {
+				const note = noteWithId.get(originalId);
+				if (note) {
+					var _note$elements;
+					notesInDocument.push(_objectSpread2(_objectSpread2({}, note), {}, {
+						attributes: _objectSpread2(_objectSpread2({}, note.attributes), {}, { "w:id": String(id) }),
+						elements: [...removeShapeTypes(prepareCopy(withoutIds((_note$elements = note.elements) !== null && _note$elements !== void 0 ? _note$elements : [])))]
+					}));
+				}
+			}
+		};
+		const renumber = (element) => {
+			var _element$attributes3;
+			const note = element.name === kind.referenceName ? givenNotes.get(Number((_element$attributes3 = element.attributes) === null || _element$attributes3 === void 0 ? void 0 : _element$attributes3["w:id"])) : void 0;
+			if (note === void 0) return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(renumber) });
+			const id = createId();
+			noteOfId.set(id, note);
+			return _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(id) }) });
+		};
+		const write = () => {
+			if (originalIds.size > 0) writeCopies();
+			if (noteOfId.size === 0) return;
+			const path = findOrAddPart(parts, _objectSpread2(_objectSpread2({}, kind), {}, { create: kind.create.part }), {
+				createContext,
+				addContentTypeOverride
+			});
+			const context = createContext(path);
+			const contentOfNote = new Map([...new Set(noteOfId.values())].map((note) => {
+				const mark = formatElement$1(kind.create.mark(), context);
+				return [note, useStyles(renumberLists(renumberFitText(withMark(note.children.map((child) => formatElement$1(child, context)), mark))))];
+			}));
+			const removeShapeTypes = removeShapeTypesIn(parts.get(path));
+			getFirstLevelElements(parts.get(path), kind.rootName).push(...[...noteOfId].map(([id, note]) => {
+				const content = contentOfNote.get(note);
+				const written = removeShapeTypes(copiedPatchNotes.has(id) ? withoutIds(content) : content);
+				return {
+					type: "element",
+					name: kind.noteName,
+					attributes: { "w:id": String(id) },
+					elements: [...renumberBookmarks(renumberTrackedChanges(renumberObjects(renumberDrawings(written))))]
+				};
+			}));
+			const stylesPart = parts.get(stylesPathOf(parts));
+			if (stylesPart) {
+				const styles = getFirstLevelElements(stylesPart, "w:styles");
+				const styleIds = new Set(styles.map((style) => {
+					var _style$attributes;
+					return (_style$attributes = style.attributes) === null || _style$attributes === void 0 ? void 0 : _style$attributes["w:styleId"];
+				}));
+				styles.push(...kind.create.styles().map((style) => formatElement$1(style, context)).filter((style) => {
+					var _style$attributes2;
+					return !styleIds.has((_style$attributes2 = style.attributes) === null || _style$attributes2 === void 0 ? void 0 : _style$attributes2["w:styleId"]);
+				}));
+			}
+		};
+		const carry = (reference, note) => {
+			const existing = carriedIds.get(reference);
+			if (existing !== void 0) return existing;
+			highestGivenId++;
+			givenNotes.set(highestGivenId, note);
+			carriedIds.set(reference, highestGivenId);
+			return highestGivenId;
+		};
+		return {
+			renumber: (elements) => elements.map(renumber),
+			copy: (elements) => elements.map(copy),
+			write,
+			carry
+		};
+	};
+	/**
+	* Creates the writer of the footnotes and endnotes that patches refer to.
+	*
+	* A patch refers to a note with a reference run, such as `new FootnoteReferenceRun(1)`, whose id is the note's in
+	* `footnotes`, or with a run that brings its note with it, such as `new FootnoteReferenceRun({ children })`, which is
+	* given an id with `carry` as it is written. Only references to these notes are renumbered, and only the notes that
+	* are referred to are written.
+	*
+	* @param notes - The footnotes and endnotes, by the id the patches' reference runs are given
+	* @param parts - The document's XML parts, parsed, by their paths, which the notes are written to
+	* @param helpers - The patcher's helpers for what the notes refer to
+	*/
+	var patchNotes = ({ footnotes = {}, endnotes = {} }, parts, helpers) => {
+		const patchers = {
+			footnotes: patchNotesOfKind(FOOTNOTES, footnotes, parts, helpers),
+			endnotes: patchNotesOfKind(ENDNOTES, endnotes, parts, helpers)
+		};
+		return {
+			carry: (kind, reference, note) => patchers[kind].carry(reference, note),
+			renumber: (elements) => Object.values(patchers).reduce((renumbered, patcher) => patcher.renumber(renumbered), elements),
+			copy: (elements) => Object.values(patchers).reduce((copied, patcher) => patcher.copy(copied), elements),
+			write: () => {
+				for (const patcher of Object.values(patchers)) patcher.write();
+			}
+		};
+	};
+	// src/patcher/paragraph-split-inject.ts
+	var TokenNotFoundError = class extends Error {
+		constructor(token) {
+			super(`Token ${token} not found`);
+			this.name = "TokenNotFoundError";
+		}
+	};
+	/**
+	* Finds the run element containing a specific token.
+	*
+	* Searches through all run (w:r) elements in a paragraph, including those in a link,
+	* content control or tracked insertion, to find which one contains the specified
+	* token text. This is used to locate where new content should be injected during
+	* replacement operations.
+	*
+	* @param paragraphElement - The paragraph element to search
+	* @param token - The token text to find
+	* @returns The position indices from the paragraph to the run element containing the token
+	* @throws Error if the token is not found in any run
+	*
+	* @example
+	* ```typescript
+	* const path = findRunElementPathWithToken(paragraph, "ɵ");
+	* // Returns [0] for the paragraph's first run, or [2, 1] for the second run in a link that is its third element
+	* ```
+	*/
+	var findRunElementPathWithToken = (paragraphElement, token) => {
+		const run = renderParagraphNode({
+			element: paragraphElement,
+			index: 0,
+			parent: void 0
+		}).runs.find(({ parts }) => parts.some(({ text }) => text.includes(token)));
+		if (!run) throw new TokenNotFoundError(token);
+		return run.path;
+	};
+	/**
+	* Splits a run element at a token position into left and right parts.
+	*
+	* Divides a run element at the location of a token, creating two separate
+	* runs. This allows new content to be injected between the split parts while
+	* preserving the original run's formatting properties.
+	*
+	* @param runElement - The run element to split
+	* @param token - The token text marking the split point
+	* @returns Object containing the left and right run elements
+	*
+	* @example
+	* ```typescript
+	* const { left, right } = splitRunElement(run, "ɵ");
+	* // If run contains "Helloɵworld", left contains "Hello" and right contains "world"
+	* ```
+	*/
+	var splitRunElement = (runElement, token) => {
+		var _runElement$elements$, _runElement$elements;
+		let splitIndex = -1;
+		const splitElements = (_runElement$elements$ = (_runElement$elements = runElement.elements) === null || _runElement$elements === void 0 ? void 0 : _runElement$elements.map((e, i) => {
+			if (splitIndex !== -1) return e;
+			if (e.type === "element" && e.name === "w:t") {
+				var _e$elements$0$text, _e$elements;
+				const splitText = ((_e$elements$0$text = (_e$elements = e.elements) === null || _e$elements === void 0 || (_e$elements = _e$elements[0]) === null || _e$elements === void 0 ? void 0 : _e$elements.text) !== null && _e$elements$0$text !== void 0 ? _e$elements$0$text : "").split(token);
+				const newElements = splitText.map((t) => _objectSpread2(_objectSpread2(_objectSpread2({}, e), patchSpaceAttribute(e)), {}, { elements: createTextElementContents(t) }));
+				if (splitText.length > 1) splitIndex = i;
+				return newElements;
+			} else return e;
+		}).flat()) !== null && _runElement$elements$ !== void 0 ? _runElement$elements$ : [];
+		return {
+			left: _objectSpread2(_objectSpread2({}, JSON.parse(JSON.stringify(runElement))), {}, { elements: splitElements.slice(0, splitIndex + 1) }),
+			right: _objectSpread2(_objectSpread2({}, JSON.parse(JSON.stringify(runElement))), {}, { elements: splitElements.slice(splitIndex + 1) })
+		};
+	};
 	// src/patcher/comments.ts
 	/**
 	* Comments that `patchDocument` puts on text in an existing document, as Word's New Comment puts one on the text that
@@ -29059,7 +29261,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var COMMENTS = {
+	var COMMENTS$1 = {
 		path: "word/comments.xml",
 		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments",
 		contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
@@ -29204,13 +29406,12 @@ MAX: 9026 };
 		const bodyPath = documentPathOf(parts);
 		const body = parts.get(bodyPath);
 		const bodyContext = helpers.createContext(bodyPath);
-		const nextId = commentIdsAfter(parts);
 		const commentOfId = /* @__PURE__ */ new Map();
 		const texts = /* @__PURE__ */ new Map();
 		for (const comment of comments) for (const paragraph of paragraphsWith(body, comment.text, texts)) {
 			const rendered = renderParagraph(paragraph);
 			for (const start of startsOf(comment.text, rendered.text, breaksIn(paragraph, rendered))) {
-				const id = nextId();
+				const id = helpers.createCommentId();
 				commentOfId.set(id, comment);
 				insertAtCharacter(paragraph, start + comment.text.length - 1, "after", [formatElement$1(new CommentRangeEnd(id), bodyContext), formatElement$1(new TextRun({ children: [new CommentReference(id)] }), bodyContext)]);
 				insertAtCharacter(paragraph, start, "before", [formatElement$1(new CommentRangeStart(id), bodyContext)]);
@@ -29230,7 +29431,7 @@ MAX: 9026 };
 	*/
 	var writeComments = (commentOfId, parts, helpers) => {
 		const { createContext, renumberBookmarks, renumberTrackedChanges, renumberDrawings, renumberFitText, renumberLists, useStyles } = helpers;
-		const path = findOrAddPart(parts, COMMENTS, helpers);
+		const path = findOrAddPart(parts, COMMENTS$1, helpers);
 		const context = createContext(path);
 		const writtenOf = new Map([...new Set(commentOfId.values())].map((comment) => {
 			var _written$elements;
@@ -29693,6 +29894,112 @@ MAX: 9026 };
 			pairInOrder
 		};
 	};
+	// src/patcher/comment-copies.ts
+	var COMMENTS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
+	var COMMENTS_EXTENDED = "http://schemas.microsoft.com/office/2011/relationships/commentsExtended";
+	var MARKS = /* @__PURE__ */ new Set([
+		"w:commentReference",
+		"w:commentRangeStart",
+		"w:commentRangeEnd"
+	]);
+	var commentIdOf = (element) => {
+		var _element$attributes;
+		return Number((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:id"]);
+	};
+	var lastParagraphOf = (comment) => {
+		var _comment$elements;
+		return [...(_comment$elements = comment.elements) !== null && _comment$elements !== void 0 ? _comment$elements : []].reverse().find(({ name }) => name === "w:p");
+	};
+	var paragraphIdOf = (comment) => {
+		var _lastParagraphOf;
+		return String((_lastParagraphOf = lastParagraphOf(comment)) === null || _lastParagraphOf === void 0 || (_lastParagraphOf = _lastParagraphOf.attributes) === null || _lastParagraphOf === void 0 ? void 0 : _lastParagraphOf["w14:paraId"]).toUpperCase();
+	};
+	var paragraphIdsIn = (element) => {
+		var _element$attributes2, _element$elements;
+		return [...((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2["w14:paraId"]) === void 0 ? [] : [String(element.attributes["w14:paraId"]).toUpperCase()], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(paragraphIdsIn)];
+	};
+	/** Creates paragraph ids, eight hexadecimal digits, that no paragraph in the document has */
+	var paragraphIdsAvoiding = (parts) => {
+		const taken = new Set([...parts.values()].flatMap(paragraphIdsIn));
+		let last = 0;
+		return () => {
+			let id;
+			do {
+				last++;
+				id = last.toString(16).toUpperCase().padStart(8, "0");
+			} while (taken.has(id));
+			return id;
+		};
+	};
+	/**
+	* Creates the writer of the comments on copies.
+	*
+	* Word can't open a document with two references to one comment. When it copies text with a comment, it copies the comment
+	* too, with its replies and whether it is resolved, so a copy made here has the same.
+	*
+	* @param parts - The document's XML parts, parsed, by their paths, whose comments the copies are written to
+	* @param helpers - The patcher's helpers for the ids in the comments
+	*/
+	var copyComments = (parts, { createCommentId, renumberCopiedTrackedChanges, renumberDrawings, renumberObjects }) => {
+		const originalIds = /* @__PURE__ */ new Map();
+		const copiedTogether = [];
+		const copy = (elements) => {
+			const newIds = new Map(findIds({ elements: [...elements] }, ["w:commentReference"]).map((id) => [id, createCommentId()]));
+			for (const [id, newId] of newIds) {
+				var _originalIds$get;
+				originalIds.set(newId, (_originalIds$get = originalIds.get(id)) !== null && _originalIds$get !== void 0 ? _originalIds$get : id);
+			}
+			copiedTogether.push([...newIds.values()]);
+			const withNewIds = (element) => {
+				if (!MARKS.has(element.name)) return [element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.flatMap(withNewIds) })];
+				const newId = newIds.get(commentIdOf(element));
+				return newId === void 0 ? [] : [_objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w:id": String(newId) }) })];
+			};
+			return elements.flatMap(withNewIds);
+		};
+		const write = () => {
+			if (originalIds.size === 0) return;
+			const comments = elementsOfPart(parts, COMMENTS, "w:comments");
+			const commentWithId = new Map(comments.map((comment) => [commentIdOf(comment), comment]));
+			const threads = elementsOfPart(parts, COMMENTS_EXTENDED, "w15:commentsEx");
+			const threadOfParagraph = new Map(threads.map((thread) => {
+				var _thread$attributes;
+				return [String((_thread$attributes = thread.attributes) === null || _thread$attributes === void 0 ? void 0 : _thread$attributes["w15:paraId"]).toUpperCase(), thread];
+			}));
+			const removeShapeTypes = removeShapeTypesIn({ elements: comments });
+			const createParagraphId = paragraphIdsAvoiding(parts);
+			for (const ids of copiedTogether) {
+				const copies = ids.flatMap((id) => {
+					const comment = commentWithId.get(originalIds.get(id));
+					return comment ? [{
+						id,
+						comment,
+						thread: threadOfParagraph.get(paragraphIdOf(comment))
+					}] : [];
+				});
+				const newParagraphIds = new Map(copies.flatMap(({ comment, thread }) => thread ? [[paragraphIdOf(comment), createParagraphId()]] : []));
+				for (const { id, comment, thread } of copies) {
+					var _comment$elements2;
+					const paragraphId = newParagraphIds.get(paragraphIdOf(comment));
+					const content = removeShapeTypes(renumberObjects(renumberCopiedTrackedChanges(renumberDrawings(withoutIds((_comment$elements2 = comment.elements) !== null && _comment$elements2 !== void 0 ? _comment$elements2 : [])))));
+					const lastParagraph = thread && lastParagraphOf({ elements: [...content] });
+					comments.push(_objectSpread2(_objectSpread2({}, comment), {}, {
+						attributes: _objectSpread2(_objectSpread2({}, comment.attributes), {}, { "w:id": String(id) }),
+						elements: content.map((element) => element === lastParagraph ? _objectSpread2(_objectSpread2({}, element), {}, { attributes: _objectSpread2(_objectSpread2({}, element.attributes), {}, { "w14:paraId": paragraphId }) }) : element)
+					}));
+					if (thread) {
+						var _newParagraphIds$get;
+						const parent = thread.attributes["w15:paraIdParent"];
+						threads.push(_objectSpread2(_objectSpread2({}, thread), {}, { attributes: _objectSpread2(_objectSpread2({}, thread.attributes), {}, { "w15:paraId": paragraphId }, parent === void 0 ? {} : { "w15:paraIdParent": (_newParagraphIds$get = newParagraphIds.get(String(parent).toUpperCase())) !== null && _newParagraphIds$get !== void 0 ? _newParagraphIds$get : parent }) }));
+					}
+				}
+			}
+		};
+		return {
+			copy,
+			write
+		};
+	};
 	// src/patcher/content-types-manager.ts
 	/**
 	* Content types manager for OOXML [Content_Types].xml management.
@@ -29836,6 +30143,53 @@ MAX: 9026 };
 		const renumber = (element) => {
 			var _element$name3;
 			return DRAWINGS.has((_element$name3 = element.name) !== null && _element$name3 !== void 0 ? _element$name3 : "") ? renumberDrawing(element) : _objectSpread2(_objectSpread2({}, element), element.elements === void 0 ? {} : { elements: element.elements.map(renumber) });
+		};
+		return (elements) => elements.map(renumber);
+	};
+	// src/patcher/embedded-object-ids.ts
+	/**
+	* The ids of embedded files (`w:object`) in copies of what is in an existing document.
+	*
+	* @module
+	*/
+	var oleObjectsIn = (element) => {
+		var _element$elements;
+		return [...element.name === "o:OLEObject" ? [element] : [], ...((_element$elements = element.elements) !== null && _element$elements !== void 0 ? _element$elements : []).flatMap(oleObjectsIn)];
+	};
+	/**
+	* Creates a function that gives each embedded file in a copy a new id for the shape it is drawn as, which its OLE data
+	* refers to (`ShapeID`), and a new `ObjectID`. When embedded files share a shape's id, Word only opens the file of the
+	* first, and shows the others as pictures, whose files are gone once Word saves the document.
+	*
+	* @param parts - The document's XML parts, parsed, by their paths, whose objects' ids aren't given again
+	*/
+	var renumberObjectsAvoiding = (parts) => {
+		let taken;
+		let last = 0;
+		const createObjectId = () => {
+			var _taken;
+			(_taken = taken) !== null && _taken !== void 0 || (taken = new Set([...parts.values()].flatMap(oleObjectsIn).map(({ attributes }) => String(attributes === null || attributes === void 0 ? void 0 : attributes.ObjectID))));
+			do
+				last++;
+			while (taken.has(`_${last}`));
+			return `_${last}`;
+		};
+		const renumberObject = (object) => {
+			const shapeIds = new Map(oleObjectsIn(object).map(({ attributes }) => [attributes === null || attributes === void 0 ? void 0 : attributes.ShapeID, `EmbeddedFile${uniqueId()}`]));
+			const attributesOf = ({ name, attributes }) => {
+				if (name === "o:OLEObject") return _objectSpread2(_objectSpread2({}, attributes), {}, {
+					ShapeID: shapeIds.get(attributes === null || attributes === void 0 ? void 0 : attributes.ShapeID),
+					ObjectID: createObjectId()
+				});
+				const shapeId = name === "v:shape" ? shapeIds.get(attributes === null || attributes === void 0 ? void 0 : attributes.id) : void 0;
+				return shapeId === void 0 ? attributes : _objectSpread2(_objectSpread2({}, attributes), {}, { id: shapeId });
+			};
+			const renumberIn = (element) => _objectSpread2(_objectSpread2({}, element), {}, { attributes: attributesOf(element) }, element.elements === void 0 ? {} : { elements: element.elements.map(renumberIn) });
+			return renumberIn(object);
+		};
+		const renumber = (element) => {
+			if (element.name === "w:object") return renumberObject(element);
+			return element.elements === void 0 ? element : _objectSpread2(_objectSpread2({}, element), {}, { elements: element.elements.map(renumber) });
 		};
 		return (elements) => elements.map(renumber);
 	};
@@ -30316,6 +30670,7 @@ MAX: 9026 };
 		const bookmarkIds = bookmarkIdsAvoiding([...parts.values()].flatMap(findBookmarkIds));
 		const trackedChangeIds = trackedChangeIdsAvoiding([...parts.values()].flatMap(findTrackedChanges));
 		const renumberDrawings = renumberDrawingsAvoiding([...parts.values()].flatMap(findDrawingIds));
+		const renumberObjects = renumberObjectsAvoiding(parts);
 		const renumberFitText = renumberFitTextAvoiding([...parts.values()].flatMap(findFitTextIds));
 		const relationshipAdditions = [];
 		const addRelationship = (relationship) => {
@@ -30345,6 +30700,7 @@ MAX: 9026 };
 			createContext,
 			addContentTypeOverride
 		});
+		let nextCommentId;
 		const helpers = {
 			createContext,
 			addContentTypeOverride,
@@ -30353,15 +30709,22 @@ MAX: 9026 };
 			renumberTrackedChanges: trackedChangeIds.renumber,
 			renumberCopiedTrackedChanges: trackedChangeIds.renumberCopy,
 			createTrackedChangeId: trackedChangeIds.createId,
+			createCommentId: () => {
+				var _nextCommentId;
+				return ((_nextCommentId = nextCommentId) !== null && _nextCommentId !== void 0 ? _nextCommentId : nextCommentId = commentIdsAfter(parts))();
+			},
 			renumberDrawings,
+			renumberObjects,
 			renumberFitText,
 			renumberLists: lists.renumber,
 			useStyles: styles.use
 		};
+		const commentCopies = copyComments(parts, helpers);
+		const prepareCopy = (elements) => commentCopies.copy(notes.copy(renumberObjects(trackedChangeIds.renumberCopy(renumberDrawings(elements)))));
 		const notes = patchNotes({
 			footnotes,
 			endnotes
-		}, parts, helpers);
+		}, parts, _objectSpread2(_objectSpread2({}, helpers), {}, { prepareCopy }));
 		const carryNote = (kind, reference, note, context) => context.viewWrapper === viewWrapperOf(documentPath) ? notes.carry(kind, reference, note) : void 0;
 		const prepareContentFor = (path) => {
 			const removeShapeTypes = removeShapeTypesIn(parts.get(path));
@@ -30402,6 +30765,7 @@ MAX: 9026 };
 				trackedChangeIds.pairInOrder(part);
 			}
 			notes.write();
+			commentCopies.write();
 			lists.write();
 			styles.write();
 			writePictures();
@@ -30453,44 +30817,11 @@ MAX: 9026 };
 			file,
 			helpers,
 			prepareContentFor,
+			prepareCopy,
 			addRelationship,
 			writeReferences,
 			toZip
 		};
-	};
-	// src/patcher/patch-type.ts
-	/**
-	* The types of patch `patchDocument` applies.
-	*
-	* @module
-	*/
-	/**
-	* Patch type enumeration.
-	*
-	* Determines how the replacement content should be inserted into the document.
-	*
-	* @publicApi
-	*/
-	var PatchType = {
-		/** Replace entire file-level elements (e.g., whole paragraphs) */
-		DOCUMENT: "file",
-		/** Replace content within paragraphs (inline replacement) */
-		PARAGRAPH: "paragraph",
-		/**
-		* Repeat the rows of a table that hold the placeholder's fields, such as `{{items.name}}`, once for each row of
-		* data. See {@link TableRowsPatch}
-		*/
-		TABLE_ROWS: "tableRows",
-		/**
-		* Change a drawing whose alt text holds the placeholder, and the parts it refers to, such as the data of a chart made
-		* in Word. See {@link DrawingPatch}
-		*/
-		DRAWING: "drawing",
-		/**
-		* Replace the paragraph with content in sections of its own, such as a wide table on landscape pages, in the
-		* template's section. See {@link SectionsPatch}
-		*/
-		SECTIONS: "sections"
 	};
 	// src/patcher/drawing-patch.ts
 	/**
@@ -31312,7 +31643,7 @@ MAX: 9026 };
 	*/
 	var sectionPropertiesFor = (template, options, context) => {
 		var _options$page;
-		const copy = copyOf$1(template);
+		const copy = copyOf(template);
 		if (!options) return copy;
 		const [written] = toJson(stringifyXmlable(new SectionProperties(optionsFrom(template, options)).prepForXml(context))).elements;
 		const names = [...elementsGivenIn(options, OPTION_ELEMENTS), ...elementsGivenIn((_options$page = options.page) !== null && _options$page !== void 0 ? _options$page : {}, PAGE_OPTION_ELEMENTS)];
@@ -31423,7 +31754,7 @@ MAX: 9026 };
 			...elements.slice(at)
 		] });
 	};
-	var copyOf$1 = (element) => JSON.parse(JSON.stringify(element));
+	var copyOf = (element) => JSON.parse(JSON.stringify(element));
 	// src/patcher/replacer.ts
 	var SPLIT_TOKEN = "￿";
 	/**
@@ -31805,118 +32136,6 @@ MAX: 9026 };
 	var elementsOnPath = (json, path) => path.map((_, depth) => goToElementFromPath(json, path.slice(0, depth + 1)));
 	var goToParentElementFromPath = (json, path) => goToElementFromPath(json, path.slice(0, path.length - 1));
 	var getLastElementIndexFromPath = (path) => path[path.length - 1];
-	// src/patcher/table-rows.ts
-	var EMPTY = {
-		type: PatchType.PARAGRAPH,
-		children: []
-	};
-	/**
-	* Repeats the rows of the tables in an element that hold the patch's fields, such as `{{items.name}}` for the key
-	* "items", once for each of the patch's rows, and patches the fields in each copy with the row's patches.
-	*
-	* @param json - The element to patch, such as a part's root
-	* @param key - The patch's key, such as "items"
-	* @param patch - The rows of data
-	* @param delimiters - The placeholders' delimiters
-	* @param patchPlaceholder - Patches a field in a copy of the rows, as `patchDocument` patches a placeholder
-	* @param renumberIds - Gives the drawings and tracked changes in a copy of the rows ids no others in the document have
-	*/
-	var patchTableRows = ({ json, key, patch, delimiters: { start, end }, patchPlaceholder, renumberIds }) => {
-		const fieldStart = `${start}${key}.`;
-		for (const rows of findRowsToRepeat(json, fieldStart)) {
-			const fields = fieldsIn(rows.elements, fieldStart, end);
-			const copies = patch.rows.flatMap((row, index) => {
-				const copy = {
-					type: "element",
-					name: "w:tbl",
-					elements: [...index === 0 ? rows.elements.map(copyOf) : renumberIds(withoutIds(rows.elements))]
-				};
-				const fieldPatches = new Map(Object.entries(row).flatMap(([field, p]) => p === void 0 ? [] : [[field, p]]));
-				for (const [field, fieldPatch] of fieldPatches) patchPlaceholder(copy, `${key}.${field}`, fieldPatch);
-				for (const field of fields.filter((f) => !fieldPatches.has(f))) patchPlaceholder(copy, `${key}.${field}`, EMPTY);
-				return copy.elements;
-			});
-			rows.parent.elements.splice(rows.parent.elements.indexOf(rows.elements[0]), rows.elements.length, ...copies);
-			if (rows.table && !hasRows(rows.table.element)) rows.table.parent.elements.splice(rows.table.parent.elements.indexOf(rows.table.element), 1);
-		}
-	};
-	/**
-	* The rows that hold a field, grouped into the rows next to each other in a table, which are repeated together.
-	*/
-	var findRowsToRepeat = (json, fieldStart) => {
-		const found = findLocationOfText(json, fieldStart).flatMap((paragraph) => {
-			const row = rowHolding(json, paragraph.pathToParagraph);
-			return row ? [row] : [];
-		});
-		const rows = found.filter((row) => !found.some((other) => isInside(row.path, other.path))).filter((row, index, all) => all.findIndex((other) => other.row === row.row) === index);
-		return [...new Set(rows.map((row) => row.parent))].flatMap((parent) => {
-			const siblingRows = parent.elements.filter((e) => e.name === "w:tr");
-			const positions = rows.filter((row) => row.parent === parent).map((row) => siblingRows.indexOf(row.row)).sort((a, b) => a - b);
-			const { table } = rows.find((row) => row.parent === parent);
-			return positions.reduce((all, position) => {
-				const previous = all[all.length - 1];
-				return (previous === null || previous === void 0 ? void 0 : previous[previous.length - 1]) === position - 1 ? [...all.slice(0, -1), [...previous, position]] : [...all, [position]];
-			}, []).map((group) => {
-				const first = parent.elements.indexOf(siblingRows[group[0]]);
-				const last = parent.elements.indexOf(siblingRows[group[group.length - 1]]);
-				return {
-					parent,
-					table,
-					elements: parent.elements.slice(first, last + 1)
-				};
-			});
-		});
-	};
-	/**
-	* The row nearest to the paragraph at the end of the path that holds it, if it is in a table.
-	*/
-	var rowHolding = (json, pathToParagraph) => {
-		let element = json;
-		let row;
-		let table;
-		for (let i = 1; i < pathToParagraph.length; i++) {
-			const child = element.elements[pathToParagraph[i]];
-			if (child.name === "w:tbl") table = {
-				element: child,
-				parent: element
-			};
-			if (child.name === "w:tr") row = {
-				parent: element,
-				table,
-				row: child,
-				path: pathToParagraph.slice(0, i + 1)
-			};
-			element = child;
-		}
-		return row;
-	};
-	var isInside = (path, ancestorPath) => path.length > ancestorPath.length && ancestorPath.every((index, i) => path[i] === index);
-	var hasRows = (table) => {
-		var _table$elements;
-		return ((_table$elements = table.elements) !== null && _table$elements !== void 0 ? _table$elements : []).some((e) => e.name === "w:tr" || e.name !== "w:tblPr" && e.name !== "w:tblGrid" && hasRows(e));
-	};
-	/**
-	* The names of the fields in the elements, such as "name" for `{{items.name}}`.
-	*/
-	var fieldsIn = (elements, fieldStart, end) => {
-		const fields = findLocationOfText({ elements: [...elements] }, fieldStart).flatMap(({ text }) => text.split(fieldStart).slice(1).flatMap((after) => {
-			const fieldEnd = after.indexOf(end);
-			return fieldEnd > 0 ? [after.slice(0, fieldEnd)] : [];
-		}));
-		return [...new Set(fields)];
-	};
-	var copyOf = (element) => JSON.parse(JSON.stringify(element));
-	var ATTRIBUTES_TO_REMOVE = ["w14:paraId", "w14:textId"];
-	var ELEMENTS_TO_REMOVE = ["w:bookmarkStart", "w:bookmarkEnd"];
-	/**
-	* A copy of elements without what must be unique in a document, so they can be in the document more than once.
-	*
-	* @param parent - The elements' parent, as a content control's id is an element in its properties
-	*/
-	var withoutIds = (elements, parent) => elements.filter((e) => {
-		var _e$name;
-		return !ELEMENTS_TO_REMOVE.includes((_e$name = e.name) !== null && _e$name !== void 0 ? _e$name : "") && !((parent === null || parent === void 0 ? void 0 : parent.name) === "w:sdtPr" && e.name === "w:id");
-	}).map((e) => _objectSpread2(_objectSpread2(_objectSpread2({}, e), e.attributes === void 0 ? {} : { attributes: Object.fromEntries(Object.entries(e.attributes).filter(([name]) => !ATTRIBUTES_TO_REMOVE.includes(name))) }), e.elements === void 0 ? {} : { elements: [...withoutIds(e.elements, e)] }));
 	// src/patcher/trim-placeholders.ts
 	/**
 	* The first placeholder in a text, from an index on, with spaces inside its delimiters, whose key, without them, is
@@ -32262,7 +32481,7 @@ MAX: 9026 };
 				endnotes,
 				numbering
 			});
-			const { parts, binaryParts, file, helpers, prepareContentFor, addRelationship } = documentPackage;
+			const { parts, binaryParts, file, helpers, prepareContentFor, prepareCopy, addRelationship } = documentPackage;
 			if (trimPlaceholders$1) {
 				const keysWhere = (test) => Object.entries(patches).flatMap(([key, patch]) => test(patch.type) ? [key] : []);
 				const keys = {
@@ -32304,7 +32523,7 @@ MAX: 9026 };
 								end
 							},
 							patchPlaceholder,
-							renumberIds: (rows) => helpers.renumberCopiedTrackedChanges(helpers.renumberDrawings(rows))
+							renumberIds: prepareCopy
 						});
 						texts.clear();
 						return;
