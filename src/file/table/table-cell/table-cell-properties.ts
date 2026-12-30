@@ -225,13 +225,26 @@ export class TableCellProperties extends IgnoreIfEmptyXmlComponent {
      * @internal
      */
     public setColumnWidth(twips: number): void {
-        if (this.hasWidth) {
-            return;
+        this.swapColumnWidth(createTableWidthElement("w:tcW", { size: twips, type: WidthType.DXA }));
+    }
+
+    /**
+     * Sets or removes the width given by a table, and returns the one it gave before.
+     *
+     * @internal
+     */
+    public swapColumnWidth(width?: XmlComponent): XmlComponent | undefined {
+        if (this.hasWidth || (!this.hasColumnWidth && !width)) {
+            return undefined;
         }
-        // The width is the first of the cell's properties, and replaces one given before
-        this.root.splice(0, this.hasColumnWidth ? 1 : 0, createTableWidthElement("w:tcW", { size: twips, type: WidthType.DXA }));
+        // The width is the first of the cell's properties.
+        const previous = this.hasColumnWidth ? this.root.shift() : undefined;
+        if (width) {
+            this.root.unshift(width);
+        }
         // eslint-disable-next-line functional/immutable-data
-        this.hasColumnWidth = true;
+        this.hasColumnWidth = width !== undefined;
+        return previous;
     }
 }
 

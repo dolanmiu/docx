@@ -787,8 +787,12 @@ describe("Table", () => {
                 const row = new FailingRow({ children: [cell("c")] });
                 const table = new Table({ rows: [new TableRow({ children: [cell("a", 2), cell("b")] }), row] });
 
+                new Table({ rows: [row], columnWidths: [3000] });
+                const before = new Formatter().format(row.cells[0]);
+                expect(JSON.stringify(before)).to.contain('"w:tcW"');
                 expect(() => new Formatter().format(table)).to.throw("Can't be written");
                 expect(row.cells).to.have.length(1);
+                expect(new Formatter().format(row.cells[0])).to.deep.equal(before);
             });
 
             it("leaves the rows it is given as they were", () => {
@@ -1030,6 +1034,97 @@ describe("Table", () => {
                         ),
                 );
         const dxa = (width: number): any => ({ "w:type": "dxa", "w:w": width });
+
+        it("writes shared rows with each table's own widths in either order (#4123)", () => {
+            const formatter = new Formatter();
+            const columnWidths = [1000, 3000];
+            const expectedPlain = formatter.format(twoColumnTable());
+            const expectedSized = formatter.format(twoColumnTable({ columnWidths }));
+            for (const widths of [
+                [undefined, columnWidths],
+                [columnWidths, undefined],
+            ]) {
+                for (const reverse of [false, true]) {
+                    const rows = [new TableRow({ children: ["a", "b"].map((text) => new TableCell({ children: [new Paragraph(text)] })) })];
+                    const tables = widths.map((columns) => ({
+                        table: new Table({ rows, columnWidths: columns }),
+                        expected: columns ? expectedSized : expectedPlain,
+                    }));
+                    const order = reverse ? [tables[1], tables[0]] : tables;
+                    for (const { table, expected } of [...order, ...order]) {
+                        expect(formatter.format(table)).to.deep.equal(expected);
+                    }
+                }
+            }
+        });
+
+        it("writes a cell from an older copy without swapColumnWidth", () => {
+            const olderCell = Object.defineProperty(new TableCell({ children: [] }), "swapColumnWidth", { value: undefined });
+            const rows = [new TableRow({ children: [olderCell] })];
+            expect(cellWidthsOf(new Formatter().format(new Table({ rows })))).to.deep.equal([[undefined]]);
+            expect(cellWidthsOf(new Formatter().format(new Table({ rows, columnWidths: [1000] })))).to.deep.equal([[dxa(1000)]]);
+        });
+
+        it("clears column widths below a rowSpan and on repeated rows, keeping the cell's own width", () => {
+            const row = new TableRow({
+                children: [new TableCell({ children: [] }), new TableCell({ children: [], width: { size: 700, type: WidthType.DXA } })],
+            });
+            const top = new TableRow({ children: [new TableCell({ children: [], rowSpan: 2 })] });
+            const formatter = new Formatter();
+            const sized = new Table({ rows: [row], columnWidths: [1000, 3000] });
+            formatter.format(sized);
+            expect(cellWidthsOf(formatter.format(new Table({ rows: [top, row] })))[1]).to.deep.equal([undefined, undefined, dxa(700)]);
+            formatter.format(sized);
+            expect(cellWidthsOf(formatter.format(new Table({ rows: [row, row] })))).to.deep.equal([
+                [undefined, dxa(700)],
+                [undefined, dxa(700)],
+            ]);
+        });
+
+        it("keeps the width it gives a repeated cell or row even when another table shares it", () => {
+            const cell = new TableCell({ children: [] });
+            const twice = new TableRow({ children: [cell, cell] });
+            const row = new TableRow({ children: [new TableCell({ children: [] })] });
+            const top = new TableRow({ children: [new TableCell({ children: [], rowSpan: 2 })] });
+            const table = new Table({ rows: [twice, row, top, row], columnWidths: [1000] });
+            const formatter = new Formatter();
+            const alone = formatter.format(table);
+            expect(cellWidthsOf(alone)).to.deep.equal([[dxa(1000), dxa(1000)], [dxa(1000)], [dxa(1000)], [dxa(1000), dxa(1000)]]);
+            formatter.format(new Table({ rows: [twice, row], columnWidths: [2000, 3000] }));
+            expect(formatter.format(table)).to.deep.equal(alone);
+        });
+
+        it("removes widths from another table when a column is zero or missing", () => {
+            const rows = [new TableRow({ children: [new TableCell({ children: [] }), new TableCell({ children: [], columnSpan: 2 })] })];
+            const formatter = new Formatter();
+            const short = new Table({ rows, columnWidths: [0, 2000] });
+            const expected = formatter.format(short);
+            formatter.format(new Table({ rows, columnWidths: [1000, 2000, 3000] }));
+            expect(formatter.format(short)).to.deep.equal(expected);
+        });
+
+        it("writes a row shared with a nested table with the widths of each table", () => {
+            const row = new TableRow({ children: [new TableCell({ children: [] })] });
+            const inner = new Table({ rows: [row] });
+            const outer = new Table({
+                rows: [new TableRow({ children: [new TableCell({ children: [inner] })] }), row],
+                columnWidths: [3000],
+            });
+            const tree = new Formatter().format(outer);
+            expect(cellWidthsOf(tree)).to.deep.equal([[dxa(3000)], [dxa(3000)]]);
+            expect(JSON.stringify(tree).match(/"w:tcW"/g)).to.have.length(2);
+        });
+
+        it.each([
+            { columnWidths: undefined, expected: [undefined, undefined] },
+            { columnWidths: [500], expected: [dxa(500), undefined] },
+        ])("restores columnWidths $columnWidths after a nested table writes a shared row twice", ({ columnWidths, expected }) => {
+            const row = new TableRow({ children: [new TableCell({ children: [] }), new TableCell({ children: [] })] });
+            const inner = new Table({ rows: [row, row], columnWidths: [1000, 2000] });
+            const rows = [new TableRow({ children: [new TableCell({ children: [inner] })] }), row];
+            const outer = new Table({ rows, columnWidths });
+            expect(cellWidthsOf(new Formatter().format(outer))[1]).to.deep.equal(expected);
+        });
 
         it("gives each cell without a width the width of its columns, so Word keeps them rather than fitting the text", () => {
             const table = twoColumnTable({ columnWidths: [3000, 6000] });
