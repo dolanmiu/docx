@@ -14170,7 +14170,8 @@ export declare class Table extends FileChild {
      * Gives each cell without a width of its own the width of the `columnWidths` it spans, as Word sizes the columns of
      * cells without a width to their content, whatever the grid says. When the table's width is wider than the columns
      * add up to, they are scaled up to fill it, as Word and LibreOffice lay them out, so columns given as proportions
-     * keep them.
+     * keep them. While writing, cells given no width lose any width from another table. It is put back afterwards
+     * because the table around a nested table may still have to write the same row.
      */
     private setCellWidths;
     /**
@@ -14273,6 +14274,12 @@ export declare class TableCell extends XmlComponent {
      * @internal
      */
     setColumnWidth(twips: number): void;
+    /**
+     * Sets or removes the width given by a table, and returns the one it gave before.
+     *
+     * @internal
+     */
+    swapColumnWidth(width?: XmlComponent): XmlComponent | undefined;
     prepForXml(context: IContext): IXmlableObject | undefined;
 }
 

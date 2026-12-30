@@ -16797,12 +16797,22 @@ MAX: 9026 };
 		* @internal
 		*/
 		setColumnWidth(twips) {
-			if (this.hasWidth) return;
-			this.root.splice(0, this.hasColumnWidth ? 1 : 0, createTableWidthElement("w:tcW", {
+			this.swapColumnWidth(createTableWidthElement("w:tcW", {
 				size: twips,
 				type: WidthType.DXA
 			}));
-			this.hasColumnWidth = true;
+		}
+		/**
+		* Sets or removes the width given by a table, and returns the one it gave before.
+		*
+		* @internal
+		*/
+		swapColumnWidth(width) {
+			if (this.hasWidth || !this.hasColumnWidth && !width) return;
+			const previous = this.hasColumnWidth ? this.root.shift() : void 0;
+			if (width) this.root.unshift(width);
+			this.hasColumnWidth = width !== void 0;
+			return previous;
 		}
 	};
 	var TableCellPropertiesChange = class extends XmlComponent {
@@ -16874,6 +16884,14 @@ MAX: 9026 };
 		*/
 		setColumnWidth(twips) {
 			this.properties.setColumnWidth(twips);
+		}
+		/**
+		* Sets or removes the width given by a table, and returns the one it gave before.
+		*
+		* @internal
+		*/
+		swapColumnWidth(width) {
+			return this.properties.swapColumnWidth(width);
 		}
 		prepForXml(context) {
 			if (elementOf(this.root[this.root.length - 1]) !== "w:p") this.root.push(new Paragraph({}));
@@ -17702,13 +17720,20 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	/** Gives each cell without a width of its own the width of the columns it spans, multiplied by the scale */
-	var setColumnWidths = (cells, columnWidths, scale) => {
+	/**
+	* Gives each cell without a width of its own the scaled width of its columns. While writing, take off and save
+	* another table's width only the first time we see the cell, so we keep a width this table gives it.
+	*/
+	var setColumnWidths = (cells, columnWidths, scale, saved) => {
 		let column = 0;
 		for (const cell of cells) {
 			const span = cell.options.columnSpan || 1;
 			const spanned = columnWidths.slice(column, column + span);
 			const cellWidth = Math.round(spanned.reduce((sum, columnWidth) => sum + columnWidth, 0) * scale);
+			if (saved && !saved.has(cell)) {
+				var _cell$swapColumnWidth;
+				saved.set(cell, (_cell$swapColumnWidth = cell.swapColumnWidth) === null || _cell$swapColumnWidth === void 0 ? void 0 : _cell$swapColumnWidth.call(cell));
+			}
 			if (spanned.length === span && cellWidth > 0) cell.setColumnWidth(cellWidth);
 			column += span;
 		}
@@ -17755,9 +17780,9 @@ MAX: 9026 };
 				}
 			});
 		}
-		setColumnWidths(columnWidths, scale) {
+		setColumnWidths(columnWidths, scale, saved) {
 			this.setWidths = () => setColumnWidths(this.row.cells, columnWidths, scale);
-			this.withCells(this.setWidths);
+			this.withCells(() => setColumnWidths(this.row.cells, columnWidths, scale, saved));
 		}
 		prepForXml(context) {
 			this.isBeingWritten = true;
@@ -17939,32 +17964,43 @@ MAX: 9026 };
 		* serializing.
 		*/
 		prepForXml(context) {
-			this.setCellWidths(this.resolveAvailableWidth(context));
+			const availableWidth = this.resolveAvailableWidth(context);
 			if (this.columnWidths === void 0) {
 				this.resolvedColumnWidths = resolveColumnWidths({
 					rows: this.rows,
 					width: this.width,
-					availableWidth: this.resolveAvailableWidth(context)
+					availableWidth
 				});
 				const gridIndex = this.root.findIndex((component) => component instanceof TableGrid);
 				this.root[gridIndex] = new TableGrid(this.resolvedColumnWidths, this.columnWidthsRevision);
 			}
-			return super.prepForXml(context);
+			const saved = /* @__PURE__ */ new Map();
+			try {
+				this.setCellWidths(availableWidth, saved);
+				return super.prepForXml(context);
+			} finally {
+				for (const [cell, width] of saved) {
+					var _cell$swapColumnWidth2;
+					(_cell$swapColumnWidth2 = cell.swapColumnWidth) === null || _cell$swapColumnWidth2 === void 0 || _cell$swapColumnWidth2.call(cell, width);
+				}
+			}
 		}
 		/**
 		* Gives each cell without a width of its own the width of the `columnWidths` it spans, as Word sizes the columns of
 		* cells without a width to their content, whatever the grid says. When the table's width is wider than the columns
 		* add up to, they are scaled up to fill it, as Word and LibreOffice lay them out, so columns given as proportions
-		* keep them.
+		* keep them. While writing, cells given no width lose any width from another table. It is put back afterwards
+		* because the table around a nested table may still have to write the same row.
 		*/
-		setCellWidths(availableWidth) {
-			var _resolvePreferredWidt;
-			if (this.columnWidths === void 0) return;
-			const total = this.columnWidths.reduce((sum, columnWidth) => sum + columnWidth, 0);
-			const tableWidth = (_resolvePreferredWidt = resolvePreferredWidth(this.width, availableWidth)) !== null && _resolvePreferredWidt !== void 0 ? _resolvePreferredWidt : 0;
+		setCellWidths(availableWidth, saved) {
+			var _this$columnWidths2, _resolvePreferredWidt;
+			if (this.columnWidths === void 0 && !saved) return;
+			const columnWidths = (_this$columnWidths2 = this.columnWidths) !== null && _this$columnWidths2 !== void 0 ? _this$columnWidths2 : [];
+			const total = columnWidths.reduce((sum, columnWidth) => sum + columnWidth, 0);
+			const tableWidth = total > 0 ? (_resolvePreferredWidt = resolvePreferredWidth(this.width, availableWidth)) !== null && _resolvePreferredWidt !== void 0 ? _resolvePreferredWidt : 0 : 0;
 			const scale = total > 0 && tableWidth > total ? tableWidth / total : 1;
-			for (const row of this.rows) if (row instanceof RowInTable) row.setColumnWidths(this.columnWidths, scale);
-			else setColumnWidths(row.cells, this.columnWidths, scale);
+			for (const row of this.rows) if (row instanceof RowInTable) row.setColumnWidths(columnWidths, scale, saved);
+			else setColumnWidths(row.cells, columnWidths, scale, saved);
 		}
 		/**
 		* Finds the width in twips available to this table from the serialization context:
