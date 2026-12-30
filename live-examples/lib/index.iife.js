@@ -29430,7 +29430,7 @@ MAX: 9026 };
 	* @param helpers - The patcher's helpers for what the comments' content refers to
 	*/
 	var writeComments = (commentOfId, parts, helpers) => {
-		const { createContext, renumberBookmarks, renumberTrackedChanges, renumberDrawings, renumberFitText, renumberLists, useStyles } = helpers;
+		const { createContext, renumberBookmarks, renumberTrackedChanges, renumberDrawings, renumberObjects, renumberFitText, renumberLists, useStyles } = helpers;
 		const path = findOrAddPart(parts, COMMENTS$1, helpers);
 		const context = createContext(path);
 		const writtenOf = new Map([...new Set(commentOfId.values())].map((comment) => {
@@ -29453,7 +29453,7 @@ MAX: 9026 };
 			const content = id === firstIdOf.get(comment) ? written.elements : withoutBookmarks(written.elements);
 			return _objectSpread2(_objectSpread2({}, written), {}, {
 				attributes: _objectSpread2(_objectSpread2({}, written.attributes), {}, { "w:id": String(id) }),
-				elements: [...renumberTrackedChanges(renumberDrawings(removeShapeTypes(content)))]
+				elements: [...renumberTrackedChanges(renumberObjects(renumberDrawings(removeShapeTypes(content))))]
 			});
 		}));
 	};
