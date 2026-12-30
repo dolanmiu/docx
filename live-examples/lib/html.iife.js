@@ -9005,10 +9005,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* its queries is for print, or for all media without conditions, as docx/html writes a document to be printed. A
 	* query that only holds on screens of some width can't be known, and isn't.
 	*/
-	var isForPrint = (media) => media.trim() === "" || splitTopLevel(media.toLowerCase(), ",").some((query) => {
-		const words = query.trim().replace(/^only\s+/, "").split(/\s+/);
-		return words[0] === "print" || words.length === 1 && words[0] === "all";
-	});
+	var isForPrint = (media) => {
+		const uncommented = withoutComments(media);
+		return uncommented.trim() === "" || splitTopLevel(uncommented.toLowerCase(), ",").some((query) => {
+			if (/^[ \t\r\n\f]*not[ \t\r\n\f]+(?:screen|speech)[ \t\r\n\f]*$/.test(query)) return true;
+			const words = query.trim().replace(/^only\s+/, "").split(/\s+/);
+			return words[0] === "print" || words.length === 1 && words[0] === "all";
+		});
+	};
 	var GROUPING_RULES = /* @__PURE__ */ new Set([
 		"media",
 		"supports",
