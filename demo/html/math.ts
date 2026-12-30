@@ -17,7 +17,7 @@ const html = `
 <h1>Dating with carbon</h1>
 <p>A living thing takes in
 <math><mmultiscripts><mi mathvariant="normal">C</mi><mprescripts/><mn>6</mn><mn>14</mn></mmultiscripts></math>
-for as long as it lives. After that, half of it decays into nitrogen every 5,730 years:</p>
+for as long as it lives. After that, half of what is left decays into nitrogen every 5,730 years:</p>
 <math display="block">
     <mrow>
         <mmultiscripts><mi mathvariant="normal">C</mi><mprescripts/><mn>6</mn><mn>14</mn></mmultiscripts>
@@ -35,7 +35,7 @@ for as long as it lives. After that, half of it decays into nitrogen every 5,730
 <div class="equation" data-type="block-math" data-latex="A = \\begin{pmatrix} a &amp; b \\\\ c &amp; d \\end{pmatrix}"></div>
 
 <h2>From KaTeX</h2>
-<p>Two sides of a triangle give its third,
+<p>The two short sides of a right-angled triangle give its long one,
 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi><mo>=</mo><msqrt><mrow><msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup></mrow></msqrt></mrow><annotation encoding="application/x-tex">c = \\sqrt{a^2 + b^2}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">c = √(a² + b²)</span></span>.</p>
 
 <h2>A tensor</h2>
