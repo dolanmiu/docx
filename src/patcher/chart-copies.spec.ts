@@ -404,12 +404,17 @@ describe("copyChartsIn", () => {
             const files = await patch(zip(template(row(smartArt()))), { patches: items("Apples", "Pears", "Figs") });
 
             expect(smartArtOf(files)).to.deep.equal([partsOf(1), partsOf(2), partsOf(3)]);
-            const types = textOf(files, "[Content_Types].xml")!;
-            for (const path of partsOf(3)) {
-                expect(textOf(files, `word/${path}`)).not.to.equal(undefined);
-                expect(types.split(`PartName="/word/${path}"`)).to.have.length(2);
+            const overrides = textOf(files, "[Content_Types].xml")!.match(/<Override [^>]+>/g)!;
+            const typesOf = (path: string): readonly (string | undefined)[] =>
+                overrides
+                    .filter((element) => element.includes(`PartName="/word/${path}"`))
+                    .map((element) => /ContentType="([^"]+)"/.exec(element)?.[1]);
+            for (const index of [2, 3]) {
+                expect(partsOf(index).filter((path) => !files.has(`word/${path}`))).to.deep.equal([]);
+                // Each has one content type, that of the part it is a copy of
+                expect(partsOf(index).map(typesOf)).to.deep.equal(partsOf(1).map(typesOf));
             }
-            expect(types.split("diagramDrawing+xml")).to.have.length(4);
+            expect(partsOf(1).flatMap(typesOf)).to.have.length(KINDS.length);
             // The pictures in it are shared
             expect(pathsIn(files, "word/media/")).to.have.length(1);
             for (const kind of ["data", "drawing"]) {
