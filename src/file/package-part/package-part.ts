@@ -161,7 +161,8 @@ export class PackagePart<Relationship extends PackagePartRelationshipType = Rela
  */
 export class PackageParts {
     private readonly paths = new Map<PackagePart<PackagePartRelationshipType>, string>();
-    // The paths under word/ that are taken: the package's own, and those given out by takePath
+    // The paths under word/ that are taken: the package's own, and those given out by takePath. They are in lower case, as
+    // part names that differ only in case are the same
     private readonly taken: Set<string>;
     // The folders of the parts whose XML is being written, by the relationships the XML is formatted with
     private readonly folders = new WeakMap<Relationships, string>();
@@ -175,7 +176,7 @@ export class PackageParts {
         private readonly contentTypes: Pick<ContentTypes, "addOverride">,
         existingPaths: ReadonlySet<string> = new Set(),
     ) {
-        this.taken = new Set(existingPaths);
+        this.taken = new Set([...existingPaths].map((path) => path.toLowerCase()));
     }
 
     /**
@@ -209,12 +210,12 @@ export class PackageParts {
      */
     public takePath(folder: string, name: string, extension: string): string {
         let index = 1;
-        while (this.taken.has(`${folder}/${name}${index}.${extension}`)) {
+        while (this.taken.has(`${folder}/${name}${index}.${extension}`.toLowerCase())) {
             index++;
         }
         const path = `${folder}/${name}${index}.${extension}`;
         // eslint-disable-next-line functional/immutable-data
-        this.taken.add(path);
+        this.taken.add(path.toLowerCase());
         return path;
     }
 
