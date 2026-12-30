@@ -24,6 +24,7 @@ import {
 import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
 import { removeContentTypeOverride } from "./content-types-manager";
+import { readPart } from "./core-properties";
 import { PatchType } from "./patch-type";
 import { createRelationshipFile, getNextRelationshipIndex, relationshipsOf } from "./relationship-manager";
 import { localName, packageElementsOf, toJson } from "./util";
@@ -289,7 +290,8 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
         binaryParts.delete(path);
         parts.delete(relationshipsPath);
         /* eslint-enable functional/immutable-data */
-        const contentTypes = parts.get(CONTENT_TYPES);
+        // Read as any part is, in UTF-16 too
+        const contentTypes = readPart(parts, binaryParts, CONTENT_TYPES);
         if (contentTypes !== undefined) {
             removeContentTypeOverride(contentTypes, `/${path}`);
         }
