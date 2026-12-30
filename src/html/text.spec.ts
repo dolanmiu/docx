@@ -289,6 +289,15 @@ describe("htmlToContent: text", () => {
                     ),
                 ),
             );
+            expect(sized("<ruby>A<u> </u><span> </span><rt>a</rt></ruby>B")).toBe(
+                paragraphs(
+                    paragraph(
+                        new RubyRun({ text: "A", ruby: "a", size }),
+                        text(" ", { size, underline: { type: UnderlineType.SINGLE } }),
+                        text("B", { size }),
+                    ),
+                ),
+            );
             expect(sized('<ruby style="white-space: pre">漢<rt>kan</rt></ruby>')).toContain("<w:ruby>");
             expect(sized('<ruby><a href="https://example.com">漢</a><rt>kan</rt></ruby>')).toMatch(/<w:hyperlink .*<w:ruby>/s);
         });

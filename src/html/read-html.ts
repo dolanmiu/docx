@@ -647,7 +647,7 @@ const rubyOf = (element: Element, contents: readonly (readonly Content[])[]): re
     if (parts.some((part, index) => names[index] !== "rp" && part.length < contents[index].length)) {
         return undefined;
     }
-    const written: Content[] = [];
+    const written: (readonly Content[])[] = [];
     let start = 0;
     for (const [index, part] of parts.entries()) {
         if (names[index] !== "rt") {
@@ -666,19 +666,24 @@ const rubyOf = (element: Element, contents: readonly (readonly Content[])[]): re
         ) {
             return undefined;
         }
-        const text = collapsedTextOf(base);
+        const text = collapsedTextOf([first, ...others]);
         const ruby = collapsedTextOf([guide, ...otherGuides]);
         const [trimmedText, trimmedRuby] = [text, ruby].map((value) => value.replace(/^ | $/g, ""));
         const run = new RubyRun({ ...first.format, size: first.format.size, text: trimmedText, ruby: trimmedRuby });
+        const space = { ...first, text: " " };
+        const firstIndex = base.indexOf(first);
+        // The spaces at the ends are kept beside the guide, and are collapsed with those next to them when they're written
         // eslint-disable-next-line functional/immutable-data
-        written.push(
-            ...(text.startsWith(" ") ? [{ ...base[0], text: " " }] : []),
+        written.push([
+            ...base.slice(0, firstIndex),
+            ...(text.startsWith(" ") ? [space] : []),
             { type: "atom", child: run, ...(first.link ? { link: first.link } : {}) },
-            ...(text.endsWith(" ") ? [{ ...base[base.length - 1], text: " " }] : []),
-        );
+            ...(text.endsWith(" ") ? [space] : []),
+            ...base.slice(firstIndex + 1 + others.length),
+        ]);
         start = index + 1;
     }
-    return [...written, ...parts.slice(start).flat()];
+    return [...written, ...parts.slice(start)].flat();
 };
 
 /** The inline formatting of an inline element's content: its link, background, script, character style and revision */

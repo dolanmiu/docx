@@ -13,6 +13,7 @@ import {
     PageNumber,
     Paragraph,
     type ParagraphChild,
+    RubyRun,
     SimpleField,
     Tab,
     TextRun,
@@ -358,13 +359,14 @@ describe("Table of contents filled in from the headings", () => {
         expect(entriesIn(body).map(({ title }) => title)).to.deep.equal(["In the part"]);
     });
 
-    it("writes the text of the heading, with a field's result but not its instruction, and without deleted text", () => {
+    it("writes the text of the heading, with a field's result but not its instruction, and without deleted text or phonetic guides", () => {
         const children: readonly ParagraphChild[] = [
             new TextRun({ children: ["Page ", PageNumber.CURRENT, " of"] }),
             new SimpleField("SEQ Chapter", "4"),
             new InsertedTextRun({ text: " inserted", id: 1, author: "A", date: "2020-01-01T00:00:00Z" }),
             new DeletedTextRun({ text: " deleted", id: 2, author: "A", date: "2020-01-01T00:00:00Z" }),
             new TextRun({ children: [" non", new NoBreakHyphen(), "breaking", new CarriageReturn(), "line"] }),
+            new RubyRun({ text: " 漢字", ruby: "かんじ", size: 32 }),
             new PageBreak(),
         ];
         const body = bodyOf({
@@ -378,7 +380,7 @@ describe("Table of contents filled in from the headings", () => {
             ],
         });
 
-        expect(entriesIn(body)[0].title).to.equal("Page  of4 inserted non-breaking line");
+        expect(entriesIn(body)[0].title).to.equal("Page  of4 inserted non-breaking line 漢字");
     });
 
     it("writes tabs and line breaks in headings as spaces, unless preserveTabInEntries (\\w) and preserveNewLineInEntries (\\x) keep them", () => {
