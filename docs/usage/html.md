@@ -1,6 +1,6 @@
 # HTML
 
-<!-- cspell:ignore EMEA htmldiff katex taskList taskItem fnref -->
+<!-- cspell:ignore EMEA htmldiff katex taskList taskItem fnref oklch -->
 
 `htmlToContent` turns HTML into paragraphs and tables, and `htmlToRuns` turns it into the content of a paragraph. They go in a document as any others do: in its sections, headers, footers, table cells and text boxes, or in a template that `patchDocument` fills.
 
@@ -398,3 +398,21 @@ _Source: https://github.com/dolanmiu/docx/blob/master/demo/html/tracked-changes.
 [Example](https://raw.githubusercontent.com/dolanmiu/docx/master/demo/html/footnotes.ts ":include")
 
 _Source: https://github.com/dolanmiu/docx/blob/master/demo/html/footnotes.ts_
+
+### More demos
+
+?> These are written for docx as it is on GitHub. Some of what they show needs docx 9.23.0, which isn't released yet.
+
+- [An email](https://github.com/dolanmiu/docx/blob/master/demo/html/email.ts): an order's confirmation, laid out with tables, `align`, `bgcolor` and `<font>`
+- [A page made with Tailwind CSS](https://github.com/dolanmiu/docx/blob/master/demo/html/tailwind.ts): cascade layers, `calc()`, custom properties and `oklch()` colours, with the style sheet Tailwind 4 writes
+- [An article with CSS of its own](https://github.com/dolanmiu/docx/blob/master/demo/html/css.ts): underlines, borders, logical properties, `calc()`, kept spaces and hidden parts
+- [Flex and grid containers](https://github.com/dolanmiu/docx/blob/master/demo/html/flex-and-grid.ts): the page of an event, with cards, badges, pictures beside text and links
+- [Tables](https://github.com/dolanmiu/docx/blob/master/demo/html/tables.ts): row groups, stripes, captions, and columns in centimetres, inches and percent
+- [Images](https://github.com/dolanmiu/docx/blob/master/demo/html/images.ts): sized by the box they are in, placed by their margins, floating, SVG, and given by a function
+- [Lists](https://github.com/dolanmiu/docx/blob/master/demo/html/lists.ts): numbers and bullets of every kind, lists in lists, tables in items, and to-dos
+- [Moved and resized in an editor](https://github.com/dolanmiu/docx/blob/master/demo/html/moved-and-resized-in-editors.ts): tables and images from CKEditor 5, TinyMCE and Word, where people put them
+- [Links and bookmarks](https://github.com/dolanmiu/docx/blob/master/demo/html/links-and-bookmarks.ts): a README whose links go to its headings, anchors, tables, cells and images
+- [Math](https://github.com/dolanmiu/docx/blob/master/demo/html/math.ts): isotopes and tensors in MathML, and LaTeX from MathJax, KaTeX and editors
+- [Languages](https://github.com/dolanmiu/docx/blob/master/demo/html/languages.ts): phonetic guides in Japanese and Chinese, Turkish capitals, and fonts named with CSS escapes
+- [Right-to-left text](https://github.com/dolanmiu/docx/blob/master/demo/html/right-to-left.ts): a quotation in Arabic with its tables, and comments each in the direction of their own text
+- [HTML from anyone](https://github.com/dolanmiu/docx/blob/master/demo/html/untrusted-html.ts): mistakes, scripts and values that make no sense, with a table of what was left out
