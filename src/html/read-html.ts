@@ -19,6 +19,7 @@ import {
     type IBorderOptions,
     Math as MathElement,
     type ParagraphChild,
+    RubyRun,
     ShadingType,
     TableLayoutType,
     VerticalAlignTable,
@@ -64,6 +65,7 @@ import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
 import { editorLatexOf, isMathRendering, mathOf } from "./math";
 import { type Notes, notesOf } from "./notes";
 import type { HtmlOptions, HtmlWarning } from "./options";
+import { sameFormat } from "./write-inline";
 
 /** How deep in elements content is read with its formatting. Deeper content's text is kept, as a browser stops nesting too */
 export const DEEPEST_ELEMENT = 512;
@@ -535,11 +537,7 @@ const readShown = (
         case "rt": {
             const insideRuby = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
             const content = readInline(element, style, parentState, insideRuby, conversion);
-            const parentHasRp =
-                element.parent &&
-                "children" in element.parent &&
-                element.parent.children.some((child) => isElement(child) && child.name === "rp");
-            return parentHasRp ? content : [textItem("(", insideRuby), ...content, textItem(")", insideRuby)];
+            return hasRp(element.parent as Element) ? content : [textItem("(", insideRuby), ...content, textItem(")", insideRuby)];
         }
         default:
             break;
@@ -577,7 +575,8 @@ const readInline = (
     inner: State,
     conversion: Conversion,
 ): readonly Content[] => {
-    const content = readNodes(element.children, inner, conversion);
+    const contents = element.children.map((child) => readNode(child, inner, conversion));
+    const content = (element.name === "ruby" ? rubyOf(element, contents) : undefined) ?? contents.flat();
     return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
 };
 
@@ -611,6 +610,80 @@ const withBookmark = <T extends Content>(
     return first?.type === "paragraph" || first?.type === "table"
         ? [...content.slice(0, index), bookmarkedBlock(first, bookmark), ...content.slice(index + 1)]
         : [...content.slice(0, index), ...bookmark, ...content.slice(index)];
+};
+
+/** Whether a `<ruby>` has brackets of its own for its guides, in `<rp>` */
+const hasRp = (ruby: Element): boolean => ruby.children.some((child) => isElement(child) && child.name === "rp");
+
+type TextInline = Extract<Inline, { readonly type: "text" }>;
+
+/** The text of items, with its white space collapsed */
+const collapsedTextOf = (items: readonly TextInline[]): string =>
+    items
+        .map(({ text }) => text)
+        .join("")
+        .replace(/[ \t\n\r\f]+/g, " ");
+
+/** Items without those at either end that are only white space */
+const withoutEdgeSpaces = (items: readonly TextInline[]): readonly TextInline[] => {
+    const shown = items.map(({ text }) => /[^ \t\n\r\f]/.test(text));
+    return items.slice(shown.indexOf(true), shown.lastIndexOf(true) + 1);
+};
+
+/**
+ * A `<ruby>`'s texts with their guides over them, from what each of its children is read as, or undefined for one that
+ * Word's guides can't have all of, which keeps its guides in brackets: one with other than plain text of one formatting
+ * and link in a text or a guide, a guide without a text, a tracked one, or one of a size that only its Word style has.
+ * A guide has the formatting of its text
+ */
+const rubyOf = (element: Element, contents: readonly (readonly Content[])[]): readonly Content[] | undefined => {
+    const names = element.children.map((child) => (isElement(child) ? child.name : undefined));
+    const isPlain = (item: Content): item is TextInline =>
+        item.type === "text" &&
+        !item.transform &&
+        !item.revision &&
+        (item.whiteSpaceCollapse === "collapse" || !/[ \t\n\r\f]/.test(item.text));
+    if (!contents.every((content) => content.every(isPlain))) {
+        return undefined;
+    }
+    const parts = contents.map((content, index) => (names[index] === "rp" ? [] : content.filter(isPlain)));
+    const written: (readonly Content[])[] = [];
+    let start = 0;
+    for (const [index, part] of parts.entries()) {
+        if (names[index] !== "rt") {
+            continue;
+        }
+        const base = parts.slice(start, index).flat();
+        const [first, ...others] = withoutEdgeSpaces(base);
+        // Without its brackets, which are its first and last text
+        const [guide, ...otherGuides] = withoutEdgeSpaces(names.includes("rp") ? part : part.slice(1, -1));
+        if (
+            typeof first?.format.size !== "number" ||
+            !guide ||
+            others.some(({ format, link }) => link !== first.link || !sameFormat(format, first.format)) ||
+            otherGuides.some(({ format, link }) => link !== guide.link || !sameFormat(format, guide.format)) ||
+            (guide.link && guide.link !== first.link)
+        ) {
+            return undefined;
+        }
+        const text = collapsedTextOf([first, ...others]);
+        const ruby = collapsedTextOf([guide, ...otherGuides]);
+        const [trimmedText, trimmedRuby] = [text, ruby].map((value) => value.replace(/^ | $/g, ""));
+        const run = new RubyRun({ ...first.format, size: first.format.size, text: trimmedText, ruby: trimmedRuby });
+        const space = { ...first, text: " " };
+        const firstIndex = base.indexOf(first);
+        // The spaces at the ends are kept beside the guide, and are collapsed with those next to them when they're written
+        // eslint-disable-next-line functional/immutable-data
+        written.push([
+            ...base.slice(0, firstIndex),
+            ...(text.startsWith(" ") ? [space] : []),
+            { type: "atom", child: run, ...(first.link ? { link: first.link } : {}) },
+            ...(text.endsWith(" ") ? [space] : []),
+            ...base.slice(firstIndex + 1 + others.length),
+        ]);
+        start = index + 1;
+    }
+    return [...written, ...parts.slice(start)].flat();
 };
 
 /** The inline formatting of an inline element's content: its link, background, script, character style and revision */

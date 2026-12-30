@@ -40,6 +40,7 @@ It reads HTML as a browser does: HTML that isn't valid is read as a browser read
 | `<h1>` to `<h6>`                                            | Paragraphs in the Heading 1 to Heading 6 styles                                            |
 | `<b>`, `<i>`, `<u>`, `<s>`, `<sup>`, `<sub>`, `<code>`, ... | Bold, italic, underlined, struck through, superscript and subscript text, and a fixed font |
 | `<br>`                                                      | A line break                                                                               |
+| `<ruby>`                                                    | Phonetic guides over their text where CSS gives its font size, or in brackets after it     |
 | `<ul>`, `<ol>`, `<li>`                                      | Lists, bulleted or numbered, in lists, with their `start`, `type` and `list-style-type`    |
 | `<table>`                                                   | Tables, with merged cells, header rows, widths, borders, backgrounds and alignment         |
 | `<img>`, `<svg>`                                            | Images, with their sizes and alt text, floating when they float                            |
@@ -53,6 +54,10 @@ It reads HTML as a browser does: HTML that isn't valid is read as a browser read
 | `<script>`, `<style>`, `<template>`, hidden elements        | Nothing                                                                                    |
 
 Paragraphs, headings, lists and links are written in the Word document's own styles, such as Normal, Heading 1, List Paragraph and Hyperlink. Only what the HTML says, such as a colour or a font size, is written as direct formatting, so the content looks like the rest of the document, and changes with its styles. A browser's own sizes and margins, such as a heading's size, aren't copied.
+
+Word needs the size of text to put a phonetic guide over it. When the HTML doesn't say it, give it in `stylesheet`, such as `ruby { font-size: 12pt }`, to have `<ruby>` written as guides rather than in brackets. It stays in brackets in tracked changes, and where a text or its guide has more than plain text of one formatting. A guide has the formatting of its text.
+
+?> `<ruby>` as phonetic guides needs docx 9.23.0, which isn't released yet.
 
 ## Formatting
 

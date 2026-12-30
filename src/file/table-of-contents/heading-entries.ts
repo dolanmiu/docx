@@ -148,7 +148,7 @@ const blocksOf = (elements: readonly unknown[]): readonly Element[] =>
         return name !== undefined && BLOCK_CONTAINERS.has(name) ? blocksOf(childrenOf(element)) : [];
     });
 
-/** The elements in a paragraph that its text is in. Deleted text, field instructions and drawings aren't */
+/** The elements in a paragraph that its text is in. Deleted text, field instructions, drawings and phonetic guides aren't */
 const TEXT_CONTAINERS = new Set([
     "w:r",
     "w:hyperlink",
@@ -161,6 +161,8 @@ const TEXT_CONTAINERS = new Set([
     "w:fldSimple",
     "w:dir",
     "w:bdo",
+    "w:ruby",
+    "w:rubyBase",
 ]);
 
 /** The text an element in a run stands for, such as `\t` for a tab. A page or column break isn't text */
