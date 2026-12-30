@@ -69,6 +69,34 @@ describe("latexToMath", () => {
             ).toBe(written(run("∞≤≠∈→⇒×⋅±…⋯{}‖⟨⟩\\")));
         });
 
+        it("centers \\dots before an operator or a relation", () => {
+            expect(read("1 + 2 + \\dots + n")).toBe(written(run("1+2+⋯+n")));
+            expect(read("a - \\dots - b")).toBe(written(run("a−⋯−b")));
+            expect(read("a \\times \\dots \\times b = \\dots = c")).toBe(written(run("a×⋯×b=⋯=c")));
+            expect(read("a \\le \\dots \\le b ≤ \\dots ≤ c")).toBe(written(run("a≤⋯≤b≤⋯≤c")));
+            expect(read("a \\dots % a comment\n + b")).toBe(written(run("a⋯+b")));
+            expect(read("a \\dots \\not= b")).toBe(written(run("a⋯≠b")));
+            expect(read("\\mathbf{a + \\dots + b}")).toBe(written(run("a+⋯+b", { style: "bold" })));
+        });
+
+        it("centers \\dots before a large operator, and an arrow that stretches", () => {
+            expect(read("\\dots \\sum a")).toBe(written(run("⋯"), new MathLargeOperator({ operator: "sum", children: [run("a")] })));
+            expect(read("\\dots \\xrightarrow{f} A")).toBe(
+                written(run("⋯"), new MathLimitUpper({ children: [run("→")], limit: [run("f")] }), run("A")),
+            );
+        });
+
+        it("writes \\dots on the baseline before anything else, and \\ldots before an operator too", () => {
+            expect(read("a_1, \\dots, a_n")).toBe(read("a_1, \\ldots, a_n"));
+            expect(read("abc \\dots z")).toBe(written(run("abc…z")));
+            expect(read("a \\dots \\alpha")).toBe(written(run("a…α")));
+            expect(read("f \\dots \\colon A")).toBe(written(run("f…:A")));
+            expect(read("(1 + \\dots) + n")).toBe(written(run("(1+…)+n")));
+            expect(read("{1 + \\dots} + n")).toBe(written(run("1+…+n")));
+            expect(read("1 + \\dots")).toBe(written(run("1+…")));
+            expect(read("1 + \\ldots + n")).toBe(written(run("1+…+n")));
+        });
+
         it("takes characters typed as they are", () => {
             expect(read("α ≤ β")).toBe(written(run("α≤β")));
         });
