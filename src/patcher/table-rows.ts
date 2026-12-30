@@ -49,7 +49,8 @@ const EMPTY: IPatch = { type: PatchType.PARAGRAPH, children: [] };
  * @param patch - The rows of data
  * @param delimiters - The placeholders' delimiters
  * @param patchPlaceholder - Patches a field in a copy of the rows, as `patchDocument` patches a placeholder
- * @param renumberIds - Gives the drawings and tracked changes in a copy of the rows ids no others in the document have
+ * @param renumberIds - Gives the drawings, tracked changes, notes and comments in a copy of the rows ids no others in the
+ * document have
  */
 export const patchTableRows = ({
     json,
@@ -72,7 +73,7 @@ export const patchTableRows = ({
         const fields = fieldsIn(rows.elements, fieldStart, end);
         const copies = patch.rows.flatMap((row, index) => {
             // Like content pasted in Word, only the first copy keeps what must be unique in the document, such as bookmarks,
-            // and the drawings and tracked changes in the others get new ids
+            // and the drawings, tracked changes, notes and comments in the others get new ids
             const copy: Element = {
                 type: "element",
                 name: "w:tbl",
@@ -192,7 +193,7 @@ const ELEMENTS_TO_REMOVE = ["w:bookmarkStart", "w:bookmarkEnd"];
  *
  * @param parent - The elements' parent, as a content control's id is an element in its properties
  */
-const withoutIds = (elements: readonly Element[], parent?: Element): readonly Element[] =>
+export const withoutIds = (elements: readonly Element[], parent?: Element): readonly Element[] =>
     elements
         .filter((e) => !ELEMENTS_TO_REMOVE.includes(e.name ?? "") && !(parent?.name === "w:sdtPr" && e.name === "w:id"))
         .map((e) => ({

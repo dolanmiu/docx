@@ -22,6 +22,8 @@ import { type XmlElement as Element, stringifyElement } from "@util/xml";
 import { type ZipFileData, zipFiles } from "@util/zip";
 
 import { bookmarkIdsAvoiding, findBookmarkIds } from "./bookmark-ids";
+import { copyComments } from "./comment-copies";
+import { commentIdsAfter } from "./comments";
 import { appendContentType, appendContentTypeOverride } from "./content-types-manager";
 import { readPart } from "./core-properties";
 import { findDrawingIds, renumberDrawingsAvoiding } from "./drawing-ids";
@@ -78,6 +80,12 @@ export type OpenedPackage = {
      * put there. It gives them ids nothing in the document has, and records the notes, lists and styles they use.
      */
     readonly prepareContentFor: (path: string) => (elements: readonly Element[], replaced?: Element) => readonly Element[];
+    /**
+     * Makes a copy of elements that are in the document, such as a row that is repeated, ready to put in it too. It gives
+     * the drawings and tracked changes in the copy ids nothing in the document has, and the copy footnotes, endnotes and
+     * comments of its own, as Word can't open a document that refers to one more than once.
+     */
+    readonly prepareCopy: (elements: readonly Element[]) => readonly Element[];
     readonly addRelationship: (relationship: RelationshipAddition) => void;
     /**
      * Writes what the content put in the document refers to: its notes, lists, styles, pictures and relationships. It is
@@ -232,6 +240,8 @@ export const openPackage = (
     const styles = patchStyles(parts, createContext);
     // The lists that content uses are written once it and the notes are in, with ids the document's lists don't have
     const lists = patchNumbering(file.Numbering, parts, { createContext, addContentTypeOverride });
+    // The document is only searched for its comments' ids once one is needed
+    let nextCommentId: (() => number) | undefined;
     const helpers: NotesHelpers = {
         createContext,
         addContentTypeOverride,
@@ -240,13 +250,18 @@ export const openPackage = (
         renumberTrackedChanges: trackedChangeIds.renumber,
         renumberCopiedTrackedChanges: trackedChangeIds.renumberCopy,
         createTrackedChangeId: trackedChangeIds.createId,
+        createCommentId: () => (nextCommentId ??= commentIdsAfter(parts))(),
         renumberDrawings,
         renumberFitText,
         renumberLists: lists.renumber,
         useStyles: styles.use,
     };
+    // The comments on copies of what is in the document are written once the copies are in, as are the notes they refer to
+    const commentCopies = copyComments(parts, helpers);
+    const prepareCopy: OpenedPackage["prepareCopy"] = (elements) =>
+        commentCopies.copy(notes.copy(trackedChangeIds.renumberCopy(renumberDrawings(elements))));
     // The footnotes and endnotes that content refers to are written once it is in, one for each reference
-    const notes = patchNotes({ footnotes, endnotes }, parts, helpers);
+    const notes = patchNotes({ footnotes, endnotes }, parts, { ...helpers, prepareCopy });
     // Word has notes only in a document's body, so a reference run with its own note is left out of other parts
     const carryNote = (kind: "footnotes" | "endnotes", reference: object, note: NoteContent, context: IContext): number | undefined =>
         context.viewWrapper === viewWrapperOf(documentPath) ? notes.carry(kind, reference, note) : undefined;
@@ -322,7 +337,9 @@ export const openPackage = (
             bookmarkIds.pairInOrder(part);
             trackedChangeIds.pairInOrder(part);
         }
+        // The notes first, as a note that is copied can have comments on it
         notes.write();
+        commentCopies.write();
         lists.write();
         styles.write();
         writePictures();
@@ -390,5 +407,5 @@ export const openPackage = (
         ]);
     };
 
-    return { parts, binaryParts, file, helpers, prepareContentFor, addRelationship, writeReferences, toZip };
+    return { parts, binaryParts, file, helpers, prepareContentFor, prepareCopy, addRelationship, writeReferences, toZip };
 };
