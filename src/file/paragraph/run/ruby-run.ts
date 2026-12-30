@@ -8,6 +8,7 @@
  *
  * @module
  */
+// cspell:ignore furigana
 import { BuilderElement, HpsMeasureElement, StringValueElement } from "@file/xml-components";
 
 import { type IRunOptions, Run } from "./run";
