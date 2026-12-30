@@ -396,6 +396,37 @@ describe("patchDocument's comments", () => {
         expect(second).to.contain('type="#_x0000_t75"');
     });
 
+    it("should give a file embedded in each copy of a comment ids of its own, as Word only opens the first of those that share one", async () => {
+        const read = await patchWith(templateWith({ body: `<w:p><w:r><w:t>here, here and here</w:t></w:r></w:p>` }), {
+            comments: [
+                {
+                    text: "here",
+                    date: DATE,
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new EmbeddedFileRun({
+                                    fileName: "budget.xlsx",
+                                    data: new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+                                    preview: { type: "png", data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+                                    transformation: { width: 180, height: 100 },
+                                }),
+                            ],
+                        }),
+                    ],
+                },
+            ],
+        });
+
+        const idsOf = (pattern: RegExp): readonly string[] => [...read("word/comments.xml")!.matchAll(pattern)].map(([, id]) => id);
+        const shapeIds = idsOf(/<v:shape id="([^"]+)"/g);
+        expect(new Set(shapeIds).size).to.equal(3);
+        // Each object's data refers to the shape it is drawn as, and all of them to the one file in the package
+        expect(idsOf(/ShapeID="([^"]+)"/g)).to.deep.equal(shapeIds);
+        expect(new Set(idsOf(/ObjectID="([^"]+)"/g)).size).to.equal(3);
+        expect(new Set(idsOf(/ObjectID="[^"]+" r:id="([^"]+)"/g)).size).to.equal(1);
+    });
+
     it("should add to the template's comments when its relationship names their part with other case", async () => {
         const template = zip({
             ...Object.fromEntries(unzip(templateWith({ body: `<w:p><w:r><w:t>Cased</w:t></w:r></w:p>`, comments: "" }))),

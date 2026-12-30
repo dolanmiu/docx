@@ -16,6 +16,7 @@ import {
 import { bodyOf, cell, control, field, fieldMark, paragraph, row, run, table, wordDocument } from "tests/word-document";
 import { textOf, unzip } from "tests/zip";
 
+import { EmbeddedFileRun } from "../embedded-files/embedded-file-run";
 import { type DocumentEdit, editDocument } from "./edit-document";
 import { readDocument } from "./read-document";
 
@@ -817,6 +818,25 @@ describe("editDocument", () => {
 
             expect(bodyOf(data).match(/w:commentRangeStart w:id="\d"/g)).toEqual([0, 1].map((id) => `w:commentRangeStart w:id="${id}"`));
             expect(commentsIn(data).match(/<w:comment w:id="\d"/g)).toEqual([0, 1].map((id) => `<w:comment w:id="${id}"`));
+        });
+
+        it("should give a file embedded in a comment ids of its own in each place the comment is put", async () => {
+            const file = new EmbeddedFileRun({
+                fileName: "fees.xlsx",
+                data: new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+                preview: { type: "png", data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+                transformation: { width: 180, height: 100 },
+            });
+            const data = await edit(paragraph("fee, fee"), {
+                type: "comment",
+                find: "fee",
+                children: [new Paragraph({ children: [file] })],
+            });
+
+            const comments = textOf(unzip(data), "word/comments.xml")!;
+            const shapeIds = [...comments.matchAll(/<v:shape id="([^"]+)"/g)].map(([, id]) => id);
+            expect(new Set(shapeIds).size).toBe(2);
+            expect([...comments.matchAll(/ShapeID="([^"]+)"/g)].map(([, id]) => id)).toEqual(shapeIds);
         });
 
         it("should put a comment on all of a paragraph, after its properties, and on a whole table", async () => {
