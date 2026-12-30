@@ -14569,6 +14569,15 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}
 		return sibling !== null && isIcon(sibling);
 	});
+	/**
+	* An element's cascaded values, with those of a link, which has a colour of its own in a browser: the Hyperlink style's
+	* here, rather than the colour of the text around it. One that is left out is text as any other, so it has none
+	*/
+	var cascadedOf = (element, { style }, conversion) => {
+		var _cascaded$values$get;
+		const cascaded = conversion.cascade(element, style.customProperties);
+		return element.name === "a" && linkOf(element, _objectSpread2(_objectSpread2({}, conversion), {}, { warn: () => void 0 })) ? _objectSpread2(_objectSpread2({}, cascaded), {}, { values: new Map([...cascaded.values, ["color", [...(_cascaded$values$get = cascaded.values.get("color")) !== null && _cascaded$values$get !== void 0 ? _cascaded$values$get : [], "initial"]]]) }) : cascaded;
+	};
 	var readElement = (element, parentState, conversion) => {
 		var _parentState$style$it, _element$attribs$type2, _element$attribs$styl;
 		if (conversion.notes.hidden.has(element)) return [];
@@ -14579,7 +14588,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			});
 			return [textItem(textOf(element), parentState)];
 		}
-		const cascaded = conversion.cascade(element, parentState.style.customProperties);
+		const cascaded = cascadedOf(element, parentState, conversion);
 		const computed = computeStyle(cascaded, parentState.style, element.attribs.lang);
 		const tracked = conversion.options.trackChanges !== void 0 && (element.name === "ins" || element.name === "del");
 		const isItem = ITEM_CONTAINERS.has((_parentState$style$it = parentState.style.itemContainer) !== null && _parentState$style$it !== void 0 ? _parentState$style$it : "") && INLINE_DISPLAYS.has(computed.display) && computed.display !== "contents" && hasText(element) && !isNextToIcon(element, parentState.wrappers);
@@ -14780,7 +14789,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** The inline formatting of an inline element's content: its link, background, script, character style and revision */
 	var inlineOf = (element, style, state, conversion, cascaded) => {
-		var _ref2, _revisionDateOf, _cascaded$values$get$, _cascaded$values$get, _style$backgroundColo, _style$wordStyle;
+		var _ref2, _revisionDateOf, _cascaded$values$get$, _cascaded$values$get2, _style$backgroundColo, _style$wordStyle;
 		const link = element.name === "a" ? linkOf(element, conversion) : void 0;
 		const tracked = conversion.options.trackChanges;
 		const revision = tracked && (element.name === "ins" || element.name === "del") ? {
@@ -14789,7 +14798,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			date: (_ref2 = (_revisionDateOf = revisionDateOf(element.attribs.datetime)) !== null && _revisionDateOf !== void 0 ? _revisionDateOf : revisionDateOf(tracked.date)) !== null && _ref2 !== void 0 ? _ref2 : (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d+Z$/, "Z")
 		} : state.inline.revision;
 		const script = style.verticalAlign === "super" || style.verticalAlign === "sub" || typeof style.verticalAlign === "object" ? style.verticalAlign : state.inline.script;
-		const removeUnderline = link ? /\bnone\b/i.test((_cascaded$values$get$ = (_cascaded$values$get = cascaded.values.get("text-decoration-line")) === null || _cascaded$values$get === void 0 ? void 0 : _cascaded$values$get[0]) !== null && _cascaded$values$get$ !== void 0 ? _cascaded$values$get$ : "") : state.inline.removeUnderline;
+		const removeUnderline = link ? /\bnone\b/i.test((_cascaded$values$get$ = (_cascaded$values$get2 = cascaded.values.get("text-decoration-line")) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2[0]) !== null && _cascaded$values$get$ !== void 0 ? _cascaded$values$get$ : "") : state.inline.removeUnderline;
 		return _objectSpread2(_objectSpread2(_objectSpread2({
 			background: (_style$backgroundColo = style.backgroundColor) !== null && _style$backgroundColo !== void 0 ? _style$backgroundColo : state.inline.background,
 			script,
@@ -15205,8 +15214,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** Whether a table or its cells say what their borders are, in their CSS or attributes. A style that isn't valid says nothing */
 	var hasBorders = (cascaded) => SIDES.some((side) => {
-		var _cascaded$values$get2;
-		return (_cascaded$values$get2 = cascaded.values.get(`border-${side}-style`)) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.some((value) => borderStyleOf(value) !== void 0 || isCssWideKeyword(value));
+		var _cascaded$values$get3;
+		return (_cascaded$values$get3 = cascaded.values.get(`border-${side}-style`)) === null || _cascaded$values$get3 === void 0 ? void 0 : _cascaded$values$get3.some((value) => borderStyleOf(value) !== void 0 || isCssWideKeyword(value));
 	});
 	/** The side of the page that a box's `float` or its `auto` margins put it on, or undefined if they put it on none */
 	var sideOf = ({ float, margin: { left, right } }) => float !== null && float !== void 0 ? float : left === "auto" ? right === "auto" ? "center" : "right" : right === "auto" ? "left" : void 0;
