@@ -661,6 +661,86 @@ describe("htmlToContent: tables", () => {
             expect(alignmentOf(`<div style="text-align: -webkit-right-side">${table}</div>`)).toBeUndefined();
         });
 
+        describe("in a block with align, or in a <center>, which aligns the table but not what is in its cells", () => {
+            const table = "<table><tr><td>a</td></tr></table>";
+
+            it.each([
+                ["<center>", `<center>${table}</center>`, AlignmentType.CENTER],
+                ['<div align="center">', `<div align="center">${table}</div>`, AlignmentType.CENTER],
+                ['<div align="right">', `<div align="right">${table}</div>`, AlignmentType.RIGHT],
+                ['<div align="left">', `<div align="left">${table}</div>`, undefined],
+                ["text-align: -webkit-center", `<div style="text-align: -webkit-center">${table}</div>`, AlignmentType.CENTER],
+                // The table's alignment isn't what its cells inherit even when it says to inherit it
+                [
+                    "<center>, and text-align: inherit",
+                    `<center><table style="text-align: inherit"><tr><td>a</td></tr></table></center>`,
+                    AlignmentType.CENTER,
+                ],
+            ])("writes a cell's text at its start with %s", (_, source, alignment) => {
+                expect(html(source)).toBe(formatted([new Table({ ...(alignment ? { alignment } : {}), rows: [row(cell("a"))] })]));
+            });
+
+            it("writes the text of a table in a centred cell at its start, and the cell's own text in its middle", () => {
+                const written = html(`<table><tr><td align="center">b${table}</td></tr></table>`);
+                expect(written).toContain('<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">b</w:t></w:r></w:p>');
+                expect(written).toContain('<w:p><w:r><w:t xml:space="preserve">a</w:t></w:r></w:p>');
+            });
+
+            it("puts the tables and block images in its cells at their start", () => {
+                const image = '<img style="display: block" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">';
+                const inCell = `<table><tr><td>${table}${image}</td></tr></table>`;
+                // Only the outer table is in the middle
+                expect(html(`<center>${inCell}</center>`).match(/<w:jc [^>]*>/g)).toEqual(['<w:jc w:val="center"/>']);
+                expect(html(inCell)).not.toContain("<w:jc");
+            });
+
+            it("writes a right-to-left cell's text at its start, on the right", () => {
+                expect(html(`<div dir="rtl" align="left">${table}</div>`)).toContain("<w:p><w:pPr><w:bidi/></w:pPr>");
+            });
+
+            it.each([
+                ["row group", '<table><tbody align="right"><tr><td>a</td></tr></tbody></table>'],
+                ["row", '<table><tr align="right"><td>a</td></tr></table>'],
+                ["cell", '<table><tr><td align="right">a</td></tr></table>'],
+                ["table", '<table style="text-align: right"><tr><td>a</td></tr></table>'],
+            ])("keeps the alignment that a %s gives the text", (_, source) => {
+                expect(html(`<center>${source}</center>`)).toBe(
+                    formatted([
+                        new Table({
+                            alignment: AlignmentType.CENTER,
+                            rows: [
+                                row(
+                                    new TableCell({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [text("a")] })] }),
+                                ),
+                            ],
+                        }),
+                    ]),
+                );
+            });
+
+            it("keeps a caption and a <th> in their middle", () => {
+                const written = html("<center><table><caption>b</caption><tr><th>c</th></tr></table></center>");
+                // The caption's, the table's and the header cell's
+                expect(written.match(/<w:jc [^>]*>/g)).toEqual(Array.from({ length: 3 }, () => '<w:jc w:val="center"/>'));
+            });
+
+            it("still gives cells CSS's own text-align, which they inherit", () => {
+                expect(html(`<div style="text-align: center">${table}</div>`)).toBe(
+                    formatted([
+                        new Table({
+                            rows: [
+                                row(
+                                    new TableCell({
+                                        children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [text("a")] })],
+                                    }),
+                                ),
+                            ],
+                        }),
+                    ]),
+                );
+            });
+        });
+
         it("aligns a right-to-left table in a block with align on the side of the page it says", () => {
             const alignmentOf = (align: string): string | undefined =>
                 /<w:tblPr>(?:(?!<\/w:tblPr>).)*<w:jc w:val="(\w+)"\/>/.exec(

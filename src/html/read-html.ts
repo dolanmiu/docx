@@ -445,6 +445,9 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         },
         ...(itemDisplay ? { display: itemDisplay } : {}),
         ...(itemContainer ? { itemContainer } : {}),
+        // Browsers set the alignment of `align` and `<center>`, which aligns blocks, back to the start on a table: it places the
+        // table, but its cells don't inherit it, unlike CSS's `text-align`
+        ...(element.name === "table" && computed.blockAlign ? { textAlign: undefined, blockAlign: undefined } : {}),
     };
     if (style.hidden && isHiddenWhole(element)) {
         // It keeps its place, so one that is a block, such as an <hr>, still ends the line
