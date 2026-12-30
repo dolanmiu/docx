@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- The keys of objects here are paths of parts in a package */
 import { describe, expect, it } from "vitest";
 
-import { textOf, unzip, zip } from "tests/zip";
+import { textOf, unzip, utf16, zip } from "tests/zip";
 
 import { DrawingPatch } from "./drawing-patch";
 import { type IPatch, PatchType, patchDocument } from "./from-docx";
@@ -280,19 +280,23 @@ describe("ImagePatch", () => {
             expect(bytes(output, "word/media/image1.png")).to.deep.equal(TEMPLATE_IMAGE);
         });
 
-        it("should keep the template's image while a part's relationships, which are in UTF-16 and so aren't read, may show it", async () => {
-            // The header's relationships, in UTF-16 with its byte order mark, as the patcher keeps them unread
-            const header = relationshipsOf(relationship("rId5", IMAGE_RELATIONSHIP, "media/image1.png")).replace("UTF-8", "UTF-16");
-            const utf16 = new Uint8Array([0xff, 0xfe, ...Array.from(header, (character) => [character.charCodeAt(0), 0]).flat()]);
-            const output = await patchLogo(undefined, {
-                "word/header1.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NAMESPACES}>${pictureOf({})}</w:hdr>`,
-                "word/_rels/header1.xml.rels": utf16,
-            });
+        it.each([
+            { target: "media/image1.png", isKept: true },
+            { target: "media/other.png", isKept: false },
+        ])(
+            "should read relationships in UTF-16 to tell if another part shows the template's image: $isKept",
+            async ({ target, isKept }) => {
+                const relationships = utf16(relationshipsOf(relationship("rId5", IMAGE_RELATIONSHIP, target)).replace("UTF-8", "UTF-16"));
+                const output = await patchLogo(undefined, {
+                    "word/header1.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NAMESPACES}>${pictureOf({})}</w:hdr>`,
+                    "word/_rels/header1.xml.rels": relationships,
+                });
 
-            expect(read(output, "word/_rels/document.xml.rels")).to.not.contain("media/image1.png");
-            expect(bytes(output, "word/_rels/header1.xml.rels")).to.deep.equal(utf16);
-            expect(bytes(output, "word/media/image1.png")).to.deep.equal(TEMPLATE_IMAGE);
-        });
+                expect(read(output, "word/_rels/document.xml.rels")).to.not.contain("media/image1.png");
+                expect(bytes(output, "word/_rels/header1.xml.rels")).to.deep.equal(relationships);
+                expect(output.has("word/media/image1.png")).to.equal(isKept);
+            },
+        );
 
         it("should add the image once, for each picture the patch is for, in each part", async () => {
             const output = await patchLogo(undefined, {

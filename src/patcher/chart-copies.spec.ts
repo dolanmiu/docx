@@ -8,7 +8,7 @@ import { Paragraph, TextRun } from "@file/paragraph";
 import { Table, TableCell, TableRow } from "@file/table";
 
 import { ChartRun } from "../charts";
-import { textOf, unzip, zip } from "../tests/zip";
+import { textOf, unzip, utf16, zip } from "../tests/zip";
 import { type IPatch, type PatchDocumentOptions, PatchType, type TableRowsPatch, patchDocument } from "./from-docx";
 
 const OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -216,13 +216,9 @@ describe("copyChartsIn", () => {
                     override("/word/charts/chart2.xml", CHART_CONTENT_TYPE),
                 ),
                 "word/document.xml": documentWith(row(drawing())),
-                "word/_rels/document.xml.rels": relationshipsPart(relationship("rId1", `${OFFICE}/chart`, "charts/chart.xml")),
+                "word/_rels/document.xml.rels": utf16(relationshipsPart(relationship("rId1", `${OFFICE}/chart`, "charts/chart.xml"))),
                 "word/charts/chart.xml": "<c:chartSpace/>",
-                "word/charts/_rels/chart.xml.rels": new Uint8Array([
-                    0xff,
-                    0xfe,
-                    ...[...relationships].flatMap((character) => [character.charCodeAt(0), 0]),
-                ]),
+                "word/charts/_rels/chart.xml.rels": utf16(relationships),
                 "word/charts/Chart1.xml": "<other/>",
                 "word/embeddings/book": new Uint8Array([1]),
             }),

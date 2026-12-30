@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Packer } from "@export/packer/packer";
 import { File } from "@file/file";
 import { Paragraph } from "@file/paragraph";
-import { textOf, unzip, zip } from "tests/zip";
+import { textOf, unzip, utf16, zip } from "tests/zip";
 
 import { type PatchDocumentProperties, patchDocument } from "./from-docx";
 
@@ -23,17 +23,6 @@ const templateWithCoreProperties = (path: string, core: string | Uint8Array): Ui
         "_rels/.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${CORE_PROPERTIES_RELATIONSHIP_TYPE}" Target="${path}"/></Relationships>`,
         [path]: core,
     });
-
-// Text in UTF-16, with its byte order mark
-const utf16 = (text: string, byteOrder: "little" | "big"): Uint8Array => {
-    const bytes = new Uint8Array(2 + text.length * 2);
-    const view = new DataView(bytes.buffer);
-    view.setUint16(0, 0xfeff, byteOrder === "little");
-    for (let i = 0; i < text.length; i++) {
-        view.setUint16(2 + i * 2, text.charCodeAt(i), byteOrder === "little");
-    }
-    return bytes;
-};
 
 const corePropertiesOf = (files: ReadonlyMap<string, Uint8Array>, path = "docProps/core.xml"): string => textOf(files, path) ?? "";
 

@@ -278,19 +278,8 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
             });
         });
 
-    // A relationships part kept as bytes, such as one in UTF-16, isn't read, so it may refer to any part
-    const hasUnreadRelationships = (): boolean => [...binaryParts.keys()].some(isRelationshipsPath);
-
     const removeIfUnreferenced = (from: string, path: string | undefined): void => {
-        if (
-            path === undefined ||
-            path === from ||
-            path === CONTENT_TYPES ||
-            isRelationshipsPath(path) ||
-            isReferenced(path) ||
-            // Kept when what refers to it can't all be read, as a part another part may show isn't removed
-            hasUnreadRelationships()
-        ) {
+        if (path === undefined || path === from || path === CONTENT_TYPES || isRelationshipsPath(path) || isReferenced(path)) {
             return;
         }
         const relationshipsPath = relationshipsPathFor(path);
