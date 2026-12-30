@@ -48,11 +48,40 @@ const doc = new Document({
 The entries are written for the paragraphs the options include, as Word includes them:
 
 - `headingStyleRange` (`\o`): paragraphs with the built-in heading styles in the range, such as `HeadingLevel.HEADING_1` to `HeadingLevel.HEADING_3` for `"1-3"`
-- `stylesWithLevels` (`\t`): paragraphs with the styles listed, by id or name, at their levels
+- `stylesWithLevels` (`\t`): paragraphs with the styles listed, by id or name, at their levels (see [List separators in Word](#list-separators-in-word))
 - `useAppliedParagraphOutlineLevel` (`\u`): paragraphs by their outline level, or their style's
 - `entriesFromBookmark` (`\b`): only the paragraphs in the bookmark
 
 With none of these, the headings Heading 1 to Heading 9 are included. Each entry uses the `TOC1` to `TOC9` paragraph style for its level (see [Styling the entries](#styling-the-entries)). A Table of Contents of captions or of TC fields (`captionLabel`, `captionLabelIncludingNumbers`, `tcFieldIdentifier` or `tcFieldLevelRange` alone) is left empty for Word to fill in.
+
+### List separators in Word
+
+`docx` separates the style names and levels in `stylesWithLevels` with commas. Word for Windows reads the list using the reader's system list separator (Region > Additional settings). In many regions, such as Germany and Indonesia, this is a semicolon.
+
+With a semicolon, the entries `docx` wrote are shown until the table is updated. When you update the entire table, Word replaces them with "No table of contents entries found."
+
+To avoid this, give your styles outline levels and use `useAppliedParagraphOutlineLevel` (`\u`). There is no list to separate. Set `paragraph: { outlineLevel: 0 }` for level 1 in the table.
+
+`\u` includes every paragraph with an outline level, not just those with your chosen styles. This includes paragraphs with the built-in heading styles, such as Heading 2 below.
+
+```ts live
+import { Document, HeadingLevel, Paragraph, TableOfContents } from "docx";
+
+const doc = new Document({
+    styles: {
+        paragraphStyles: [{ id: "ChapterTitle", name: "Chapter Title", basedOn: "Normal", paragraph: { outlineLevel: 0 } }],
+    },
+    sections: [
+        {
+            children: [
+                new TableOfContents("Contents", { useAppliedParagraphOutlineLevel: true }),
+                new Paragraph({ text: "Introduction", style: "ChapterTitle" }),
+                new Paragraph({ text: "Background", heading: HeadingLevel.HEADING_2 }),
+            ],
+        },
+    ],
+});
+```
 
 ### Numbered headings
 

@@ -120,6 +120,8 @@ export type ITableOfContentsOptions = {
      * Text in this switch's field-argument specifies those styles as a set of comma-separated doublets,
      * with each doublet being a comma-separated set of style name and table of content level.
      * \t can be combined with \o.
+     * If the reader's list separator is not a comma, Word may find no entries when updating the table.
+     * To avoid that, give the styles outline levels and use `useAppliedParagraphOutlineLevel` instead.
      */
     readonly stylesWithLevels?: readonly StyleLevel[];
 
