@@ -68,6 +68,8 @@ export type ITableOptions = {
     readonly visuallyRightToLeft?: boolean;
     readonly tableLook?: ITableLookOptions;
     readonly cellSpacing?: ITableCellSpacingProperties;
+    /** A description of the table for screen readers, and a title, as Word's "Alt Text" in Table Properties */
+    readonly altText?: { readonly description?: string; readonly title?: string };
     readonly revision?: ITablePropertiesChangeOptions;
 };
 
@@ -249,6 +251,7 @@ export class Table extends FileChild {
         visuallyRightToLeft,
         tableLook,
         cellSpacing,
+        altText,
         revision,
     }: ITableOptions) {
         super("w:tbl");
@@ -324,6 +327,7 @@ export class Table extends FileChild {
                 visuallyRightToLeft,
                 tableLook,
                 cellSpacing,
+                altText,
                 revision,
             }),
         );

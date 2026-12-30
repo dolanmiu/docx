@@ -389,6 +389,16 @@ describe("Table", () => {
             });
         });
 
+        it("should give the table alternative text", () => {
+            const table = new Table({
+                rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph("hello")] })] })],
+                altText: { title: "Sales", description: "Sales by quarter" },
+            });
+            const properties = new Formatter().format(table)["w:tbl"][0]["w:tblPr"];
+            expect(properties).to.deep.include({ "w:tblCaption": { _attr: { "w:val": "Sales" } } });
+            expect(properties).to.deep.include({ "w:tblDescription": { _attr: { "w:val": "Sales by quarter" } } });
+        });
+
         it("creates a table with properties revision", () => {
             const run = new Table({
                 rows: [
