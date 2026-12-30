@@ -15173,17 +15173,21 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** Reads an item that isn't in a list, such as an `<li>` on its own, or a paragraph that Word's HTML puts in a list */
 	var readStrayItem = (element, style, state, conversion) => {
-		var _element$attribs$styl3, _elementsOf$find, _conversion$wordLists;
-		const word = /mso-list:\s*(l\d+)\s+level(\d+)/i.exec((_element$attribs$styl3 = element.attribs.style) !== null && _element$attribs$styl3 !== void 0 ? _element$attribs$styl3 : "");
+		var _element$attribs$styl3, _elementsOf$find, _word$, _ref3;
+		const word = /mso-list:\s*(l\d+)\s+level(\d+)(?:\s+lfo(\d+)\b)?/i.exec((_element$attribs$styl3 = element.attribs.style) !== null && _element$attribs$styl3 !== void 0 ? _element$attribs$styl3 : "");
 		const depth = word ? Math.min(Number(word[2]) - 1, 8) : Math.min(state.flow.listDepth === void 0 ? 0 : state.flow.listDepth + 1, 8);
 		const marker = word ? textOf((_elementsOf$find = elementsOf(element).find((child) => {
 			var _child$attribs$style;
 			return /mso-list:\s*ignore/i.test((_child$attribs$style = child.attribs.style) !== null && _child$attribs$style !== void 0 ? _child$attribs$style : "");
 		})) !== null && _elementsOf$find !== void 0 ? _elementsOf$find : element).trim().split(/\s/)[0] : "";
-		const level = word ? wordListLevelOf(marker, depth) : listLevelOf(style.listStyleType, depth, 1);
 		const key = word ? `${word[1]} ${depth}` : void 0;
-		const list = key === void 0 ? {} : (_conversion$wordLists = conversion.wordLists.get(key)) !== null && _conversion$wordLists !== void 0 ? _conversion$wordLists : {};
-		if (key !== void 0) conversion.wordLists.set(key, list);
+		const instance = `${key} ${(_word$ = word === null || word === void 0 ? void 0 : word[3]) !== null && _word$ !== void 0 ? _word$ : ""}`;
+		const own = conversion.wordLists.get(instance);
+		const before = own !== null && own !== void 0 ? own : key === void 0 ? void 0 : conversion.wordLists.get(key);
+		const level = word ? wordListLevelOf(marker, depth, before === null || before === void 0 ? void 0 : before.level) : listLevelOf(style.listStyleType, depth, 1);
+		const list = (_ref3 = !own && level.start === 1 && /^[1ai][.)]?$/i.test(marker) ? void 0 : before) !== null && _ref3 !== void 0 ? _ref3 : {};
+		list.level = level;
+		if (key !== void 0) conversion.wordLists.set(key, list).set(instance, list);
 		return readItem(element, style, _objectSpread2(_objectSpread2({}, state), {}, { flow: _objectSpread2(_objectSpread2({}, state.flow), {}, { listDepth: depth }) }), conversion, {
 			depth,
 			level,
@@ -15191,13 +15195,20 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}, checkboxOf(element));
 	};
 	var ROMAN = /^[ivxlcdm]+[.)]?$/i;
-	/** The level of a list in Word's HTML, from the number or bullet of its item, such as `3.` or `iv)` or `•` */
-	var wordListLevelOf = (marker, depth) => {
+	/**
+	* The level of a list in Word's HTML, from the number or bullet of its item, such as `3.` or `iv)` or `•`, and the level of
+	* the item before it, if it has one, which tells a letter from a Roman numeral
+	*/
+	var wordListLevelOf = (marker, depth, before) => {
+		var _before$format$endsWi;
 		const numeral = /^(\d+)[.)]?$/.exec(marker);
 		if (numeral) return listLevelOf("decimal", depth, Number(numeral[1]));
-		if (ROMAN.test(marker) && (marker.replace(/[.)]$/, "").length > 1 || /^i/i.test(marker))) return listLevelOf(marker === marker.toLowerCase() ? "lower-roman" : "upper-roman", depth, romanValue(marker.replace(/[.)]$/, "")));
-		const letter = /^([a-z])[.)]?$/i.exec(marker);
-		if (letter) return listLevelOf(letter[1] === letter[1].toLowerCase() ? "lower-alpha" : "upper-alpha", depth, letter[1].toLowerCase().charCodeAt(0) - 96);
+		const letters = /^(([a-z])\2*)[.)]?$/i.exec(marker);
+		const position = letters ? 26 * (letters[1].length - 1) + letters[2].toLowerCase().charCodeAt(0) - 96 : 0;
+		const followsLetter = ((_before$format$endsWi = before === null || before === void 0 ? void 0 : before.format.endsWith("Letter")) !== null && _before$format$endsWi !== void 0 ? _before$format$endsWi : false) && position - 1 === (before === null || before === void 0 ? void 0 : before.start);
+		const isLetter = letters !== null && !(before === null || before === void 0 ? void 0 : before.format.endsWith("Roman")) && (followsLetter || /^[a-hj-z][.)]?$/i.test(marker));
+		if (ROMAN.test(marker) && !isLetter) return listLevelOf(marker === marker.toLowerCase() ? "lower-roman" : "upper-roman", depth, romanValue(marker.replace(/[.)]$/, "")));
+		if (letters) return listLevelOf(letters[1] === letters[1].toLowerCase() ? "lower-alpha" : "upper-alpha", depth, position);
 		return listLevelOf("disc", depth, 1);
 	};
 	var romanValue = (roman) => {
@@ -15232,7 +15243,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* `caption-side` is `bottom`.
 	*/
 	var readTable = (element, style, state, conversion) => {
-		var _ref5, _sideOf2;
+		var _ref6, _sideOf2;
 		const inner = stateIn(style, state, {}, {
 			indentLeft: 0,
 			indentRight: 0
@@ -15351,11 +15362,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			});
 		};
 		const cellBlockOf = (cell) => {
-			var _ref3, _ref4, _cellStyle$background, _cellStyle$width;
+			var _ref4, _ref5, _cellStyle$background, _cellStyle$width;
 			const cellStyle = cell.state.style;
 			const rowStyle = rowStates[cell.row].state.style;
 			const { groupStyle } = cell;
-			const background = (_ref3 = (_ref4 = (_cellStyle$background = cellStyle.backgroundColor) !== null && _cellStyle$background !== void 0 ? _cellStyle$background : rowStyle.backgroundColor) !== null && _ref4 !== void 0 ? _ref4 : groupStyle.backgroundColor) !== null && _ref3 !== void 0 ? _ref3 : style.backgroundColor;
+			const background = (_ref4 = (_ref5 = (_cellStyle$background = cellStyle.backgroundColor) !== null && _cellStyle$background !== void 0 ? _cellStyle$background : rowStyle.backgroundColor) !== null && _ref5 !== void 0 ? _ref5 : groupStyle.backgroundColor) !== null && _ref4 !== void 0 ? _ref4 : style.backgroundColor;
 			const verticalAlign = [
 				cellStyle.verticalAlign,
 				rowStyle.verticalAlign,
@@ -15411,7 +15422,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				})]
 			};
 		});
-		const tableAlign = (_ref5 = (_sideOf2 = sideOf(style)) !== null && _sideOf2 !== void 0 ? _sideOf2 : isInTableFigure(element) ? sideOf(state.style) : void 0) !== null && _ref5 !== void 0 ? _ref5 : state.style.blockAlign;
+		const tableAlign = (_ref6 = (_sideOf2 = sideOf(style)) !== null && _sideOf2 !== void 0 ? _sideOf2 : isInTableFigure(element) ? sideOf(state.style) : void 0) !== null && _ref6 !== void 0 ? _ref6 : state.style.blockAlign;
 		const indent = twips(indentsOf(state.flow, rightToLeft).start + points(style.margin[pageSides.left])) + listIndentOf(state.flow);
 		const tableBorderOf = (side) => {
 			const border = style.border[pageSides[side]];
