@@ -514,6 +514,29 @@ const doc = new Document({
 
 The above will create a `heading 1` which is `centered`.
 
+### Vertical alignment in a line
+
+`verticalAlign` lines up characters and pictures of different heights in each line of a paragraph, as **Text alignment** does in Word's Paragraph dialog: `"top"`, `"center"`, `"baseline"`, `"bottom"` or `"auto"`, Word's default.
+
+```ts live
+import { Document, Paragraph, TextRun } from "docx";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    verticalAlign: "center",
+                    children: [new TextRun({ text: "Large", size: 56 }), new TextRun(" and small text")],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+?> `verticalAlign` needs docx 9.25.0, which isn't released yet.
+
 ### Justified text with breaks
 
 When a paragraph is justified, incomplete lines ending in a soft line break are stretched to fill the full width by default. To prevent this, enable `doNotExpandShiftReturn` in the document's compatibility options:
