@@ -470,26 +470,72 @@ describe("htmlToContent: lists", () => {
         });
 
         it.each([
-            ["decimal", ["1.", "2."], "1.", "3.", 3],
-            ["lowerRoman", ["i.", "ii.", "iii.", "iv."], "i.", "v.", 5],
-            ["lowerLetter", ["a.", "b."], "a.", "c.", 3],
-        ])("keeps the numbers of a %s Word list that goes on after another instance of it", async (format, markers, first, next, start) => {
+            ["decimal", ["1.", "2."], 1, "1.", "3.", 3],
+            ["lowerRoman", ["i.", "ii.", "iii.", "iv."], 1, "i.", "v.", 5],
+            ["lowerLetter", ["a.", "b."], 1, "a.", "c.", 3],
+            ["lowerLetter", ["y.", "z."], 25, "a.", "aa.", 27],
+        ])(
+            "keeps the numbers of a %s Word list that goes on after another instance of it",
+            async (format, markers, begins, first, next, start) => {
+                const word = [
+                    ...markers.map((marker) => wordItem("lfo1", marker, "Draft")),
+                    wordItem("lfo2", first, "Publish"),
+                    wordItem("lfo1", next, "Revise"),
+                ].join("");
+                const { paragraphs, levels } = await lists(word);
+                expect({ paragraphs, firstLevels: levels.map(([level]) => level) }).toEqual({
+                    paragraphs: [
+                        ...markers.map(() => ({ list: 0, level: 0, text: "Draft" })),
+                        { list: 1, level: 0, text: "Publish" },
+                        { list: 2, level: 0, text: "Revise" },
+                    ],
+                    firstLevels: [
+                        { format, text: "%1.", start: begins },
+                        { format, text: "%1.", start: 1 },
+                        { format, text: "%1.", start },
+                    ],
+                });
+            },
+        );
+
+        it.each([
+            ["ii.", 2],
+            ["iv.", 4],
+        ])("reads %s after letters in its Word list as a Roman numeral, as it doesn't follow them", async (marker, start) => {
             const word = [
-                ...markers.map((marker) => wordItem("lfo1", marker, "Draft")),
-                wordItem("lfo2", first, "Publish"),
-                wordItem("lfo1", next, "Revise"),
+                wordItem("lfo1", "b.", "Draft"),
+                "<p style='mso-list:l1 level1 lfo3'><span style='mso-list:Ignore'>1.</span>Other</p>",
+                wordItem("lfo2", marker, "Publish"),
+            ].join("");
+            const { levels } = await lists(word);
+            expect(levels.map(([level]) => level)).toEqual([
+                { format: "lowerLetter", text: "%1.", start: 2 },
+                { format: "decimal", text: "%1.", start: 1 },
+                { format: "lowerRoman", text: "%1.", start },
+            ]);
+        });
+
+        it("reads a letter by the item before it in its Word list, whichever instance that is of", async () => {
+            const word = [
+                wordItem("lfo1", "g.", "Draft"),
+                wordItem("lfo2", "h.", "Review"),
+                wordItem("lfo1", "i.", "Publish"),
+                "<p style='mso-list:l1 level1 lfo3'><span style='mso-list:Ignore'>1.</span>Other</p>",
+                wordItem("lfo1", "l.", "Announce"),
             ].join("");
             const { paragraphs, levels } = await lists(word);
             expect({ paragraphs, firstLevels: levels.map(([level]) => level) }).toEqual({
                 paragraphs: [
-                    ...markers.map(() => ({ list: 0, level: 0, text: "Draft" })),
-                    { list: 1, level: 0, text: "Publish" },
-                    { list: 2, level: 0, text: "Revise" },
+                    { list: 0, level: 0, text: "Draft" },
+                    { list: 0, level: 0, text: "Review" },
+                    { list: 0, level: 0, text: "Publish" },
+                    { list: 1, level: 0, text: "Other" },
+                    { list: 2, level: 0, text: "Announce" },
                 ],
                 firstLevels: [
-                    { format, text: "%1.", start: 1 },
-                    { format, text: "%1.", start: 1 },
-                    { format, text: "%1.", start },
+                    { format: "lowerLetter", text: "%1.", start: 7 },
+                    { format: "decimal", text: "%1.", start: 1 },
+                    { format: "lowerLetter", text: "%1.", start: 12 },
                 ],
             });
         });

@@ -80,8 +80,11 @@ type Conversion = {
     readonly bookmarks: ReadonlyMap<string, string>;
     /** The HTML's notes, which are Word's footnotes or endnotes */
     readonly notes: Notes;
-    /** The lists of the paragraphs that Word's HTML puts in lists, by their list and level, and also by their instance */
-    readonly wordLists: Map<string, Pick<ListItem, "list" | "level">>;
+    /**
+     * The lists of the paragraphs that Word's HTML puts in lists, by their list and level, and also by their instance, with
+     * the level that each list's last item says
+     */
+    readonly wordLists: Map<string, { level?: ListItem["level"] }>;
 } & {
     readonly warn: (warning: HtmlWarning) => void;
     readonly cascade: (element: Element, inherited: ReadonlyMap<string, string>) => CascadedStyle;
@@ -1215,10 +1218,12 @@ const readStrayItem = (element: Element, style: ComputedStyle, state: State, con
     const before = own ?? (key === undefined ? undefined : conversion.wordLists.get(key));
     const level = word ? wordListLevelOf(marker, depth, before?.level) : listLevelOf(style.listStyleType, depth, 1);
     const restarts = !own && level.start === 1 && /^[1ai][.)]?$/i.test(marker);
-    const list = (restarts ? undefined : before?.list) ?? {};
+    const list = (restarts ? undefined : before) ?? {};
+    // eslint-disable-next-line functional/immutable-data
+    list.level = level;
     if (key !== undefined) {
         // eslint-disable-next-line functional/immutable-data
-        conversion.wordLists.set(key, { list, level }).set(instance, { list, level });
+        conversion.wordLists.set(key, list).set(instance, list);
     }
     return readItem(
         element,
@@ -1241,21 +1246,18 @@ const wordListLevelOf = (marker: string, depth: number, before?: ListItem["level
     if (numeral) {
         return listLevelOf("decimal", depth, Number(numeral[1]));
     }
-    // A letter on its own is a letter, as a list of letters is more usual than one of Roman numerals from 50, unless the item
-    // before it is a Roman numeral. But i is 1, unless the item before it is h
-    const single = /^[a-z][.)]?$/i.test(marker);
-    const afterH = (before?.format.endsWith("Letter") ?? false) && before?.start === 8;
-    const roman = !single || (before?.format.endsWith("Roman") ?? false) || (/^i/i.test(marker) && !afterH);
-    if (ROMAN.test(marker) && roman) {
+    // Word has aa after z, and then bb
+    const letters = /^(([a-z])\2*)[.)]?$/i.exec(marker);
+    const position = letters ? 26 * (letters[1].length - 1) + letters[2].toLowerCase().charCodeAt(0) - 96 : 0;
+    // A letter on its own is a letter, as a list of letters is more usual than one of Roman numerals from 50, but i is 1, and
+    // more letters are a Roman numeral. In a list that has had items, they are what the item before has, if they follow it
+    const followsLetter = (before?.format.endsWith("Letter") ?? false) && position - 1 === before?.start;
+    const isLetter = letters !== null && !before?.format.endsWith("Roman") && (followsLetter || /^[a-hj-z][.)]?$/i.test(marker));
+    if (ROMAN.test(marker) && !isLetter) {
         return listLevelOf(marker === marker.toLowerCase() ? "lower-roman" : "upper-roman", depth, romanValue(marker.replace(/[.)]$/, "")));
     }
-    const letter = /^([a-z])[.)]?$/i.exec(marker);
-    if (letter) {
-        return listLevelOf(
-            letter[1] === letter[1].toLowerCase() ? "lower-alpha" : "upper-alpha",
-            depth,
-            letter[1].toLowerCase().charCodeAt(0) - 96,
-        );
+    if (letters) {
+        return listLevelOf(letters[1] === letters[1].toLowerCase() ? "lower-alpha" : "upper-alpha", depth, position);
     }
     return listLevelOf("disc", depth, 1);
 };
