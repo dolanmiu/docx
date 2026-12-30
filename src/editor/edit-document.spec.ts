@@ -13,7 +13,7 @@ import {
     TableRow,
     TextRun,
 } from "docx";
-import { bodyOf, cell, control, field, fieldMark, paragraph, row, run, table, wordDocument } from "tests/word-document";
+import { bodyOf, cell, control, emoji, field, fieldMark, paragraph, row, ruby, run, table, wordDocument } from "tests/word-document";
 import { textOf, unzip } from "tests/zip";
 
 import { EmbeddedFileRun } from "../embedded-files/embedded-file-run";
@@ -192,6 +192,29 @@ describe("editDocument", () => {
             expect(await edited(paragraph(run("a") + fieldMark("end") + run("b")), replace("ab", "c"))).toBe(
                 paragraph(run("c") + fieldMark("end")),
             );
+        });
+
+        it("should replace text under a phonetic guide with its guide, and keep the guides of the text around it", async () => {
+            const station = ruby("駅", "えき");
+            const body = paragraph(station + ruby("東京", "とうきょう", BOLD) + run("です"));
+
+            expect(await edited(body, replace("東京", "大阪"))).toBe(paragraph(station + run("大阪", BOLD) + run("です")));
+            expect(await edited(body, replace("東京です", ""))).toBe(paragraph(station));
+            expect(await edited(body, replace(undefined, "New"))).toBe(paragraph("New"));
+        });
+
+        it("should take a phonetic guide off text that only part of is replaced, as it says how to read all of it", async () => {
+            const body = paragraph(ruby("東京都", "とうきょうと", BOLD));
+
+            expect(await edited(body, replace("東京", "京都"))).toBe(paragraph(run("京都", BOLD) + run("都", BOLD)));
+        });
+
+        it("should find, replace and remove emoji that Word writes by their code, with their text for older versions", async () => {
+            const body = paragraph(run("Fine ") + emoji("👍") + emoji("😀"));
+
+            expect(await edited(body, replace("👍", "👌"))).toBe(paragraph(run("Fine ") + run("👌") + emoji("😀")));
+            expect(await edited(body, replace("Fine 👍", ""))).toBe(paragraph(emoji("😀")));
+            expect(await edited(body, replace(undefined, "New"))).toBe(paragraph("New"));
         });
 
         it("should replace text in a link and in a tracked insertion where it is", async () => {
@@ -869,6 +892,17 @@ describe("editDocument", () => {
             expect(await edited(paragraph(run("Name: ") + plain), comment("Jane"))).toBe(
                 // The text is in a run of its own in the control
                 paragraph(run("Name: ") + START + control(run("Jane") + run(" Doe"), "<w:text/>") + END),
+            );
+        });
+
+        it("should put a comment on part of the text under a phonetic guide on all of it, which keeps the guide", async () => {
+            const tokyo = ruby("東京", "とうきょう");
+
+            expect(await edited(paragraph(run("駅は") + tokyo + run("です")), comment("京"))).toBe(
+                paragraph(run("駅は") + START + tokyo + END + run("です")),
+            );
+            expect(await edited(paragraph(run("駅は") + tokyo + run("です")), comment("は東"))).toBe(
+                paragraph(run("駅") + START + run("は") + tokyo + END + run("です")),
             );
         });
 

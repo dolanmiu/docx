@@ -61,6 +61,25 @@ const textOf = (element: XmlElement): string => {
             return ["page", "column"].includes(String(element.attributes?.["w:type"])) ? "" : "\n";
         case "w:noBreakHyphen":
             return "\u2011";
+        case "w:ruby":
+            // The text under a phonetic guide. The guide, which is in the `w:rt`, only says how to read it
+            return childrenOf(element)
+                .filter(({ name }) => name === "w:rubyBase")
+                .flatMap((base) => runPathsIn([base]))
+                .flatMap((path) => childrenOf(path[path.length - 1]))
+                .map(textOf)
+                .join("");
+        case "w16se:symEx": {
+            // How Word writes some emoji and symbols, by the character's code in hexadecimal
+            const code = parseInt(String(element.attributes?.["w16se:char"]), 16);
+            return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+        }
+        case "mc:AlternateContent":
+            // Word can also write the character as text for older versions. A drawing written in two ways isn't text
+            return childrenOf(childOf(element, "mc:Choice"))
+                .filter(({ name }) => name === "w16se:symEx")
+                .map(textOf)
+                .join("");
         default:
             return "";
     }
@@ -161,6 +180,7 @@ const runOf = ({ path }: Piece): XmlElement => path[path.length - 1];
 /**
  * Splits a paragraph's runs, in what holds them. Each piece of a run is formatted as the run was, and the run itself
  * stays, as the first of them. What isn't text, such as a picture, is left on the other side of a cut from the character.
+ * Text that is cut under a phonetic guide loses the guide, which says how to read all of it.
  */
 const splitRuns = (paragraph: XmlElement, { before, after }: Cuts): void => {
     const contentOfRuns = new Map<Piece["path"], XmlElement[][]>();
@@ -388,7 +408,8 @@ export const replaceText = (
 
 /**
  * Puts elements before and after stretches of a paragraph's text, such as the marks of the comments on them. Word only
- * opens a plain text content control with text in it, so text in one has them before and after the whole control.
+ * opens a plain text content control with text in it, so text in one has them before and after the whole control. Text
+ * under a phonetic guide has them before and after all of the text under it, which keeps the guide.
  */
 export const surroundText = (
     paragraph: XmlElement,
@@ -399,9 +420,18 @@ export const surroundText = (
         const depth = control === -1 ? path.length - 1 : control;
         replaceIn(path[depth - 1], path[depth], around(path[depth]));
     };
+    const guided = piecesOf(paragraph)
+        .filter(({ element }) => element.name === "w:ruby")
+        .map(({ start, text }) => ({ start, end: start + text.length }));
     const stretches = isolate(
         paragraph,
-        places.map(({ range }) => range),
+        places.map(({ range }) => {
+            const around = guided.filter(({ start, end }) => start < range.end && end > range.start);
+            return {
+                start: Math.min(range.start, ...around.map(({ start }) => start)),
+                end: Math.max(range.end, ...around.map(({ end }) => end)),
+            };
+        }),
     );
     places.forEach(({ before, after }, index) => {
         const pieces = stretches[index];

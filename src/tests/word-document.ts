@@ -56,3 +56,20 @@ export const fieldMark = (type: "begin" | "separate" | "end"): string => `<w:r><
 /** A field, with its instruction and its result */
 export const field = (instruction: string, result: string): string =>
     `${fieldMark("begin")}${instruction.startsWith("<") ? instruction : `<w:r><w:instrText>${instruction}</w:instrText></w:r>`}${fieldMark("separate")}${result}${fieldMark("end")}`;
+
+/** A run of text with a phonetic guide over it */
+export const ruby = (text: string, guide: string, properties = ""): string =>
+    element(
+        "w:r",
+        `${optional("w:rPr", properties)}<w:ruby><w:rubyPr/>${element("w:rt", run(guide))}${element("w:rubyBase", run(text, properties))}</w:ruby>`,
+    );
+
+/** A run with an emoji, as Word can write one: by its code, with the emoji as text for older versions */
+export const emoji = (character: string): string =>
+    element(
+        "w:r",
+        `<mc:AlternateContent><mc:Choice Requires="w16se"><w16se:symEx w16se:font="Segoe UI Emoji" w16se:char="${character
+            .codePointAt(0)!
+            .toString(16)
+            .toUpperCase()}"/></mc:Choice><mc:Fallback><w:t>${character}</w:t></mc:Fallback></mc:AlternateContent>`,
+    );
