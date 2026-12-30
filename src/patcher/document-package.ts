@@ -157,7 +157,7 @@ export const openPackage = (
     const packageParts = new PackageParts(
         { addOverride: addContentTypeOverride },
         // New parts and images take numbers the document's own parts, such as its charts and images, don't have
-        new Set([...files.keys()].filter((path) => path.startsWith("word/")).map((path) => path.slice("word/".length))),
+        new Set([...files.keys()].filter((path) => /^word\//i.test(path)).map((path) => path.slice("word/".length))),
     );
     const file = {
         // Images are named as Word names them, image1.png and so on, after the document's own

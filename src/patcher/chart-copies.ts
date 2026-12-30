@@ -34,8 +34,8 @@ type ChartPackage = {
 /** The parts that content added to a package, such as docx's own charts, by their paths */
 type AddedParts = ReadonlyMap<string, string | Uint8Array>;
 
-/** Gives the relationship id that a drawing of a chart refers to it by, for the one it has */
-type IdOf = (id: string) => string;
+/** Gives the relationship id for a drawing to refer to its chart by, for the one it has, or undefined if it keeps that */
+type IdOf = (id: string) => string | undefined;
 
 /** A part with drawings of charts, such as the document's body, and its relationships to the charts, by their ids */
 type PartWithCharts = {
@@ -68,32 +68,36 @@ const partsWithCharts = (parts: ReadonlyMap<string, Element>): readonly PartWith
 /**
  * Gives each drawing of a chart in a part, in order, the id to refer to its chart by. A choice and its fallback
  * (`mc:AlternateContent`) are one thing written in two ways, so the first drawing of a chart in the one is the first in the
- * other, and has the same id.
+ * other, and is given the same id. The two can have different ids of one chart.
  */
-const setChartIds = ({ part, charts }: PartWithCharts, idFor: IdOf): void => {
+const setChartIds = ({ path, part, charts }: PartWithCharts, idFor: IdOf): void => {
+    // Read first, as giving a drawing its chart can change what a relationship refers to
+    const pathOfChart = new Map([...charts].map(([id, { attributes }]) => [id, resolveTarget(path, String(attributes!.Target))]));
     const visit = ({ name, attributes = {}, elements = [] }: Element, idOf: IdOf): void => {
         const key =
             localName({ name }) === "chart"
                 ? Object.keys(attributes).find((attribute) => attribute.endsWith(":id") && charts.has(String(attributes[attribute])))
                 : undefined;
         if (key !== undefined) {
+            const id = String(attributes[key]);
             // eslint-disable-next-line functional/immutable-data
-            attributes[key] = idOf(String(attributes[key]));
+            attributes[key] = idOf(id) ?? id;
         }
 
-        if (localName({ name }) !== "AlternateContent" || idOf !== idFor) {
+        if (localName({ name }) !== "AlternateContent") {
             elements.forEach((child) => visit(child, idOf));
             return;
         }
-        const ids = new Map<string, string>();
+        const ids = new Map<string, string | undefined>();
         for (const alternative of elements) {
             const counts = new Map<string, number>();
             visit(alternative, (id) => {
-                const count = (counts.get(id) ?? 0) + 1;
-                const drawing = `${id} ${count}`;
-                const newId = ids.get(drawing) ?? idFor(id);
+                const chart = pathOfChart.get(id)!;
+                const count = (counts.get(chart) ?? 0) + 1;
+                const drawing = `${chart} ${count}`;
+                const newId = ids.has(drawing) ? ids.get(drawing) : idOf(id);
                 // eslint-disable-next-line functional/immutable-data
-                counts.set(id, count);
+                counts.set(chart, count);
                 // eslint-disable-next-line functional/immutable-data
                 ids.set(drawing, newId);
                 return newId;
@@ -128,7 +132,7 @@ export const copyChartsIn = ({ parts, binaryParts, takePath }: ChartPackage): ((
             const chart = partOf(withCharts.path, withCharts.charts.get(id)!, new Map());
             // eslint-disable-next-line functional/immutable-data
             drawings.set(chart, (drawings.get(chart) ?? 0) + 1);
-            return id;
+            return undefined;
         });
     }
 
@@ -180,14 +184,14 @@ export const copyChartsIn = ({ parts, binaryParts, takePath }: ChartPackage): ((
                 const relationship = charts.get(id)!;
                 const chart = partOf(path, relationship, addedParts);
                 if (chart === undefined || (drawings.get(chart) ?? 0) > 1) {
-                    return id;
+                    return undefined;
                 }
                 const isFirst = !usedIds.has(id);
                 /* eslint-disable functional/immutable-data -- the relationships are changed in place */
                 usedIds.add(id);
                 if (!drawn.has(chart)) {
                     drawn.add(chart);
-                    return id;
+                    return undefined;
                 }
                 const copy = copyPart(chart, new Map());
                 drawn.add(copy);

@@ -253,6 +253,70 @@ describe("copyChartsIn", () => {
         expect(pathsIn(files, "word/charts/")).to.have.length(3);
     });
 
+    it("should copy a chart once for a choice and its fallback in another, and for those that refer to it by different ids", async () => {
+        const alternatives = (choice: string, fallback: string): string =>
+            `<mc:AlternateContent><mc:Choice>${choice}</mc:Choice><mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`;
+        const template = (content: string): Uint8Array =>
+            zip({
+                "word/document.xml": documentWith(row(content)),
+                "word/_rels/document.xml.rels": relationshipsPart(
+                    relationship("rId1", `${OFFICE}/chart`, "charts/chart1.xml"),
+                    relationship("rId2", `${OFFICE}/chart`, "/word/charts/chart1.xml"),
+                ),
+                "word/charts/chart1.xml": "<c:chartSpace/>",
+            });
+
+        const nested = await patch(template(alternatives(alternatives(drawing(), drawing()), drawing())), {
+            patches: items("Apples", "Pears"),
+        });
+        expect(chartsOf(nested)).to.deep.equal([1, 1, 1, 2, 2, 2].map((index) => `charts/chart${index}.xml`));
+
+        const ids = await patch(template(alternatives(drawing("rId1"), drawing("rId2"))), { patches: items("Apples", "Pears") });
+        expect(chartsOf(ids)).to.deep.equal([
+            "charts/chart1.xml",
+            // The template's own drawing keeps the id it has
+            "/word/charts/chart1.xml",
+            "charts/chart2.xml",
+            "charts/chart2.xml",
+        ]);
+    });
+
+    it("should pair the charts of a choice and its fallback in a header when the body has the first of them", async () => {
+        const paragraph = "<w:p><w:r><w:t>{{chart}}</w:t></w:r></w:p>";
+        const files = await patch(
+            zip({
+                "[Content_Types].xml": contentTypes(),
+                "word/document.xml": `<w:document><w:body>${paragraph}</w:body></w:document>`,
+                "word/header1.xml": `<w:hdr><w:p><w:r><mc:AlternateContent><mc:Choice>${paragraph}${paragraph}</mc:Choice><mc:Fallback>${paragraph}${paragraph}</mc:Fallback></mc:AlternateContent></w:r></w:p></w:hdr>`,
+            }),
+            { patches: { chart: { type: PatchType.PARAGRAPH, children: [chart("Sales")] } } },
+        );
+
+        expect(chartsOf(files, "header1.xml")).to.deep.equal([2, 3, 2, 3].map((index) => `charts/chart${index}.xml`));
+    });
+
+    it("should name a copy as no part in a folder in other case is named, and give it the content type of the chart", async () => {
+        const files = await patch(
+            zip({
+                "[Content_Types].xml": contentTypes(
+                    override("/WORD/charts/chart1.xml", CHART_CONTENT_TYPE),
+                    // Of a part that the package doesn't have
+                    override("/word/charts/chart2.xml", "application/colors"),
+                ),
+                "word/document.xml": documentWith(row(drawing())),
+                "word/_rels/document.xml.rels": relationshipsPart(relationship("rId1", `${OFFICE}/chart`, "/WORD/charts/chart1.xml")),
+                "WORD/charts/chart1.xml": "<c:chartSpace/>",
+            }),
+            { patches: items("Apples", "Pears") },
+        );
+
+        expect(chartsOf(files)).to.deep.equal(["/WORD/charts/chart1.xml", "charts/chart2.xml"]);
+        const types = [...textOf(files, "[Content_Types].xml")!.matchAll(/<Override [^>]*>/g)].map(([found]) => found);
+        const [type, ...others] = types.filter((found) => found.includes('PartName="/word/charts/chart2.xml"'));
+        expect(others).to.have.length(0);
+        expect(type).to.contain(CHART_CONTENT_TYPE);
+    });
+
     it("should copy the kinds of charts Office 2016 added, and what a chart refers to twice once, wherever the package keeps them", async () => {
         const files = await patch(
             zip({
