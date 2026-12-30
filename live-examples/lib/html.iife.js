@@ -14118,6 +14118,214 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			hidden
 		};
 	};
+	// src/html/write-inline.ts
+	/**
+	* Writes a paragraph's content as docx's runs, hyperlinks and bookmarks, after collapsing its spaces as CSS does.
+	*
+	* @module
+	*/
+	var COLLAPSIBLE = /[ \t\n\r\f]+/g;
+	var NEW_LINE = /\r\n|\r|\n/;
+	/** Whether text ends in a word that already has a letter or number, in it or, if `inWord`, before it */
+	var endsInWord = (text, inWord) => {
+		const words = text.split(new RegExp("[\\s\\p{Pd}/]", "u"));
+		return new RegExp("[\\p{L}\\p{N}]", "u").test(words[words.length - 1]) || inWord && words.length === 1;
+	};
+	/**
+	* The locale whose rules change the case of text. Only Turkish and Azerbaijani need one, as they have an i with a dot and
+	* one without. Others don't get one, as a `lang` that isn't valid, such as `en_US`, throws, and Greek loses its accents
+	*/
+	var caseLocaleOf = (language) => {
+		var _exec;
+		return (_exec = /^(tr|az)(?=-|$)/i.exec(language !== null && language !== void 0 ? language : "")) === null || _exec === void 0 ? void 0 : _exec[0];
+	};
+	/** Text with `text-transform`'s lowercase, or capitals at the start of words, the first of which may continue one before it */
+	var transformed = (text, transform, language, inWord) => {
+		const locale = caseLocaleOf(language);
+		if (transform === "lowercase") return locale ? text.toLocaleLowerCase(locale) : text.toLowerCase();
+		return transform === "capitalize" ? text.replace(new RegExp("[^\\s\\p{Pd}/]+", "gu"), (word, offset) => offset === 0 && inWord ? word : word.replace(new RegExp("^([^\\p{L}\\p{N}]*)(\\p{L})", "u"), (_, opening, letter) => opening + (locale ? letter.toLocaleUpperCase(locale) : letter.toUpperCase()))) : text;
+	};
+	/**
+	* Collapses a paragraph's spaces as CSS does: in text whose `white-space` collapses them, spaces, tabs and new lines
+	* are one space, which is left out at the start and end of a line and after another space, whatever elements it is
+	* between. Preserved text, such as `<pre>`'s, keeps its spaces, and its tabs and new lines are tabs and line breaks.
+	* A line break that ends the paragraph is left out, as it starts a line with nothing on it.
+	*/
+	var collapse = (content) => {
+		const pieces = [];
+		let lineStart = true;
+		let previous = "";
+		let inWord = false;
+		let space;
+		const addSpace = () => {
+			if (space) {
+				pieces.push(space);
+				previous = " ";
+				inWord = false;
+				space = void 0;
+			}
+		};
+		const addText = (text, item) => {
+			if (text !== "") {
+				var _item$format$language;
+				addSpace();
+				pieces.push({
+					type: "text",
+					text: transformed(text, item.transform, (_item$format$language = item.format.language) === null || _item$format$language === void 0 ? void 0 : _item$format$language.value, inWord),
+					format: item.format,
+					link: item.link,
+					revision: item.revision
+				});
+				previous = text[text.length - 1];
+				inWord = endsInWord(text, inWord);
+				lineStart = false;
+			}
+		};
+		const addBreak = (format, link) => {
+			pieces.push({
+				type: "break",
+				format,
+				link
+			});
+			space = void 0;
+			lineStart = true;
+			previous = "";
+			inWord = false;
+		};
+		for (const item of content) if (item.type === "bookmark") pieces.push(item);
+		else if (item.type === "atom") {
+			addSpace();
+			pieces.push(item);
+			lineStart = false;
+			previous = "￼";
+			inWord = false;
+		} else if (item.type === "break") addBreak(item.format, item.link);
+		else if (item.whiteSpaceCollapse === "preserve" || item.whiteSpaceCollapse === "break-spaces") for (const [index, line] of item.text.split(NEW_LINE).entries()) {
+			if (index > 0) addBreak(item.format, item.link);
+			for (const [partIndex, part] of line.split("	").entries()) {
+				if (partIndex > 0) {
+					addSpace();
+					pieces.push({
+						type: "tab",
+						format: item.format,
+						link: item.link,
+						revision: item.revision
+					});
+					previous = "	";
+					inWord = false;
+					lineStart = false;
+				}
+				addText(part, item);
+			}
+		}
+		else {
+			const lines = item.whiteSpaceCollapse === "preserve-breaks" ? item.text.split(NEW_LINE) : [item.text];
+			for (const [index, line] of lines.entries()) {
+				if (index > 0) addBreak(item.format, item.link);
+				for (const part of line.replace(COLLAPSIBLE, " ").split(/( )/)) if (part === " ") {
+					if (!lineStart && !space && previous !== " ") space = {
+						type: "text",
+						text: " ",
+						format: item.format,
+						link: item.link,
+						revision: item.revision
+					};
+				} else addText(part, item);
+			}
+		}
+		const last = pieces.map((piece) => piece.type).lastIndexOf("break");
+		return last !== -1 && pieces.slice(last + 1).every((piece) => piece.type === "bookmark") ? [...pieces.slice(0, last), ...pieces.slice(last + 1)] : pieces;
+	};
+	var sameFormat = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+	/** Runs of text, tabs and line breaks, with each stretch of one formatting and revision in one run */
+	var runsOf = (pieces, idOf) => {
+		const runs = [];
+		let breaks = 0;
+		let children = [];
+		let current;
+		const flush = () => {
+			if (current === void 0) return;
+			const options = _objectSpread2(_objectSpread2(_objectSpread2({}, current.format), breaks > 0 ? { break: breaks } : {}), {}, { children });
+			const { revision } = current;
+			if (revision === void 0) runs.push(new docx.TextRun(options));
+			else {
+				const change = {
+					id: idOf(),
+					author: revision.author,
+					date: revision.date
+				};
+				runs.push(revision.kind === "insertion" ? new docx.InsertedTextRun(_objectSpread2(_objectSpread2({}, options), change)) : new docx.DeletedTextRun(_objectSpread2(_objectSpread2({}, options), change)));
+			}
+			breaks = 0;
+			children = [];
+			current = void 0;
+		};
+		for (const piece of pieces) if (piece.type === "break") {
+			flush();
+			breaks++;
+		} else {
+			var _current;
+			if (current && (!sameFormat(current.format, piece.format) || current.revision !== piece.revision)) flush();
+			current = (_current = current) !== null && _current !== void 0 ? _current : piece;
+			const last = children[children.length - 1];
+			if (piece.type === "tab") children.push(new docx.Tab());
+			else if (typeof last === "string") children[children.length - 1] = last + piece.text;
+			else children.push(piece.text);
+		}
+		flush();
+		if (breaks > 0) runs.push(new docx.TextRun(_objectSpread2(_objectSpread2({}, pieces[pieces.length - 1].format), {}, { break: breaks })));
+		return runs;
+	};
+	/** The content of a link, or of the text between links: its runs, with images and other content between them */
+	var childrenOf = (pieces, idOf) => {
+		const children = [];
+		let runs = [];
+		for (const piece of pieces) if (piece.type === "atom") {
+			children.push(...runsOf(runs, idOf), piece.child);
+			runs = [];
+		} else runs.push(piece);
+		return [...children, ...runsOf(runs, idOf)];
+	};
+	/**
+	* Writes a paragraph's content: its text in runs, with links in hyperlinks, and its images, checkboxes and other
+	* content as they are.
+	*
+	* @param content - The paragraph's content
+	* @param idOf - Gives each tracked change an id no other in the document has
+	*/
+	var writeInline = (content, idOf) => {
+		const pieces = collapse(content);
+		const children = [];
+		let index = 0;
+		while (index < pieces.length) {
+			const piece = pieces[index];
+			if (piece.type === "bookmark") {
+				children.push(new docx.Bookmark({
+					id: piece.name,
+					children: []
+				}));
+				index++;
+				continue;
+			}
+			const { link } = piece;
+			let end = index + 1;
+			while (end < pieces.length && pieces[end].type !== "bookmark" && pieces[end].link === link) end++;
+			const written = childrenOf(pieces.slice(index, end), idOf);
+			if (link === void 0) children.push(...written);
+			else if ("href" in link) children.push(new docx.ExternalHyperlink({
+				link: link.href,
+				tooltip: link.tooltip,
+				children: written
+			}));
+			else children.push(new docx.InternalHyperlink({
+				anchor: link.anchor,
+				tooltip: link.tooltip,
+				children: written
+			}));
+			index = end;
+		}
+		return children;
+	};
 	// src/html/read-html.ts
 	var _excluded = ["indent"];
 	var USER_AGENT_STYLE_SHEET = compileUserAgentStyleSheet(USER_AGENT_STYLES);
@@ -14450,7 +14658,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			case "rt": {
 				const insideRuby = stateIn(style, parentState, inlineOf(element, style, parentState, conversion, cascaded));
 				const content = readInline(element, style, parentState, insideRuby, conversion);
-				return element.parent && "children" in element.parent && element.parent.children.some((child) => isElement(child) && child.name === "rp") ? content : [
+				return hasRp(element.parent) ? content : [
 					textItem("(", insideRuby),
 					...content,
 					textItem(")", insideRuby)
@@ -14475,7 +14683,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** The content of an inline element, read in the state inside it */
 	var readInline = (element, style, parentState, inner, conversion) => {
-		const content = readNodes(element.children, inner, conversion);
+		var _ref;
+		const contents = element.children.map((child) => readNode(child, inner, conversion));
+		const content = (_ref = element.name === "ruby" ? rubyOf(element, contents) : void 0) !== null && _ref !== void 0 ? _ref : contents.flat();
 		return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
 	};
 	/** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
@@ -14507,15 +14717,66 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			...content.slice(index)
 		];
 	};
+	/** Whether a `<ruby>` has brackets of its own for its guides, in `<rp>` */
+	var hasRp = (ruby) => ruby.children.some((child) => isElement(child) && child.name === "rp");
+	/** The text of items, with its white space collapsed */
+	var collapsedTextOf = (items) => items.map(({ text }) => text).join("").replace(/[ \t\n\r\f]+/g, " ");
+	/** Items without those at either end that are only white space */
+	var withoutEdgeSpaces = (items) => {
+		const shown = items.map(({ text }) => /[^ \t\n\r\f]/.test(text));
+		return items.slice(shown.indexOf(true), shown.lastIndexOf(true) + 1);
+	};
+	/**
+	* A `<ruby>`'s texts with their guides over them, from what each of its children is read as, or undefined for one that
+	* Word's guides can't have all of, which keeps its guides in brackets: one with other than plain text of one formatting
+	* and link in a text or a guide, a guide without a text, a tracked one, or one of a size that only its Word style has.
+	* A guide has the formatting of its text
+	*/
+	var rubyOf = (element, contents) => {
+		const names = element.children.map((child) => isElement(child) ? child.name : void 0);
+		const isPlain = (item) => item.type === "text" && !item.transform && !item.revision && (item.whiteSpaceCollapse === "collapse" || !/[ \t\n\r\f]/.test(item.text));
+		if (!contents.every((content) => content.every(isPlain))) return;
+		const parts = contents.map((content, index) => names[index] === "rp" ? [] : content.filter(isPlain));
+		const written = [];
+		let start = 0;
+		for (const [index, part] of parts.entries()) {
+			if (names[index] !== "rt") continue;
+			const base = parts.slice(start, index).flat();
+			const [first, ...others] = withoutEdgeSpaces(base);
+			const [guide, ...otherGuides] = withoutEdgeSpaces(names.includes("rp") ? part : part.slice(1, -1));
+			if (typeof (first === null || first === void 0 ? void 0 : first.format.size) !== "number" || !guide || others.some(({ format, link }) => link !== first.link || !sameFormat(format, first.format)) || otherGuides.some(({ format, link }) => link !== guide.link || !sameFormat(format, guide.format)) || guide.link && guide.link !== first.link) return;
+			const text = collapsedTextOf([first, ...others]);
+			const [trimmedText, trimmedRuby] = [text, collapsedTextOf([guide, ...otherGuides])].map((value) => value.replace(/^ | $/g, ""));
+			const run = new docx.RubyRun(_objectSpread2(_objectSpread2({}, first.format), {}, {
+				size: first.format.size,
+				text: trimmedText,
+				ruby: trimmedRuby
+			}));
+			const space = _objectSpread2(_objectSpread2({}, first), {}, { text: " " });
+			const firstIndex = base.indexOf(first);
+			written.push([
+				...base.slice(0, firstIndex),
+				...text.startsWith(" ") ? [space] : [],
+				_objectSpread2({
+					type: "atom",
+					child: run
+				}, first.link ? { link: first.link } : {}),
+				...text.endsWith(" ") ? [space] : [],
+				...base.slice(firstIndex + 1 + others.length)
+			]);
+			start = index + 1;
+		}
+		return [...written, ...parts.slice(start)].flat();
+	};
 	/** The inline formatting of an inline element's content: its link, background, script, character style and revision */
 	var inlineOf = (element, style, state, conversion, cascaded) => {
-		var _ref, _revisionDateOf, _cascaded$values$get$, _cascaded$values$get, _style$backgroundColo, _style$wordStyle;
+		var _ref2, _revisionDateOf, _cascaded$values$get$, _cascaded$values$get, _style$backgroundColo, _style$wordStyle;
 		const link = element.name === "a" ? linkOf(element, conversion) : void 0;
 		const tracked = conversion.options.trackChanges;
 		const revision = tracked && (element.name === "ins" || element.name === "del") ? {
 			kind: element.name === "ins" ? "insertion" : "deletion",
 			author: tracked.author,
-			date: (_ref = (_revisionDateOf = revisionDateOf(element.attribs.datetime)) !== null && _revisionDateOf !== void 0 ? _revisionDateOf : revisionDateOf(tracked.date)) !== null && _ref !== void 0 ? _ref : (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d+Z$/, "Z")
+			date: (_ref2 = (_revisionDateOf = revisionDateOf(element.attribs.datetime)) !== null && _revisionDateOf !== void 0 ? _revisionDateOf : revisionDateOf(tracked.date)) !== null && _ref2 !== void 0 ? _ref2 : (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d+Z$/, "Z")
 		} : state.inline.revision;
 		const script = style.verticalAlign === "super" || style.verticalAlign === "sub" || typeof style.verticalAlign === "object" ? style.verticalAlign : state.inline.script;
 		const removeUnderline = link ? /\bnone\b/i.test((_cascaded$values$get$ = (_cascaded$values$get = cascaded.values.get("text-decoration-line")) === null || _cascaded$values$get === void 0 ? void 0 : _cascaded$values$get[0]) !== null && _cascaded$values$get$ !== void 0 ? _cascaded$values$get$ : "") : state.inline.removeUnderline;
@@ -14948,7 +15209,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* `caption-side` is `bottom`.
 	*/
 	var readTable = (element, style, state, conversion) => {
-		var _ref4, _sideOf2;
+		var _ref5, _sideOf2;
 		const inner = stateIn(style, state, {}, {
 			indentLeft: 0,
 			indentRight: 0
@@ -15067,11 +15328,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			});
 		};
 		const cellBlockOf = (cell) => {
-			var _ref2, _ref3, _cellStyle$background, _cellStyle$width;
+			var _ref3, _ref4, _cellStyle$background, _cellStyle$width;
 			const cellStyle = cell.state.style;
 			const rowStyle = rowStates[cell.row].state.style;
 			const { groupStyle } = cell;
-			const background = (_ref2 = (_ref3 = (_cellStyle$background = cellStyle.backgroundColor) !== null && _cellStyle$background !== void 0 ? _cellStyle$background : rowStyle.backgroundColor) !== null && _ref3 !== void 0 ? _ref3 : groupStyle.backgroundColor) !== null && _ref2 !== void 0 ? _ref2 : style.backgroundColor;
+			const background = (_ref3 = (_ref4 = (_cellStyle$background = cellStyle.backgroundColor) !== null && _cellStyle$background !== void 0 ? _cellStyle$background : rowStyle.backgroundColor) !== null && _ref4 !== void 0 ? _ref4 : groupStyle.backgroundColor) !== null && _ref3 !== void 0 ? _ref3 : style.backgroundColor;
 			const verticalAlign = [
 				cellStyle.verticalAlign,
 				rowStyle.verticalAlign,
@@ -15127,7 +15388,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				})]
 			};
 		});
-		const tableAlign = (_ref4 = (_sideOf2 = sideOf(style)) !== null && _sideOf2 !== void 0 ? _sideOf2 : isInTableFigure(element) ? sideOf(state.style) : void 0) !== null && _ref4 !== void 0 ? _ref4 : state.style.blockAlign;
+		const tableAlign = (_ref5 = (_sideOf2 = sideOf(style)) !== null && _sideOf2 !== void 0 ? _sideOf2 : isInTableFigure(element) ? sideOf(state.style) : void 0) !== null && _ref5 !== void 0 ? _ref5 : state.style.blockAlign;
 		const indent = twips(indentsOf(state.flow, rightToLeft).start + points(style.margin[pageSides.left])) + listIndentOf(state.flow);
 		const tableBorderOf = (side) => {
 			const border = style.border[pageSides[side]];
@@ -15290,214 +15551,6 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		if (bodyStyle.display === "none") return [];
 		const state = stateIn(bodyStyle, rootState, {});
 		return withoutBookmarks(withBookmark(body, toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0)), conversion)).blocks;
-	};
-	// src/html/write-inline.ts
-	/**
-	* Writes a paragraph's content as docx's runs, hyperlinks and bookmarks, after collapsing its spaces as CSS does.
-	*
-	* @module
-	*/
-	var COLLAPSIBLE = /[ \t\n\r\f]+/g;
-	var NEW_LINE = /\r\n|\r|\n/;
-	/** Whether text ends in a word that already has a letter or number, in it or, if `inWord`, before it */
-	var endsInWord = (text, inWord) => {
-		const words = text.split(new RegExp("[\\s\\p{Pd}/]", "u"));
-		return new RegExp("[\\p{L}\\p{N}]", "u").test(words[words.length - 1]) || inWord && words.length === 1;
-	};
-	/**
-	* The locale whose rules change the case of text. Only Turkish and Azerbaijani need one, as they have an i with a dot and
-	* one without. Others don't get one, as a `lang` that isn't valid, such as `en_US`, throws, and Greek loses its accents
-	*/
-	var caseLocaleOf = (language) => {
-		var _exec;
-		return (_exec = /^(tr|az)(?=-|$)/i.exec(language !== null && language !== void 0 ? language : "")) === null || _exec === void 0 ? void 0 : _exec[0];
-	};
-	/** Text with `text-transform`'s lowercase, or capitals at the start of words, the first of which may continue one before it */
-	var transformed = (text, transform, language, inWord) => {
-		const locale = caseLocaleOf(language);
-		if (transform === "lowercase") return locale ? text.toLocaleLowerCase(locale) : text.toLowerCase();
-		return transform === "capitalize" ? text.replace(new RegExp("[^\\s\\p{Pd}/]+", "gu"), (word, offset) => offset === 0 && inWord ? word : word.replace(new RegExp("^([^\\p{L}\\p{N}]*)(\\p{L})", "u"), (_, opening, letter) => opening + (locale ? letter.toLocaleUpperCase(locale) : letter.toUpperCase()))) : text;
-	};
-	/**
-	* Collapses a paragraph's spaces as CSS does: in text whose `white-space` collapses them, spaces, tabs and new lines
-	* are one space, which is left out at the start and end of a line and after another space, whatever elements it is
-	* between. Preserved text, such as `<pre>`'s, keeps its spaces, and its tabs and new lines are tabs and line breaks.
-	* A line break that ends the paragraph is left out, as it starts a line with nothing on it.
-	*/
-	var collapse = (content) => {
-		const pieces = [];
-		let lineStart = true;
-		let previous = "";
-		let inWord = false;
-		let space;
-		const addSpace = () => {
-			if (space) {
-				pieces.push(space);
-				previous = " ";
-				inWord = false;
-				space = void 0;
-			}
-		};
-		const addText = (text, item) => {
-			if (text !== "") {
-				var _item$format$language;
-				addSpace();
-				pieces.push({
-					type: "text",
-					text: transformed(text, item.transform, (_item$format$language = item.format.language) === null || _item$format$language === void 0 ? void 0 : _item$format$language.value, inWord),
-					format: item.format,
-					link: item.link,
-					revision: item.revision
-				});
-				previous = text[text.length - 1];
-				inWord = endsInWord(text, inWord);
-				lineStart = false;
-			}
-		};
-		const addBreak = (format, link) => {
-			pieces.push({
-				type: "break",
-				format,
-				link
-			});
-			space = void 0;
-			lineStart = true;
-			previous = "";
-			inWord = false;
-		};
-		for (const item of content) if (item.type === "bookmark") pieces.push(item);
-		else if (item.type === "atom") {
-			addSpace();
-			pieces.push(item);
-			lineStart = false;
-			previous = "￼";
-			inWord = false;
-		} else if (item.type === "break") addBreak(item.format, item.link);
-		else if (item.whiteSpaceCollapse === "preserve" || item.whiteSpaceCollapse === "break-spaces") for (const [index, line] of item.text.split(NEW_LINE).entries()) {
-			if (index > 0) addBreak(item.format, item.link);
-			for (const [partIndex, part] of line.split("	").entries()) {
-				if (partIndex > 0) {
-					addSpace();
-					pieces.push({
-						type: "tab",
-						format: item.format,
-						link: item.link,
-						revision: item.revision
-					});
-					previous = "	";
-					inWord = false;
-					lineStart = false;
-				}
-				addText(part, item);
-			}
-		}
-		else {
-			const lines = item.whiteSpaceCollapse === "preserve-breaks" ? item.text.split(NEW_LINE) : [item.text];
-			for (const [index, line] of lines.entries()) {
-				if (index > 0) addBreak(item.format, item.link);
-				for (const part of line.replace(COLLAPSIBLE, " ").split(/( )/)) if (part === " ") {
-					if (!lineStart && !space && previous !== " ") space = {
-						type: "text",
-						text: " ",
-						format: item.format,
-						link: item.link,
-						revision: item.revision
-					};
-				} else addText(part, item);
-			}
-		}
-		const last = pieces.map((piece) => piece.type).lastIndexOf("break");
-		return last !== -1 && pieces.slice(last + 1).every((piece) => piece.type === "bookmark") ? [...pieces.slice(0, last), ...pieces.slice(last + 1)] : pieces;
-	};
-	var sameFormat = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-	/** Runs of text, tabs and line breaks, with each stretch of one formatting and revision in one run */
-	var runsOf = (pieces, idOf) => {
-		const runs = [];
-		let breaks = 0;
-		let children = [];
-		let current;
-		const flush = () => {
-			if (current === void 0) return;
-			const options = _objectSpread2(_objectSpread2(_objectSpread2({}, current.format), breaks > 0 ? { break: breaks } : {}), {}, { children });
-			const { revision } = current;
-			if (revision === void 0) runs.push(new docx.TextRun(options));
-			else {
-				const change = {
-					id: idOf(),
-					author: revision.author,
-					date: revision.date
-				};
-				runs.push(revision.kind === "insertion" ? new docx.InsertedTextRun(_objectSpread2(_objectSpread2({}, options), change)) : new docx.DeletedTextRun(_objectSpread2(_objectSpread2({}, options), change)));
-			}
-			breaks = 0;
-			children = [];
-			current = void 0;
-		};
-		for (const piece of pieces) if (piece.type === "break") {
-			flush();
-			breaks++;
-		} else {
-			var _current;
-			if (current && (!sameFormat(current.format, piece.format) || current.revision !== piece.revision)) flush();
-			current = (_current = current) !== null && _current !== void 0 ? _current : piece;
-			const last = children[children.length - 1];
-			if (piece.type === "tab") children.push(new docx.Tab());
-			else if (typeof last === "string") children[children.length - 1] = last + piece.text;
-			else children.push(piece.text);
-		}
-		flush();
-		if (breaks > 0) runs.push(new docx.TextRun(_objectSpread2(_objectSpread2({}, pieces[pieces.length - 1].format), {}, { break: breaks })));
-		return runs;
-	};
-	/** The content of a link, or of the text between links: its runs, with images and other content between them */
-	var childrenOf = (pieces, idOf) => {
-		const children = [];
-		let runs = [];
-		for (const piece of pieces) if (piece.type === "atom") {
-			children.push(...runsOf(runs, idOf), piece.child);
-			runs = [];
-		} else runs.push(piece);
-		return [...children, ...runsOf(runs, idOf)];
-	};
-	/**
-	* Writes a paragraph's content: its text in runs, with links in hyperlinks, and its images, checkboxes and other
-	* content as they are.
-	*
-	* @param content - The paragraph's content
-	* @param idOf - Gives each tracked change an id no other in the document has
-	*/
-	var writeInline = (content, idOf) => {
-		const pieces = collapse(content);
-		const children = [];
-		let index = 0;
-		while (index < pieces.length) {
-			const piece = pieces[index];
-			if (piece.type === "bookmark") {
-				children.push(new docx.Bookmark({
-					id: piece.name,
-					children: []
-				}));
-				index++;
-				continue;
-			}
-			const { link } = piece;
-			let end = index + 1;
-			while (end < pieces.length && pieces[end].type !== "bookmark" && pieces[end].link === link) end++;
-			const written = childrenOf(pieces.slice(index, end), idOf);
-			if (link === void 0) children.push(...written);
-			else if ("href" in link) children.push(new docx.ExternalHyperlink({
-				link: link.href,
-				tooltip: link.tooltip,
-				children: written
-			}));
-			else children.push(new docx.InternalHyperlink({
-				anchor: link.anchor,
-				tooltip: link.tooltip,
-				children: written
-			}));
-			index = end;
-		}
-		return children;
 	};
 	// src/html/write-blocks.ts
 	/**

@@ -483,7 +483,7 @@ var docx = (function(exports) {
 		return e;
 	}
 	// src/util/xml/parse.ts
-	var _excluded$6 = ["elements"];
+	var _excluded$7 = ["elements"];
 	var PREDEFINED_ENTITIES = /* @__PURE__ */ new Map([
 		["amp", "&"],
 		["lt", "<"],
@@ -619,7 +619,7 @@ var docx = (function(exports) {
 			});
 		}
 		if (open.length > 0) throw new Error(`Invalid XML: <${open[open.length - 1].name}> isn't closed`);
-		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$6);
+		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$7);
 		return elements === void 0 ? rest : _objectSpread2(_objectSpread2({}, rest), {}, { elements });
 	};
 	/**
@@ -4706,6 +4706,87 @@ DOT: "dot" };
 			this.root.push(typeof options === "string" ? new Symbol$1(options) : new Symbol$1(options.char, options.symbolfont));
 		}
 	};
+	// src/file/paragraph/run/ruby-run.ts
+	/**
+	* RubyRun module for WordprocessingML documents.
+	*
+	* This module provides support for phonetic guides: small text over other text that says how to read it, such as
+	* furigana over kanji.
+	*
+	* Reference: ISO/IEC 29500-1, §17.3.3.25 (ruby)
+	*
+	* @module
+	*/
+	var _excluded$6 = ["text", "ruby"];
+	/**
+	* Represents text with a phonetic guide over it, Word's "Phonetic Guide", in a WordprocessingML document.
+	*
+	* Reference: ISO/IEC 29500-1, §17.3.3.25 (ruby)
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:complexType name="CT_Ruby">
+	*   <xsd:sequence>
+	*     <xsd:element name="rubyPr" type="CT_RubyPr"/>
+	*     <xsd:element name="rt" type="CT_RubyContent"/>
+	*     <xsd:element name="rubyBase" type="CT_RubyContent"/>
+	*   </xsd:sequence>
+	* </xsd:complexType>
+	*
+	* <xsd:complexType name="CT_RubyPr">
+	*   <xsd:sequence>
+	*     <xsd:element name="rubyAlign" type="CT_RubyAlign"/>
+	*     <xsd:element name="hps" type="CT_HpsMeasure"/>
+	*     <xsd:element name="hpsRaise" type="CT_HpsMeasure"/>
+	*     <xsd:element name="hpsBaseText" type="CT_HpsMeasure"/>
+	*     <xsd:element name="lid" type="CT_Lang"/>
+	*     <xsd:element name="dirty" type="CT_OnOff" minOccurs="0"/>
+	*   </xsd:sequence>
+	* </xsd:complexType>
+	* ```
+	*
+	* @publicApi
+	*
+	* @example
+	* ```typescript
+	* new RubyRun({ text: "漢字", ruby: "かんじ", size: 24 });
+	* ```
+	*/
+	var RubyRun = class extends Run {
+		constructor(_ref) {
+			var _ref2, _language$eastAsia;
+			let { text, ruby } = _ref, options = _objectWithoutProperties(_ref, _excluded$6);
+			super(options);
+			const { size, language } = options;
+			const rubySize = Math.round(size / 2);
+			this.root.push(new BuilderElement({
+				name: "w:ruby",
+				children: [
+					new BuilderElement({
+						name: "w:rubyPr",
+						children: [
+							new StringValueElement("w:rubyAlign", "distributeSpace"),
+							new HpsMeasureElement("w:hps", rubySize),
+							new HpsMeasureElement("w:hpsRaise", Math.max(size - 2, 0)),
+							new HpsMeasureElement("w:hpsBaseText", size),
+							new StringValueElement("w:lid", (_ref2 = (_language$eastAsia = language === null || language === void 0 ? void 0 : language.eastAsia) !== null && _language$eastAsia !== void 0 ? _language$eastAsia : language === null || language === void 0 ? void 0 : language.value) !== null && _ref2 !== void 0 ? _ref2 : "ja-JP")
+						]
+					}),
+					new BuilderElement({
+						name: "w:rt",
+						children: [new Run(_objectSpread2(_objectSpread2({}, options), {}, {
+							size: rubySize,
+							text: ruby
+						}))]
+					}),
+					new BuilderElement({
+						name: "w:rubyBase",
+						children: [new Run(_objectSpread2(_objectSpread2({}, options), {}, { text }))]
+					})
+				]
+			}));
+		}
+	};
 	// src/file/drawing/floating/floating-position.ts
 	/**
 	* Horizontal Relative Positioning.
@@ -8624,7 +8705,7 @@ EXTERNAL: "External" };
 		if (name === "w:p" || writtenTables.has(element)) return [element];
 		return name !== void 0 && BLOCK_CONTAINERS.has(name) ? blocksOf(childrenOf$1(element)) : [];
 	});
-	/** The elements in a paragraph that its text is in. Deleted text, field instructions and drawings aren't */
+	/** The elements in a paragraph that its text is in. Deleted text, field instructions, drawings and phonetic guides aren't */
 	var TEXT_CONTAINERS = /* @__PURE__ */ new Set([
 		"w:r",
 		"w:hyperlink",
@@ -8636,7 +8717,9 @@ EXTERNAL: "External" };
 		"w:sdtContent",
 		"w:fldSimple",
 		"w:dir",
-		"w:bdo"
+		"w:bdo",
+		"w:ruby",
+		"w:rubyBase"
 	]);
 	/** The text an element in a run stands for, such as `\t` for a tab. A page or column break isn't text */
 	var textOfRunContent = (element) => {
@@ -15832,7 +15915,13 @@ MAX: 9026 };
 		"w:t": "w:delText",
 		"w:instrText": "w:delInstrText"
 	};
-	var HOLDERS = /* @__PURE__ */ new Set(["w:del", "w:r"]);
+	var HOLDERS = /* @__PURE__ */ new Set([
+		"w:del",
+		"w:r",
+		"w:ruby",
+		"w:rt",
+		"w:rubyBase"
+	]);
 	/** Writes the text and field codes in a `w:del` as deleted ones */
 	var withDeletedNames = (xml) => {
 		const [[name, content]] = Object.entries(xml);
@@ -32597,6 +32686,7 @@ MAX: 9026 };
 	exports.PrettifyType = PrettifyType;
 	exports.RelativeHorizontalPosition = RelativeHorizontalPosition;
 	exports.RelativeVerticalPosition = RelativeVerticalPosition;
+	exports.RubyRun = RubyRun;
 	exports.Run = Run;
 	exports.RunProperties = RunProperties;
 	exports.RunPropertiesChange = RunPropertiesChange;
