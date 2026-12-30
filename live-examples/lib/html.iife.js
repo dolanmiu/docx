@@ -13725,7 +13725,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		["⌈", "⌉"],
 		["⌊", "⌋"]
 	]);
-	/** A token's text as a math run, in its mathvariant: an `<mi>` of more than one letter, such as "sin", is upright */
+	/** A token's text as math runs, in its mathvariant: an `<mi>` of more than one letter, such as "sin", is upright */
 	var tokenOf = (element) => {
 		var _element$attribs$math;
 		const text = textOf(element).trim();
@@ -13735,10 +13735,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			text: element.name === "ms" ? `"${text}"` : text,
 			normalText: true
 		})];
-		return element.name === "mi" && variant === void 0 && [...text].length > 1 ? [new docx.MathRun({
-			text,
-			style: "plain"
-		})] : [new docx.MathRun(_objectSpread2({ text }, variant))];
+		if (element.name !== "mi") return [new docx.MathRun(_objectSpread2({ text }, variant))];
+		const options = variant !== null && variant !== void 0 ? variant : [...text].length > 1 ? { style: "plain" } : {};
+		return text.split(/([-*]+)/).filter((part) => part !== "").map((part) => new docx.MathRun(_objectSpread2({ text: part }, /^[-*]/.test(part) ? { normalText: true } : options)));
 	};
 	/** A row's math: each of its elements', with a bracket at each end, such as `(` and `)`, written as brackets around the rest */
 	var rowOf = (elements) => {
