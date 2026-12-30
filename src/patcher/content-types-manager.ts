@@ -84,6 +84,23 @@ export const appendContentTypeOverride = (element: Element, contentType: string,
 };
 
 /**
+ * Gives a copy of a part of the package the content type the part has, such as a chart's. A part without one of its own has
+ * the one of its extension, and so does its copy. Part names are compared without case.
+ *
+ * @param element - The [Content_Types].xml root element
+ * @param partName - The part's path in the package (e.g., "/word/charts/chart1.xml")
+ * @param copyName - The copy's path (e.g., "/word/charts/chart2.xml")
+ */
+export const copyContentTypeOverride = (element: Element, partName: string, copyName: string): void => {
+    const override = packageElementsOf(element, "Types").elements.find(
+        (el) => localName(el) === "Override" && isSamePart(String(el.attributes?.PartName), partName),
+    );
+    if (override) {
+        appendContentTypeOverride(element, String(override.attributes!.ContentType), copyName);
+    }
+};
+
+/**
  * Removes the content type of one part of the package from the [Content_Types].xml structure, such as a part a patch
  * removes. Part names are compared without case.
  *

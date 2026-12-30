@@ -22,6 +22,7 @@ import { type XmlElement as Element, stringifyElement } from "@util/xml";
 import { type ZipFileData, zipFiles } from "@util/zip";
 
 import { bookmarkIdsAvoiding, findBookmarkIds } from "./bookmark-ids";
+import { copyChartsIn } from "./chart-copies";
 import { copyComments } from "./comment-copies";
 import { commentIdsAfter } from "./comments";
 import { appendContentType, appendContentTypeOverride } from "./content-types-manager";
@@ -189,6 +190,12 @@ export const openPackage = (
         }
     }
     const documentPath = documentPathOf(parts);
+    // Each drawing of a chart that is added, such as in a repeated row, is given a chart of its own when the package is written
+    const copyCharts = copyChartsIn({
+        parts,
+        binaryParts,
+        takePath: (folder, name, extension) => packageParts.takePath(folder, name, extension),
+    });
     // The parts that were parsed, whose bytes are kept for those that nothing changes
     const parsedPaths: ReadonlySet<string> = new Set(parts.keys());
     // The parts known to have changed, such as those content has been put in. A part can change without being here, such
@@ -402,6 +409,7 @@ export const openPackage = (
         // they are written, such as a chart's workbook
         const addedParts = xmlifyPackageParts(file, undefined);
         writeContentTypes();
+        copyCharts(new Map(addedParts.map(({ path, data }) => [path, data])));
 
         return zipFiles([
             ...[...parts].map(([path, part]) => [path, contentOf(path, part)] as const),
