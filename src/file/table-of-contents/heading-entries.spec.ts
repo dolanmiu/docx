@@ -7,6 +7,7 @@ import { File } from "@file/file";
 import {
     Bookmark,
     CarriageReturn,
+    ExternalHyperlink,
     HeadingLevel,
     NoBreakHyphen,
     PageBreak,
@@ -367,6 +368,19 @@ describe("Table of contents filled in from the headings", () => {
             new DeletedTextRun({ text: " deleted", id: 2, author: "A", date: "2020-01-01T00:00:00Z" }),
             new TextRun({ children: [" non", new NoBreakHyphen(), "breaking", new CarriageReturn(), "line"] }),
             new RubyRun({ text: " 漢字", ruby: "かんじ", size: 32 }),
+            new InsertedTextRun({
+                children: [new RubyRun({ text: "入", ruby: "い", size: 32 })],
+                id: 3,
+                author: "A",
+                date: "2020-01-01T00:00:00Z",
+            }),
+            new DeletedTextRun({
+                children: [new RubyRun({ text: "消", ruby: "け", size: 32 })],
+                id: 4,
+                author: "A",
+                date: "2020-01-01T00:00:00Z",
+            }),
+            new ExternalHyperlink({ children: [new RubyRun({ text: "結", ruby: "むす", size: 32 })], link: "https://example.com" }),
             new PageBreak(),
         ];
         const body = bodyOf({
@@ -380,7 +394,7 @@ describe("Table of contents filled in from the headings", () => {
             ],
         });
 
-        expect(entriesIn(body)[0].title).to.equal("Page  of4 inserted non-breaking line 漢字");
+        expect(entriesIn(body)[0].title).to.equal("Page  of4 inserted non-breaking line 漢字入結");
     });
 
     it("writes tabs and line breaks in headings as spaces, unless preserveTabInEntries (\\w) and preserveNewLineInEntries (\\x) keep them", () => {

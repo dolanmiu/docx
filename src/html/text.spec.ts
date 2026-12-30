@@ -271,6 +271,7 @@ describe("htmlToContent: text", () => {
             expect(sized('<ruby style="white-space: pre">a  b<rt>c</rt></ruby>')).toBe(paragraphs(paragraph(text("a  b(c)", { size }))));
             expect(sized('<ruby><a href="https://example.com">a</a>b<rt>c</rt></ruby>')).not.toContain("<w:ruby>");
             expect(sized('<ruby>a<rt><a href="https://example.com">b</a></rt></ruby>')).toContain("<w:hyperlink ");
+            expect(sized('<ruby>a<rp id="b">(</rp><rt>c</rt><rp>)</rp></ruby><a href="#b">d</a>')).toContain("<w:bookmarkStart ");
             // A block is a paragraph of its own
             expect(sized('a<ruby style="display: block">b<rt>c</rt></ruby>d')).toBe(
                 paragraphs(paragraph(text("a", { size })), paragraph(text("b(c)", { size })), paragraph(text("d", { size }))),

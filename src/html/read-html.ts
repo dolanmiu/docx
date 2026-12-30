@@ -643,10 +643,10 @@ const rubyOf = (element: Element, contents: readonly (readonly Content[])[]): re
         !item.transform &&
         !item.revision &&
         (item.whiteSpaceCollapse === "collapse" || !/[ \t\n\r\f]/.test(item.text));
-    const parts = contents.map((content, index) => (names[index] === "rp" ? [] : content.filter(isPlain)));
-    if (parts.some((part, index) => names[index] !== "rp" && part.length < contents[index].length)) {
+    if (!contents.every((content) => content.every(isPlain))) {
         return undefined;
     }
+    const parts = contents.map((content, index) => (names[index] === "rp" ? [] : content.filter(isPlain)));
     const written: (readonly Content[])[] = [];
     let start = 0;
     for (const [index, part] of parts.entries()) {
