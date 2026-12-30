@@ -132,7 +132,7 @@ const doc = new Document({
 | `\binom`, `\dbinom`, `\tbinom`, `{n \choose k}`, `{a \atop b}`                                         | `MathFraction` with `type: "noBar"`, in `MathBrackets` for a binomial                                   |
 | `\sqrt{x}`, `\sqrt[3]{x}`                                                                              | `MathRadical`                                                                                           |
 | `\sum`, `\prod`, `\coprod`, `\int`, `\iint`, `\iiint`, `\oint`, `\bigcup`, `\bigcap`, `\bigoplus` …    | `MathLargeOperator`, with `\limits` and `\nolimits` as `limits`                                         |
-| `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\operatorname{rank}` …                                         | `MathFunction`, with its name upright                                                                   |
+| `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\operatorname{rank}` …                                         | `MathFunction`, with its name upright, in which `-` is a hyphen and `*` an asterisk                     |
 | `\lim`, `\max`, `\min`, `\sup`, `\inf`, `\det`, `\operatorname*{argmax}` …                             | `MathFunction`, with its limits below its name (`MathLimitLower`)                                       |
 | `\left( … \middle\| … \right)`, with any delimiters, and `.` for none                                  | `MathBrackets`, which grow with what they hold                                                          |
 | `\big(`, `\Bigl[`, `\biggr)` …                                                                         | The bracket, which doesn't grow                                                                         |

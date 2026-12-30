@@ -475,6 +475,24 @@ describe("latexToMath", () => {
             );
         });
 
+        it("writes - and * in \\operatorname as a hyphen and an asterisk in normal text, as amsmath draws them", () => {
+            expect(read("\\operatorname{TF-IDF}(t) - 1")).toBe(
+                written(new MathFunction({ name: [plain("TF"), words("-"), plain("IDF")], children: [run("(t)")] }), run("−1")),
+            );
+            expect(read("\\operatorname*{arg-max}_{x - 1} f")).toBe(
+                written(
+                    new MathFunction({
+                        name: [new MathLimitLower({ children: [plain("arg"), words("-"), plain("max")], limit: [run("x−1")] })],
+                        children: [run("f")],
+                    }),
+                ),
+            );
+            expect(read("\\operatorname{A*}(n)")).toBe(
+                written(new MathFunction({ name: [plain("A"), words("*")], children: [run("(n)")] })),
+            );
+            expect(read("\\mathrm{a-b*c}")).toBe(written(plain("a−b∗c")));
+        });
+
         it("writes \\mathop with limits as a function, with its limits below and above", () => {
             const argmax = new MathFunction({
                 name: [new MathLimitLower({ children: [plain("argmax")], limit: [run("x")] })],
