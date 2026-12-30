@@ -7,6 +7,7 @@ import type { XmlElement as Element } from "@util/xml";
 
 import { type NotesHelpers, elementsOfPart, findIds } from "./notes";
 import { withoutIds } from "./table-rows";
+import { removeShapeTypesIn } from "./vml-shape-types";
 
 /**
  * Writes a comment for each comment on a copy.
@@ -33,7 +34,8 @@ const commentIdOf = (element: Element): number => Number(element.attributes?.["w
 const lastParagraphOf = (comment: Element): Element | undefined =>
     [...(comment.elements ?? [])].reverse().find(({ name }) => name === "w:p");
 
-const paragraphIdOf = (comment: Element): string => String(lastParagraphOf(comment)?.attributes?.["w14:paraId"]);
+// Hexadecimal, so ids that differ only in case are the same
+const paragraphIdOf = (comment: Element): string => String(lastParagraphOf(comment)?.attributes?.["w14:paraId"]).toUpperCase();
 
 const paragraphIdsIn = (element: Element): readonly string[] => [
     ...(element.attributes?.["w14:paraId"] === undefined ? [] : [String(element.attributes["w14:paraId"]).toUpperCase()]),
@@ -65,7 +67,7 @@ const paragraphIdsAvoiding = (parts: ReadonlyMap<string, Element>): (() => strin
  */
 export const copyComments = (
     parts: ReadonlyMap<string, Element>,
-    { createCommentId, renumberCopiedTrackedChanges, renumberDrawings }: NotesHelpers,
+    { createCommentId, renumberCopiedTrackedChanges, renumberDrawings, renumberObjects }: NotesHelpers,
 ): CommentCopies => {
     // The id of the document's comment that each copy is of, by the copy's id
     const originalIds = new Map<number, number>();
@@ -98,7 +100,8 @@ export const copyComments = (
         const comments = elementsOfPart(parts, COMMENTS, "w:comments");
         const commentWithId = new Map(comments.map((comment) => [commentIdOf(comment), comment]));
         const threads = elementsOfPart(parts, COMMENTS_EXTENDED, "w15:commentsEx");
-        const threadOfParagraph = new Map(threads.map((thread) => [String(thread.attributes?.["w15:paraId"]), thread]));
+        const threadOfParagraph = new Map(threads.map((thread) => [String(thread.attributes?.["w15:paraId"]).toUpperCase(), thread]));
+        const removeShapeTypes = removeShapeTypesIn({ elements: comments });
         const createParagraphId = paragraphIdsAvoiding(parts);
 
         for (const ids of copiedTogether) {
@@ -113,7 +116,9 @@ export const copyComments = (
 
             for (const { id, comment, thread } of copies) {
                 const paragraphId = newParagraphIds.get(paragraphIdOf(comment));
-                const content = renumberCopiedTrackedChanges(renumberDrawings(withoutIds(comment.elements ?? [])));
+                const content = removeShapeTypes(
+                    renumberObjects(renumberCopiedTrackedChanges(renumberDrawings(withoutIds(comment.elements ?? [])))),
+                );
                 const lastParagraph = thread && lastParagraphOf({ elements: [...content] });
                 // eslint-disable-next-line functional/immutable-data
                 comments.push({
@@ -134,7 +139,9 @@ export const copyComments = (
                         attributes: {
                             ...thread.attributes,
                             "w15:paraId": paragraphId,
-                            ...(parent === undefined ? {} : { "w15:paraIdParent": newParagraphIds.get(String(parent)) ?? parent }),
+                            ...(parent === undefined
+                                ? {}
+                                : { "w15:paraIdParent": newParagraphIds.get(String(parent).toUpperCase()) ?? parent }),
                         },
                     });
                 }

@@ -26,11 +26,13 @@ import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
 import type { RenumberBookmarks } from "./bookmark-ids";
 import type { RenumberDrawings } from "./drawing-ids";
+import type { RenumberObjects } from "./embedded-object-ids";
 import type { RenumberFitText } from "./fit-text-ids";
 import { documentPathOf, relationshipsOf, stylesPathOf } from "./relationship-manager";
 import { withoutIds } from "./table-rows";
 import type { RenumberTrackedChanges } from "./tracked-change-ids";
 import { getFirstLevelElements, toJson } from "./util";
+import { removeShapeTypesIn } from "./vml-shape-types";
 
 const formatter = new Formatter();
 
@@ -109,6 +111,8 @@ export type NotesHelpers = {
     /** An id for a new comment, which no other has */
     readonly createCommentId: () => number;
     readonly renumberDrawings: RenumberDrawings;
+    /** Gives the embedded files in a copy of elements that are in the document, such as a repeated row, ids of their own */
+    readonly renumberObjects: RenumberObjects;
     readonly renumberFitText: RenumberFitText;
     /** Gives the lists that the notes' paragraphs are in ids in the document */
     readonly renumberLists: (elements: readonly Element[]) => readonly Element[];
@@ -249,6 +253,7 @@ const patchNotesOfKind = (
         renumberBookmarks,
         renumberTrackedChanges,
         renumberDrawings,
+        renumberObjects,
         renumberFitText,
         renumberLists,
         useStyles,
@@ -274,6 +279,8 @@ const patchNotesOfKind = (
     };
     // The id of the document's note that each copy is of, by the copy's id, in the order the ids were given
     const originalIds = new Map<number, number>();
+    // The ids of the copies of notes that patches inserted, which are written with those notes
+    const copiedPatchNotes = new Set<number>();
 
     const copy = (element: Element): Element => {
         if (element.name !== kind.referenceName) {
@@ -286,6 +293,8 @@ const patchNotesOfKind = (
         if (note) {
             // eslint-disable-next-line functional/immutable-data
             noteOfId.set(id, note);
+            // eslint-disable-next-line functional/immutable-data
+            copiedPatchNotes.add(id);
         } else {
             // eslint-disable-next-line functional/immutable-data
             originalIds.set(id, originalIds.get(copiedId) ?? copiedId);
@@ -296,6 +305,7 @@ const patchNotesOfKind = (
     const writeCopies = (): void => {
         const notesInDocument = elementsOfPart(parts, kind.relationshipType, kind.rootName);
         const noteWithId = new Map(notesInDocument.map((note) => [Number(note.attributes?.["w:id"]), note]));
+        const removeShapeTypes = removeShapeTypesIn({ elements: notesInDocument });
         for (const [id, originalId] of originalIds) {
             const note = noteWithId.get(originalId);
             if (note) {
@@ -303,7 +313,7 @@ const patchNotesOfKind = (
                 notesInDocument.push({
                     ...note,
                     attributes: { ...note.attributes, "w:id": String(id) },
-                    elements: [...prepareCopy(withoutIds(note.elements ?? []))],
+                    elements: [...removeShapeTypes(prepareCopy(withoutIds(note.elements ?? [])))],
                 });
             }
         }
@@ -340,15 +350,21 @@ const patchNotesOfKind = (
             }),
         );
 
+        const removeShapeTypes = removeShapeTypesIn(parts.get(path)!);
         // eslint-disable-next-line functional/immutable-data
         getFirstLevelElements(parts.get(path)!, kind.rootName).push(
-            ...[...noteOfId].map(([id, note]) => ({
-                type: "element",
-                name: kind.noteName,
-                attributes: { "w:id": String(id) },
-                // Each copy of a note gets bookmarks, tracked changes and drawings of its own, as they can't share an id
-                elements: [...renumberBookmarks(renumberTrackedChanges(renumberDrawings(contentOfNote.get(note)!)))],
-            })),
+            ...[...noteOfId].map(([id, note]) => {
+                const content = contentOfNote.get(note)!;
+                const written = removeShapeTypes(copiedPatchNotes.has(id) ? withoutIds(content) : content);
+                return {
+                    type: "element",
+                    name: kind.noteName,
+                    attributes: { "w:id": String(id) },
+                    // Each copy of a note gets bookmarks, tracked changes, drawings and embedded files of its own, as they
+                    // can't share an id
+                    elements: [...renumberBookmarks(renumberTrackedChanges(renumberObjects(renumberDrawings(written))))],
+                };
+            }),
         );
 
         const stylesPart = parts.get(stylesPathOf(parts));

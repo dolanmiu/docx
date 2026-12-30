@@ -110,6 +110,46 @@ describe("copyComments", () => {
         expect(read("word/commentsExtended.xml")).to.contain(`<w15:commentEx w15:paraId="00000003" w15:paraIdParent="00000001"/>`);
     });
 
+    it("should copy the thread of comments whose paragraph ids differ only in case from those in the thread", async () => {
+        const read = await patchWith(
+            templateWith({
+                rows: row(`${run("{{items.name}}")}${end(0)}${end(1)}`),
+                comments: comment(0, `<w:p w14:paraId="0000000A"/>`) + comment(1, `<w:p w14:paraId="0000000b"/>`),
+                threads:
+                    `<w15:commentEx w15:paraId="0000000a" w15:done="1"/>` +
+                    `<w15:commentEx w15:paraId="0000000B" w15:paraIdParent="0000000a" w15:done="1"/>`,
+            }),
+            { patches: TWO_ITEMS },
+        );
+
+        expect(commentsIn(read("word/comments.xml")).slice(2)).to.deep.equal([
+            comment(2, `<w:p w14:paraId="00000001"/>`),
+            comment(3, `<w:p w14:paraId="00000002"/>`),
+        ]);
+        expect(
+            read("word/commentsExtended.xml")
+                .match(/<w15:commentEx .*?\/>/g)
+                ?.slice(2),
+        ).to.deep.equal([
+            `<w15:commentEx w15:paraId="00000001" w15:done="1"/>`,
+            `<w15:commentEx w15:paraId="00000002" w15:paraIdParent="00000001" w15:done="1"/>`,
+        ]);
+    });
+
+    it("should give a file embedded in each copy of a comment ids of its own, and write its shape type once in the part", async () => {
+        const object = `<w:p><w:r><w:object><v:shapetype id="_x0000_t75"/><v:shape id="file" type="#_x0000_t75"/><o:OLEObject ShapeID="file" ObjectID="_5"/></w:object></w:r></w:p>`;
+        const read = await patchWith(templateWith({ rows: row(`${run("{{items.name}}")}${end(0)}`), comments: comment(0, object) }), {
+            patches: TWO_ITEMS,
+        });
+
+        const [first, second] = commentsIn(read("word/comments.xml"));
+        expect(first).to.equal(comment(0, object));
+        expect(second).not.to.contain("<v:shapetype");
+        const [, shapeId] = /<v:shape id="([^"]+)"/.exec(second)!;
+        expect(shapeId).not.to.equal("file");
+        expect(second).to.contain(`<o:OLEObject ShapeID="${shapeId}" ObjectID="_1"/>`);
+    });
+
     it("should copy a comment without what must be unique in the document, and one that is empty", async () => {
         const drawing = (id: number): string => `<w:r><w:drawing><wp:inline><wp:docPr id="${id}"/></wp:inline></w:drawing></w:r>`;
         const read = await patchWith(

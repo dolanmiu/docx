@@ -27,6 +27,7 @@ import { commentIdsAfter } from "./comments";
 import { appendContentType, appendContentTypeOverride } from "./content-types-manager";
 import { readPart } from "./core-properties";
 import { findDrawingIds, renumberDrawingsAvoiding } from "./drawing-ids";
+import { renumberObjectsAvoiding } from "./embedded-object-ids";
 import { findFitTextIds, renumberFitTextAvoiding } from "./fit-text-ids";
 import { type NotesHelpers, type PatchNotes, patchNotes } from "./notes";
 import { patchNumbering } from "./numbering";
@@ -82,8 +83,8 @@ export type OpenedPackage = {
     readonly prepareContentFor: (path: string) => (elements: readonly Element[], replaced?: Element) => readonly Element[];
     /**
      * Makes a copy of elements that are in the document, such as a row that is repeated, ready to put in it too. It gives
-     * the drawings and tracked changes in the copy ids nothing in the document has, and the copy footnotes, endnotes and
-     * comments of its own, as Word can't open a document that refers to one more than once.
+     * the drawings, embedded files and tracked changes in the copy ids nothing in the document has, and the copy
+     * footnotes, endnotes and comments of its own, as Word can't open a document that refers to one more than once.
      */
     readonly prepareCopy: (elements: readonly Element[]) => readonly Element[];
     readonly addRelationship: (relationship: RelationshipAddition) => void;
@@ -204,6 +205,8 @@ export const openPackage = (
     const trackedChangeIds = trackedChangeIdsAvoiding([...parts.values()].flatMap(findTrackedChanges));
     // So are the ids of drawings, even in different parts, so the drawings inserted get ids no drawing has
     const renumberDrawings = renumberDrawingsAvoiding([...parts.values()].flatMap(findDrawingIds));
+    // So are the ids of embedded files, as Word only opens the first of those that share one
+    const renumberObjects = renumberObjectsAvoiding(parts);
     // Word fits runs next to each other with the same id together, so the runs inserted are kept clear of the document's
     const renumberFitText = renumberFitTextAvoiding([...parts.values()].flatMap(findFitTextIds));
 
@@ -252,6 +255,7 @@ export const openPackage = (
         createTrackedChangeId: trackedChangeIds.createId,
         createCommentId: () => (nextCommentId ??= commentIdsAfter(parts))(),
         renumberDrawings,
+        renumberObjects,
         renumberFitText,
         renumberLists: lists.renumber,
         useStyles: styles.use,
@@ -259,7 +263,7 @@ export const openPackage = (
     // The comments on copies of what is in the document are written once the copies are in, as are the notes they refer to
     const commentCopies = copyComments(parts, helpers);
     const prepareCopy: OpenedPackage["prepareCopy"] = (elements) =>
-        commentCopies.copy(notes.copy(trackedChangeIds.renumberCopy(renumberDrawings(elements))));
+        commentCopies.copy(notes.copy(renumberObjects(trackedChangeIds.renumberCopy(renumberDrawings(elements)))));
     // The footnotes and endnotes that content refers to are written once it is in, one for each reference
     const notes = patchNotes({ footnotes, endnotes }, parts, { ...helpers, prepareCopy });
     // Word has notes only in a document's body, so a reference run with its own note is left out of other parts
