@@ -128,7 +128,7 @@ const OPENING_FENCES: ReadonlyMap<string, string> = new Map([
     ["⌊", "⌋"],
 ]);
 
-/** A token's text as a math run, in its mathvariant: an `<mi>` of more than one letter, such as "sin", is upright */
+/** A token's text as math runs, in its mathvariant: an `<mi>` of more than one letter, such as "sin", is upright */
 const tokenOf = (element: Element): readonly MathComponent[] => {
     const text = textOf(element).trim();
     if (text === "") {
@@ -138,9 +138,15 @@ const tokenOf = (element: Element): readonly MathComponent[] => {
     if (element.name === "mtext" || element.name === "ms") {
         return [new MathRun({ text: element.name === "ms" ? `"${text}"` : text, normalText: true })];
     }
-    return element.name === "mi" && variant === undefined && [...text].length > 1
-        ? [new MathRun({ text, style: "plain" })]
-        : [new MathRun({ text, ...variant })];
+    if (element.name !== "mi") {
+        return [new MathRun({ text, ...variant })];
+    }
+    const options = variant ?? ([...text].length > 1 ? { style: "plain" } : {});
+    // A hyphen or an asterisk is a part of the name, such as "TF-IDF". Word draws them as operators unless they are ordinary text
+    return text
+        .split(/([-*]+)/)
+        .filter((part) => part !== "")
+        .map((part) => new MathRun({ text: part, ...(/^[-*]/.test(part) ? { normalText: true } : options) }));
 };
 
 /** A row's math: each of its elements', with a bracket at each end, such as `(` and `)`, written as brackets around the rest */

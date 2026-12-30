@@ -53,6 +53,56 @@ describe("math", () => {
             expect(read("<mi>sin</mi><mi>θ</mi>")).toBe(written(run("sin", { style: "plain" }), run("θ")));
         });
 
+        describe("a hyphen or an asterisk in an identifier, which Word draws as an operator unless it is ordinary text", () => {
+            const plain = (text: string): MathRun => run(text, { style: "plain" });
+            const words = (text: string): MathRun => run(text, { normalText: true });
+
+            it("is ordinary text, as in the names that KaTeX and MathJax write for \\operatorname", () => {
+                expect(read("<mi>TF-IDF</mi><mo>(</mo><mi>t</mi><mo>)</mo>")).toBe(
+                    written(plain("TF"), words("-"), plain("IDF"), run("("), run("t"), run(")")),
+                );
+                expect(read('<mi mathvariant="normal">A*</mi><mo>\u2061</mo><mi>n</mi>')).toBe(
+                    written(plain("A"), words("*"), run("\u2061"), run("n")),
+                );
+                expect(read("<mi>a--b*</mi>")).toBe(written(plain("a"), words("--"), plain("b"), words("*")));
+            });
+
+            it("is ordinary text when it is all of the identifier", () => {
+                expect(read("<mi>-</mi><mi>*</mi>")).toBe(written(words("-"), words("*")));
+            });
+
+            it("leaves the letters beside it in their style or alphabet", () => {
+                expect(read('<mi mathvariant="bold">a-b</mi><mi mathvariant="italic">c*</mi><mi mathvariant="double-struck">-R</mi>')).toBe(
+                    written(
+                        run("a", { style: "bold" }),
+                        words("-"),
+                        run("b", { style: "bold" }),
+                        run("c", { style: "italic" }),
+                        words("*"),
+                        words("-"),
+                        run("R", { script: "doubleStruck" }),
+                    ),
+                );
+            });
+
+            it("is ordinary text in an identifier with a script or a limit, and in one that is a script", () => {
+                const name = [plain("arg"), words("-"), plain("max")];
+                expect(read("<munder><mi>arg-max</mi><mi>x</mi></munder>")).toBe(
+                    written(new MathLimitLower({ children: name, limit: [run("x")] })),
+                );
+                expect(read("<msubsup><mi>V</mi><mi>arg-max</mi><mi>*</mi></msubsup>")).toBe(
+                    written(new MathSubSuperScript({ children: [run("V")], subScript: name, superScript: [words("*")] })),
+                );
+            });
+
+            it("stays math in an operator and a number, as a minus sign does in an identifier", () => {
+                expect(read("<mi>a</mi><mo>-</mo><mi>b</mi><mo>*</mo><mn>-1</mn>")).toBe(
+                    written(run("a"), run("-"), run("b"), run("*"), run("-1")),
+                );
+                expect(read("<mi>a−b</mi><mi>−</mi>")).toBe(written(plain("a−b"), run("−")));
+            });
+        });
+
         it("writes mathvariant's styles and alphabets", () => {
             expect(
                 read(
