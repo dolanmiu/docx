@@ -8,7 +8,7 @@ import { Paragraph, TextRun } from "@file/paragraph";
 import { Table, TableCell, TableRow } from "@file/table";
 
 import { ChartRun } from "../charts";
-import { textOf, unzip, utf16, zip } from "../tests/zip";
+import { relationshipTargetsOf, textOf, unzip, utf16, zip } from "../tests/zip";
 import { type IPatch, type PatchDocumentOptions, PatchType, type TableRowsPatch, patchDocument } from "./from-docx";
 
 const OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -347,5 +347,109 @@ describe("copyChartsIn", () => {
             expect(textOf(files, "word/_rels/document.xml.rels")).to.equal(relationships);
             expect(textOf(files, "word/document.xml")!.match(/r:id="rId1"/g)).to.have.length(2);
         }
+    });
+
+    describe("SmartArt", () => {
+        const DIAGRAM = "application/vnd.openxmlformats-officedocument.drawingml.diagram";
+        const DIAGRAM_DRAWING = "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing";
+        const KINDS = ["data", "layout", "quickStyle", "colors", "drawing"];
+        const smartArt = (first = 1): string =>
+            `<w:drawing><wp:inline><a:graphic><a:graphicData><dgm:relIds r:dm="rId${first}" r:lo="rId${first + 1}" r:qs="rId${first + 2}" r:cs="rId${first + 3}"/></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+        // The data names the picture Word keeps of the SmartArt by an id of the document's relationships, not its own
+        const dataOf = (relId: string): string =>
+            `<dgm:dataModel><dgm:ptLst/><dgm:extLst><a:ext><dsp:dataModelExt relId="${relId}"/></a:ext></dgm:extLst></dgm:dataModel>`;
+        const template = (content: string, data = dataOf("rId5")): Readonly<Record<string, string | Uint8Array>> => ({
+            "[Content_Types].xml": contentTypes(
+                ...["Data", "Layout", "Style", "Colors"].map((name, index) =>
+                    override(`/word/diagrams/${KINDS[index]}1.xml`, `${DIAGRAM}${name}+xml`),
+                ),
+                override("/word/diagrams/drawing1.xml", "application/vnd.ms-office.drawingml.diagramDrawing+xml"),
+            ),
+            "word/document.xml": documentWith(content),
+            "word/_rels/document.xml.rels": relationshipsPart(
+                relationship("rId1", `${OFFICE}/diagramData`, "diagrams/data1.xml"),
+                relationship("rId2", `${OFFICE}/diagramLayout`, "diagrams/layout1.xml"),
+                relationship("rId3", `${OFFICE}/diagramQuickStyle`, "diagrams/quickStyle1.xml"),
+                relationship("rId4", `${OFFICE}/diagramColors`, "diagrams/colors1.xml"),
+                relationship("rId5", DIAGRAM_DRAWING, "diagrams/drawing1.xml"),
+            ),
+            "word/diagrams/data1.xml": data,
+            "word/diagrams/_rels/data1.xml.rels": relationshipsPart(relationship("rId1", `${OFFICE}/image`, "../media/image1.png")),
+            "word/diagrams/layout1.xml": "<dgm:layoutDef/>",
+            "word/diagrams/quickStyle1.xml": "<dgm:styleDef/>",
+            "word/diagrams/colors1.xml": "<dgm:colorsDef/>",
+            "word/diagrams/drawing1.xml": "<dsp:drawing/>",
+            "word/diagrams/_rels/drawing1.xml.rels": relationshipsPart(relationship("rId1", `${OFFICE}/image`, "../media/image1.png")),
+            "word/media/image1.png": new Uint8Array([1]),
+        });
+        // The parts of each SmartArt in the document, in order: the four its drawing refers to, and the one its data does
+        const smartArtOf = (files: ReadonlyMap<string, Uint8Array>): readonly (readonly (string | undefined)[])[] => {
+            const targets = relationshipTargetsOf(files, "word/_rels/document.xml.rels");
+            const targetOf = (id: string | undefined): string | undefined => {
+                const found = id === undefined ? [] : targets.get(id)!;
+                expect(found.length).to.be.lessThan(2);
+                return found[0];
+            };
+            return [
+                ...textOf(files, "word/document.xml")!.matchAll(/<dgm:relIds r:dm="(\w+)" r:lo="(\w+)" r:qs="(\w+)" r:cs="(\w+)"/g),
+            ].map(([, ...ids]) => {
+                const parts = ids.map(targetOf);
+                return [...parts, targetOf(/ relId="(\w+)"/.exec(textOf(files, `word/${parts[0]}`)!)?.[1])];
+            });
+        };
+        const partsOf = (index: number, kinds: readonly string[] = KINDS): readonly string[] =>
+            kinds.map((kind) => `diagrams/${kind}${index}.xml`);
+
+        it("should give each copy of a repeated row its own copy of the row's SmartArt, with the picture Word keeps of it", async () => {
+            const files = await patch(zip(template(row(smartArt()))), { patches: items("Apples", "Pears", "Figs") });
+
+            expect(smartArtOf(files)).to.deep.equal([partsOf(1), partsOf(2), partsOf(3)]);
+            const overrides = textOf(files, "[Content_Types].xml")!.match(/<Override [^>]+>/g)!;
+            const typesOf = (path: string): readonly (string | undefined)[] =>
+                overrides
+                    .filter((element) => element.includes(`PartName="/word/${path}"`))
+                    .map((element) => /ContentType="([^"]+)"/.exec(element)?.[1]);
+            for (const index of [2, 3]) {
+                expect(partsOf(index).filter((path) => !files.has(`word/${path}`))).to.deep.equal([]);
+                // Each has one content type, that of the part it is a copy of
+                expect(partsOf(index).map(typesOf)).to.deep.equal(partsOf(1).map(typesOf));
+            }
+            expect(partsOf(1).flatMap(typesOf)).to.have.length(KINDS.length);
+            // The pictures in it are shared
+            expect(pathsIn(files, "word/media/")).to.have.length(1);
+            for (const kind of ["data", "drawing"]) {
+                expect(textOf(files, `word/diagrams/_rels/${kind}3.xml.rels`)).to.contain('Target="../media/image1.png"');
+            }
+        });
+
+        it("should copy SmartArt that Word 2007 saved, which has no picture of it, or whose picture isn't in the package", async () => {
+            const parts = KINDS.slice(0, 4);
+            const word2007 = await patch(zip(template(row(smartArt()), "<dgm:dataModel><dgm:ptLst/></dgm:dataModel>")), {
+                patches: items("Apples", "Pears"),
+            });
+            expect(smartArtOf(word2007)).to.deep.equal([
+                [...partsOf(1, parts), undefined],
+                [...partsOf(2, parts), undefined],
+            ]);
+
+            const withoutPicture = Object.fromEntries(
+                Object.entries(template(row(smartArt()))).filter(([path]) => path !== "word/diagrams/drawing1.xml"),
+            );
+            const missing = await patch(zip(withoutPicture), { patches: items("Apples", "Pears") });
+            expect(smartArtOf(missing)).to.deep.equal([partsOf(1), [...partsOf(2, parts), "diagrams/drawing1.xml"]]);
+        });
+
+        it("should leave SmartArt that is in one place as it is", async () => {
+            const before = template(row(smartArt()));
+            const files = await patch(zip(before), { patches: items("Apples") });
+
+            expect(smartArtOf(files)).to.deep.equal([partsOf(1)]);
+            expect(textOf(files, "word/_rels/document.xml.rels")).to.equal(before["word/_rels/document.xml.rels"]);
+            expect(pathsIn(files, "word/diagrams/")).to.deep.equal(
+                Object.keys(before)
+                    .filter((path) => path.startsWith("word/diagrams/"))
+                    .sort(),
+            );
+        });
     });
 });
