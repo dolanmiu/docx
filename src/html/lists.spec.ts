@@ -429,10 +429,110 @@ describe("htmlToContent: lists", () => {
             expect(levels[5][0].format).toBe("bullet");
         });
 
-        it("keeps numbering a Word list on after a paragraph that isn't in it", async () => {
-            const word = `<p style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>1.</span>a</p><p>b</p><p style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>2.</span>c</p>`;
-            const { paragraphs } = await lists(word);
-            expect(paragraphs.map(({ list }) => list)).toEqual([0, 0]);
+        const wordItem = (instance: string, marker: string, text: string) =>
+            `<p style='mso-list:l0 level1 ${instance}'><span style='mso-list:Ignore'>${marker}</span>${text}</p>`;
+
+        it("starts another Word list at 1 when its instance changes", async () => {
+            const word = [
+                wordItem("lfo1", "1.", "Draft"),
+                wordItem("lfo1", "2.", "Review"),
+                wordItem("LFO2", "1.", "Publish draft"),
+                wordItem("lfo2", "2.", "Publish review"),
+            ].join("");
+            const { paragraphs, levels } = await lists(word);
+            expect({ paragraphs, firstLevels: levels.map(([level]) => level) }).toEqual({
+                paragraphs: [
+                    { list: 0, level: 0, text: "Draft" },
+                    { list: 0, level: 0, text: "Review" },
+                    { list: 1, level: 0, text: "Publish draft" },
+                    { list: 1, level: 0, text: "Publish review" },
+                ],
+                firstLevels: [
+                    { format: "decimal", text: "%1.", start: 1 },
+                    { format: "decimal", text: "%1.", start: 1 },
+                ],
+            });
+        });
+
+        it.each([
+            ["decimal", ["1.", "2."], "3.", 1],
+            ["decimal", ["1.", "2."], "5.", 1],
+            ["lowerRoman", ["i.", "ii.", "iii.", "iv."], "v.", 1],
+            ["lowerLetter", ["z."], "aa.", 26],
+            ["lowerLetter", ["h."], "i.", 8],
+        ])("keeps the %s list when another Word instance goes on from %j to %s", async (format, markers, next, start) => {
+            const word = [...markers.map((marker) => wordItem("lfo1", marker, "Draft")), wordItem("lfo2", next, "Publish")].join("");
+            const { paragraphs, levels } = await lists(word);
+            expect({ paragraphs, firstLevels: levels.map(([level]) => level) }).toEqual({
+                paragraphs: [...markers.map(() => ({ list: 0, level: 0, text: "Draft" })), { list: 0, level: 0, text: "Publish" }],
+                firstLevels: [{ format, text: "%1.", start }],
+            });
+        });
+
+        it.each([
+            ["decimal", ["1.", "2."], "1.", "3.", 3],
+            ["lowerRoman", ["i.", "ii.", "iii.", "iv."], "i.", "v.", 5],
+            ["lowerLetter", ["a.", "b."], "a.", "c.", 3],
+        ])("keeps the numbers of a %s Word list that goes on after another instance of it", async (format, markers, first, next, start) => {
+            const word = [
+                ...markers.map((marker) => wordItem("lfo1", marker, "Draft")),
+                wordItem("lfo2", first, "Publish"),
+                wordItem("lfo1", next, "Revise"),
+            ].join("");
+            const { paragraphs, levels } = await lists(word);
+            expect({ paragraphs, firstLevels: levels.map(([level]) => level) }).toEqual({
+                paragraphs: [
+                    ...markers.map(() => ({ list: 0, level: 0, text: "Draft" })),
+                    { list: 1, level: 0, text: "Publish" },
+                    { list: 2, level: 0, text: "Revise" },
+                ],
+                firstLevels: [
+                    { format, text: "%1.", start: 1 },
+                    { format, text: "%1.", start: 1 },
+                    { format, text: "%1.", start },
+                ],
+            });
+        });
+
+        it("starts a Word list of Roman numerals after an instance of it that has letters", async () => {
+            const word = [
+                wordItem("lfo1", "a.", "Draft"),
+                wordItem("lfo1", "b.", "Review"),
+                wordItem("lfo2", "i.", "Publish"),
+                wordItem("lfo2", "ii.", "Announce"),
+            ].join("");
+            const { paragraphs, levels } = await lists(word);
+            expect({ paragraphs, firstLevels: levels.map(([level]) => level) }).toEqual({
+                paragraphs: [
+                    { list: 0, level: 0, text: "Draft" },
+                    { list: 0, level: 0, text: "Review" },
+                    { list: 1, level: 0, text: "Publish" },
+                    { list: 1, level: 0, text: "Announce" },
+                ],
+                firstLevels: [
+                    { format: "lowerLetter", text: "%1.", start: 1 },
+                    { format: "lowerRoman", text: "%1.", start: 1 },
+                ],
+            });
+        });
+
+        it.each([
+            ["with an instance", " lfo1"],
+            ["without an instance", ""],
+        ])("keeps numbering a Word list %s after a plain paragraph", async (_instance, token) => {
+            const word = [
+                `<p style='mso-list:l0 level1${token}'><span style='mso-list:Ignore'>1.</span>a</p>`,
+                "<p>b</p>",
+                `<p style='mso-list:l0 level1${token}'><span style='mso-list:Ignore'>2.</span>c</p>`,
+            ].join("");
+            const { paragraphs, levels } = await lists(word);
+            expect({ paragraphs, firstLevels: levels.map(([level]) => level) }).toEqual({
+                paragraphs: [
+                    { list: 0, level: 0, text: "a" },
+                    { list: 0, level: 0, text: "c" },
+                ],
+                firstLevels: [{ format: "decimal", text: "%1.", start: 1 }],
+            });
         });
     });
 

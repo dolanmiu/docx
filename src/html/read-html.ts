@@ -80,8 +80,8 @@ type Conversion = {
     readonly bookmarks: ReadonlyMap<string, string>;
     /** The HTML's notes, which are Word's footnotes or endnotes */
     readonly notes: Notes;
-    /** The lists of the paragraphs that Word's HTML puts in lists, by their list and level */
-    readonly wordLists: Map<string, object>;
+    /** The lists of the paragraphs that Word's HTML puts in lists, by their list and level, and also by their instance */
+    readonly wordLists: Map<string, Pick<ListItem, "list" | "level">>;
 } & {
     readonly warn: (warning: HtmlWarning) => void;
     readonly cascade: (element: Element, inherited: ReadonlyMap<string, string>) => CascadedStyle;
@@ -1196,7 +1196,7 @@ const readItem = (
 
 /** Reads an item that isn't in a list, such as an `<li>` on its own, or a paragraph that Word's HTML puts in a list */
 const readStrayItem = (element: Element, style: ComputedStyle, state: State, conversion: Conversion): readonly Block[] => {
-    const word = /mso-list:\s*(l\d+)\s+level(\d+)/i.exec(element.attribs.style ?? "");
+    const word = /mso-list:\s*(l\d+)\s+level(\d+)(?:\s+lfo(\d+)\b)?/i.exec(element.attribs.style ?? "");
     const depth = word
         ? Math.min(Number(word[2]) - 1, DEEPEST_LEVEL)
         : Math.min(state.flow.listDepth === undefined ? 0 : state.flow.listDepth + 1, DEEPEST_LEVEL);
@@ -1207,12 +1207,18 @@ const readStrayItem = (element: Element, style: ComputedStyle, state: State, con
               .trim()
               .split(/\s/)[0]
         : "";
-    const level = word ? wordListLevelOf(marker, depth) : listLevelOf(style.listStyleType, depth, 1);
     const key = word ? `${word[1]} ${depth}` : undefined;
-    const list = key === undefined ? {} : (conversion.wordLists.get(key) ?? {});
+    // A list that is numbered from the start again is another instance (`lfo`) of the same list. An instance that goes on
+    // from the one before it is read as one list with it
+    const instance = `${key} ${word?.[3] ?? ""}`;
+    const own = conversion.wordLists.get(instance);
+    const before = own ?? (key === undefined ? undefined : conversion.wordLists.get(key));
+    const level = word ? wordListLevelOf(marker, depth, before?.level) : listLevelOf(style.listStyleType, depth, 1);
+    const restarts = !own && level.start === 1 && /^[1ai][.)]?$/i.test(marker);
+    const list = (restarts ? undefined : before?.list) ?? {};
     if (key !== undefined) {
         // eslint-disable-next-line functional/immutable-data
-        conversion.wordLists.set(key, list);
+        conversion.wordLists.set(key, { list, level }).set(instance, { list, level });
     }
     return readItem(
         element,
@@ -1226,14 +1232,21 @@ const readStrayItem = (element: Element, style: ComputedStyle, state: State, con
 
 const ROMAN = /^[ivxlcdm]+[.)]?$/i;
 
-/** The level of a list in Word's HTML, from the number or bullet of its item, such as `3.` or `iv)` or `•` */
-const wordListLevelOf = (marker: string, depth: number): ListItem["level"] => {
+/**
+ * The level of a list in Word's HTML, from the number or bullet of its item, such as `3.` or `iv)` or `•`, and the level of
+ * the item before it, if it has one, which tells a letter from a Roman numeral
+ */
+const wordListLevelOf = (marker: string, depth: number, before?: ListItem["level"]): ListItem["level"] => {
     const numeral = /^(\d+)[.)]?$/.exec(marker);
     if (numeral) {
         return listLevelOf("decimal", depth, Number(numeral[1]));
     }
-    // A letter on its own is a letter, as a list of letters is more usual than one of Roman numerals from 50, but i is 1
-    if (ROMAN.test(marker) && (marker.replace(/[.)]$/, "").length > 1 || /^i/i.test(marker))) {
+    // A letter on its own is a letter, as a list of letters is more usual than one of Roman numerals from 50, unless the item
+    // before it is a Roman numeral. But i is 1, unless the item before it is h
+    const single = /^[a-z][.)]?$/i.test(marker);
+    const afterH = (before?.format.endsWith("Letter") ?? false) && before?.start === 8;
+    const roman = !single || (before?.format.endsWith("Roman") ?? false) || (/^i/i.test(marker) && !afterH);
+    if (ROMAN.test(marker) && roman) {
         return listLevelOf(marker === marker.toLowerCase() ? "lower-roman" : "upper-roman", depth, romanValue(marker.replace(/[.)]$/, "")));
     }
     const letter = /^([a-z])[.)]?$/i.exec(marker);
