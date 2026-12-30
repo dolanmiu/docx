@@ -70,6 +70,33 @@ describe("htmlToContent: links", () => {
         );
     });
 
+    it("keeps the Hyperlink style's colour in text with a colour", () => {
+        const linkOf = (source: string, options?: HtmlOptions): string => html(`<p>${source}</p>`, options);
+        const colored = (color?: string): string =>
+            formatted([
+                new Paragraph({
+                    children: [
+                        text("a ", { color: "333333" }),
+                        new ExternalHyperlink({ link: "https://example.com", children: [link("b", color ? { color } : {})] }),
+                    ],
+                }),
+            ]);
+        const stylesheet = "p { color: #333 }";
+        expect(linkOf('a <a href="https://example.com">b</a>', { stylesheet })).toBe(colored());
+        expect(linkOf('<span style="color: #333">a <a href="https://example.com">b</a></span>')).toBe(colored());
+        // Its own colour, or the text's when its CSS says it inherits it
+        expect(linkOf('a <a href="https://example.com"><span style="color: red">b</span></a>', { stylesheet })).toBe(colored("FF0000"));
+        expect(linkOf('a <a href="https://example.com">b</a>', { stylesheet: `${stylesheet} a { color: inherit }` })).toBe(
+            colored("333333"),
+        );
+    });
+
+    it("gives an <a> that isn't a link the colour of the text around it", () => {
+        expect(html('<p style="color: #333"><a name="top-of-page">a</a></p>')).toBe(
+            formatted([new Paragraph({ children: [text("a", { color: "333333" })] })]),
+        );
+    });
+
     it("writes a link in formatting, and formatting in a link, as links", () => {
         expect(
             html(
