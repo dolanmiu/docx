@@ -66,6 +66,9 @@ const RESERVED_FOLDERS = new Set(["_rels", "fonts", "theme"]);
  * as word/charts/chart1.xml and word/charts/chart2.xml. The XML that refers to the part calls {@link addTo} from its
  * `prepForXml`, and writes the relationship id it returns.
  *
+ * A chart is the exception: Word can't open a document with two drawings of one, so each drawing after the first gets a
+ * copy of the chart's part, and of the parts it refers to, once the document is written.
+ *
  * @publicApi
  *
  * @example

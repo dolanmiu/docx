@@ -17,6 +17,7 @@ import { ImageReplacer } from "./image-replacer";
 import { NumberingReplacer } from "./numbering-replacer";
 import { type PackagePartFile, xmlifyPackageParts } from "./package-part-writer";
 import type { PrettifyType } from "./packer";
+import { copyRepeatedCharts } from "./repeated-charts";
 
 /**
  * Represents a serialized XML file with its path in the OOXML package.
@@ -154,7 +155,7 @@ export class Compiler {
         );
 
         // A path given again, such as by an override, keeps its place with the later data
-        return new Map<string, ZipFileData>([
+        const files = new Map<string, ZipFileData>([
             ...xmlifiedFiles.map(({ path, data }) => [path, data] as const),
             ...packageParts.map(({ path, data }) => [path, data] as const),
             ...overrides.map(({ path, data }) => [path, data] as const),
@@ -169,6 +170,7 @@ export class Compiler {
                 ({ data: buffer, fontKey }, i) => [`word/fonts/font${i + 1}.odttf`, obfuscate(buffer, fontKey)] as const,
             ),
         ]);
+        return copyRepeatedCharts(files, file.ContentTypes);
     }
 
     private xmlifyFile(file: File, prettify?: (typeof PrettifyType)[keyof typeof PrettifyType]): IXmlifyedFileMapping {

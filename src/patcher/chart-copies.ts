@@ -1,5 +1,5 @@
 /**
- * Copies of the charts that a patched document has more than once, such as in each copy of a row that a patch repeats.
+ * Copies of the charts that a document has more than once, such as in each copy of a row that a patch repeats.
  *
  * @module
  */
@@ -108,7 +108,7 @@ const setChartIds = ({ path, part, charts }: PartWithCharts, idFor: IdOf): void 
 };
 
 /**
- * Creates a function that gives each drawing of a chart that patches added, when the package has one of it already, a chart
+ * Creates a function that gives each drawing of a chart that content added, when the package has one of it already, a chart
  * of its own: a copy of the chart's part and of those it refers to, such as its workbook, style and colors, with their
  * content types and relationships. Only images are shared.
  *
