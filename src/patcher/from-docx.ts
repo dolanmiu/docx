@@ -381,7 +381,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
     }
 
     const documentPackage = openPackage(files, { footnotes, endnotes, numbering });
-    const { parts, binaryParts, file, helpers, prepareContentFor, addRelationship } = documentPackage;
+    const { parts, binaryParts, file, helpers, prepareContentFor, prepareCopy, addRelationship } = documentPackage;
 
     if (trimPlaceholders) {
         const keysWhere = (test: (type: string) => boolean): readonly string[] =>
@@ -440,7 +440,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                     patch: patchValue,
                     delimiters: { start, end },
                     patchPlaceholder,
-                    renumberIds: (rows) => helpers.renumberCopiedTrackedChanges(helpers.renumberDrawings(rows)),
+                    renumberIds: prepareCopy,
                 });
                 // The rows are repeated wherever they are in the element, so none of its texts are known any more
                 // eslint-disable-next-line functional/immutable-data

@@ -26,10 +26,13 @@ import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 
 import type { RenumberBookmarks } from "./bookmark-ids";
 import type { RenumberDrawings } from "./drawing-ids";
+import type { RenumberObjects } from "./embedded-object-ids";
 import type { RenumberFitText } from "./fit-text-ids";
 import { documentPathOf, relationshipsOf, stylesPathOf } from "./relationship-manager";
+import { withoutIds } from "./table-rows";
 import type { RenumberTrackedChanges } from "./tracked-change-ids";
 import { getFirstLevelElements, toJson } from "./util";
+import { removeShapeTypesIn } from "./vml-shape-types";
 
 const formatter = new Formatter();
 
@@ -105,7 +108,11 @@ export type NotesHelpers = {
     readonly renumberCopiedTrackedChanges: RenumberTrackedChanges;
     /** An id for a new tracked change, which no other has */
     readonly createTrackedChangeId: () => number;
+    /** An id for a new comment, which no other has */
+    readonly createCommentId: () => number;
     readonly renumberDrawings: RenumberDrawings;
+    /** Gives the embedded files in a copy of elements that are in the document, such as a repeated row, ids of their own */
+    readonly renumberObjects: RenumberObjects;
     readonly renumberFitText: RenumberFitText;
     /** Gives the lists that the notes' paragraphs are in ids in the document */
     readonly renumberLists: (elements: readonly Element[]) => readonly Element[];
@@ -127,6 +134,11 @@ export type NotesPatcher = {
      * kind in the document has. Each reference gets a note of its own, so a patch that is inserted twice has two.
      */
     readonly renumber: (elements: readonly Element[]) => readonly Element[];
+    /**
+     * Gives each reference to a note in a copy of elements that are in the document, such as a repeated row, a new id too,
+     * for a copy of its note, as when a row is copied in Word. Word can't open a document with two references to one note.
+     */
+    readonly copy: (elements: readonly Element[]) => readonly Element[];
     /**
      * Writes a note for each reference that was renumbered. A document without a part for the notes is given one, and
      * the notes' styles are added to the document's own if it doesn't have them.
@@ -165,6 +177,21 @@ const withMark = (content: readonly Element[], mark: Element): readonly Element[
     return [{ ...first, elements: [...elements.slice(0, index), mark, ...elements.slice(index)] }, ...rest];
 };
 
+const relationshipOfType = (parts: ReadonlyMap<string, Element>, type: string): Element | undefined =>
+    relationshipsOf(parts.get(pathIn(relationshipsPathOf(documentPathOf(parts)), parts))).find(
+        ({ attributes }) => attributes?.Type === type,
+    );
+
+/**
+ * What is in the root of one of the document's parts that its body refers to, such as its footnotes, which can be added to.
+ * A document without the part has nothing, and what is added to it isn't kept.
+ */
+export const elementsOfPart = (parts: ReadonlyMap<string, Element>, relationshipType: string, rootName: string): Element[] => {
+    const relationship = relationshipOfType(parts, relationshipType);
+    const part = relationship && parts.get(pathIn(resolveTarget(documentPathOf(parts), String(relationship.attributes!.Target)), parts));
+    return part ? getFirstLevelElements(part, rootName) : [];
+};
+
 /**
  * The path of one of the document's parts that its body refers to, such as its footnotes', which is added to the
  * document, with its relationship and its content type, if it has none.
@@ -190,9 +217,7 @@ export const findOrAddPart = (
     { createContext, addContentTypeOverride }: Pick<NotesHelpers, "createContext" | "addContentTypeOverride">,
 ): string => {
     const documentPath = documentPathOf(parts);
-    const relationship = relationshipsOf(parts.get(pathIn(relationshipsPathOf(documentPath), parts))).find(
-        (element) => element.attributes?.Type === relationshipType,
-    );
+    const relationship = relationshipOfType(parts, relationshipType);
     const target = relationship ? resolveTarget(documentPath, String(relationship.attributes!.Target)) : defaultPath;
     // Part names are compared without regard to case, so the relationship can name the part with other case than its own
     const path = pathIn(target, parts);
@@ -215,6 +240,9 @@ export const findOrAddPart = (
     return path;
 };
 
+/** The helpers, with one that makes what is in a copy of a note ready to put in the document */
+type NotesPatcherHelpers = NotesHelpers & { readonly prepareCopy: (elements: readonly Element[]) => readonly Element[] };
+
 const patchNotesOfKind = (
     kind: NoteKind,
     notes: PatchNotes,
@@ -225,10 +253,12 @@ const patchNotesOfKind = (
         renumberBookmarks,
         renumberTrackedChanges,
         renumberDrawings,
+        renumberObjects,
         renumberFitText,
         renumberLists,
         useStyles,
-    }: NotesHelpers,
+        prepareCopy,
+    }: NotesPatcherHelpers,
 ): Omit<NotesPatcher, "carry"> & { readonly carry: (reference: object, note: Note) => number } => {
     const givenNotes = new Map(Object.entries(notes).map(([id, note]) => [Number(id), note]));
     // The ids of the notes that reference runs bring with them, by their runs, after the ids of the notes given
@@ -239,6 +269,55 @@ const patchNotesOfKind = (
     // Always the highest id in use, so the one after it is free. The document is only searched for its notes' ids when
     // a patch inserts a reference to one of the given notes
     let highestId: number | undefined;
+    const createId = (): number => {
+        highestId =
+            (highestId ??
+                [...parts.values()]
+                    .flatMap((part) => findIds(part, [kind.noteName, kind.referenceName]))
+                    .reduce((highest, id) => Math.max(highest, id), 0)) + 1;
+        return highestId;
+    };
+    // The id of the document's note that each copy is of, by the copy's id, in the order the ids were given
+    const originalIds = new Map<number, number>();
+    // The ids of the copies of notes that patches inserted, which are written with those notes
+    const copiedPatchNotes = new Set<number>();
+
+    const copy = (element: Element): Element => {
+        if (element.name !== kind.referenceName) {
+            return element.elements === undefined ? element : { ...element, elements: element.elements.map(copy) };
+        }
+        const copiedId = Number(element.attributes?.["w:id"]);
+        const id = createId();
+        // A row that is repeated can have a reference that a patch inserted, when rows are repeated for a field of its own
+        const note = noteOfId.get(copiedId);
+        if (note) {
+            // eslint-disable-next-line functional/immutable-data
+            noteOfId.set(id, note);
+            // eslint-disable-next-line functional/immutable-data
+            copiedPatchNotes.add(id);
+        } else {
+            // eslint-disable-next-line functional/immutable-data
+            originalIds.set(id, originalIds.get(copiedId) ?? copiedId);
+        }
+        return { ...element, attributes: { ...element.attributes, "w:id": String(id) } };
+    };
+
+    const writeCopies = (): void => {
+        const notesInDocument = elementsOfPart(parts, kind.relationshipType, kind.rootName);
+        const noteWithId = new Map(notesInDocument.map((note) => [Number(note.attributes?.["w:id"]), note]));
+        const removeShapeTypes = removeShapeTypesIn({ elements: notesInDocument });
+        for (const [id, originalId] of originalIds) {
+            const note = noteWithId.get(originalId);
+            if (note) {
+                // eslint-disable-next-line functional/immutable-data
+                notesInDocument.push({
+                    ...note,
+                    attributes: { ...note.attributes, "w:id": String(id) },
+                    elements: [...removeShapeTypes(prepareCopy(withoutIds(note.elements ?? [])))],
+                });
+            }
+        }
+    };
 
     const renumber = (element: Element): Element => {
         const note = element.name === kind.referenceName ? givenNotes.get(Number(element.attributes?.["w:id"])) : undefined;
@@ -246,17 +325,16 @@ const patchNotesOfKind = (
             return element.elements === undefined ? element : { ...element, elements: element.elements.map(renumber) };
         }
 
-        highestId =
-            (highestId ??
-                [...parts.values()]
-                    .flatMap((part) => findIds(part, [kind.noteName, kind.referenceName]))
-                    .reduce((highest, id) => Math.max(highest, id), 0)) + 1;
+        const id = createId();
         // eslint-disable-next-line functional/immutable-data
-        noteOfId.set(highestId, note);
-        return { ...element, attributes: { ...element.attributes, "w:id": String(highestId) } };
+        noteOfId.set(id, note);
+        return { ...element, attributes: { ...element.attributes, "w:id": String(id) } };
     };
 
     const write = (): void => {
+        if (originalIds.size > 0) {
+            writeCopies();
+        }
         if (noteOfId.size === 0) {
             return;
         }
@@ -272,15 +350,21 @@ const patchNotesOfKind = (
             }),
         );
 
+        const removeShapeTypes = removeShapeTypesIn(parts.get(path)!);
         // eslint-disable-next-line functional/immutable-data
         getFirstLevelElements(parts.get(path)!, kind.rootName).push(
-            ...[...noteOfId].map(([id, note]) => ({
-                type: "element",
-                name: kind.noteName,
-                attributes: { "w:id": String(id) },
-                // Each copy of a note gets bookmarks, tracked changes and drawings of its own, as they can't share an id
-                elements: [...renumberBookmarks(renumberTrackedChanges(renumberDrawings(contentOfNote.get(note)!)))],
-            })),
+            ...[...noteOfId].map(([id, note]) => {
+                const content = contentOfNote.get(note)!;
+                const written = removeShapeTypes(copiedPatchNotes.has(id) ? withoutIds(content) : content);
+                return {
+                    type: "element",
+                    name: kind.noteName,
+                    attributes: { "w:id": String(id) },
+                    // Each copy of a note gets bookmarks, tracked changes, drawings and embedded files of its own, as they
+                    // can't share an id
+                    elements: [...renumberBookmarks(renumberTrackedChanges(renumberObjects(renumberDrawings(written))))],
+                };
+            }),
         );
 
         const stylesPart = parts.get(stylesPathOf(parts));
@@ -310,7 +394,7 @@ const patchNotesOfKind = (
         return highestGivenId;
     };
 
-    return { renumber: (elements) => elements.map(renumber), write, carry };
+    return { renumber: (elements) => elements.map(renumber), copy: (elements) => elements.map(copy), write, carry };
 };
 
 /**
@@ -328,7 +412,7 @@ const patchNotesOfKind = (
 export const patchNotes = (
     { footnotes = {}, endnotes = {} }: { readonly footnotes?: PatchNotes; readonly endnotes?: PatchNotes },
     parts: Map<string, Element>,
-    helpers: NotesHelpers,
+    helpers: NotesPatcherHelpers,
 ): NotesPatcher => {
     const patchers = {
         footnotes: patchNotesOfKind(FOOTNOTES, footnotes, parts, helpers),
@@ -338,6 +422,7 @@ export const patchNotes = (
     return {
         carry: (kind, reference, note) => patchers[kind].carry(reference, note),
         renumber: (elements) => Object.values(patchers).reduce((renumbered, patcher) => patcher.renumber(renumbered), elements),
+        copy: (elements) => Object.values(patchers).reduce((copied, patcher) => patcher.copy(copied), elements),
         write: () => {
             for (const patcher of Object.values(patchers)) {
                 patcher.write();

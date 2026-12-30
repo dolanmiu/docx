@@ -13,6 +13,7 @@ import { Bookmark, ExternalHyperlink, HeadingLevel, ImageRun, Paragraph, Run, Te
 import { Table, TableCell, TableRow } from "@file/table";
 import { BuilderElement, type IContext, type IXmlableObject, ImportedXmlComponent, XmlComponent } from "@file/xml-components";
 
+import { EmbeddedFileRun } from "../embedded-files/embedded-file-run";
 import { textOf, unzip, zip } from "../tests/zip";
 import { type IPatch, type PatchDocumentOptions, PatchType, type TableRowsPatch, patchDocument } from "./from-docx";
 import { traverse } from "./traverser";
@@ -1692,6 +1693,221 @@ describe("from-docx", () => {
                 expect((await read("word/_rels/document.xml.rels"))?.split(FOOTNOTES_RELATIONSHIP)).to.have.length(2);
                 expect((await read("[Content_Types].xml"))?.split('PartName="/word/footnotes.xml"')).to.have.length(2);
                 expect((await read("word/styles.xml"))?.split('w:styleId="FootnoteReference"')).to.have.length(2);
+            });
+
+            it("should give each copy of a repeated row its own copy of the row's footnotes and endnotes, as when a row is copied in Word", async () => {
+                const references = [new FootnoteReferenceRun(1), new EndnoteReferenceRun(1)];
+                const template = await Packer.toBuffer(
+                    new File({
+                        footnotes: {
+                            1: {
+                                children: [
+                                    new Paragraph({ children: [new Bookmark({ id: "vat", children: [new TextRun("Excluding VAT")] })] }),
+                                ],
+                            },
+                            2: noteWithText("Elsewhere"),
+                        },
+                        endnotes: { 1: noteWithText("From {{source}}") },
+                        sections: [
+                            {
+                                children: [
+                                    new Table({
+                                        rows: [
+                                            new TableRow({
+                                                children: [
+                                                    new TableCell({
+                                                        children: [
+                                                            new Paragraph({ children: [new TextRun("{{items.price}}"), ...references] }),
+                                                        ],
+                                                    }),
+                                                ],
+                                            }),
+                                        ],
+                                    }),
+                                    new Paragraph({ children: [new FootnoteReferenceRun(2)] }),
+                                ],
+                            },
+                        ],
+                    }),
+                );
+                const read = await patchWith(template, {
+                    patches: {
+                        source: { type: PatchType.PARAGRAPH, children: [new TextRun("the price list")] },
+                        items: {
+                            type: PatchType.TABLE_ROWS,
+                            rows: ["1.20", "0.90", "2.10"].map((price) => ({
+                                price: { type: PatchType.PARAGRAPH, children: [new TextRun(price)] },
+                            })),
+                        },
+                    },
+                });
+
+                const document = (await read("word/document.xml"))!;
+                expect([...document.matchAll(/<w:footnoteReference w:id="(\d+)"/g)].map(([, id]) => id)).to.deep.equal([
+                    "1",
+                    "3",
+                    "4",
+                    "2",
+                ]);
+                expect([...document.matchAll(/<w:endnoteReference w:id="(\d+)"/g)].map(([, id]) => id)).to.deep.equal(["1", "2", "3"]);
+
+                const notesIn = (xml: string): readonly string[] => xml.match(/<w:(foot|end)note w:id=.*?<\/w:(foot|end)note>/g)!;
+                const footnotes = notesIn((await read("word/footnotes.xml"))!);
+                expect(footnotes.map((note) => /w:id="(\d+)"/.exec(note)![1])).to.deep.equal(["1", "2", "3", "4"]);
+                // A bookmark's name is unique in a document, so only the first has it
+                expect(footnotes.map((note) => note.includes("w:bookmarkStart"))).to.deep.equal([true, false, false, false]);
+                expect(footnotes[2]).to.equal(
+                    `<w:footnote w:id="3"><w:p>${FOOTNOTE_MARK}<w:r><w:t xml:space="preserve">Excluding VAT</w:t></w:r></w:p></w:footnote>`,
+                );
+                // The notes are copied with what patches put in them
+                const endnotes = notesIn((await read("word/endnotes.xml"))!);
+                expect(endnotes).to.have.length(3);
+                for (const endnote of endnotes) {
+                    expect(endnote).to.contain("the price list").and.not.to.contain("{{");
+                }
+            });
+
+            it("should give each copy of a row repeated in a repeated row its own copy of the notes in it, those of patches too", async () => {
+                const template = templateWithoutNotes({
+                    body: `<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p><w:r><w:t>{{orders.customer}}</w:t></w:r><w:r><w:t>{{orders.items.name}}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`,
+                });
+                const read = await patchWith(template, {
+                    patches: {
+                        orders: {
+                            type: PatchType.TABLE_ROWS,
+                            rows: ["Ada", "Grace"].map((customer) => ({
+                                customer: { type: PatchType.PARAGRAPH, children: [new TextRun(customer), new FootnoteReferenceRun(1)] },
+                                items: {
+                                    type: PatchType.TABLE_ROWS,
+                                    rows: ["Apples", "Pears"].map((name) => ({
+                                        name: { type: PatchType.PARAGRAPH, children: [new TextRun(name)] },
+                                    })),
+                                },
+                            })),
+                        },
+                    },
+                    footnotes: { 1: noteWithText("A member") },
+                });
+
+                const document = (await read("word/document.xml"))!;
+                const ids = [...document.matchAll(/<w:footnoteReference w:id="(\d+)"/g)].map(([, id]) => id);
+                expect(new Set(ids)).to.deep.equal(new Set(["1", "2", "3", "4"]));
+                expect(ids).to.have.length(4);
+                const footnotes = (await read("word/footnotes.xml"))!;
+                for (const id of ids) {
+                    expect(footnotes).to.match(new RegExp(`<w:footnote w:id="${id}"><w:p>.*?A member`));
+                }
+            });
+
+            it("should give a file embedded in a repeated row, and in its footnotes, ids of its own in each copy, as Word only opens the first of those that share one", async () => {
+                const file = (): Paragraph =>
+                    new Paragraph({
+                        children: [
+                            new EmbeddedFileRun({
+                                fileName: "prices.xlsx",
+                                data: new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+                                preview: { type: "png", data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+                                transformation: { width: 180, height: 100 },
+                            }),
+                        ],
+                    });
+                const template = await Packer.toBuffer(
+                    new File({
+                        footnotes: { 1: { children: [file()] } },
+                        sections: [
+                            {
+                                children: [
+                                    new Table({
+                                        rows: [
+                                            new TableRow({
+                                                children: [
+                                                    new TableCell({
+                                                        children: [
+                                                            new Paragraph({
+                                                                children: [new TextRun("{{items.price}}"), new FootnoteReferenceRun(1)],
+                                                            }),
+                                                            file(),
+                                                        ],
+                                                    }),
+                                                ],
+                                            }),
+                                        ],
+                                    }),
+                                ],
+                            },
+                        ],
+                    }),
+                );
+                const read = await patchWith(template, {
+                    patches: {
+                        items: {
+                            type: PatchType.TABLE_ROWS,
+                            rows: ["1.20", "0.90"].map((price) => ({
+                                price: { type: PatchType.PARAGRAPH, children: [new TextRun(price), new FootnoteReferenceRun(2)] },
+                            })),
+                        },
+                    },
+                    footnotes: { 2: { children: [file()] } },
+                });
+
+                const document = (await read("word/document.xml"))!;
+                const footnotes = (await read("word/footnotes.xml"))!;
+                const idsOf = (pattern: RegExp): readonly string[] => [...`${document}${footnotes}`.matchAll(pattern)].map(([, id]) => id);
+                const shapeIds = idsOf(/<v:shape id="([^"]+)"/g);
+                // Two in the rows, two in the copies of the template's footnote, and two in those of the patches'
+                expect(new Set(shapeIds).size).to.equal(6);
+                expect(idsOf(/ShapeID="([^"]+)"/g)).to.deep.equal(shapeIds);
+                expect(new Set(idsOf(/ObjectID="([^"]+)"/g)).size).to.equal(6);
+                expect(footnotes.match(/<v:shapetype /g)).to.have.length(1);
+            });
+
+            it("should keep the bookmarks of a footnote that a patch put in a repeated row in its first copy only", async () => {
+                const template = templateWithoutNotes({
+                    body: `<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p><w:r><w:t>{{orders.customer}}</w:t></w:r><w:r><w:t>{{orders.items.name}}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`,
+                });
+                const read = await patchWith(template, {
+                    patches: {
+                        orders: {
+                            type: PatchType.TABLE_ROWS,
+                            rows: [
+                                {
+                                    customer: { type: PatchType.PARAGRAPH, children: [new FootnoteReferenceRun(1)] },
+                                    items: { type: PatchType.TABLE_ROWS, rows: [{}, {}, {}] },
+                                },
+                            ],
+                        },
+                    },
+                    footnotes: {
+                        1: {
+                            children: [new Paragraph({ children: [new Bookmark({ id: "member", children: [new TextRun("A member")] })] })],
+                        },
+                    },
+                });
+
+                const footnotes = (await read("word/footnotes.xml"))!.match(/<w:footnote w:id="[1-9]\d*">.*?<\/w:footnote>/g)!;
+                expect(footnotes.map((note) => note.includes("A member"))).to.deep.equal([true, true, true]);
+                expect(footnotes.map((note) => note.includes('w:name="member"'))).to.deep.equal([true, false, false]);
+                expect(footnotes.map((note) => note.includes("<w:bookmarkEnd"))).to.deep.equal([true, false, false]);
+            });
+
+            it("should repeat a row with a reference to a footnote that is empty, or that the document doesn't have", async () => {
+                const patches: PatchDocumentOptions["patches"] = { items: { type: PatchType.TABLE_ROWS, rows: [{}, {}] } };
+                const body = `<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p><w:r><w:t>{{items.name}}</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p></w:tc></w:tr></w:tbl>`;
+                const template = (footnotes: string): Uint8Array =>
+                    zip({
+                        "word/document.xml": `<w:document xmlns:w="${W}"><w:body>${body}</w:body></w:document>`,
+                        "word/_rels/document.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${FOOTNOTES_RELATIONSHIP}" Target="footnotes.xml"/></Relationships>`,
+                        "word/footnotes.xml": `<w:footnotes xmlns:w="${W}">${footnotes}</w:footnotes>`,
+                    });
+
+                const readEmpty = await patchWith(template(`<w:footnote w:id="1"/>`), { patches });
+                expect(await readEmpty("word/footnotes.xml")).to.contain(`<w:footnote w:id="1"/><w:footnote w:id="2"/>`);
+
+                const readMissing = await patchWith(template(`<w:footnote w:id="5"/>`), { patches });
+                expect((await readMissing("word/footnotes.xml"))!.match(/<w:footnote /g)).to.have.length(1);
+
+                const readWithout = await patchWith(templateWithoutNotes({ body }), { patches });
+                expect(await readWithout("word/footnotes.xml")).to.equal(undefined);
             });
 
             it("should add a part for the footnotes, its relationship, its content type and the missing footnote styles to a template without them", async () => {

@@ -250,7 +250,6 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
     const bodyPath = documentPathOf(parts);
     const body = parts.get(bodyPath)!;
     const bodyContext = helpers.createContext(bodyPath);
-    const nextId = commentIdsAfter(parts);
     // The comment each new id is for, in the order the ids were given
     const commentOfId = new Map<number, PatchDocumentComment>();
 
@@ -263,7 +262,7 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
             // so where the text is can be found first
             const rendered = renderParagraph(paragraph);
             for (const start of startsOf(comment.text, rendered.text, breaksIn(paragraph, rendered))) {
-                const id = nextId();
+                const id = helpers.createCommentId();
                 // eslint-disable-next-line functional/immutable-data
                 commentOfId.set(id, comment);
                 // The end first, so the run the text starts in is where it was
