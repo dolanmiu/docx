@@ -14579,7 +14579,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const isInContainer = parentState.style.itemContainer !== void 0;
 		const itemDisplay = !isItem ? void 0 : computed.display === "inline-flex" ? "flex" : computed.display === "inline-grid" ? "grid" : "block";
 		const itemContainer = itemDisplay === "flex" || itemDisplay === "grid" ? itemDisplay : void 0;
-		const style = _objectSpread2(_objectSpread2(_objectSpread2({}, computed), {}, { decorations: _objectSpread2(_objectSpread2({}, isInContainer || !isInlineBlock(computed.display) ? parentState.style.decorations : {}), tracked ? {} : computed.decorations) }, itemDisplay ? { display: itemDisplay } : {}), itemContainer ? { itemContainer } : {});
+		const style = _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, computed), {}, { decorations: _objectSpread2(_objectSpread2({}, isInContainer || !isInlineBlock(computed.display) ? parentState.style.decorations : {}), tracked ? {} : computed.decorations) }, itemDisplay ? { display: itemDisplay } : {}), itemContainer ? { itemContainer } : {}), element.name === "table" && computed.blockAlign ? {
+			textAlign: void 0,
+			blockAlign: void 0
+		} : {});
 		if (style.hidden && isHiddenWhole(element)) return style.display === "none" ? [] : endingLine([], style, parentState);
 		const scriptType = element.name === "script" ? (_element$attribs$type2 = element.attribs.type) !== null && _element$attribs$type2 !== void 0 ? _element$attribs$type2 : "" : "";
 		if (/^math\/tex\b/i.test(scriptType)) {
