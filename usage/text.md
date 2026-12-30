@@ -182,7 +182,7 @@ const doc = new Document({
 
 It takes the options of a `TextRun`. The guide is half the text's `size`, and is raised to be over text of that size, so the `size` is required, also where the text's style gives it.
 
-?> `RubyRun` needs docx 9.23.0, which isn't released yet.
+?> `RubyRun` needs docx 9.23.0.
 
 ### Two Lines in One
 
