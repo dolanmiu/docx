@@ -227,8 +227,8 @@ type TemplateContents = {
 const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8Array>): TemplateContents => {
     const has = (path: string): boolean => parts.has(path) || binaryParts.has(path);
 
-    // The path the package has a part at: as given, with its escapes decoded, or in other capitals, since part names
-    // are compared without case
+    // The path the package has a part at: as given, with its escapes decoded, or either in other capitals, since part
+    // names are compared without case
     const findPath = (path: string): string | undefined => {
         if (has(path)) {
             return path;
@@ -243,8 +243,8 @@ const contentsOf = (parts: Map<string, Element>, binaryParts: Map<string, Uint8A
         if (decoded !== undefined && has(decoded)) {
             return decoded;
         }
-        const lower = path.toLowerCase();
-        return [...parts.keys(), ...binaryParts.keys()].find((key) => key.toLowerCase() === lower);
+        const names = [path, decoded ?? path].map((name) => name.toLowerCase());
+        return [...parts.keys(), ...binaryParts.keys()].find((key) => names.includes(key.toLowerCase()));
     };
 
     // The path of a part's relationships part, which the package can name in other case than the part

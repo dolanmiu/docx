@@ -894,8 +894,8 @@ describe("drawing-patch", () => {
                 expect(output.has("word/charts/chart1.xml")).to.equal(true);
             });
 
-            it("should keep the part when another part refers to it in other capitals, or with escapes", async () => {
-                for (const target of ["Charts/CHART1.xml", "/word/charts/chart%31.xml"]) {
+            it("should keep the part when another part refers to it in other capitals, with escapes, or both", async () => {
+                for (const target of ["Charts/CHART1.xml", "/word/charts/chart%31.xml", "Charts/CHART%31.xml"]) {
                     const output = await patch(
                         templateWith({ "word/_rels/header1.xml.rels": relationshipsOf(relationship("rId5", CHART_RELATIONSHIP, target)) }),
                         { chart: repoint() },
