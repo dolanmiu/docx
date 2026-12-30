@@ -194,6 +194,7 @@ export const equationArrayOf = (rows: readonly Row[]): MathEquationArray =>
  */
 export const parseLatex = (source: string, from: number, to: number): readonly Row[] => {
     let index = from;
+    let isInOperatorName = false;
 
     const fail = (problem: string, at: number = index): never => {
         const start = Math.max(from, at - 30);
@@ -589,6 +590,10 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             const [digits] = /^\d*(?:\.\d+)*/.exec(source.slice(index, to))!;
             index += digits.length;
             return text(value + digits, font);
+        }
+        if (isInOperatorName && (value === "-" || value === "*")) {
+            // A hyphen and an asterisk, as amsmath draws them in a name. Word draws them as operators unless they are normal text
+            return text(value, { normalText: true });
         }
         const character = CHARACTERS.get(value);
         return character === undefined ? text(value, font, roleOf(value)) : text(character.text, font, character.role);
@@ -1040,7 +1045,11 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             }
             case "operatorname": {
                 const below = readStar();
-                return functionAtom(readArgument({ style: "plain" }, what), below);
+                const wasInOperatorName = isInOperatorName;
+                isInOperatorName = true;
+                const operatorName = readArgument({ style: "plain" }, what);
+                isInOperatorName = wasInOperatorName;
+                return functionAtom(operatorName, below);
             }
             case "boxed":
                 return { kind: "built", component: new MathBox({ children: readMath(font, what) }) };
