@@ -1,5 +1,5 @@
 /**
- * Copies of the charts that a document has more than once, such as in each copy of a row that a patch repeats.
+ * Copies of the charts and SmartArt that a document has more than once, such as in each copy of a row that a patch repeats.
  *
  * @module
  */
@@ -34,10 +34,13 @@ type ChartPackage = {
 /** The parts that content added to a package, such as docx's own charts, by their paths */
 type AddedParts = ReadonlyMap<string, string | Uint8Array>;
 
-/** Gives the relationship id for a drawing to refer to its chart by, for the one it has, or undefined if it keeps that */
+/** Gives the relationship id for a drawing to refer to a part by, for the one it has, or undefined if it keeps that */
 type IdOf = (id: string) => string | undefined;
 
-/** A part with drawings of charts, such as the document's body, and its relationships to the charts, by their ids */
+/**
+ * A part with drawings of charts or SmartArt, such as the document's body, and its relationships to the charts, by their
+ * ids. SmartArt is in several parts, and each of those its drawing refers to is copied as a chart is
+ */
 type PartWithCharts = {
     readonly path: string;
     readonly part: Element;
@@ -45,14 +48,42 @@ type PartWithCharts = {
     readonly charts: ReadonlyMap<string, Element>;
 };
 
-// Charts, and those of the kinds Office 2016 added, such as waterfall charts, which are parts of another type
+const OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const SMART_ART_DATA = `${OFFICE}/diagramData`;
+// Charts, and those of the kinds Office 2016 added, such as waterfall charts, which are parts of another type, and the
+// parts of SmartArt
 const CHARTS: ReadonlySet<unknown> = new Set([
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart",
+    `${OFFICE}/chart`,
     "http://schemas.microsoft.com/office/2014/relationships/chartEx",
+    SMART_ART_DATA,
+    `${OFFICE}/diagramLayout`,
+    `${OFFICE}/diagramQuickStyle`,
+    `${OFFICE}/diagramColors`,
 ]);
-const IMAGE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
+const IMAGE = `${OFFICE}/image`;
+
+// The attributes that a drawing refers to its parts by, by the name of the element they are on: a chart's id, and the ids
+// of SmartArt's data, layout, quick style and colors
+const REFERENCES: ReadonlyMap<string | undefined, RegExp> = new Map([
+    ["chart", /:id$/],
+    ["relIds", /:(dm|lo|qs|cs)$/],
+]);
 
 const copyOf = (element: Element): Element => JSON.parse(JSON.stringify(element)) as Element;
+
+/** The first element in an element with a name, whatever its prefix */
+const findElement = (element: Element, name: string): Element | undefined => {
+    if (localName(element) === name) {
+        return element;
+    }
+    for (const child of element.elements ?? []) {
+        const found = findElement(child, name);
+        if (found) {
+            return found;
+        }
+    }
+    return undefined;
+};
 
 const partsWithCharts = (parts: ReadonlyMap<string, Element>): readonly PartWithCharts[] =>
     [...parts].flatMap(([relationshipsPath, relationships]) => {
@@ -74,14 +105,13 @@ const setChartIds = ({ path, part, charts }: PartWithCharts, idFor: IdOf): void 
     // Read first, as giving a drawing its chart can change what a relationship refers to
     const pathOfChart = new Map([...charts].map(([id, { attributes }]) => [id, resolveTarget(path, String(attributes!.Target))]));
     const visit = ({ name, attributes = {}, elements = [] }: Element, idOf: IdOf): void => {
-        const key =
-            localName({ name }) === "chart"
-                ? Object.keys(attributes).find((attribute) => attribute.endsWith(":id") && charts.has(String(attributes[attribute])))
-                : undefined;
-        if (key !== undefined) {
+        const reference = REFERENCES.get(localName({ name }));
+        for (const key of reference ? Object.keys(attributes) : []) {
             const id = String(attributes[key]);
-            // eslint-disable-next-line functional/immutable-data
-            attributes[key] = idOf(id) ?? id;
+            if (reference!.test(key) && charts.has(id)) {
+                // eslint-disable-next-line functional/immutable-data
+                attributes[key] = idOf(id) ?? id;
+            }
         }
 
         if (localName({ name }) !== "AlternateContent") {
@@ -110,7 +140,7 @@ const setChartIds = ({ path, part, charts }: PartWithCharts, idFor: IdOf): void 
 /**
  * Creates a function that gives each drawing of a chart that content added, when the package has one of it already, a chart
  * of its own: a copy of the chart's part and of those it refers to, such as its workbook, style and colors, with their
- * content types and relationships. Only images are shared.
+ * content types and relationships. Only images are shared. SmartArt is given its own parts in the same way.
  *
  * Word can't open a document with two drawings of one chart, nor with two charts of one workbook. It copies the chart and
  * its workbook when a drawing of it is copied. A chart that the document itself draws more than once is left as it is.
@@ -180,6 +210,30 @@ export const copyChartsIn = ({ parts, binaryParts, takePath }: ChartPackage): ((
             const { path, relationships, charts } = withCharts;
             const usedIds = new Set<string>();
             let nextIndex = getNextRelationshipIndex(relationships);
+            /** Adds a relationship to a copy of what another refers to, and returns its id */
+            const addRelationshipTo = (copy: string, { attributes, ...relationship }: Element): string => {
+                const Id = `rId${nextIndex++}`;
+                // eslint-disable-next-line functional/immutable-data
+                packageElementsOf(relationships, "Relationships").elements.push({
+                    ...relationship,
+                    attributes: { ...attributes, Id, Target: relativeTarget(path, copy) },
+                });
+                return Id;
+            };
+            /**
+             * Gives a copy of SmartArt's data a copy of the picture Word keeps of the SmartArt, for applications that can't
+             * lay it out. The data names it by the id of a relationship of the part the SmartArt is in, not of its own.
+             */
+            const copyPictureOf = (data: string): void => {
+                const extension = findElement(readPart(parts, binaryParts, data)!, "dataModelExt");
+                const relationship =
+                    extension && relationshipsOf(relationships).find(({ attributes }) => attributes?.Id === extension.attributes?.relId);
+                const picture = relationship && partOf(path, relationship, addedParts);
+                if (picture !== undefined) {
+                    // eslint-disable-next-line functional/immutable-data
+                    extension!.attributes!.relId = addRelationshipTo(copyPart(picture, new Map()), relationship!);
+                }
+            };
             setChartIds(withCharts, (id) => {
                 const relationship = charts.get(id)!;
                 const chart = partOf(path, relationship, addedParts);
@@ -195,19 +249,16 @@ export const copyChartsIn = ({ parts, binaryParts, takePath }: ChartPackage): ((
                 }
                 const copy = copyPart(chart, new Map());
                 drawn.add(copy);
-                const Target = relativeTarget(path, copy);
+                if (relationship.attributes!.Type === SMART_ART_DATA) {
+                    copyPictureOf(copy);
+                }
                 if (isFirst) {
                     // The chart is drawn in another part, and nothing in this one refers to it by this relationship yet
-                    relationship.attributes!.Target = Target;
+                    relationship.attributes!.Target = relativeTarget(path, copy);
                     return id;
                 }
-                const newId = `rId${nextIndex++}`;
-                packageElementsOf(relationships, "Relationships").elements.push({
-                    ...relationship,
-                    attributes: { ...relationship.attributes, Id: newId, Target },
-                });
                 /* eslint-enable functional/immutable-data */
-                return newId;
+                return addRelationshipTo(copy, relationship);
             });
         }
     };
