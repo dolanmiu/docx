@@ -47,7 +47,7 @@ pre, listing, xmp, plaintext { white-space: pre; }
 textarea { white-space: pre-wrap; }
 nobr { white-space: nowrap; }
 center { text-align: -webkit-center; }
-th { font-weight: bold; text-align: center; }
+th { font-weight: bold; text-align: -docx-center; }
 caption { text-align: center; }
 blockquote { margin-left: 0.5in; margin-right: 0.5in; }
 dd { margin-inline-start: 0.5in; }
