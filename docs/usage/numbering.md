@@ -42,6 +42,7 @@ Levels define the numbering definition itself, what it looks like, the indention
 | text                  | `string`      | Optional | A unique `string` to describe the shape of the bullet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | alignment             | `string`      | Required | `START`, `CENTER`, `END`, `BOTH`, `MEDIUM_KASHIDA`, `DISTRIBUTE`, `NUM_TAB`, `HIGH_KASHIDA`, `LOW_KASHIDA`, `THAI_DISTRIBUTE`, `LEFT`, `RIGHT`, `JUSTIFIED`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | isLegalNumberingStyle | `boolean`     | Optional | Whether every number in the level's `text`, the levels above's too, is a decimal number. See [Legal style numbering](#legal-style-numbering)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| restartAfterLevel     | `number`      | Optional | The level above that starts this level's numbers again, or `false` for none. See [Numbers that carry on](#numbers-that-carry-on)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | style                 | `object`      | Optional | An object containing `run`, `paragraph`, and `style` sub-properties (see below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 #### Style sub-properties
@@ -197,6 +198,42 @@ const doc = new Document({
     ],
 });
 ```
+
+### Numbers that carry on
+
+A level's numbers start again after each paragraph of a level above it. With `restartAfterLevel: false`, they carry on through the whole list, such as a contract's articles, which are numbered on from one chapter to the next. Give it a `level` to start them again only after that level, or one above it, as Word's **Restart list after** does.
+
+```ts live
+import { AlignmentType, Document, LevelFormat, Paragraph } from "docx";
+
+const doc = new Document({
+    numbering: {
+        config: [
+            {
+                reference: "contract",
+                levels: [
+                    { level: 0, format: LevelFormat.UPPER_ROMAN, text: "Chapter %1", alignment: AlignmentType.START },
+                    // Article 3 is the first of Chapter II, not Article 1
+                    { level: 1, format: LevelFormat.DECIMAL, text: "Article %2", alignment: AlignmentType.START, restartAfterLevel: false },
+                ],
+            },
+        ],
+    },
+    sections: [
+        {
+            children: [
+                new Paragraph({ text: "General provisions", numbering: { reference: "contract", level: 0 } }),
+                new Paragraph({ text: "Scope", numbering: { reference: "contract", level: 1 } }),
+                new Paragraph({ text: "Definitions", numbering: { reference: "contract", level: 1 } }),
+                new Paragraph({ text: "Obligations", numbering: { reference: "contract", level: 0 } }),
+                new Paragraph({ text: "Payment", numbering: { reference: "contract", level: 1 } }),
+            ],
+        },
+    ],
+});
+```
+
+?> `restartAfterLevel` needs docx 9.25.0, which isn't released yet.
 
 ### Lists that bring their own definition
 

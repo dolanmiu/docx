@@ -283,6 +283,7 @@ export const LevelSuffix = {
  * @property start - Starting number for this level
  * @property suffix - Character(s) following the numbering (tab, space, nothing)
  * @property isLegalNumberingStyle - Write every number in the level's text as a decimal number
+ * @property restartAfterLevel - Level above that starts this level's numbers again, or false for none
  * @property style - Run and paragraph style properties
  */
 export type ILevelsOptions = {
@@ -306,6 +307,11 @@ export type ILevelsOptions = {
      * numbering does. Under a level in Chinese counting, `"%1.%2"` is then 1.1 rather than 一.1.
      */
     readonly isLegalNumberingStyle?: boolean;
+    /**
+     * Starts this level's numbers again only after this `level`, or one above it, as Word's "Restart list after" does, or
+     * never with `false`. By default, they start again after every level above.
+     */
+    readonly restartAfterLevel?: number | false;
     /** Run and paragraph style properties. */
     readonly style?: {
         /**
@@ -405,6 +411,7 @@ export class LevelBase extends XmlComponent {
         style,
         suffix,
         isLegalNumberingStyle,
+        restartAfterLevel,
     }: ILevelsOptions) {
         super("w:lvl");
 
@@ -413,6 +420,11 @@ export class LevelBase extends XmlComponent {
 
         if (format) {
             this.root.push(new NumberFormat(format));
+        }
+
+        if (restartAfterLevel !== undefined) {
+            // Counted from 1, with 0 for never
+            this.root.push(new NumberValueElement("w:lvlRestart", restartAfterLevel === false ? 0 : decimalNumber(restartAfterLevel) + 1));
         }
 
         if (style?.style) {
