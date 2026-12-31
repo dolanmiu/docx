@@ -15899,11 +15899,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				const selected = (_options$find = options.find((option) => option.attribs.selected !== void 0)) !== null && _options$find !== void 0 ? _options$find : options[0];
 				return selected ? [textItem(textOf(selected), stateIn(style, parentState, parentState.inline))] : [];
 			}
-			case "hr": return withBreaks(style, [{
+			case "hr": return withBreaks(style, withMargins(style, {
 				type: "paragraph",
 				format: horizontalRuleOf(style, parentState),
 				content: []
-			}]);
+			}));
 			case "table": return endingLine(readTable(element, style, parentState, conversion), style, parentState);
 			case "q": {
 				const [open, close] = QUOTES[parentState.quotes % 2];
@@ -15962,6 +15962,21 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			kind: breakAfter
 		}] : []
 	];
+	/** The paragraph of a rule or a block image, with the space of its margins above and below it */
+	var withMargins = ({ margin }, paragraph) => {
+		const [before, after] = [margin.top, margin.bottom].map((side) => twips(Math.max(points(side), 0)));
+		return spacedAt(spacedAt([paragraph], "before", {
+			space: before,
+			margin: before,
+			joins: false,
+			always: false
+		}), "after", {
+			space: after,
+			margin: after,
+			joins: false,
+			always: false
+		});
+	};
 	/** An element's bookmark, when a link in the HTML goes to it */
 	var bookmarkOf = (element, conversion) => {
 		var _element$attribs$id;
@@ -16191,7 +16206,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	var placed = (content, style, state, align = state.style.blockAlign) => {
 		var _sideOf;
 		if (!isBlockDisplay(style.display) || style.float) return [content];
-		return withBreaks(style, [{
+		return withBreaks(style, withMargins(style, {
 			type: "paragraph",
 			format: paragraphFormatOf(_objectSpread2(_objectSpread2({}, state.style), {}, {
 				wordStyle: style.wordStyle,
@@ -16199,7 +16214,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				textIndent: void 0
 			}), state.flow, listIndentOf(state.flow)),
 			content: [content]
-		}]);
+		}));
 	};
 	/** Math, as a Word equation, or its text, with a warning, if it can't be read */
 	var mathContent = (element, style, state, conversion, read, text) => {
@@ -16237,7 +16252,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	/** A horizontal rule: a paragraph with a line under it, of its CSS colour and thickness, or Word's own */
 	var horizontalRuleOf = (style, state) => {
 		var _style$border$top, _side$color, _side$width, _side$style;
-		const format = paragraphFormatOf(_objectSpread2(_objectSpread2({}, state.style), {}, { wordStyle: style.wordStyle }), state.flow, listIndentOf(state.flow));
+		const format = _objectSpread2(_objectSpread2({}, paragraphFormatOf(_objectSpread2(_objectSpread2({}, state.style), {}, { wordStyle: style.wordStyle }), state.flow, listIndentOf(state.flow))), style.margin.top === void 0 ? {} : { spacing: {
+			line: 20,
+			lineRule: docx.LineRuleType.EXACT
+		} });
 		const side = (_style$border$top = style.border.top) !== null && _style$border$top !== void 0 ? _style$border$top : style.border.bottom;
 		const color = (_side$color = side === null || side === void 0 ? void 0 : side.color) !== null && _side$color !== void 0 ? _side$color : style.backgroundColor;
 		if (!side && !style.backgroundColor) return _objectSpread2(_objectSpread2({}, format), {}, { thematicBreak: true });
