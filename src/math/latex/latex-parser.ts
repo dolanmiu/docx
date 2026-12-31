@@ -3,7 +3,7 @@
  *
  * @module
  */
-// cspell:ignore alignedat brack emph eqnarray flalign hdashline hline mathbb mathbf mathfrak mathrm mathsf mathtt multline nolimits notag textbf textmd textrm textsf textsl texttt
+// cspell:ignore alignedat brack emph eqnarray flalign hdashline hline mathbb mathbf mathfrak mathrm mathsf mathtt multline nolimits notag operatornamewithlimits textbf textmd textrm textsf textsl texttt varinjlim varliminf varlimsup varprojlim
 import { type MathComponent, MathFraction, type MathFractionType, MathLimitLower, MathLimitUpper, MathRadical, MathRun } from "docx";
 
 import { MathAccent } from "../math-accent";
@@ -33,6 +33,7 @@ import {
     SYMBOLS,
     type SymbolRole,
     THICK_SPACE,
+    UNDER_ARROWS,
     UPRIGHT_GREEK,
     hasEntry,
     roleOf,
@@ -963,6 +964,12 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             const label = labelled ? readMath(font, what) : undefined;
             return { kind: "built", component: new MathBrace({ brace, position, children, label }) };
         }
+        if (hasEntry(UNDER_ARROWS, name)) {
+            return {
+                kind: "built",
+                component: new MathBrace({ brace: UNDER_ARROWS[name], position: "below", children: readMath(font, what) }),
+            };
+        }
         if (hasEntry(EXTENSIBLE_ARROWS, name)) {
             const below = readOptionalArgument(font, what);
             const above = orSpace(readMath(font, what));
@@ -1047,8 +1054,23 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                     component: name === "underset" ? new MathLimitLower({ children, limit }) : new MathLimitUpper({ children, limit }),
                 };
             }
-            case "operatorname": {
-                const below = readStar();
+            case "varlimsup":
+            case "varliminf":
+            case "varinjlim":
+            case "varprojlim": {
+                // amsmath draws these as lim with a line or an arrow over or under it
+                const children = [new MathRun({ text: "lim", style: "plain" })];
+                const components: Readonly<Record<string, () => MathComponent>> = {
+                    varlimsup: () => new MathBar({ position: "above", children }),
+                    varliminf: () => new MathBar({ position: "below", children }),
+                    varinjlim: () => new MathBrace({ brace: "rightArrow", position: "below", children }),
+                    varprojlim: () => new MathBrace({ brace: "leftArrow", position: "below", children }),
+                };
+                return functionAtom([{ kind: "built", component: components[name]() }], true);
+            }
+            case "operatorname":
+            case "operatornamewithlimits": {
+                const below = name === "operatornamewithlimits" || readStar();
                 const wasInOperatorName = isInOperatorName;
                 isInOperatorName = true;
                 const operatorName = readArgument({ style: "plain" }, what);
