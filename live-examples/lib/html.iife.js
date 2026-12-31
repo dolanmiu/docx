@@ -14,555 +14,6 @@ var docxHtml = (function(exports, docx, docx_math) {
 	// src/html/content.ts
 	/** Whether content is a block, rather than content of a paragraph */
 	var isBlock = (content) => content.type === "paragraph" || content.type === "table" || content.type === "block-break" || content.type === "empty-block";
-	// src/html/css/css-color.ts
-	var NAMED_COLORS = new Map(Object.entries({
-		aliceblue: "f0f8ff",
-		antiquewhite: "faebd7",
-		aqua: "00ffff",
-		aquamarine: "7fffd4",
-		azure: "f0ffff",
-		beige: "f5f5dc",
-		bisque: "ffe4c4",
-		black: "000000",
-		blanchedalmond: "ffebcd",
-		blue: "0000ff",
-		blueviolet: "8a2be2",
-		brown: "a52a2a",
-		burlywood: "deb887",
-		cadetblue: "5f9ea0",
-		chartreuse: "7fff00",
-		chocolate: "d2691e",
-		coral: "ff7f50",
-		cornflowerblue: "6495ed",
-		cornsilk: "fff8dc",
-		crimson: "dc143c",
-		cyan: "00ffff",
-		darkblue: "00008b",
-		darkcyan: "008b8b",
-		darkgoldenrod: "b8860b",
-		darkgray: "a9a9a9",
-		darkgreen: "006400",
-		darkgrey: "a9a9a9",
-		darkkhaki: "bdb76b",
-		darkmagenta: "8b008b",
-		darkolivegreen: "556b2f",
-		darkorange: "ff8c00",
-		darkorchid: "9932cc",
-		darkred: "8b0000",
-		darksalmon: "e9967a",
-		darkseagreen: "8fbc8f",
-		darkslateblue: "483d8b",
-		darkslategray: "2f4f4f",
-		darkslategrey: "2f4f4f",
-		darkturquoise: "00ced1",
-		darkviolet: "9400d3",
-		deeppink: "ff1493",
-		deepskyblue: "00bfff",
-		dimgray: "696969",
-		dimgrey: "696969",
-		dodgerblue: "1e90ff",
-		firebrick: "b22222",
-		floralwhite: "fffaf0",
-		forestgreen: "228b22",
-		fuchsia: "ff00ff",
-		gainsboro: "dcdcdc",
-		ghostwhite: "f8f8ff",
-		gold: "ffd700",
-		goldenrod: "daa520",
-		gray: "808080",
-		green: "008000",
-		greenyellow: "adff2f",
-		grey: "808080",
-		honeydew: "f0fff0",
-		hotpink: "ff69b4",
-		indianred: "cd5c5c",
-		indigo: "4b0082",
-		ivory: "fffff0",
-		khaki: "f0e68c",
-		lavender: "e6e6fa",
-		lavenderblush: "fff0f5",
-		lawngreen: "7cfc00",
-		lemonchiffon: "fffacd",
-		lightblue: "add8e6",
-		lightcoral: "f08080",
-		lightcyan: "e0ffff",
-		lightgoldenrodyellow: "fafad2",
-		lightgray: "d3d3d3",
-		lightgreen: "90ee90",
-		lightgrey: "d3d3d3",
-		lightpink: "ffb6c1",
-		lightsalmon: "ffa07a",
-		lightseagreen: "20b2aa",
-		lightskyblue: "87cefa",
-		lightslategray: "778899",
-		lightslategrey: "778899",
-		lightsteelblue: "b0c4de",
-		lightyellow: "ffffe0",
-		lime: "00ff00",
-		limegreen: "32cd32",
-		linen: "faf0e6",
-		magenta: "ff00ff",
-		maroon: "800000",
-		mediumaquamarine: "66cdaa",
-		mediumblue: "0000cd",
-		mediumorchid: "ba55d3",
-		mediumpurple: "9370db",
-		mediumseagreen: "3cb371",
-		mediumslateblue: "7b68ee",
-		mediumspringgreen: "00fa9a",
-		mediumturquoise: "48d1cc",
-		mediumvioletred: "c71585",
-		midnightblue: "191970",
-		mintcream: "f5fffa",
-		mistyrose: "ffe4e1",
-		moccasin: "ffe4b5",
-		navajowhite: "ffdead",
-		navy: "000080",
-		oldlace: "fdf5e6",
-		olive: "808000",
-		olivedrab: "6b8e23",
-		orange: "ffa500",
-		orangered: "ff4500",
-		orchid: "da70d6",
-		palegoldenrod: "eee8aa",
-		palegreen: "98fb98",
-		paleturquoise: "afeeee",
-		palevioletred: "db7093",
-		papayawhip: "ffefd5",
-		peachpuff: "ffdab9",
-		peru: "cd853f",
-		pink: "ffc0cb",
-		plum: "dda0dd",
-		powderblue: "b0e0e6",
-		purple: "800080",
-		rebeccapurple: "663399",
-		red: "ff0000",
-		rosybrown: "bc8f8f",
-		royalblue: "4169e1",
-		saddlebrown: "8b4513",
-		salmon: "fa8072",
-		sandybrown: "f4a460",
-		seagreen: "2e8b57",
-		seashell: "fff5ee",
-		sienna: "a0522d",
-		silver: "c0c0c0",
-		skyblue: "87ceeb",
-		slateblue: "6a5acd",
-		slategray: "708090",
-		slategrey: "708090",
-		snow: "fffafa",
-		springgreen: "00ff7f",
-		steelblue: "4682b4",
-		tan: "d2b48c",
-		teal: "008080",
-		thistle: "d8bfd8",
-		tomato: "ff6347",
-		turquoise: "40e0d0",
-		violet: "ee82ee",
-		wheat: "f5deb3",
-		white: "ffffff",
-		whitesmoke: "f5f5f5",
-		yellow: "ffff00",
-		yellowgreen: "9acd32",
-		transparent: "00000000",
-		windowtext: "000000"
-	}));
-	var XYZ_TO_LINEAR_SRGB = [
-		[
-			12831 / 3959,
-			-329 / 214,
-			-1974 / 3959
-		],
-		[
-			-851781 / 878810,
-			1648619 / 878810,
-			36519 / 878810
-		],
-		[
-			705 / 12673,
-			-2585 / 12673,
-			705 / 667
-		]
-	];
-	var LINEAR_P3_TO_XYZ = [
-		[
-			608311 / 1250200,
-			189793 / 714400,
-			198249 / 0xf42e0
-		],
-		[
-			35783 / 156275,
-			247089 / 357200,
-			198249 / 2500400
-		],
-		[
-			0,
-			32229 / 714400,
-			5220557 / 5000800
-		]
-	];
-	var D50_TO_D65 = [
-		[
-			.955473421488075,
-			-.02309845494876471,
-			.06325924320057072
-		],
-		[
-			-.0283697093338637,
-			1.0099953980813041,
-			.021041441191917323
-		],
-		[
-			.012314014864481998,
-			-.020507649298898964,
-			1.330365926242124
-		]
-	];
-	var OKLAB_TO_LMS = [
-		[
-			1,
-			.3963377773761749,
-			.2158037573099136
-		],
-		[
-			1,
-			-.1055613458156586,
-			-.0638541728258133
-		],
-		[
-			1,
-			-.0894841775298119,
-			-1.2914855480194092
-		]
-	];
-	var LMS_TO_XYZ = [
-		[
-			1.2268798758459243,
-			-.5578149944602171,
-			.2813910456659647
-		],
-		[
-			-.0405757452148008,
-			1.112286803280317,
-			-.0717110580655164
-		],
-		[
-			-.0763729366746601,
-			-.4214933324022432,
-			1.5869240198367816
-		]
-	];
-	var D50_WHITE_X = .3457 / .3585;
-	var D50_WHITE_Z = .2958 / .3585;
-	var LAB_EPSILON = 216 / 24389;
-	var LAB_KAPPA = 24389 / 27;
-	var WHITE = {
-		red: 255,
-		green: 255,
-		blue: 255,
-		alpha: 1
-	};
-	var VALUE = /^([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(%|deg|rad|grad|turn|)$/;
-	var FUNCTION_CALL = /^([a-z-]+)\(([^()]*)\)$/;
-	var HEX_DIGITS = /^(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/;
-	var numberOrPercentage = (hundredPercent) => /* @__PURE__ */ new Map([["", 1], ["%", hundredPercent]]);
-	var ONE = numberOrPercentage(1);
-	var HUNDRED = numberOrPercentage(100);
-	var BYTE = numberOrPercentage(255);
-	var ONLY_NUMBER = /* @__PURE__ */ new Map([["", 1]]);
-	var ONLY_PERCENTAGE = /* @__PURE__ */ new Map([["%", 100]]);
-	var ONLY_PERCENTAGE_OF_BYTE = /* @__PURE__ */ new Map([["%", 255]]);
-	var HUE = /* @__PURE__ */ new Map([
-		["", 1],
-		["deg", 1],
-		["rad", 180 / Math.PI],
-		["grad", .9],
-		["turn", 360]
-	]);
-	/** Keeps a value from 0 to the most it can be, with NaN, which huge values can come to, as 0 */
-	var clamp = (value, most) => value > 0 ? Math.min(value, most) : 0;
-	var dot = ([a, b, c], [x, y, z]) => a * x + b * y + c * z;
-	var multiply = ([first, second, third], vector) => [
-		dot(first, vector),
-		dot(second, vector),
-		dot(third, vector)
-	];
-	var each = ([a, b, c], change) => [
-		change(a),
-		change(b),
-		change(c)
-	];
-	var toLinear = (value) => {
-		const size = Math.abs(value);
-		return size <= .04045 ? value / 12.92 : Math.sign(value) * Math.pow((size + .055) / 1.055, 2.4);
-	};
-	var fromLinear = (value) => {
-		const size = Math.abs(value);
-		return size <= .0031308 ? value * 12.92 : Math.sign(value) * (1.055 * Math.pow(size, 1 / 2.4) - .055);
-	};
-	var toBytes$1 = (rgb) => each(rgb, (value) => value * 255);
-	var fromXyz = (xyz) => toBytes$1(each(multiply(XYZ_TO_LINEAR_SRGB, xyz), fromLinear));
-	var fromXyzD50 = (xyz) => fromXyz(multiply(D50_TO_D65, xyz));
-	var fromHsl = (hue, saturation, lightness) => {
-		const degrees = (hue % 360 + 360) % 360;
-		const amount = saturation * Math.min(lightness, 1 - lightness);
-		const channel = (offset) => {
-			const k = (offset + degrees / 30) % 12;
-			return lightness - amount * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-		};
-		return [
-			channel(0),
-			channel(8),
-			channel(4)
-		];
-	};
-	var fromHwb = (hue, whiteness, blackness) => {
-		if (whiteness + blackness >= 1) {
-			const gray = whiteness / (whiteness + blackness);
-			return [
-				gray,
-				gray,
-				gray
-			];
-		}
-		return each(fromHsl(hue, 1, .5), (value) => value * (1 - whiteness - blackness) + whiteness);
-	};
-	var undoLabCurve = (f) => Math.pow(f, 3) > LAB_EPSILON ? Math.pow(f, 3) : (116 * f - 16) / LAB_KAPPA;
-	var fromLab = (lightness, a, b) => {
-		const y = (clamp(lightness, 100) + 16) / 116;
-		return fromXyzD50([
-			undoLabCurve(y + a / 500) * D50_WHITE_X,
-			undoLabCurve(y),
-			undoLabCurve(y - b / 200) * D50_WHITE_Z
-		]);
-	};
-	var fromOklab = (lightness, a, b) => fromXyz(multiply(LMS_TO_XYZ, each(multiply(OKLAB_TO_LMS, [
-		clamp(lightness, 1),
-		a,
-		b
-	]), (value) => Math.pow(value, 3))));
-	/** The a and b of a colour given by its chroma and hue, as lch() and oklch() give it */
-	var fromPolar = (chroma, hue) => {
-		const angle = hue * Math.PI / 180;
-		const length = Math.max(chroma, 0);
-		return [length * Math.cos(angle), length * Math.sin(angle)];
-	};
-	/** Reads a value, such as `50%` or `0.5turn`, in the units it can be given in. `none` is 0, but not in the legacy syntax */
-	var readValue = (text, units, legacy) => {
-		var _VALUE$exec;
-		if (text === "none") return legacy ? void 0 : 0;
-		const [, amount, unit] = (_VALUE$exec = VALUE.exec(text)) !== null && _VALUE$exec !== void 0 ? _VALUE$exec : [];
-		const worth = units.get(unit);
-		if (worth === void 0) return;
-		return unit === "%" ? Number(amount) * worth / 100 : Number(amount) * worth;
-	};
-	var readChannels = (texts, units, legacy) => {
-		if (texts.length !== units.length) return;
-		const values = units.map((unitsOfChannel, index) => readValue(texts[index], unitsOfChannel, legacy));
-		return values.every((value) => value !== void 0) ? values : void 0;
-	};
-	/**
-	* A colour function, which reads its channels in the units given for each, then turns them into sRGB. Only the
-	* functions with a legacy syntax have legacy units: some have more than one way, such as rgb(), which takes all
-	* numbers or all percentages.
-	*/
-	var colorFunction = (toRgb, units, legacyUnits = []) => (texts, legacy) => {
-		const channels = legacy ? legacyUnits.map((way) => readChannels(texts, way, true)).find((read) => read !== void 0) : readChannels(texts, units, false);
-		return channels && toRgb(channels);
-	};
-	var RGB = colorFunction(([red, green, blue]) => [
-		red,
-		green,
-		blue
-	], [
-		BYTE,
-		BYTE,
-		BYTE
-	], [[
-		ONLY_NUMBER,
-		ONLY_NUMBER,
-		ONLY_NUMBER
-	], [
-		ONLY_PERCENTAGE_OF_BYTE,
-		ONLY_PERCENTAGE_OF_BYTE,
-		ONLY_PERCENTAGE_OF_BYTE
-	]]);
-	var HSL = colorFunction(([hue, saturation, lightness]) => toBytes$1(fromHsl(hue, Math.max(saturation, 0) / 100, lightness / 100)), [
-		HUE,
-		HUNDRED,
-		HUNDRED
-	], [[
-		HUE,
-		ONLY_PERCENTAGE,
-		ONLY_PERCENTAGE
-	]]);
-	var FUNCTIONS = /* @__PURE__ */ new Map([
-		["rgb", RGB],
-		["rgba", RGB],
-		["hsl", HSL],
-		["hsla", HSL],
-		["hwb", colorFunction(([hue, whiteness, blackness]) => toBytes$1(fromHwb(hue, whiteness / 100, blackness / 100)), [
-			HUE,
-			HUNDRED,
-			HUNDRED
-		])],
-		["lab", colorFunction(([lightness, a, b]) => fromLab(lightness, a, b), [
-			HUNDRED,
-			numberOrPercentage(125),
-			numberOrPercentage(125)
-		])],
-		["lch", colorFunction(([lightness, chroma, hue]) => fromLab(lightness, ...fromPolar(chroma, hue)), [
-			HUNDRED,
-			numberOrPercentage(150),
-			HUE
-		])],
-		["oklab", colorFunction(([lightness, a, b]) => fromOklab(lightness, a, b), [
-			ONE,
-			numberOrPercentage(.4),
-			numberOrPercentage(.4)
-		])],
-		["oklch", colorFunction(([lightness, chroma, hue]) => fromOklab(lightness, ...fromPolar(chroma, hue)), [
-			ONE,
-			numberOrPercentage(.4),
-			HUE
-		])]
-	]);
-	var XYZ = colorFunction(([x, y, z]) => fromXyz([
-		x,
-		y,
-		z
-	]), [
-		ONE,
-		ONE,
-		ONE
-	]);
-	var COLOR_SPACES = /* @__PURE__ */ new Map([
-		["srgb", colorFunction(([red, green, blue]) => toBytes$1([
-			red,
-			green,
-			blue
-		]), [
-			ONE,
-			ONE,
-			ONE
-		])],
-		["srgb-linear", colorFunction(([red, green, blue]) => toBytes$1(each([
-			red,
-			green,
-			blue
-		], fromLinear)), [
-			ONE,
-			ONE,
-			ONE
-		])],
-		["display-p3", colorFunction(([red, green, blue]) => fromXyz(multiply(LINEAR_P3_TO_XYZ, each([
-			red,
-			green,
-			blue
-		], toLinear))), [
-			ONE,
-			ONE,
-			ONE
-		])],
-		["xyz", XYZ],
-		["xyz-d65", XYZ],
-		["xyz-d50", colorFunction(([x, y, z]) => fromXyzD50([
-			x,
-			y,
-			z
-		]), [
-			ONE,
-			ONE,
-			ONE
-		])]
-	]);
-	var colorOf$2 = ([red, green, blue], alpha) => ({
-		red: clamp(red, 255),
-		green: clamp(green, 255),
-		blue: clamp(blue, 255),
-		alpha: clamp(alpha, 1)
-	});
-	var parseHex = (digits) => {
-		if (!HEX_DIGITS.test(digits)) return;
-		const long = digits.length < 6 ? [...digits].map((digit) => digit.repeat(2)).join("") : digits;
-		const [red, green, blue, alpha = 255] = Array.from({ length: long.length / 2 }, (_, index) => parseInt(long.slice(index * 2, index * 2 + 2), 16));
-		return colorOf$2([
-			red,
-			green,
-			blue
-		], alpha / 255);
-	};
-	var argumentsOf = (body) => {
-		if (body.includes(",")) {
-			const parts = body.split(",").map((part) => part.trim());
-			return parts.length <= 4 ? {
-				channels: parts.slice(0, 3),
-				alpha: parts[3],
-				legacy: true
-			} : void 0;
-		}
-		const [channels, alpha, ...more] = body.split("/");
-		return more.length === 0 ? {
-			channels: channels.trim().split(/\s+/),
-			alpha: alpha === null || alpha === void 0 ? void 0 : alpha.trim(),
-			legacy: false
-		} : void 0;
-	};
-	var parseFunction = (name, body) => {
-		var _COLOR_SPACES$get, _FUNCTIONS$get;
-		const parsed = argumentsOf(body);
-		if (parsed === void 0) return;
-		const { channels, alpha = "1", legacy } = parsed;
-		const [space, ...spaceChannels] = channels;
-		const rgb = name === "color" ? (_COLOR_SPACES$get = COLOR_SPACES.get(space)) === null || _COLOR_SPACES$get === void 0 ? void 0 : _COLOR_SPACES$get(spaceChannels, legacy) : (_FUNCTIONS$get = FUNCTIONS.get(name)) === null || _FUNCTIONS$get === void 0 ? void 0 : _FUNCTIONS$get(channels, legacy);
-		const opacity = readValue(alpha, ONE, legacy);
-		return rgb && opacity !== void 0 ? colorOf$2(rgb, opacity) : void 0;
-	};
-	/**
-	* Reads a CSS colour value, as CSS Color 4 writes it: hex such as `#f80` or `#ff880080`, `rgb()`, `rgba()`, `hsl()`,
-	* `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()` in sRGB, linear sRGB, Display P3 or XYZ, the
-	* 148 named colours, `transparent`, and `windowtext`, which is black, as Word's HTML has it for its automatic colour.
-	* Case and the whitespace around it don't matter.
-	*
-	* Colours outside sRGB are clipped to it.
-	*
-	* @param value - The value, such as `"rgb(255 128 0 / 50%)"`
-	* @returns The colour, `"currentcolor"` for the `currentcolor` keyword in any case, or undefined for anything it
-	* doesn't read as a colour, including `inherit`, `initial`, `unset`, `var(...)`, `color-mix(...)` and the other system
-	* colours
-	*
-	* @example
-	* ```typescript
-	* parseColor("hsl(30 100% 50%)"); // { red: 255, green: 127.5, blue: 0, alpha: 1 }
-	* ```
-	*/
-	var parseColor = (value) => {
-		const text = value.trim().toLowerCase();
-		if (text === "currentcolor") return "currentcolor";
-		const hex = text.startsWith("#") ? text.slice(1) : NAMED_COLORS.get(text);
-		if (hex !== void 0) return parseHex(hex);
-		const call = FUNCTION_CALL.exec(text);
-		return call ? parseFunction(call[1], call[2]) : void 0;
-	};
-	/**
-	* The colour as Word writes it: six uppercase hex digits with no `#`, such as `"FF8000"`.
-	*
-	* A partly transparent colour is blended over the background, as Word's text and shading have no transparency.
-	*
-	* @param color - The colour
-	* @param background - What the colour is blended over if it's partly transparent, taken as opaque. White, unless given
-	* @returns The hex digits, or undefined for a fully transparent colour (alpha 0), which has none
-	*
-	* @example
-	* ```typescript
-	* toHex({ red: 255, green: 0, blue: 0, alpha: 0.5 }); // "FF8080"
-	* ```
-	*/
-	var toHex = ({ red, green, blue, alpha }, background = WHITE) => {
-		if (alpha <= 0) return;
-		const blend = (front, back) => Math.round(clamp(alpha * front + (1 - alpha) * back, 255)).toString(16).padStart(2, "0");
-		return `${blend(red, background.red)}${blend(green, background.green)}${blend(blue, background.blue)}`.toUpperCase();
-	};
 	// node_modules/parse5/dist/common/unicode.js
 	var UNDEFINED_CODE_POINTS = /* @__PURE__ */ new Set([
 		65534,
@@ -9264,6 +8715,654 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const quoted = /^(["'])([^]*?)\1?$/.exec(text);
 		return readEscapes(quoted ? quoted[2] : text);
 	};
+	// src/html/css/css-color.ts
+	/**
+	* CSS colours, read into their channels and written as Word writes them: `parseColor` and `toHex`.
+	*
+	* @module
+	*/
+	var NAMED_COLORS = new Map(Object.entries({
+		aliceblue: "f0f8ff",
+		antiquewhite: "faebd7",
+		aqua: "00ffff",
+		aquamarine: "7fffd4",
+		azure: "f0ffff",
+		beige: "f5f5dc",
+		bisque: "ffe4c4",
+		black: "000000",
+		blanchedalmond: "ffebcd",
+		blue: "0000ff",
+		blueviolet: "8a2be2",
+		brown: "a52a2a",
+		burlywood: "deb887",
+		cadetblue: "5f9ea0",
+		chartreuse: "7fff00",
+		chocolate: "d2691e",
+		coral: "ff7f50",
+		cornflowerblue: "6495ed",
+		cornsilk: "fff8dc",
+		crimson: "dc143c",
+		cyan: "00ffff",
+		darkblue: "00008b",
+		darkcyan: "008b8b",
+		darkgoldenrod: "b8860b",
+		darkgray: "a9a9a9",
+		darkgreen: "006400",
+		darkgrey: "a9a9a9",
+		darkkhaki: "bdb76b",
+		darkmagenta: "8b008b",
+		darkolivegreen: "556b2f",
+		darkorange: "ff8c00",
+		darkorchid: "9932cc",
+		darkred: "8b0000",
+		darksalmon: "e9967a",
+		darkseagreen: "8fbc8f",
+		darkslateblue: "483d8b",
+		darkslategray: "2f4f4f",
+		darkslategrey: "2f4f4f",
+		darkturquoise: "00ced1",
+		darkviolet: "9400d3",
+		deeppink: "ff1493",
+		deepskyblue: "00bfff",
+		dimgray: "696969",
+		dimgrey: "696969",
+		dodgerblue: "1e90ff",
+		firebrick: "b22222",
+		floralwhite: "fffaf0",
+		forestgreen: "228b22",
+		fuchsia: "ff00ff",
+		gainsboro: "dcdcdc",
+		ghostwhite: "f8f8ff",
+		gold: "ffd700",
+		goldenrod: "daa520",
+		gray: "808080",
+		green: "008000",
+		greenyellow: "adff2f",
+		grey: "808080",
+		honeydew: "f0fff0",
+		hotpink: "ff69b4",
+		indianred: "cd5c5c",
+		indigo: "4b0082",
+		ivory: "fffff0",
+		khaki: "f0e68c",
+		lavender: "e6e6fa",
+		lavenderblush: "fff0f5",
+		lawngreen: "7cfc00",
+		lemonchiffon: "fffacd",
+		lightblue: "add8e6",
+		lightcoral: "f08080",
+		lightcyan: "e0ffff",
+		lightgoldenrodyellow: "fafad2",
+		lightgray: "d3d3d3",
+		lightgreen: "90ee90",
+		lightgrey: "d3d3d3",
+		lightpink: "ffb6c1",
+		lightsalmon: "ffa07a",
+		lightseagreen: "20b2aa",
+		lightskyblue: "87cefa",
+		lightslategray: "778899",
+		lightslategrey: "778899",
+		lightsteelblue: "b0c4de",
+		lightyellow: "ffffe0",
+		lime: "00ff00",
+		limegreen: "32cd32",
+		linen: "faf0e6",
+		magenta: "ff00ff",
+		maroon: "800000",
+		mediumaquamarine: "66cdaa",
+		mediumblue: "0000cd",
+		mediumorchid: "ba55d3",
+		mediumpurple: "9370db",
+		mediumseagreen: "3cb371",
+		mediumslateblue: "7b68ee",
+		mediumspringgreen: "00fa9a",
+		mediumturquoise: "48d1cc",
+		mediumvioletred: "c71585",
+		midnightblue: "191970",
+		mintcream: "f5fffa",
+		mistyrose: "ffe4e1",
+		moccasin: "ffe4b5",
+		navajowhite: "ffdead",
+		navy: "000080",
+		oldlace: "fdf5e6",
+		olive: "808000",
+		olivedrab: "6b8e23",
+		orange: "ffa500",
+		orangered: "ff4500",
+		orchid: "da70d6",
+		palegoldenrod: "eee8aa",
+		palegreen: "98fb98",
+		paleturquoise: "afeeee",
+		palevioletred: "db7093",
+		papayawhip: "ffefd5",
+		peachpuff: "ffdab9",
+		peru: "cd853f",
+		pink: "ffc0cb",
+		plum: "dda0dd",
+		powderblue: "b0e0e6",
+		purple: "800080",
+		rebeccapurple: "663399",
+		red: "ff0000",
+		rosybrown: "bc8f8f",
+		royalblue: "4169e1",
+		saddlebrown: "8b4513",
+		salmon: "fa8072",
+		sandybrown: "f4a460",
+		seagreen: "2e8b57",
+		seashell: "fff5ee",
+		sienna: "a0522d",
+		silver: "c0c0c0",
+		skyblue: "87ceeb",
+		slateblue: "6a5acd",
+		slategray: "708090",
+		slategrey: "708090",
+		snow: "fffafa",
+		springgreen: "00ff7f",
+		steelblue: "4682b4",
+		tan: "d2b48c",
+		teal: "008080",
+		thistle: "d8bfd8",
+		tomato: "ff6347",
+		turquoise: "40e0d0",
+		violet: "ee82ee",
+		wheat: "f5deb3",
+		white: "ffffff",
+		whitesmoke: "f5f5f5",
+		yellow: "ffff00",
+		yellowgreen: "9acd32",
+		transparent: "00000000",
+		windowtext: "000000"
+	}));
+	var XYZ_TO_LINEAR_SRGB = [
+		[
+			12831 / 3959,
+			-329 / 214,
+			-1974 / 3959
+		],
+		[
+			-851781 / 878810,
+			1648619 / 878810,
+			36519 / 878810
+		],
+		[
+			705 / 12673,
+			-2585 / 12673,
+			705 / 667
+		]
+	];
+	var LINEAR_P3_TO_XYZ = [
+		[
+			608311 / 1250200,
+			189793 / 714400,
+			198249 / 0xf42e0
+		],
+		[
+			35783 / 156275,
+			247089 / 357200,
+			198249 / 2500400
+		],
+		[
+			0,
+			32229 / 714400,
+			5220557 / 5000800
+		]
+	];
+	var D50_TO_D65 = [
+		[
+			.955473421488075,
+			-.02309845494876471,
+			.06325924320057072
+		],
+		[
+			-.0283697093338637,
+			1.0099953980813041,
+			.021041441191917323
+		],
+		[
+			.012314014864481998,
+			-.020507649298898964,
+			1.330365926242124
+		]
+	];
+	var OKLAB_TO_LMS = [
+		[
+			1,
+			.3963377773761749,
+			.2158037573099136
+		],
+		[
+			1,
+			-.1055613458156586,
+			-.0638541728258133
+		],
+		[
+			1,
+			-.0894841775298119,
+			-1.2914855480194092
+		]
+	];
+	var LMS_TO_XYZ = [
+		[
+			1.2268798758459243,
+			-.5578149944602171,
+			.2813910456659647
+		],
+		[
+			-.0405757452148008,
+			1.112286803280317,
+			-.0717110580655164
+		],
+		[
+			-.0763729366746601,
+			-.4214933324022432,
+			1.5869240198367816
+		]
+	];
+	var D50_WHITE_X = .3457 / .3585;
+	var D50_WHITE_Z = .2958 / .3585;
+	var LAB_EPSILON = 216 / 24389;
+	var LAB_KAPPA = 24389 / 27;
+	var WHITE = {
+		red: 255,
+		green: 255,
+		blue: 255,
+		alpha: 1
+	};
+	var VALUE = /^([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(%|deg|rad|grad|turn|)$/;
+	var FUNCTION_CALL = /^([a-z-]+)\(([^()]*)\)$/;
+	var HEX_DIGITS = /^(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/;
+	var COLOR_MIX = /^color-mix\((?:\s*in\s+([a-z-]+)\s*,)?([^]*)\)$/;
+	var DEEPEST_MIX = 32;
+	var numberOrPercentage = (hundredPercent) => /* @__PURE__ */ new Map([["", 1], ["%", hundredPercent]]);
+	var ONE = numberOrPercentage(1);
+	var HUNDRED = numberOrPercentage(100);
+	var BYTE = numberOrPercentage(255);
+	var ONLY_NUMBER = /* @__PURE__ */ new Map([["", 1]]);
+	var ONLY_PERCENTAGE = /* @__PURE__ */ new Map([["%", 100]]);
+	var ONLY_PERCENTAGE_OF_BYTE = /* @__PURE__ */ new Map([["%", 255]]);
+	var HUE = /* @__PURE__ */ new Map([
+		["", 1],
+		["deg", 1],
+		["rad", 180 / Math.PI],
+		["grad", .9],
+		["turn", 360]
+	]);
+	/** Keeps a value from 0 to the most it can be, with NaN, which huge values can come to, as 0 */
+	var clamp = (value, most) => value > 0 ? Math.min(value, most) : 0;
+	var dot = ([a, b, c], [x, y, z]) => a * x + b * y + c * z;
+	var multiply = ([first, second, third], vector) => [
+		dot(first, vector),
+		dot(second, vector),
+		dot(third, vector)
+	];
+	var each = ([a, b, c], change) => [
+		change(a),
+		change(b),
+		change(c)
+	];
+	var cross = ([a, b, c], [x, y, z]) => [
+		b * z - c * y,
+		c * x - a * z,
+		a * y - b * x
+	];
+	/** Undoes `multiply`, by Cramer's rule */
+	var divide = ([first, second, third], [x, y, z]) => {
+		const [a, b, c] = [
+			cross(second, third),
+			cross(third, first),
+			cross(first, second)
+		];
+		return each([
+			0,
+			1,
+			2
+		], (index) => (a[index] * x + b[index] * y + c[index] * z) / dot(first, a));
+	};
+	var toLinear = (value) => {
+		const size = Math.abs(value);
+		return size <= .04045 ? value / 12.92 : Math.sign(value) * Math.pow((size + .055) / 1.055, 2.4);
+	};
+	var fromLinear = (value) => {
+		const size = Math.abs(value);
+		return size <= .0031308 ? value * 12.92 : Math.sign(value) * (1.055 * Math.pow(size, 1 / 2.4) - .055);
+	};
+	var toBytes$1 = (rgb) => each(rgb, (value) => value * 255);
+	var fromXyz = (xyz) => toBytes$1(each(multiply(XYZ_TO_LINEAR_SRGB, xyz), fromLinear));
+	var fromXyzD50 = (xyz) => fromXyz(multiply(D50_TO_D65, xyz));
+	var fromHsl = (hue, saturation, lightness) => {
+		const degrees = (hue % 360 + 360) % 360;
+		const amount = saturation * Math.min(lightness, 1 - lightness);
+		const channel = (offset) => {
+			const k = (offset + degrees / 30) % 12;
+			return lightness - amount * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+		};
+		return [
+			channel(0),
+			channel(8),
+			channel(4)
+		];
+	};
+	var fromHwb = (hue, whiteness, blackness) => {
+		if (whiteness + blackness >= 1) {
+			const gray = whiteness / (whiteness + blackness);
+			return [
+				gray,
+				gray,
+				gray
+			];
+		}
+		return each(fromHsl(hue, 1, .5), (value) => value * (1 - whiteness - blackness) + whiteness);
+	};
+	var undoLabCurve = (f) => Math.pow(f, 3) > LAB_EPSILON ? Math.pow(f, 3) : (116 * f - 16) / LAB_KAPPA;
+	var fromLab = (lightness, a, b) => {
+		const y = (clamp(lightness, 100) + 16) / 116;
+		return fromXyzD50([
+			undoLabCurve(y + a / 500) * D50_WHITE_X,
+			undoLabCurve(y),
+			undoLabCurve(y - b / 200) * D50_WHITE_Z
+		]);
+	};
+	var fromOklab = (lightness, a, b) => fromXyz(multiply(LMS_TO_XYZ, each(multiply(OKLAB_TO_LMS, [
+		clamp(lightness, 1),
+		a,
+		b
+	]), (value) => Math.pow(value, 3))));
+	/** The a and b of a colour given by its chroma and hue, as lch() and oklch() give it */
+	var fromPolar = (chroma, hue) => {
+		const angle = hue * Math.PI / 180;
+		const length = Math.max(chroma, 0);
+		return [length * Math.cos(angle), length * Math.sin(angle)];
+	};
+	var toLinearRgb = ({ red, green, blue }) => each([
+		red,
+		green,
+		blue
+	], (value) => toLinear(value / 255));
+	var toOklab = (color) => divide(OKLAB_TO_LMS, each(divide(LMS_TO_XYZ, divide(XYZ_TO_LINEAR_SRGB, toLinearRgb(color))), Math.cbrt));
+	/** A colour's lightness, chroma and, if it has one, hue, from 0 to 360 */
+	var toOklch = (color) => {
+		var _color$hue;
+		const [lightness, a, b] = toOklab(color);
+		const chroma = Math.hypot(a, b);
+		const hue = (_color$hue = color.hue) !== null && _color$hue !== void 0 ? _color$hue : chroma > 4e-6 ? Math.atan2(b, a) * 180 / Math.PI : void 0;
+		return [
+			lightness,
+			chroma,
+			hue && (hue % 360 + 360) % 360
+		];
+	};
+	/** Reads a value, such as `50%` or `0.5turn`, in the units it can be given in. `none` is 0, but not in the legacy syntax */
+	var readValue = (text, units, legacy) => {
+		var _VALUE$exec;
+		if (text === "none") return legacy ? void 0 : 0;
+		const [, amount, unit] = (_VALUE$exec = VALUE.exec(text)) !== null && _VALUE$exec !== void 0 ? _VALUE$exec : [];
+		const worth = units.get(unit);
+		if (worth === void 0) return;
+		return unit === "%" ? Number(amount) * worth / 100 : Number(amount) * worth;
+	};
+	var readChannels = (texts, units, legacy) => {
+		if (texts.length !== units.length) return;
+		const values = units.map((unitsOfChannel, index) => readValue(texts[index], unitsOfChannel, legacy));
+		return values.every((value) => value !== void 0) ? values : void 0;
+	};
+	/**
+	* A colour function, which reads its channels in the units given for each, then turns them into sRGB. Only the
+	* functions with a legacy syntax have legacy units: some have more than one way, such as rgb(), which takes all
+	* numbers or all percentages.
+	*/
+	var colorFunction = (toRgb, units, legacyUnits = []) => (texts, legacy) => {
+		const channels = legacy ? legacyUnits.map((way) => readChannels(texts, way, true)).find((read) => read !== void 0) : readChannels(texts, units, false);
+		return channels && toRgb(channels);
+	};
+	var RGB = colorFunction(([red, green, blue]) => each([
+		red,
+		green,
+		blue
+	], (value) => clamp(value, 255)), [
+		BYTE,
+		BYTE,
+		BYTE
+	], [[
+		ONLY_NUMBER,
+		ONLY_NUMBER,
+		ONLY_NUMBER
+	], [
+		ONLY_PERCENTAGE_OF_BYTE,
+		ONLY_PERCENTAGE_OF_BYTE,
+		ONLY_PERCENTAGE_OF_BYTE
+	]]);
+	var HSL = colorFunction(([hue, saturation, lightness]) => toBytes$1(fromHsl(hue, Math.max(saturation, 0) / 100, lightness / 100)), [
+		HUE,
+		HUNDRED,
+		HUNDRED
+	], [[
+		HUE,
+		ONLY_PERCENTAGE,
+		ONLY_PERCENTAGE
+	]]);
+	var FUNCTIONS = /* @__PURE__ */ new Map([
+		["rgb", RGB],
+		["rgba", RGB],
+		["hsl", HSL],
+		["hsla", HSL],
+		["hwb", colorFunction(([hue, whiteness, blackness]) => toBytes$1(fromHwb(hue, whiteness / 100, blackness / 100)), [
+			HUE,
+			HUNDRED,
+			HUNDRED
+		])],
+		["lab", colorFunction(([lightness, a, b]) => fromLab(lightness, a, b), [
+			HUNDRED,
+			numberOrPercentage(125),
+			numberOrPercentage(125)
+		])],
+		["lch", colorFunction(([lightness, chroma, hue]) => fromLab(lightness, ...fromPolar(chroma, hue)), [
+			HUNDRED,
+			numberOrPercentage(150),
+			HUE
+		])],
+		["oklab", colorFunction(([lightness, a, b]) => fromOklab(lightness, a, b), [
+			ONE,
+			numberOrPercentage(.4),
+			numberOrPercentage(.4)
+		])],
+		["oklch", colorFunction(([lightness, chroma, hue]) => fromOklab(lightness, ...fromPolar(chroma, hue)), [
+			ONE,
+			numberOrPercentage(.4),
+			HUE
+		])]
+	]);
+	var XYZ = colorFunction(([x, y, z]) => fromXyz([
+		x,
+		y,
+		z
+	]), [
+		ONE,
+		ONE,
+		ONE
+	]);
+	var COLOR_SPACES = /* @__PURE__ */ new Map([
+		["srgb", colorFunction(([red, green, blue]) => toBytes$1([
+			red,
+			green,
+			blue
+		]), [
+			ONE,
+			ONE,
+			ONE
+		])],
+		["srgb-linear", colorFunction(([red, green, blue]) => toBytes$1(each([
+			red,
+			green,
+			blue
+		], fromLinear)), [
+			ONE,
+			ONE,
+			ONE
+		])],
+		["display-p3", colorFunction(([red, green, blue]) => fromXyz(multiply(LINEAR_P3_TO_XYZ, each([
+			red,
+			green,
+			blue
+		], toLinear))), [
+			ONE,
+			ONE,
+			ONE
+		])],
+		["xyz", XYZ],
+		["xyz-d65", XYZ],
+		["xyz-d50", colorFunction(([x, y, z]) => fromXyzD50([
+			x,
+			y,
+			z
+		]), [
+			ONE,
+			ONE,
+			ONE
+		])]
+	]);
+	var MIX_SPACES = /* @__PURE__ */ new Map([
+		["srgb", [({ red, green, blue }) => [
+			red,
+			green,
+			blue
+		], (rgb) => rgb]],
+		["oklab", [toOklab, (channels) => fromOklab(...channels)]],
+		["oklch", [toOklch, ([lightness, chroma, hue]) => fromOklab(lightness, ...fromPolar(chroma, hue))]]
+	]);
+	var colorOf$2 = ([red, green, blue], alpha) => ({
+		red,
+		green,
+		blue,
+		alpha: clamp(alpha, 1)
+	});
+	var parseHex = (digits) => {
+		if (!HEX_DIGITS.test(digits)) return;
+		const long = digits.length < 6 ? [...digits].map((digit) => digit.repeat(2)).join("") : digits;
+		const [red, green, blue, alpha = 255] = Array.from({ length: long.length / 2 }, (_, index) => parseInt(long.slice(index * 2, index * 2 + 2), 16));
+		return colorOf$2([
+			red,
+			green,
+			blue
+		], alpha / 255);
+	};
+	var argumentsOf = (body) => {
+		if (body.includes(",")) {
+			const parts = body.split(",").map((part) => part.trim());
+			return parts.length <= 4 ? {
+				channels: parts.slice(0, 3),
+				alpha: parts[3],
+				legacy: true
+			} : void 0;
+		}
+		const [channels, alpha, ...more] = body.split("/");
+		return more.length === 0 ? {
+			channels: channels.trim().split(/\s+/),
+			alpha: alpha === null || alpha === void 0 ? void 0 : alpha.trim(),
+			legacy: false
+		} : void 0;
+	};
+	var parseFunction = (name, body) => {
+		var _COLOR_SPACES$get, _FUNCTIONS$get;
+		const parsed = argumentsOf(body);
+		if (parsed === void 0) return;
+		const { channels, alpha = "1", legacy } = parsed;
+		const [space, ...spaceChannels] = channels;
+		const rgb = name === "color" ? (_COLOR_SPACES$get = COLOR_SPACES.get(space)) === null || _COLOR_SPACES$get === void 0 ? void 0 : _COLOR_SPACES$get(spaceChannels, legacy) : (_FUNCTIONS$get = FUNCTIONS.get(name)) === null || _FUNCTIONS$get === void 0 ? void 0 : _FUNCTIONS$get(channels, legacy);
+		const opacity = readValue(alpha, ONE, legacy);
+		const hue = name === "oklch" ? readValue(channels[2], HUE, true) : void 0;
+		return rgb && opacity !== void 0 ? _objectSpread2(_objectSpread2({}, colorOf$2(rgb, opacity)), {}, { hue }) : void 0;
+	};
+	/** Reads one of the colours of a color-mix(), with its percentage, which can be before or after it */
+	var readMixed = (text, depth) => {
+		const words = wordsOf(text.replace(/[)%](?=\S)/g, "$& "));
+		const [color] = words.map((word) => readColor(word, depth)).filter((read) => read !== void 0);
+		const [share] = words.map(parseLength).filter((length) => (length === null || length === void 0 ? void 0 : length.unit) === "%" && length.value >= 0 && length.value <= 100);
+		return color && words.length === (share ? 2 : 1) ? _objectSpread2(_objectSpread2({}, color), {}, { share: share === null || share === void 0 ? void 0 : share.value }) : void 0;
+	};
+	/** Mixes the two colours of a color-mix(): https://drafts.csswg.org/css-color-5/#color-mix-result */
+	var parseMix = (texts, depth, space = "oklab") => {
+		var _MIX_SPACES$get, _first$share, _second$share, _second$share2, _ref;
+		const [fromRgb, toRgb] = (_MIX_SPACES$get = MIX_SPACES.get(space)) !== null && _MIX_SPACES$get !== void 0 ? _MIX_SPACES$get : [];
+		const [first, second, ...more] = texts.map((text) => readMixed(text, depth));
+		if (!fromRgb || !toRgb || !first || !second || more.length > 0) return;
+		const share = (_first$share = first.share) !== null && _first$share !== void 0 ? _first$share : 100 - ((_second$share = second.share) !== null && _second$share !== void 0 ? _second$share : 50);
+		const otherShare = (_second$share2 = second.share) !== null && _second$share2 !== void 0 ? _second$share2 : 100 - share;
+		const total = share + otherShare;
+		const progress = total > 0 ? otherShare / total : .5;
+		const weight = (1 - progress) * first.alpha;
+		const otherWeight = progress * second.alpha;
+		const alpha = weight + otherWeight;
+		const mix = (value, other) => (value * weight + other * otherWeight) / (alpha || 1);
+		const [a, b, c] = fromRgb(first);
+		const [x, y, z] = fromRgb(second);
+		const start = (_ref = c !== null && c !== void 0 ? c : z) !== null && _ref !== void 0 ? _ref : 0;
+		const end = z !== null && z !== void 0 ? z : start;
+		const turn = end - start;
+		const hue = start + (Math.abs(turn) > 180 ? turn - 360 * Math.sign(turn) : turn) * progress;
+		const mixed = colorOf$2(toRgb([
+			mix(a, x),
+			mix(b, y),
+			space === "oklch" ? hue : mix(start, end)
+		]), alpha * Math.min(total, 100) / 100);
+		return space === "oklch" && (c !== null && c !== void 0 ? c : z) !== void 0 ? _objectSpread2(_objectSpread2({}, mixed), {}, { hue }) : mixed;
+	};
+	/** Reads a colour in lower case, other than `currentcolor`, without clipping it to sRGB */
+	var readColor = (text, depth = 0) => {
+		const hex = text.startsWith("#") ? text.slice(1) : NAMED_COLORS.get(text);
+		if (hex !== void 0) return parseHex(hex);
+		const mix = depth < DEEPEST_MIX && COLOR_MIX.exec(text);
+		const call = FUNCTION_CALL.exec(text);
+		return mix ? parseMix(listOf(mix[2]), depth + 1, mix[1]) : call ? parseFunction(call[1], call[2]) : void 0;
+	};
+	/**
+	* Reads a CSS colour value, as CSS Color 4 writes it: hex such as `#f80` or `#ff880080`, `rgb()`, `rgba()`, `hsl()`,
+	* `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()` in sRGB, linear sRGB, Display P3 or XYZ, the
+	* 148 named colours, `transparent`, and `windowtext`, which is black, as Word's HTML has it for its automatic colour,
+	* and CSS Color 5's `color-mix()` of two colours in sRGB, Oklab or Oklch. Case and the whitespace around it
+	* don't matter.
+	*
+	* Colours outside sRGB are clipped to it.
+	*
+	* @param value - The value, such as `"rgb(255 128 0 / 50%)"`
+	* @param currentColor - What `currentcolor` is in a `color-mix()`, as hex digits. Black, unless given
+	* @returns The colour, `"currentcolor"` for the `currentcolor` keyword in any case, or undefined for anything it
+	* doesn't read as a colour, including `inherit`, `initial`, `unset`, `var(...)` and the other system colours
+	*
+	* @example
+	* ```typescript
+	* parseColor("hsl(30 100% 50%)"); // { red: 255, green: 127.5, blue: 0, alpha: 1 }
+	* ```
+	*/
+	var parseColor = (value, currentColor = "000000") => {
+		const text = value.trim().toLowerCase();
+		if (text === "currentcolor") return "currentcolor";
+		const color = readColor(text.replace(/\bcurrentcolor\b/g, `#${currentColor}`.toLowerCase()));
+		return color && {
+			red: clamp(color.red, 255),
+			green: clamp(color.green, 255),
+			blue: clamp(color.blue, 255),
+			alpha: color.alpha
+		};
+	};
+	/**
+	* The colour as Word writes it: six uppercase hex digits with no `#`, such as `"FF8000"`.
+	*
+	* A partly transparent colour is blended over the background, as Word's text and shading have no transparency.
+	*
+	* @param color - The colour
+	* @param background - What the colour is blended over if it's partly transparent, taken as opaque. White, unless given
+	* @returns The hex digits, or undefined for a fully transparent colour (alpha 0), which has none
+	*
+	* @example
+	* ```typescript
+	* toHex({ red: 255, green: 0, blue: 0, alpha: 0.5 }); // "FF8080"
+	* ```
+	*/
+	var toHex = ({ red, green, blue, alpha }, background = WHITE) => {
+		if (alpha <= 0) return;
+		const blend = (front, back) => Math.round(clamp(alpha * front + (1 - alpha) * back, 255)).toString(16).padStart(2, "0");
+		return `${blend(red, background.red)}${blend(green, background.green)}${blend(blue, background.blue)}`.toUpperCase();
+	};
 	// src/html/css/computed-style.ts
 	/**
 	* The property that the `styleMap` option's selectors give the elements they match, with the id of a Word style. It
@@ -9376,12 +9475,12 @@ var docxHtml = (function(exports, docx, docx_math) {
 	};
 	/**
 	* A colour's hex digits, blended over white when it is partly transparent, "transparent" when it is all transparent,
-	* and the text's colour for `currentcolor`, or the fallback when the HTML gives the text no colour
+	* and the text's colour for `currentcolor`, or what's given instead for that keyword on its own
 	*/
-	var colorOf$1 = (value, currentColor, fallback) => {
+	var colorOf$1 = (value, currentColor, keyword = currentColor) => {
 		var _toHex;
-		const color = parseColor(value);
-		return color === "currentcolor" ? currentColor !== null && currentColor !== void 0 ? currentColor : fallback : color && ((_toHex = toHex(color)) !== null && _toHex !== void 0 ? _toHex : "transparent");
+		const color = parseColor(value, currentColor);
+		return color === "currentcolor" ? keyword : color && ((_toHex = toHex(color)) !== null && _toHex !== void 0 ? _toHex : "transparent");
 	};
 	/** The first family of a `font-family` that Word can have, or a font for its generic family */
 	var fontFamilyOf = (value) => {
@@ -9460,7 +9559,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), void 0, "normal");
 		const borderColorOf = (side) => {
 			var _own;
-			return (_own = own(`border-${side}-color`, (value) => colorOf$1(value, "currentcolor"), parent.borderColor[side])) !== null && _own !== void 0 ? _own : "currentcolor";
+			return (_own = own(`border-${side}-color`, (value) => colorOf$1(value, currentColor, "currentcolor"), parent.borderColor[side])) !== null && _own !== void 0 ? _own : "currentcolor";
 		};
 		const borderColor = {
 			top: borderColorOf("top"),
@@ -9553,7 +9652,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			if (prefixed) return keywordOf("left", "center", "right")(prefixed[1]);
 			return keywordOf("match-parent", UNALIGNED_CENTER)(value) ? (_parent$blockAlign = parent.blockAlign) !== null && _parent$blockAlign !== void 0 ? _parent$blockAlign : "none" : TEXT_ALIGN(value) && "none";
 		}, parent.blockAlign);
-		const backgroundColor = own("background-color", (value) => colorOf$1(value, currentColor, "000000"), parent.backgroundColor);
+		const backgroundColor = own("background-color", (value) => colorOf$1(value, currentColor !== null && currentColor !== void 0 ? currentColor : "000000"), parent.backgroundColor);
 		return _objectSpread2(_objectSpread2(_objectSpread2({
 			color: currentColor,
 			fontFamily: inheritedFrom("font-family", fontFamilyOf, parent.fontFamily),
