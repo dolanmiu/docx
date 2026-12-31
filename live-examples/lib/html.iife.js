@@ -15144,8 +15144,16 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		if (box) {
 			const before = twips(Math.max(points(style.margin.top) + (style.border.top ? 0 : style.padding.top), 0));
 			const after = twips(Math.max(points(style.margin.bottom) + (style.border.bottom ? 0 : style.padding.bottom), 0));
-			blocks = spacedAt(blocks, "before", before);
-			blocks = spacedAt(blocks, "after", after);
+			const isOwn = (edge) => {
+				const index = edgeOf(blocks, edge);
+				return index !== -1 && blocks[index].type === "paragraph" && blocks[index].format === format;
+			};
+			const noSpace = {
+				before: before === 0 && style.margin.top === 0 && isOwn("before"),
+				after: after === 0 && style.margin.bottom === 0 && isOwn("after")
+			};
+			blocks = spacedAt(blocks, "before", before, noSpace.before);
+			blocks = spacedAt(blocks, "after", after, noSpace.after);
 		}
 		if (style.breakInside === "avoid") blocks = blocks.map((block, index) => block.type === "paragraph" ? _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { keepLines: true }, index < blocks.length - 1 ? { keepNext: true } : {}) }) : block);
 		return [
@@ -15161,12 +15169,14 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			...bookmarks
 		];
 	};
-	/** Blocks with space added before the first paragraph, or after the last, when it is one */
-	var spacedAt = (blocks, edge, space) => {
+	/** The index of the first or last paragraph or table of blocks, or -1 if there is none */
+	var edgeOf = (blocks, edge) => edge === "before" ? blocks.findIndex((candidate) => candidate.type !== "block-break") : blocks.map((candidate) => candidate.type !== "block-break").lastIndexOf(true);
+	/** Blocks with space added before the first paragraph, or after the last, when it is one. No space is only written if `always` */
+	var spacedAt = (blocks, edge, space, always) => {
 		var _block$format$spacing, _block$format$spacing2;
-		const index = edge === "before" ? blocks.findIndex((candidate) => candidate.type !== "block-break") : blocks.map((candidate) => candidate.type !== "block-break").lastIndexOf(true);
+		const index = edgeOf(blocks, edge);
 		const block = blocks[index];
-		if (space === 0 || (block === null || block === void 0 ? void 0 : block.type) !== "paragraph") return blocks;
+		if (space === 0 && !always || (block === null || block === void 0 ? void 0 : block.type) !== "paragraph") return blocks;
 		const spacing = _objectSpread2(_objectSpread2({}, block.format.spacing), {}, { [edge]: ((_block$format$spacing = (_block$format$spacing2 = block.format.spacing) === null || _block$format$spacing2 === void 0 ? void 0 : _block$format$spacing2[edge]) !== null && _block$format$spacing !== void 0 ? _block$format$spacing : 0) + space });
 		return [
 			...blocks.slice(0, index),
