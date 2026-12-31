@@ -13,8 +13,9 @@ import type { ISectionPropertiesOptions } from "@file/document/body/section-prop
 import type { FileChild } from "@file/file-child";
 import type { NoteContent } from "@file/footnotes";
 import type { INumberingOptions } from "@file/numbering";
-import { Bookmark, ConcreteHyperlink, ExternalHyperlink, type ParagraphChild } from "@file/paragraph";
+import { ConcreteHyperlink, ExternalHyperlink, type ParagraphChild } from "@file/paragraph";
 import { externalHyperlinkTarget } from "@file/paragraph/links/external-hyperlink-target";
+import { paragraphChildComponents } from "@file/paragraph/paragraph-children";
 import { TargetModeType } from "@file/relationships/relationship/relationship";
 import { uniqueId } from "@util/convenience-functions";
 import type { OutputByType, OutputType } from "@util/output-type";
@@ -465,35 +466,32 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                 json: element,
                 patch: {
                     ...patchValue,
-                    children: patchValue.children
-                        // A bookmark is written as its start, its children and its end, as it is in a paragraph
-                        .flatMap((child) => (child instanceof Bookmark ? child.writtenAs : [child]))
-                        .map((child) => {
-                            // We need to replace external hyperlinks with concrete hyperlinks
-                            if (child instanceof ExternalHyperlink) {
-                                const { target, anchor } = externalHyperlinkTarget(child.options.link);
-                                // The full link goes with the split one, so pictures in the hyperlink can link to the
-                                // address with its fragment
-                                const concreteHyperlink = new ConcreteHyperlink(
-                                    child.options.children,
-                                    uniqueId(),
-                                    anchor,
-                                    child.options.link,
-                                    child.options.tooltip,
-                                );
-                                // eslint-disable-next-line functional/immutable-data
-                                hyperlinkRelationships.push({
-                                    path: key,
-                                    id: concreteHyperlink.linkId,
-                                    type: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
-                                    target,
-                                    targetMode: TargetModeType.EXTERNAL,
-                                });
-                                return concreteHyperlink;
-                            } else {
-                                return child;
-                            }
-                        }),
+                    children: paragraphChildComponents(patchValue.children).map((child) => {
+                        // We need to replace external hyperlinks with concrete hyperlinks
+                        if (child instanceof ExternalHyperlink) {
+                            const { target, anchor } = externalHyperlinkTarget(child.options.link);
+                            // The full link goes with the split one, so pictures in the hyperlink can link to the
+                            // address with its fragment
+                            const concreteHyperlink = new ConcreteHyperlink(
+                                child.options.children,
+                                uniqueId(),
+                                anchor,
+                                child.options.link,
+                                child.options.tooltip,
+                            );
+                            // eslint-disable-next-line functional/immutable-data
+                            hyperlinkRelationships.push({
+                                path: key,
+                                id: concreteHyperlink.linkId,
+                                type: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+                                target,
+                                targetMode: TargetModeType.EXTERNAL,
+                            });
+                            return concreteHyperlink;
+                        } else {
+                            return child;
+                        }
+                    }),
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 } as any,
                 patchText: `${start}${patchKey}${end}`,

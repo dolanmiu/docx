@@ -13,11 +13,11 @@ import { Table, TableCell, TableRow } from "../table";
 import { Textbox } from "../textbox";
 import { AlignmentType, HeadingLevel, LeaderType, PageBreak, TabStopPosition, TabStopType } from "./formatting";
 import { FrameAnchorType } from "./frame";
-import { Bookmark, ExternalHyperlink } from "./links";
+import { Bookmark, ExternalHyperlink, InternalHyperlink } from "./links";
 import { Math } from "./math";
 import { Paragraph, type ParagraphChild } from "./paragraph";
 import { TextRun } from "./run";
-import { CommentRangeStart } from "./run/comment-run";
+import { CommentRangeEnd, CommentRangeStart, CommentReference } from "./run/comment-run";
 
 describe("Paragraph", () => {
     beforeEach(() => {
@@ -64,6 +64,93 @@ describe("Paragraph", () => {
             ];
 
             expect(children).toHaveLength(6);
+        });
+    });
+
+    describe("comment references", () => {
+        const reference = (id: number): IXmlableObject => ({ "w:commentReference": { _attr: { "w:id": id } } });
+        const run = (id: number): IXmlableObject => ({ "w:r": [reference(id)] });
+
+        it("should write a paragraph child reference in a run after the range", () => {
+            const paragraph = new Paragraph({
+                children: [new CommentRangeStart(0), new TextRun("a"), new CommentRangeEnd(0), new CommentReference(0)],
+            });
+
+            expect(new Formatter().format(paragraph)).to.deep.equal({
+                "w:p": [
+                    { "w:commentRangeStart": { _attr: { "w:id": 0 } } },
+                    { "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "a"] }] },
+                    { "w:commentRangeEnd": { _attr: { "w:id": 0 } } },
+                    run(0),
+                ],
+            });
+        });
+
+        it("should write references in a bookmark and its nested bookmark in their own runs", () => {
+            vi.mocked(convenienceFunctions.bookmarkUniqueNumericId).mockReturnValueOnce(1).mockReturnValueOnce(2);
+            const nested = new Bookmark({ id: "inner", children: [new CommentReference(1)] });
+            const bookmark = new Bookmark({ id: "outer", children: [new CommentReference(2), nested] });
+            const paragraph = new Paragraph({ children: [bookmark] });
+
+            expect(new Formatter().format(paragraph)).to.deep.equal({
+                "w:p": [
+                    { "w:bookmarkStart": { _attr: { "w:name": "outer", "w:id": 2 } } },
+                    run(2),
+                    { "w:bookmarkStart": { _attr: { "w:name": "inner", "w:id": 1 } } },
+                    run(1),
+                    { "w:bookmarkEnd": { _attr: { "w:id": 1 } } },
+                    { "w:bookmarkEnd": { _attr: { "w:id": 2 } } },
+                ],
+            });
+        });
+
+        it("should write a reference in an internal hyperlink in its own run", () => {
+            const link = new InternalHyperlink({ anchor: "target", children: [new CommentReference(0)] });
+            const paragraph = new Paragraph({ children: [link] });
+
+            expect(new Formatter().format(paragraph)).to.deep.equal({
+                "w:p": [{ "w:hyperlink": [{ _attr: { "w:history": 1, "w:anchor": "target" } }, run(0)] }],
+            });
+        });
+
+        it("should write a reference in an external hyperlink in its own run", () => {
+            const link = new ExternalHyperlink({ link: "https://example.com", children: [new CommentReference(0)] });
+            const paragraph = new Paragraph({ children: [link] });
+            const context = { file: {} as File, viewWrapper: new DocumentWrapper({ background: {} }), stack: [] };
+
+            expect(new Formatter().format(paragraph, context)).to.deep.equal({
+                "w:p": [{ "w:hyperlink": [{ _attr: { "w:history": 1, "r:id": "rIdtest-unique-id" } }, run(0)] }],
+            });
+        });
+
+        it("should leave a reference already in a text run alongside its text", () => {
+            const paragraph = new Paragraph({ children: [new TextRun({ children: ["a", new CommentReference(0)] })] });
+
+            expect(new Formatter().format(paragraph)).to.deep.equal({
+                "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "a"] }, reference(0)] }],
+            });
+        });
+
+        it("should write adjacent references in separate runs in order", () => {
+            const paragraph = new Paragraph({ children: [new CommentReference(0), new CommentReference(1), new CommentReference(2)] });
+
+            expect(new Formatter().format(paragraph)).to.deep.equal({ "w:p": [run(0), run(1), run(2)] });
+        });
+
+        it("should write the same reference run on both writes of a paragraph", () => {
+            const paragraph = new Paragraph({ children: [new CommentReference(0)] });
+            const formatter = new Formatter();
+            const first = formatter.format(paragraph);
+            const second = formatter.format(paragraph);
+
+            expect([first, second]).to.deep.equal([{ "w:p": [run(0)] }, { "w:p": [run(0)] }]);
+        });
+
+        it("should recognise a reference from another copy of docx by its element", () => {
+            const foreignReference = { rootKey: "w:commentReference", prepForXml: () => reference(0) };
+            const paragraph = new Paragraph({ children: [foreignReference as unknown as CommentReference] });
+
+            expect(new Formatter().format(paragraph)).to.deep.equal({ "w:p": [run(0)] });
         });
     });
 
