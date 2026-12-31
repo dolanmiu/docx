@@ -387,6 +387,79 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("joins a block's margins with those of the first and last blocks in it, as a browser does", () => {
+            const spaced = (before: number, after: number): string => paragraphs(paragraph("a", { spacing: { before, after } }));
+            expect(html('<div style="margin: 20pt 0"><p style="margin: 10pt 0">a</p><p style="margin: 10pt 0">b</p></div>')).toBe(
+                paragraphs(
+                    paragraph("a", { spacing: { before: 400, after: 200 } }),
+                    paragraph("b", { spacing: { before: 200, after: 400 } }),
+                ),
+            );
+            expect(html('<div style="margin: 5pt 0"><div><p style="margin: 10pt 0">a</p></div></div>')).toBe(spaced(200, 200));
+            expect(html('<div style="margin: 5pt 0"><div style="display: contents"><p style="margin: 10pt 0">a</p></div></div>')).toBe(
+                spaced(200, 200),
+            );
+            // The paragraph's padding is inside its margin
+            expect(html('<div style="margin: 20pt 0"><p style="margin: 10pt 0; padding: 5pt 0">a</p></div>')).toBe(spaced(500, 500));
+        });
+
+        it("joins the margins of a list, its items and their paragraphs", () => {
+            const list = (margins: string): string =>
+                html(`<style>${margins}</style><ul><li><p>a</p></li><li><p>b</p></li></ul>`).replace(/<w:numId [^>]*>/g, "");
+            expect(list("ul, li, p { margin: 12pt 0 }")).toBe(list("p { margin: 12pt 0 }"));
+        });
+
+        it.each([
+            ["padding", "padding: 1pt 0", 620, 620],
+            ["padding on one side", "padding-top: 1pt", 620, 400],
+            ["a flow root", "display: flow-root", 600, 600],
+            ["a flex container", "display: flex", 600, 600],
+            ["a block that scrolls", "overflow: hidden", 600, 600],
+            ["a block that scrolls one way", "overflow: hidden auto", 600, 600],
+            ["a block that scrolls down", "overflow-y: auto", 600, 600],
+            ["columns", "columns: 2", 600, 600],
+            ["columns of a width", "column-width: 100pt", 600, 600],
+            ["no columns", "column-count: auto", 400, 400],
+            ["a floating block", "float: left", 600, 600],
+            ["a positioned block", "position: absolute", 600, 600],
+            ["a transparent border", "border: 1px solid transparent", 600, 600],
+            ["a border's colour without a border", "border-color: transparent", 400, 400],
+            ["a transparent border without a width", "border: 0 solid transparent", 400, 400],
+            ["a height, which the last margin is in", "height: 100pt", 400, 600],
+            ["a minimum height", "min-height: 100pt", 400, 600],
+            ["a height of 0", "height: 0", 400, 400],
+            ["a height that depends on what is in it", "height: auto", 400, 400],
+            ["no minimum height", "min-height: 0", 400, 400],
+            ["a block that doesn't scroll", "overflow: visible", 400, 400],
+            ["a block that is clipped", "overflow: clip", 400, 400],
+        ])("adds the margins of a block and the one in it only when they don't touch: %s", (_, css, before, after) => {
+            expect(html(`<div style="margin: 20pt 0; ${css}"><p style="margin: 10pt 0">a</p></div>`)).toBe(
+                paragraphs(paragraph("a", { spacing: { before, after } })),
+            );
+        });
+
+        it.each([
+            ["a border", '<div style="border: 1px solid"><p style="margin: 10pt 0">a</p></div>'],
+            ["a <fieldset>", '<fieldset><p style="margin: 10pt 0">a</p></fieldset>'],
+            ["a <fieldset> with a display", '<fieldset style="display: block"><p style="margin: 10pt 0">a</p></fieldset>'],
+            ["an inline block", '<span style="display: inline-block"><p style="margin: 10pt 0">a</p></span>'],
+            ["a floating paragraph", '<p style="float: left; margin: 10pt 0">a</p>'],
+            ["a positioned paragraph", '<p style="position: absolute; margin: 10pt 0">a</p>'],
+        ])("keeps a margin apart from that of a block further out: %s", (_, content) => {
+            expect(html(`<div style="margin: 20pt 0">${content}</div>`)).toContain('<w:spacing w:after="600" w:before="600"/>');
+        });
+
+        it.each([
+            ["overflow", "hidden"],
+            ["columns", "2"],
+        ])("keeps margins apart in a block that inherits its %s", (property, value) => {
+            const inherits = `<div style="${property}: inherit; margin: 20pt 0"><p style="margin: 10pt 0">a</p></div>`;
+            expect(html(`<div style="${property}: ${value}">${inherits}</div>`)).toBe(
+                paragraphs(paragraph("a", { spacing: { before: 600, after: 600 } })),
+            );
+            expect(html(`<div>${inherits}</div>`)).toBe(paragraphs(paragraph("a", { spacing: { before: 400, after: 400 } })));
+        });
+
         it("writes a multiple of line-height as Word's line spacing, of a browser's normal line height of 1.2", () => {
             expect(html('<p style="line-height: 1.5">a</p><p style="line-height: 1.38">b</p><p style="line-height: 1.2">c</p>')).toBe(
                 paragraphs(

@@ -599,7 +599,12 @@ const readInline = (
 ): readonly Content[] => {
     const contents = element.children.map((child) => readNode(child, inner, conversion));
     const content = (element.name === "ruby" ? rubyOf(element, contents) : undefined) ?? contents.flat();
-    return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
+    return isBeside(style, parentState)
+        ? content
+              .filter(({ type }) => type !== "empty-block")
+              // Margins in an inline block stay in it
+              .map((item) => (item.type === "paragraph" ? { ...item, margin: undefined } : item))
+        : content;
 };
 
 /** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
@@ -1055,8 +1060,20 @@ const readBlock = (
             before: before === 0 && style.margin.top === 0 && isOwn("before"),
             after: after === 0 && style.margin.bottom === 0 && isOwn("after"),
         };
-        blocks = spacedAt(blocks, "before", before, noSpace.before);
-        blocks = spacedAt(blocks, "after", after, noSpace.after);
+        // The block's margin joins that of the first or last block in it, as in a browser, when nothing is between them
+        const { height, minHeight } = style;
+        // Margins stay in a <fieldset> whatever its display
+        const containsMargins = style.containsMargins || element.name === "fieldset";
+        const hasHeight = [height, minHeight].some((size) => size && "points" in size && size.points > 0);
+        const joins = {
+            before: !containsMargins && !style.border.top && style.padding.top === 0,
+            after: !containsMargins && !style.border.bottom && style.padding.bottom === 0 && !hasHeight,
+        };
+        // Those of a block that floats or is positioned don't join the margins of the block it is in
+        const isInFlow = !style.float && !style.position;
+        const margin = (side: "top" | "bottom"): number => (isInFlow ? twips(Math.max(points(style.margin[side]), 0)) : 0);
+        blocks = spacedAt(blocks, "before", { space: before, margin: margin("top"), joins: joins.before, always: noSpace.before });
+        blocks = spacedAt(blocks, "after", { space: after, margin: margin("bottom"), joins: joins.after, always: noSpace.after });
     }
     if (style.breakInside === "avoid") {
         blocks = blocks.map((block, index) =>
@@ -1074,15 +1091,37 @@ const edgeOf = (blocks: readonly Block[], edge: "before" | "after"): number =>
         ? blocks.findIndex((candidate) => candidate.type !== "block-break")
         : blocks.map((candidate) => candidate.type !== "block-break").lastIndexOf(true);
 
-/** Blocks with space added before the first paragraph, or after the last, when it is one. No space is only written if `always` */
-const spacedAt = (blocks: readonly Block[], edge: "before" | "after", space: number, always: boolean): readonly Block[] => {
+/**
+ * Blocks with the space of the block they are in added before the first paragraph, or after the last, when it is one.
+ *
+ * @param space - The space, with the block's margin and padding
+ * @param margin - How much of it is a margin that can join those of the blocks around the block
+ * @param joins - Whether the space joins the paragraph's margin, so the larger of the two is written, rather than both
+ * @param always - Whether no space is written too
+ */
+const spacedAt = (
+    blocks: readonly Block[],
+    edge: "before" | "after",
+    {
+        space,
+        margin,
+        joins,
+        always,
+    }: { readonly space: number; readonly margin: number; readonly joins: boolean; readonly always: boolean },
+): readonly Block[] => {
     const index = edgeOf(blocks, edge);
     const block = blocks[index] as Block | undefined;
-    if ((space === 0 && !always) || block?.type !== "paragraph") {
+    if (block?.type !== "paragraph") {
         return blocks;
     }
-    const spacing = { ...block.format.spacing, [edge]: (block.format.spacing?.[edge] ?? 0) + space };
-    return [...blocks.slice(0, index), { ...block, format: { ...block.format, spacing } }, ...blocks.slice(index + 1)];
+    const joined = joins ? (block.margin?.[edge] ?? 0) : 0;
+    const spacing = { ...block.format.spacing, [edge]: (block.format.spacing?.[edge] ?? 0) + Math.max(space - joined, 0) };
+    const spaced: ParagraphBlock = {
+        ...block,
+        ...(space > 0 || always ? { format: { ...block.format, spacing } } : {}),
+        margin: { ...block.margin, [edge]: Math.max(joined, margin) },
+    };
+    return [...blocks.slice(0, index), spaced, ...blocks.slice(index + 1)];
 };
 
 /** An item's checkbox, for the lists of to-dos that Quill and Lexical write without an `<input>` */
