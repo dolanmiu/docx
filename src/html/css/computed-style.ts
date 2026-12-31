@@ -242,7 +242,11 @@ export const borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "so
 /** The lines of a `text-decoration-line`, or undefined for a value that isn't one */
 const decorationLinesOf = (value: string): readonly string[] | undefined => {
     const words = wordsOf(value.toLowerCase());
-    return words.every((word) => ["underline", "line-through", "overline", "none", "blink"].includes(word)) ? words : undefined;
+    const isValid =
+        words.every((word) => ["underline", "line-through", "overline", "none", "blink"].includes(word)) &&
+        new Set(words).size === words.length &&
+        (words.length === 1 || !words.includes("none"));
+    return isValid ? words : undefined;
 };
 
 /**
