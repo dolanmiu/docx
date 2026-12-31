@@ -69,6 +69,29 @@ describe("latexToMath", () => {
             ).toBe(written(run("∞≤≠∈→⇒×⋅±…⋯{}‖⟨⟩\\")));
         });
 
+        it("writes amssymb's symbols", () => {
+            expect(read("a \\preccurlyeq b \\lessapprox c \\Subset D \\nvdash e \\upuparrows f \\circleddash g \\eth")).toBe(
+                written(run("a≼b⪅c⋐D⊬e⇈f⊝gð")),
+            );
+            expect(read("\\Bbbk^n")).toBe(read("\\mathbb{k}^n"));
+        });
+
+        it("writes amssymb's negated relations that have no character of their own as \\not does", () => {
+            expect(read("a \\nleqslant b \\npreceq c")).toBe(written(run("a⩽\u0338b⪯\u0338c")));
+            expect(read("a \\nleqslant b \\npreceq c")).toBe(read("a \\not\\leqslant b \\not\\preceq c"));
+        });
+
+        it("ends what an operator applies to at amssymb's relations", () => {
+            expect(read("\\sum a \\succcurlyeq b")).toBe(
+                written(new MathLargeOperator({ operator: "sum", children: [run("a")] }), run("≽b")),
+            );
+        });
+
+        it("writes \\lt and \\gt, which stand for < and > in HTML, and takes them as angle brackets after \\left and \\right", () => {
+            expect(read("0 \\lt x \\gt y \\not\\lt z")).toBe(read("0 < x > y \\not< z"));
+            expect(read("\\left\\lt x \\right\\gt")).toBe(read("\\left< x \\right>"));
+        });
+
         it("centers \\dots before an operator or a relation", () => {
             expect(read("1 + 2 + \\dots + n")).toBe(written(run("1+2+⋯+n")));
             expect(read("a - \\dots - b")).toBe(written(run("a−⋯−b")));
