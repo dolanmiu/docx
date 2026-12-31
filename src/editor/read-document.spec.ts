@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/naming-convention -- The keys of objects here are paths of parts in a package */
 import { describe, expect, it } from "vitest";
 
-import { Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow } from "docx";
-import { cell, control, field, paragraph, row, run, table, wordDocument } from "tests/word-document";
+import { Document, HeadingLevel, Packer, Paragraph, RubyRun, Table, TableCell, TableRow, TextRun } from "docx";
+import { cell, control, emoji, field, paragraph, row, ruby, run, table, wordDocument } from "tests/word-document";
 import { zip } from "tests/zip";
 
 import { type DocumentBlock, type ParagraphBlock, readDocument } from "./read-document";
@@ -138,6 +138,49 @@ describe("readDocument", () => {
             const instruction = `<w:r><w:instrText>IF </w:instrText></w:r>${field("MERGEFIELD Paid", run("yes"))}<w:r><w:instrText> = "yes"</w:instrText></w:r>`;
 
             expect(await textIn(run("See ") + field(instruction, run("Annex ") + field("PAGE", run("4"))) + run("."))).toBe("See Annex 4.");
+        });
+
+        it("should read the text under a phonetic guide, but not the guide", async () => {
+            const document = new Document({
+                sections: [
+                    {
+                        children: [
+                            new Paragraph({
+                                children: [
+                                    new TextRun("駅は"),
+                                    new RubyRun({ text: "東京", ruby: "とうきょう", size: 24 }),
+                                    new TextRun("です"),
+                                ],
+                            }),
+                        ],
+                    },
+                ],
+            });
+
+            expect(await readDocument(await Packer.toBuffer(document))).toEqual({
+                blocks: [{ type: "paragraph", at: "p1", text: "駅は東京です" }],
+            });
+        });
+
+        it("should read the runs under a phonetic guide as others are, without text that a tracked change deletes", async () => {
+            const deleted = `<w:del w:id="1" w:author="A"><w:r><w:delText>西</w:delText></w:r></w:del>`;
+            const added = `<w:ins w:id="2" w:author="A">${run("東")}</w:ins>`;
+
+            expect(await textIn(ruby("京", "とうきょう").replace("<w:rubyBase>", `$&${deleted}${added}`))).toBe("東京");
+        });
+
+        it("should read emoji and symbols that Word writes by their code, with text for older versions or without", async () => {
+            const symbol = (code: string): string => `<w:r><w16se:symEx w16se:font="Cambria Math" w16se:char="${code}"/></w:r>`;
+
+            expect(await textIn(run("Fine ") + emoji("👍") + run(" x = ") + symbol("0001D7D8"))).toBe("Fine 👍 x = 𝟘");
+            // Codes that no character has, which would otherwise throw
+            expect(await textIn(`${symbol("") + symbol("00000000") + symbol("00110000")}<w:r><w16se:symEx/></w:r>`)).toBe("");
+        });
+
+        it("should not read a drawing written in two ways as text", async () => {
+            const drawing = `<mc:AlternateContent><mc:Choice Requires="wps"><w:drawing/></mc:Choice><mc:Fallback><w:t>[shape]</w:t></mc:Fallback></mc:AlternateContent>`;
+
+            expect(await textIn(`<w:r><w:t>See</w:t>${drawing}</w:r>`)).toBe("See");
         });
 
         it("should read text written as CDATA, and none for an empty run, text or paragraph", async () => {

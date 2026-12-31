@@ -13,7 +13,7 @@ import {
     TableRow,
     TextRun,
 } from "docx";
-import { bodyOf, cell, control, field, fieldMark, paragraph, row, run, table, wordDocument } from "tests/word-document";
+import { bodyOf, cell, control, emoji, field, fieldMark, paragraph, row, ruby, run, table, wordDocument } from "tests/word-document";
 import { textOf, unzip } from "tests/zip";
 
 import { EmbeddedFileRun } from "../embedded-files/embedded-file-run";
@@ -192,6 +192,92 @@ describe("editDocument", () => {
             expect(await edited(paragraph(run("a") + fieldMark("end") + run("b")), replace("ab", "c"))).toBe(
                 paragraph(run("c") + fieldMark("end")),
             );
+        });
+
+        it("should replace text under a phonetic guide with its guide, and keep the guides of the text around it", async () => {
+            const station = ruby("駅", "えき");
+            const body = paragraph(station + ruby("東京", "とうきょう", BOLD) + run("です"));
+
+            expect(await edited(body, replace("東京", "大阪"))).toBe(paragraph(station + run("大阪", BOLD) + run("です")));
+            expect(await edited(body, replace("東京です", ""))).toBe(paragraph(station));
+            expect(await edited(body, replace(undefined, "New"))).toBe(paragraph("New"));
+        });
+
+        it("should take a phonetic guide off text that only part of is replaced, as it says how to read all of it", async () => {
+            const body = paragraph(ruby("東京都", "とうきょうと", BOLD));
+
+            expect(await edited(body, replace("東京", "京都"))).toBe(paragraph(run("京都", BOLD) + run("都", BOLD)));
+        });
+
+        const under = (base: string): string =>
+            `<w:r><w:ruby><w:rubyPr/><w:rt>${run("とう")}</w:rt><w:rubyBase>${base}</w:rubyBase></w:ruby></w:r>`;
+
+        // Probes from review of the change that added the phonetic guide: a break in the text under a guide, a footnote in
+        // it, and runs under it that are formatted differently
+        it("should keep the breaks, tabs, footnote references and formatting of the runs under a guide that part of is replaced", async () => {
+            const broken = under(`<w:r><w:t>東</w:t><w:br/><w:t>京</w:t></w:r>`);
+            const tabbed = under(`<w:r><w:t>東</w:t><w:tab/><w:t>京</w:t></w:r>`);
+            const footnote = `<w:r><w:footnoteReference w:id="2"/></w:r>`;
+            const formatted = under(run("東京", BOLD) + run("都", "<w:i/>"));
+
+            expect(await edited(paragraph(broken), replace("東", "西"))).toBe(paragraph(`${run("西")}<w:r><w:br/><w:t>京</w:t></w:r>`));
+            expect(await edited(paragraph(tabbed), replace("東", "西"))).toBe(paragraph(`${run("西")}<w:r><w:tab/><w:t>京</w:t></w:r>`));
+            expect(await edited(paragraph(under(run("東京") + footnote)), replace("東京", "西"))).toBe(paragraph(run("西") + footnote));
+            expect(await edited(paragraph(formatted), replace("東京", "西"))).toBe(paragraph(run("西", BOLD) + run("都", "<w:i/>")));
+        });
+
+        it("should find only the result of a field under a guide, as it does in other runs", async () => {
+            const nested = field(`<w:r><w:instrText>IF </w:instrText></w:r>${field("MERGEFIELD", run("yes"))}`, run("東京"));
+
+            // The text of the field that is in the instruction of another one isn't text, so there is no "yes" to find
+            await expect(edit(paragraph(under(nested)), replace("yes", "no"))).rejects.toThrow();
+            expect(await edited(paragraph(under(nested)), replace("東京", "西"))).toBe(
+                await edited(paragraph(nested), replace("東京", "西")),
+            );
+        });
+
+        // From review of the change: a run can have text and several guides in it, which are all taken off from one reading
+        it("should keep the text around the guides in a run that has several, in order, when text under them is replaced", async () => {
+            const several = `<w:r><w:rPr>${BOLD}</w:rPr><w:t>は</w:t><w:ruby><w:rubyPr/><w:rt>${run("とう")}</w:rt><w:rubyBase>${run("東京")}</w:rubyBase></w:ruby><w:t>の</w:t><w:ruby><w:rubyPr/><w:rt>${run("えき")}</w:rt><w:rubyBase>${run("駅")}</w:rubyBase></w:ruby><w:t>前</w:t></w:r>`;
+
+            expect(await edited(paragraph(several), replace("京の駅", "X"))).toBe(
+                paragraph(
+                    `<w:r><w:rPr>${BOLD}</w:rPr><w:t>は</w:t></w:r>${run("東", BOLD)}${run("X", BOLD)}<w:r><w:rPr>${BOLD}</w:rPr><w:t>前</w:t></w:r>`,
+                ),
+            );
+        });
+
+        // From review of the change: words added inside the text under a guide, whose guide then says how to read less of it
+        it("should take a phonetic guide off text that words are added in the middle of", async () => {
+            expect(await edited(paragraph(ruby("東京", "とうきょう")), replace("東", "東 X"))).toBe(
+                paragraph(run("東") + run(" X") + run("京")),
+            );
+        });
+
+        // From review of the change: a field that starts under a guide and ends after it, with a field in its instruction
+        it("should replace only the text it found when a field starts under a guide and ends after it", async () => {
+            const starting = `<w:r><w:ruby><w:rubyPr/><w:rt>${run("とう")}</w:rt><w:rubyBase>${run("東") + fieldMark("begin")}</w:rubyBase></w:ruby></w:r>`;
+            const body = paragraph(starting + field("IF", run("yes")) + fieldMark("separate") + run("TAIL") + fieldMark("end"));
+
+            // The result of the field in the instruction isn't text, whether the guide is there or not
+            await expect(edit(body, replace("東yes", "西"))).rejects.toThrow();
+            expect(await edited(body, replace("東", "西"))).toBe(
+                paragraph(
+                    run("西") + fieldMark("begin") + field("IF", run("yes")) + fieldMark("separate") + run("TAIL") + fieldMark("end"),
+                ),
+            );
+            // The field in the instruction goes with the text, as it isn't shown, and its result is the field's own
+            expect(await edited(body, replace("東TAIL", "西"))).toBe(
+                paragraph(run("西") + fieldMark("begin") + fieldMark("separate") + fieldMark("end")),
+            );
+        });
+
+        it("should find, replace and remove emoji that Word writes by their code, with their text for older versions", async () => {
+            const body = paragraph(run("Fine ") + emoji("👍") + emoji("😀"));
+
+            expect(await edited(body, replace("👍", "👌"))).toBe(paragraph(run("Fine ") + run("👌") + emoji("😀")));
+            expect(await edited(body, replace("Fine 👍", ""))).toBe(paragraph(emoji("😀")));
+            expect(await edited(body, replace(undefined, "New"))).toBe(paragraph("New"));
         });
 
         it("should replace text in a link and in a tracked insertion where it is", async () => {
@@ -869,6 +955,17 @@ describe("editDocument", () => {
             expect(await edited(paragraph(run("Name: ") + plain), comment("Jane"))).toBe(
                 // The text is in a run of its own in the control
                 paragraph(run("Name: ") + START + control(run("Jane") + run(" Doe"), "<w:text/>") + END),
+            );
+        });
+
+        it("should put a comment on part of the text under a phonetic guide on all of it, which keeps the guide", async () => {
+            const tokyo = ruby("東京", "とうきょう");
+
+            expect(await edited(paragraph(run("駅は") + tokyo + run("です")), comment("京"))).toBe(
+                paragraph(run("駅は") + START + tokyo + END + run("です")),
+            );
+            expect(await edited(paragraph(run("駅は") + tokyo + run("です")), comment("は東"))).toBe(
+                paragraph(run("駅") + START + run("は") + tokyo + END + run("です")),
             );
         });
 
