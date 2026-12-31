@@ -1234,8 +1234,21 @@ const readStrayItem = (element: Element, style: ComputedStyle, state: State, con
     const instance = `${key} ${word?.[3] ?? ""}`;
     const own = conversion.wordLists.get(instance);
     const before = own ?? (key === undefined ? undefined : conversion.wordLists.get(key));
+    // The lists that the item's list is in, from the first, whose levels are those of their last items
+    const above = word
+        ? Array.from(
+              { length: depth },
+              (_, index) =>
+                  conversion.wordLists.get(`${word[1]} ${index} ${word[3] ?? ""}`) ?? conversion.wordLists.get(`${word[1]} ${index}`),
+          )
+        : [];
     const { level, outline } = word
-        ? wordListLevelOf(element, depth, before?.level)
+        ? wordListLevelOf(
+              element,
+              depth,
+              above.map((outer) => outer?.level),
+              before?.level,
+          )
         : { level: listLevelOf(style.listStyleType, depth, 1), outline: undefined };
     const restarts = !own && level.start === 1 && level.format !== LevelFormat.BULLET;
     const list = (restarts ? undefined : before) ?? {};
@@ -1254,19 +1267,7 @@ const readStrayItem = (element: Element, style: ComputedStyle, state: State, con
             depth,
             level,
             list,
-            ...(word && outline
-                ? {
-                      outline: {
-                          text: outline,
-                          above: Array.from(
-                              { length: depth },
-                              (_, above) =>
-                                  conversion.wordLists.get(`${word[1]} ${above} ${word[3] ?? ""}`) ??
-                                  conversion.wordLists.get(`${word[1]} ${above}`),
-                          ),
-                      },
-                  }
-                : {}),
+            ...(outline ? { outline: { text: outline, above } } : {}),
         },
         checkboxOf(element),
     );
@@ -1276,6 +1277,8 @@ const readStrayItem = (element: Element, style: ComputedStyle, state: State, con
 const BULLET_FONT = /(?:^|;)\s*font-family:\s*["']?(?:symbol|wingdings|webdings|courier\s+new)/i;
 // More than the text of any list item's number
 const LONGEST_MARKER = 255;
+// A number and nothing else, which an item's first word has to be to be its number when it has no element for one
+const NUMBER_ALONE = /^(?:\d+|([a-z])\1*|[ivxlcdm]+)[.)]?$/i;
 // A list item's last number, with what is before it, such as the 1. of 1.2 or Article, and after it, such as a bracket
 const NUMERAL = /^(.*?)(\d+)((?![a-z])\D*)$/i;
 // A letter, a letter repeated, as Word has aa after z, or a Roman numeral, that isn't in a word
@@ -1302,12 +1305,13 @@ const numberOf = (numeral: string, before?: ListItem["level"]): readonly [string
 
 /**
  * The level of a list in Word's HTML, from the number or bullet of its item, such as `3.`, `iv)`, `1.2`, `Article 1` or `•`,
- * and the level of the item before it, if it has one. When the item's number has one for each level above, `outline` is the
- * level's text with theirs in it, as in `%1.%2`
+ * the levels above it, and the level of the item before it, if it has one. When the item's number has those of all the levels
+ * above in it, `outline` is the level's text with theirs in it, as in `%1.%2`
  */
 const wordListLevelOf = (
     item: Element,
     depth: number,
+    above: readonly (ListItem["level"] | undefined)[],
     before?: ListItem["level"],
 ): { readonly level: ListItem["level"]; readonly outline?: string } => {
     const ignored = descendantsOf(item).find((element) => /mso-list:\s*ignore/i.test(element.attribs.style ?? ""));
@@ -1315,24 +1319,26 @@ const wordListLevelOf = (
     const isBullet =
         marker.length === 1 &&
         [ignored, ignored?.parent].some((node) => node && isElement(node) && BULLET_FONT.test(node.attribs.style ?? ""));
-    // Without an element for the number, the item's first word is only its number if it is nothing else, unlike COVID-19. Text
+    // Without an element for the number, the item's first word is only its number if it is nothing else, unlike COVID19. Text
     // too long to be a number isn't searched for one, which would be slow
-    const canBeNumber = !isBullet && marker.length <= LONGEST_MARKER && (ignored !== undefined || /^[a-z\d]+[.)]?$/i.test(marker));
+    const canBeNumber = !isBullet && marker.length <= LONGEST_MARKER && (ignored !== undefined || NUMBER_ALONE.test(marker));
     const numeral = canBeNumber ? NUMERAL.exec(marker) : null;
-    const letters = canBeNumber && !numeral ? LETTERS.exec(marker) : null;
-    const parts = numeral ?? (letters && [letters[0], letters[1], letters[2], letters[4]]);
+    const letters = canBeNumber ? LETTERS.exec(marker) : null;
+    // Under another level, the numeral before a letter is that level's, as in 1.a)
+    const parts = letters && (depth > 0 || !numeral) ? [letters[0], letters[1], letters[2], letters[4]] : numeral;
     if (!parts) {
         return { level: listLevelOf("disc", depth, 1) };
     }
     const [, textBefore, ownNumber, textAfter] = parts;
     const [type, start] = numberOf(ownNumber, before);
-    const levelText = (above: string): string => `${above}%${depth + 1}${textAfter}`;
+    const levelText = (prefix: string): string => `${prefix}%${depth + 1}${textAfter}`;
     const level = { ...listLevelOf(type, depth, start), text: levelText(textBefore) };
-    // Each number before it is that of a level above, in order, so 1.2. before the last number of 1.2.3 is %1.%2.
+    // The numbers before it are those of the levels above when they are the same, in order, so 1.2. before the last number of
+    // 1.2.3 is %1.%2., but 2026 in Section 2026.1 is only text
+    const numbers = textBefore.match(/\d+/g) ?? [];
+    const isOutline = depth > 0 && numbers.length === depth && numbers.every((digits, index) => digits === String(above[index]?.start));
     const around = textBefore.split(/\d+/);
-    return depth > 0 && around.length === depth + 1
-        ? { level, outline: levelText(around.reduce((text, next, index) => `${text}%${index}${next}`)) }
-        : { level };
+    return isOutline ? { level, outline: levelText(around.reduce((text, next, index) => `${text}%${index}${next}`)) } : { level };
 };
 
 const romanValue = (roman: string): number => {
