@@ -697,12 +697,14 @@ export const FUNCTIONS_WITH_LIMITS: Readonly<Record<string, string>> = {
     det: "det",
     gcd: "gcd",
     inf: "inf",
+    injlim: "inj\u2009lim",
     lim: "lim",
     liminf: "lim\u2009inf",
     limsup: "lim\u2009sup",
     max: "max",
     min: "min",
     Pr: "Pr",
+    projlim: "proj\u2009lim",
     sup: "sup",
 };
 
@@ -761,6 +763,13 @@ export const BRACE_COMMANDS: Readonly<Record<string, { readonly brace: MathBrace
     underbracket: { brace: "square", position: "below" },
     overparen: { brace: "round", position: "above" },
     underparen: { brace: "round", position: "below" },
+};
+
+/** Arrows under math, as long as it, by their command's name */
+export const UNDER_ARROWS: Readonly<Record<string, MathBraceShape>> = {
+    underrightarrow: "rightArrow",
+    underleftarrow: "leftArrow",
+    underleftrightarrow: "leftRightArrow",
 };
 
 /** Arrows that stretch to fit text above and below them, by their command's name */

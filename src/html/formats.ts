@@ -126,6 +126,8 @@ export type Flow = {
     readonly borders?: ParagraphFormat["border"];
     /** How deep in lists it is, when it is in a list's item, which it is indented to the text of */
     readonly listDepth?: number;
+    /** The Word style that the `styleMap` option gives the nearest block around it to have one */
+    readonly wordStyle?: string;
 };
 
 /**
@@ -148,8 +150,8 @@ const lineSpacingOf = (lineHeight: NonNullable<ComputedStyle["lineHeight"]>): Pa
 };
 
 /**
- * The formatting of a paragraph of a block: its alignment, its indents from the blocks it is in, its first line's
- * indent, its line spacing, background, borders and direction.
+ * The formatting of a paragraph of a block: its Word style, its alignment, its indents from the blocks it is in, its
+ * first line's indent, its line spacing, background, borders and direction.
  *
  * @param style - The block's style
  * @param flow - What the paragraph gets from the blocks it is in, the block's own included
@@ -166,6 +168,7 @@ export const paragraphFormatOf = (style: ComputedStyle, flow: Flow, listIndent: 
         ...(textIndent > 0 ? { firstLine: textIndent } : textIndent < 0 ? { hanging: -textIndent } : {}),
     };
     const format: ParagraphFormat = {
+        style: style.wordStyle ?? flow.wordStyle,
         alignment: style.textAlign && ALIGNMENTS[style.textAlign],
         indent: Object.keys(indent).length > 0 ? indent : undefined,
         spacing: style.lineHeight && lineSpacingOf(style.lineHeight),

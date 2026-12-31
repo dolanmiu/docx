@@ -93,6 +93,8 @@ export type ParagraphBlock = {
     readonly type: "paragraph";
     readonly format: ParagraphFormat;
     readonly content: readonly Inline[];
+    /** How much of its space before and after, in twips, is margins, which join those of a block it is the first or last in */
+    readonly margin?: { readonly before?: number; readonly after?: number };
     /** The list item the paragraph starts, if it is the first of one */
     readonly item?: ListItem;
     /** Whether it is only the paragraph Word needs at the end of a cell, for a bookmark, rather than a line of the HTML */

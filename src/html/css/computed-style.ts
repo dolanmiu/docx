@@ -90,6 +90,14 @@ export type ComputedStyle = {
      * inline or its display is `contents`.
      */
     readonly blockDirection?: "ltr" | "rtl";
+    /**
+     * Whether the margins of the blocks in it stay inside it, as in a flex container or with `overflow: hidden`, rather
+     * than join its own: https://www.w3.org/TR/CSS2/box.html#collapsing-margins
+     */
+    readonly containsMargins: boolean;
+    /** Its `overflow-x` and `overflow-y`, and its columns, as the elements in it can inherit them */
+    readonly overflow: { readonly x: string; readonly y: string };
+    readonly columns: Readonly<Record<string, string | undefined>>;
     readonly margin: {
         readonly top?: number | "auto";
         readonly right?: number | "auto";
@@ -155,6 +163,9 @@ export const ROOT_STYLE: ComputedStyle = {
     decorations: {},
     customProperties: new Map(),
     display: "block",
+    containsMargins: false,
+    overflow: { x: "visible", y: "visible" },
+    columns: {},
     margin: {},
     padding: { top: 0, right: 0, bottom: 0, left: 0 },
     hasSidePadding: false,
@@ -201,6 +212,9 @@ const BORDER_WIDTHS: Readonly<Record<string, number>> = { thin: 0.75, medium: 2.
 const OBLIQUE_ANGLE = /^oblique\s+([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i;
 const DEGREES: Readonly<Record<string, number>> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 
+/** The values of `display` whose elements' margins can join those of the blocks in them */
+const JOINS_MARGINS: ReadonlySet<string> = new Set(["block", "list-item", "inline", "contents"]);
+
 /** Whether an element is a block in a line of text */
 export const isInlineBlock = (display: string): boolean => /^inline-(?:block|flex|grid|table)$/.test(display);
 
@@ -238,6 +252,29 @@ const TEXT_ALIGN = keywordOf("left", "right", "center", "justify", "start", "end
 
 /** A border's style, or undefined for what isn't one */
 export const borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
+
+/** The lines of a `text-decoration-line`, or undefined for a value that isn't one */
+const decorationLinesOf = (value: string): readonly string[] | undefined => {
+    const words = wordsOf(value.toLowerCase());
+    const isValid =
+        words.every((word) => ["underline", "line-through", "overline", "none", "blink"].includes(word)) &&
+        new Set(words).size === words.length &&
+        (words.length === 1 || !words.includes("none"));
+    return isValid ? words : undefined;
+};
+
+/**
+ * Whether CSS takes off the underline that a browser gives a link, by a `text-decoration` without one, such as `none` or
+ * another line, or by `initial`, `unset` or `inherit`, but not by `revert`, which is the browser's own style
+ */
+export const removesUnderline = ({ values }: CascadedStyle, parent: ComputedStyle): boolean => {
+    const line = values.get("text-decoration-line")?.find((value) => isCssWideKeyword(value) || decorationLinesOf(value) !== undefined);
+    const keepsUnderline =
+        line === undefined ||
+        /\b(?:underline|revert)\b/i.test(line) ||
+        (/\binherit\b/i.test(line) && parent.decorations.underline !== undefined);
+    return !keepsUnderline;
+};
 
 /**
  * A `font-style`. `oblique` can have an angle after it, from -90 to 90 degrees, which Word's italics can't: text at any
@@ -371,7 +408,8 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         bottom: borderColorOf("bottom"),
         left: borderColorOf("left"),
     };
-    const borderOf = (side: Side): BorderSide | undefined => {
+    /** A border's style and width, whatever its colour */
+    const borderLineOf = (side: Side): Omit<BorderSide, "color"> | undefined => {
         const style = own(`border-${side}-style`, borderStyleOf, parent.border[side]?.style);
         if (style === undefined || style === "none" || style === "hidden") {
             return undefined;
@@ -382,10 +420,14 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
                 (value) => BORDER_WIDTHS[value.trim().toLowerCase()] ?? pointsOf(value, baseFontSize, rootFontSize),
                 parent.border[side]?.width,
             ) ?? BORDER_WIDTHS.medium;
+        return width <= 0 ? undefined : { style, width };
+    };
+    const borderOf = (side: Side): BorderSide | undefined => {
+        const line = borderLineOf(side);
         const sideColor = borderColor[side];
-        return width <= 0 || sideColor === "transparent"
+        return line === undefined || sideColor === "transparent"
             ? undefined
-            : { style, width, color: sideColor === "currentcolor" ? (currentColor ?? "000000") : sideColor };
+            : { ...line, color: sideColor === "currentcolor" ? (currentColor ?? "000000") : sideColor };
     };
 
     const lengthWithAuto = (property: string, inherited: number | "auto" | undefined): number | "auto" | undefined =>
@@ -399,14 +441,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         return value === "none" ? undefined : value;
     };
 
-    const decorationLines = own(
-        "text-decoration-line",
-        (value) => {
-            const words = wordsOf(value.toLowerCase());
-            return words.every((word) => ["underline", "line-through", "overline", "none", "blink"].includes(word)) ? words : undefined;
-        },
-        undefined,
-    );
+    const decorationLines = own("text-decoration-line", decorationLinesOf, undefined);
     const decorationStyle = own("text-decoration-style", keywordOf("solid", "double", "dotted", "dashed", "wavy"), undefined) ?? "solid";
     const decorationColor = own("text-decoration-color", (value) => colorOf(value, currentColor), undefined);
     const decoration: Decoration = {
@@ -442,15 +477,26 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const [startSide, endSide] = parent.blockDirection === "rtl" ? (["right", "left"] as const) : (["left", "right"] as const);
     const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
     const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
+    const isInFlow = !parent.itemContainer && (float === undefined || float === "none") && position !== "absolute" && position !== "fixed";
     // An inline element that floats or is positioned, or is an item of a flex or grid container, is a block:
     // https://www.w3.org/TR/css-display-3/#blockify
-    const isInline =
-        display === "inline" &&
-        !parent.itemContainer &&
-        (float === undefined || float === "none") &&
-        position !== "absolute" &&
-        position !== "fixed";
+    const isInline = display === "inline" && isInFlow;
     const blockDirection = isInline || display === "contents" ? parent.blockDirection : direction;
+    const overflowOf = (axis: "x" | "y"): string =>
+        own<string>(`overflow-${axis}`, keywordOf("visible", "clip", "hidden", "auto", "scroll"), parent.overflow[axis]) ?? "visible";
+    const overflow = { x: overflowOf("x"), y: overflowOf("y") };
+    const scrolls = [overflow.x, overflow.y].some((value) => value !== "visible" && value !== "clip");
+    // A transparent border isn't in `border`, but margins don't join across it
+    const hasTransparentBorder = (["top", "bottom"] as const).some((side) => borderColor[side] === "transparent" && borderLineOf(side));
+    // A number of columns or a width for them, rather than `auto`
+    const columns = Object.fromEntries(
+        ["columns", "column-count", "column-width"].map((property) => [
+            property,
+            own<string | undefined>(property, (value) => value, parent.columns[property]),
+        ]),
+    );
+    const hasColumns = Object.values(columns).some((value) => /\d/.test(value ?? ""));
+    const containsMargins = !isInFlow || !JOINS_MARGINS.has(display) || scrolls || hasTransparentBorder || hasColumns;
     const verticalAlign = own(
         "vertical-align",
         (value): ComputedStyle["verticalAlign"] | "baseline" | undefined => {
@@ -573,6 +619,9 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         display,
         ...(itemContainer ? { itemContainer } : {}),
         ...(blockDirection ? { blockDirection } : {}),
+        containsMargins,
+        overflow,
+        columns,
         margin: {
             top: lengthWithAuto("margin-top", parent.margin.top),
             right: lengthWithAuto("margin-right", parent.margin.right),

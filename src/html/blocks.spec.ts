@@ -9,6 +9,9 @@ import {
     LineRuleType,
     Paragraph,
     ShadingType,
+    Table,
+    TableCell,
+    TableRow,
     TextRun,
 } from "docx";
 import { formatted } from "tests/html";
@@ -384,6 +387,79 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("joins a block's margins with those of the first and last blocks in it, as a browser does", () => {
+            const spaced = (before: number, after: number): string => paragraphs(paragraph("a", { spacing: { before, after } }));
+            expect(html('<div style="margin: 20pt 0"><p style="margin: 10pt 0">a</p><p style="margin: 10pt 0">b</p></div>')).toBe(
+                paragraphs(
+                    paragraph("a", { spacing: { before: 400, after: 200 } }),
+                    paragraph("b", { spacing: { before: 200, after: 400 } }),
+                ),
+            );
+            expect(html('<div style="margin: 5pt 0"><div><p style="margin: 10pt 0">a</p></div></div>')).toBe(spaced(200, 200));
+            expect(html('<div style="margin: 5pt 0"><div style="display: contents"><p style="margin: 10pt 0">a</p></div></div>')).toBe(
+                spaced(200, 200),
+            );
+            // The paragraph's padding is inside its margin
+            expect(html('<div style="margin: 20pt 0"><p style="margin: 10pt 0; padding: 5pt 0">a</p></div>')).toBe(spaced(500, 500));
+        });
+
+        it("joins the margins of a list, its items and their paragraphs", () => {
+            const list = (margins: string): string =>
+                html(`<style>${margins}</style><ul><li><p>a</p></li><li><p>b</p></li></ul>`).replace(/<w:numId [^>]*>/g, "");
+            expect(list("ul, li, p { margin: 12pt 0 }")).toBe(list("p { margin: 12pt 0 }"));
+        });
+
+        it.each([
+            ["padding", "padding: 1pt 0", 620, 620],
+            ["padding on one side", "padding-top: 1pt", 620, 400],
+            ["a flow root", "display: flow-root", 600, 600],
+            ["a flex container", "display: flex", 600, 600],
+            ["a block that scrolls", "overflow: hidden", 600, 600],
+            ["a block that scrolls one way", "overflow: hidden auto", 600, 600],
+            ["a block that scrolls down", "overflow-y: auto", 600, 600],
+            ["columns", "columns: 2", 600, 600],
+            ["columns of a width", "column-width: 100pt", 600, 600],
+            ["no columns", "column-count: auto", 400, 400],
+            ["a floating block", "float: left", 600, 600],
+            ["a positioned block", "position: absolute", 600, 600],
+            ["a transparent border", "border: 1px solid transparent", 600, 600],
+            ["a border's colour without a border", "border-color: transparent", 400, 400],
+            ["a transparent border without a width", "border: 0 solid transparent", 400, 400],
+            ["a height, which the last margin is in", "height: 100pt", 400, 600],
+            ["a minimum height", "min-height: 100pt", 400, 600],
+            ["a height of 0", "height: 0", 400, 400],
+            ["a height that depends on what is in it", "height: auto", 400, 400],
+            ["no minimum height", "min-height: 0", 400, 400],
+            ["a block that doesn't scroll", "overflow: visible", 400, 400],
+            ["a block that is clipped", "overflow: clip", 400, 400],
+        ])("adds the margins of a block and the one in it only when they don't touch: %s", (_, css, before, after) => {
+            expect(html(`<div style="margin: 20pt 0; ${css}"><p style="margin: 10pt 0">a</p></div>`)).toBe(
+                paragraphs(paragraph("a", { spacing: { before, after } })),
+            );
+        });
+
+        it.each([
+            ["a border", '<div style="border: 1px solid"><p style="margin: 10pt 0">a</p></div>'],
+            ["a <fieldset>", '<fieldset><p style="margin: 10pt 0">a</p></fieldset>'],
+            ["a <fieldset> with a display", '<fieldset style="display: block"><p style="margin: 10pt 0">a</p></fieldset>'],
+            ["an inline block", '<span style="display: inline-block"><p style="margin: 10pt 0">a</p></span>'],
+            ["a floating paragraph", '<p style="float: left; margin: 10pt 0">a</p>'],
+            ["a positioned paragraph", '<p style="position: absolute; margin: 10pt 0">a</p>'],
+        ])("keeps a margin apart from that of a block further out: %s", (_, content) => {
+            expect(html(`<div style="margin: 20pt 0">${content}</div>`)).toContain('<w:spacing w:after="600" w:before="600"/>');
+        });
+
+        it.each([
+            ["overflow", "hidden"],
+            ["columns", "2"],
+        ])("keeps margins apart in a block that inherits its %s", (property, value) => {
+            const inherits = `<div style="${property}: inherit; margin: 20pt 0"><p style="margin: 10pt 0">a</p></div>`;
+            expect(html(`<div style="${property}: ${value}">${inherits}</div>`)).toBe(
+                paragraphs(paragraph("a", { spacing: { before: 600, after: 600 } })),
+            );
+            expect(html(`<div>${inherits}</div>`)).toBe(paragraphs(paragraph("a", { spacing: { before: 400, after: 400 } })));
+        });
+
         it("writes a multiple of line-height as Word's line spacing, of a browser's normal line height of 1.2", () => {
             expect(html('<p style="line-height: 1.5">a</p><p style="line-height: 1.38">b</p><p style="line-height: 1.2">c</p>')).toBe(
                 paragraphs(
@@ -667,6 +743,28 @@ describe("htmlToContent: blocks", () => {
             expect(html('<hr style="border: none; background: #0f0">')).toBe(
                 paragraphs(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "00FF00", space: 0 } } })),
             );
+        });
+
+        it.each([
+            ["both margins", "margin: 20pt 0", { before: 400, after: 400, line: 20, lineRule: LineRuleType.EXACT }],
+            ["only a margin above it", "margin-top: 20pt", { before: 400, line: 20, lineRule: LineRuleType.EXACT }],
+            ["only a margin below it", "margin-bottom: 20pt", { after: 400 }],
+            ["margins of 0", "margin: 0 auto", { line: 20, lineRule: LineRuleType.EXACT }],
+            ["a negative margin", "margin: -20pt 0 20pt", { after: 400, line: 20, lineRule: LineRuleType.EXACT }],
+        ])(
+            "writes the margins of an <hr> above and below its line, without the height of an empty line above it: %s",
+            (_, css, spacing) => {
+                expect(html(`<p>a</p><hr style="${css}"><p>b</p>`)).toBe(
+                    paragraphs(paragraph("a"), new Paragraph({ thematicBreak: true, spacing }), paragraph("b")),
+                );
+            },
+        );
+
+        it("joins the margins of an <hr> with those of the block it is the first or last in", () => {
+            const rule = (before: number, after: number): string =>
+                paragraphs(new Paragraph({ thematicBreak: true, spacing: { before, after, line: 20, lineRule: LineRuleType.EXACT } }));
+            expect(html('<div style="margin: 10pt 0 30pt"><hr style="margin: 20pt 0"></div>')).toBe(rule(400, 600));
+            expect(html('<div style="margin: 10pt 0; padding: 5pt 0"><hr style="margin: 20pt 0"></div>')).toBe(rule(700, 700));
         });
     });
 
@@ -964,6 +1062,124 @@ describe("htmlToContent: blocks", () => {
 
         it("escapes quotes and backslashes in a style's id", () => {
             expect(html("<p>a</p>", { styleMap: { p: 'My "Style" \\ 2' } })).toBe(paragraphs(paragraph("a", { style: 'My "Style" \\ 2' })));
+        });
+
+        it("gives a block's paragraph style to the blocks in it", () => {
+            expect(html("<blockquote><p>a</p></blockquote>", { styleMap: { blockquote: "Quote" } })).toBe(
+                paragraphs(paragraph("a", { style: "Quote", indent: { left: 720, right: 720 } })),
+            );
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- selectors and addresses, as the options are given
+            expect(html('<div class="callout"><p>a</p>b<p>c</p></div>', { styleMap: { ".callout": "Callout" } })).toBe(
+                paragraphs(
+                    paragraph("a", { style: "Callout" }),
+                    paragraph("b", { style: "Callout" }),
+                    paragraph("c", { style: "Callout" }),
+                ),
+            );
+        });
+
+        it("gives a paragraph the nearest style, and the outer style again after it", () => {
+            expect(
+                html('<div class="outer"><p>a</p><div class="inner"><p>b</p></div><p class="own">c</p><p>d</p></div>', {
+                    // eslint-disable-next-line @typescript-eslint/naming-convention -- selectors and addresses, as the options are given
+                    styleMap: { ".outer": "Outer", ".inner": "Inner", "p.own": "Own" },
+                }),
+            ).toBe(
+                paragraphs(
+                    paragraph("a", { style: "Outer" }),
+                    paragraph("b", { style: "Inner" }),
+                    paragraph("c", { style: "Own" }),
+                    paragraph("d", { style: "Outer" }),
+                ),
+            );
+        });
+
+        it("keeps a heading's style in a styled block unless the heading has a style of its own", () => {
+            expect(
+                html("<blockquote><h2>a</h2><h3>b</h3><p>c</p></blockquote>", { styleMap: { blockquote: "Quote", h3: "Subtitle" } }),
+            ).toBe(
+                paragraphs(
+                    paragraph("a", { heading: HeadingLevel.HEADING_2, indent: { left: 720, right: 720 } }),
+                    paragraph("b", { style: "Subtitle", indent: { left: 720, right: 720 } }),
+                    paragraph("c", { style: "Quote", indent: { left: 720, right: 720 } }),
+                ),
+            );
+        });
+
+        it("doesn't give a styled block's paragraph style to a block in a heading in it", () => {
+            expect(html("<blockquote><h2><div>a</div></h2></blockquote>", { styleMap: { blockquote: "Quote" } })).toBe(
+                paragraphs(paragraph("a", { indent: { left: 720, right: 720 } })),
+            );
+        });
+
+        it("gives rules and block images the style of the block they are in, or their own", () => {
+            const image = '<svg style="display: block" width="10" height="10"></svg>';
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- selectors and addresses, as the options are given
+            const styleMap = { div: "Callout", ".own": "Own" };
+            const styles = (source: string): readonly string[] =>
+                [...html(source, { styleMap }).matchAll(/<w:p>(?:<w:pPr><w:pStyle w:val="(\w+)")?/g)].map(([, style]) => style);
+            expect(styles(`<div><hr><hr class="own"></div><hr><hr class="own">`)).toEqual(["Callout", "Own", undefined, "Own"]);
+            expect(styles(`<div>${image}${image.replace("<svg", '<svg class="own"')}</div>${image}`)).toEqual([
+                "Callout",
+                "Own",
+                undefined,
+            ]);
+        });
+
+        it("gives list items in a styled block its paragraph style", () => {
+            expect(
+                html("<blockquote><ul><li>a</li><li><p>b</p><p>c</p></li></ul></blockquote>", { styleMap: { blockquote: "Quote" } }),
+            ).toBe(
+                paragraphs(
+                    paragraph("a", {
+                        style: "Quote",
+                        numbering: { reference: "list", level: 0 },
+                        indent: { left: 1440, hanging: 360, right: 720 },
+                    }),
+                    paragraph("b", {
+                        style: "Quote",
+                        numbering: { reference: "list", level: 0 },
+                        indent: { left: 1440, hanging: 360, right: 720 },
+                    }),
+                    paragraph("c", { style: "Quote", indent: { left: 1440, right: 720 } }),
+                ),
+            );
+        });
+
+        it("gives the style of an item to its own text, rather than to the other paragraphs in it, which a list's style has bullets for", () => {
+            expect(html("<ul><li>a<p>b</p></li><li></li></ul>", { styleMap: { ul: "Bullets", li: "Bullet" } })).toBe(
+                paragraphs(
+                    paragraph("a", { style: "Bullet", numbering: { reference: "list", level: 0 } }),
+                    paragraph("b", { indent: { left: 720 } }),
+                    new Paragraph({ style: "Bullet", numbering: { reference: "list", level: 0 } }),
+                ),
+            );
+            expect(html('<div style="mso-list: l0 level1">a<p>b</p></div>', { styleMap: { div: "Bullet" } })).toBe(
+                paragraphs(
+                    paragraph("a", { style: "Bullet", numbering: { reference: "list", level: 0 } }),
+                    paragraph("b", { indent: { left: 720 } }),
+                ),
+            );
+        });
+
+        it("gives the body's paragraph style to the blocks in it", () => {
+            expect(html("a<p>b</p>", { styleMap: { body: "Body" } })).toBe(
+                paragraphs(paragraph("a", { style: "Body" }), paragraph("b", { style: "Body" })),
+            );
+        });
+
+        it("doesn't give a styled block's paragraph style to the cells of a table in it", () => {
+            expect(
+                html('<div class="callout"><table><tr><td><p>a</p></td></tr></table><p>b</p></div>', {
+                    // eslint-disable-next-line @typescript-eslint/naming-convention -- selectors and addresses, as the options are given
+                    styleMap: { ".callout": "Callout" },
+                }),
+            ).toBe(
+                formatted([
+                    new Table({ rows: [new TableRow({ children: [new TableCell({ children: [paragraph("a")] })] })] }),
+                    paragraph("b", { style: "Callout" }),
+                ]),
+            );
         });
     });
 

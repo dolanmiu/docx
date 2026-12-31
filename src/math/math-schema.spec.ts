@@ -205,6 +205,7 @@ const EQUATIONS: readonly (readonly [string, () => readonly MathComponent[]])[] 
             new MathBrace({ children: cell("a") }),
             new MathBrace({ position: "below", brace: "square", children: cell("a"), label: cell("n") }),
             new MathBrace({ label: [], children: [] }),
+            new MathBrace({ position: "below", brace: "rightArrow", children: cell("a") }),
             new MathBox({ children: cell("x") }),
             new MathBox({ borders: ["top"], strikes: ["horizontal", "vertical", "diagonalUp", "diagonalDown"], children: cell("x") }),
             new MathPhantom({ visible: true, width: false, height: false, depth: false, children: cell("x") }),

@@ -380,6 +380,15 @@ describe("sections", () => {
             ).to.equal(
                 '<w:sectPr><w:cols w:num="2" w:space="720" w:equalWidth="false"><w:col w:w="4000" w:space="360"/><w:col w:w="4000"/></w:cols></w:sectPr>',
             );
+            // Also when the template's columns are equal, and only the widths are given
+            expect(
+                await columnsOf(
+                    { children: [new Column({ width: 4000, space: 360 }), new Column({ width: 4000 })] },
+                    '<w:cols w:num="3" w:space="720"/>',
+                ),
+            ).to.equal(
+                '<w:sectPr><w:cols w:num="2" w:space="720" w:equalWidth="false"><w:col w:w="4000" w:space="360"/><w:col w:w="4000"/></w:cols></w:sectPr>',
+            );
         });
 
         it("should turn the template's paper, and keep the other attributes of its page numbers", async () => {

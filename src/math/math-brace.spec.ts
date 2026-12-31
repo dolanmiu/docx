@@ -30,6 +30,12 @@ describe("MathBrace", () => {
         ["square", "below", "⎵"],
         ["round", "above", "⏜"],
         ["round", "below", "⏝"],
+        ["rightArrow", "above", "→"],
+        ["rightArrow", "below", "→"],
+        ["leftArrow", "above", "←"],
+        ["leftArrow", "below", "←"],
+        ["leftRightArrow", "above", "↔"],
+        ["leftRightArrow", "below", "↔"],
     ] as const)("draws a %s brace %s as %s", (brace, position, character) => {
         expect(toXml(new MathBrace({ brace, position, children: [] }))).toContain(`<m:chr m:val="${character}"/>`);
     });

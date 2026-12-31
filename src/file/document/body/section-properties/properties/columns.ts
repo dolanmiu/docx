@@ -16,21 +16,21 @@ import type { Column } from "./column";
  * Options for configuring column layout in a section.
  *
  * @property space - Spacing between columns in twips (default: 720)
- * @property count - Number of columns (default: 1)
+ * @property count - Number of columns (default: the number of children written, or 1 without any)
  * @property separate - Whether to draw vertical separator lines between columns
- * @property equalWidth - Whether all columns have equal width
- * @property children - Individual column definitions (used when equalWidth is false)
+ * @property equalWidth - Whether all columns have equal width (default: false with children, or true without any)
+ * @property children - Individual column definitions (left out when equalWidth is true)
  */
 export type IColumnsAttributes = {
     /** Spacing between columns in twips (default: 720) */
     readonly space?: number | PositiveUniversalMeasure;
-    /** Number of columns (default: 1) */
+    /** Number of columns (default: the number of children written, or 1 without any) */
     readonly count?: number;
     /** Whether to draw vertical separator lines between columns */
     readonly separate?: boolean;
-    /** Whether all columns have equal width */
+    /** Whether all columns have equal width (default: false with children, or true without any) */
     readonly equalWidth?: boolean;
-    /** Individual column definitions (used when equalWidth is false, max: 45) */
+    /** Individual column definitions (left out when equalWidth is true, max: 45) */
     readonly children?: readonly Column[];
 };
 
@@ -75,14 +75,19 @@ export type IColumnsAttributes = {
  * });
  * ```
  */
-export const createColumns = ({ space, count, separate, equalWidth, children }: IColumnsAttributes): XmlComponent =>
-    new BuilderElement<Omit<IColumnsAttributes, "children">>({
+export const createColumns = ({ space, count, separate, equalWidth, children }: IColumnsAttributes): XmlComponent => {
+    const columns = !equalWidth && children?.length ? children : undefined;
+
+    return new BuilderElement<Omit<IColumnsAttributes, "children">>({
         name: "w:cols",
         attributes: {
             space: { key: "w:space", value: space === undefined ? undefined : twipsMeasureValue(space) },
-            count: { key: "w:num", value: count === undefined ? undefined : decimalNumber(count) },
+            // Without them, Word takes w:num as 1 and w:equalWidth as true, which leaves out the columns' own widths
+            // ([MS-OI29500] 2.1.213)
+            count: { key: "w:num", value: count === undefined ? columns?.length : decimalNumber(count) },
             separate: { key: "w:sep", value: separate },
-            equalWidth: { key: "w:equalWidth", value: equalWidth },
+            equalWidth: { key: "w:equalWidth", value: columns ? false : equalWidth },
         },
-        children: !equalWidth && children ? children : undefined,
+        children: columns,
     });
+};

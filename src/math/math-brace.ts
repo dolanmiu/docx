@@ -3,7 +3,7 @@
  *
  * @module
  */
-// cspell:ignore underparen
+// cspell:ignore underparen underrightarrow underleftarrow underleftrightarrow
 import { BuilderElement, type MathComponent, createMathBase } from "docx";
 
 import { type MathPosition, POSITIONS } from "./math-bar";
@@ -14,9 +14,11 @@ import { checkArgument, checkOneOf, createArgument, createNamedArgument, createV
  *
  * - `"curly"`: ⏞ and ⏟, as LaTeX's `\overbrace` and `\underbrace`;
  * - `"square"`: ⎴ and ⎵, as `\overbracket` and `\underbracket`;
- * - `"round"`: ⏜ and ⏝, as `\overparen` and `\underparen`.
+ * - `"round"`: ⏜ and ⏝, as `\overparen` and `\underparen`;
+ * - `"rightArrow"`, `"leftArrow"` and `"leftRightArrow"`: →, ← and ↔, as `\underrightarrow`, `\underleftarrow` and
+ *   `\underleftrightarrow`.
  */
-export type MathBraceShape = "curly" | "square" | "round";
+export type MathBraceShape = "curly" | "square" | "round" | "rightArrow" | "leftArrow" | "leftRightArrow";
 
 /**
  * Options for {@link MathBrace}.
@@ -42,6 +44,9 @@ const BRACES: Readonly<Record<MathBraceShape, Readonly<Record<MathPosition, stri
     curly: { above: "⏞", below: "⏟" },
     square: { above: "⎴", below: "⎵" },
     round: { above: "⏜", below: "⏝" },
+    rightArrow: { above: "→", below: "→" },
+    leftArrow: { above: "←", below: "←" },
+    leftRightArrow: { above: "↔", below: "↔" },
 };
 
 /**

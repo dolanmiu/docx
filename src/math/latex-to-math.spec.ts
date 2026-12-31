@@ -468,6 +468,25 @@ describe("latexToMath", () => {
                 ),
             );
             expect(read("\\liminf x")).toBe(written(fn("lim\u2009inf", run("x"))));
+            expect(read("\\injlim x")).toBe(written(fn("inj\u2009lim", run("x"))));
+            expect(read("\\projlim x")).toBe(written(fn("proj\u2009lim", run("x"))));
+        });
+
+        it.each([
+            ["varlimsup", new MathBar({ children: [plain("lim")] })],
+            ["varliminf", new MathBar({ position: "below", children: [plain("lim")] })],
+            ["varinjlim", new MathBrace({ brace: "rightArrow", position: "below", children: [plain("lim")] })],
+            ["varprojlim", new MathBrace({ brace: "leftArrow", position: "below", children: [plain("lim")] })],
+        ] as const)("writes \\%s as lim with a line or an arrow, and its limits below", (command, name) => {
+            expect(read(`\\${command}_{n} A = B`)).toBe(
+                written(
+                    new MathFunction({ name: [new MathLimitLower({ children: [name], limit: [run("n")] })], children: [run("A")] }),
+                    run("=B"),
+                ),
+            );
+            expect(read(`\\${command}\\nolimits_n A`)).toBe(
+                written(new MathFunction({ name: [new MathSubScript({ children: [name], subScript: [run("n")] })], children: [run("A")] })),
+            );
         });
 
         it("puts lim's limits to the side for \\nolimits, and a function's below for \\limits", () => {
@@ -496,6 +515,7 @@ describe("latexToMath", () => {
                     }),
                 ),
             );
+            expect(read("\\operatornamewithlimits{arg\\,max}_x f")).toBe(read("\\operatorname*{arg\\,max}_x f"));
         });
 
         it("writes - and * in \\operatorname as a hyphen and an asterisk in normal text, as amsmath draws them", () => {
@@ -673,6 +693,16 @@ describe("latexToMath", () => {
                     new MathBrace({ brace: "round", position: "below", children: [run("b")] }),
                 ),
             );
+        });
+
+        it.each([
+            ["underrightarrow", "rightArrow"],
+            ["underleftarrow", "leftArrow"],
+            ["underleftrightarrow", "leftRightArrow"],
+        ] as const)("writes \\%s as a %s below, with a script as a script", (command, brace) => {
+            const arrow = new MathBrace({ brace, position: "below", children: [run("AB")] });
+            expect(read(`\\${command}{AB}`)).toBe(written(arrow));
+            expect(read(`\\${command}{AB}_n`)).toBe(written(new MathSubScript({ children: [arrow], subScript: [run("n")] })));
         });
 
         it("writes a script on the brace's own side as a script", () => {

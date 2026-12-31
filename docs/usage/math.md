@@ -1040,12 +1040,14 @@ const doc = new Document({
 });
 ```
 
-| Option     | Type                             | Default   | Notes                                                                               |
-| ---------- | -------------------------------- | --------- | ----------------------------------------------------------------------------------- |
-| `children` | `MathComponent[]`                |           | What the brace goes over or under                                                   |
-| `position` | `"above"`, `"below"`             | `"above"` |                                                                                     |
-| `brace`    | `"curly"`, `"square"`, `"round"` | `"curly"` | ⏞ ⏟, ⎴ ⎵ and ⏜ ⏝                                                                    |
-| `label`    | `MathComponent[]`                |           | On the brace's other side, in a limit (`m:limUpp` or `m:limLow`), as Word writes it |
+| Option     | Type                                                                                | Default   | Notes                                                                               |
+| ---------- | ----------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------- |
+| `children` | `MathComponent[]`                                                                   |           | What the brace goes over or under                                                   |
+| `position` | `"above"`, `"below"`                                                                | `"above"` |                                                                                     |
+| `brace`    | `"curly"`, `"square"`, `"round"`, `"rightArrow"`, `"leftArrow"`, `"leftRightArrow"` | `"curly"` | ⏞ ⏟, ⎴ ⎵, ⏜ ⏝, →, ← and ↔                                                           |
+| `label`    | `MathComponent[]`                                                                   |           | On the brace's other side, in a limit (`m:limUpp` or `m:limLow`), as Word writes it |
+
+?> `brace`'s arrows need docx 9.24.0, which isn't released yet.
 
 ### Boxes
 
