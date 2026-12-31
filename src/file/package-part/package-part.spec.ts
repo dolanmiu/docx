@@ -420,4 +420,25 @@ describe("PackageParts", () => {
             expect(parts.add(createWorkbook())).to.equal("embeddings/Microsoft_Excel_Worksheet1.xlsx");
         });
     });
+
+    describe("#takePath()", () => {
+        it("should number each folder, name and extension on its own, whatever their case", () => {
+            const parts = new PackageParts({ addOverride: () => undefined }, new Set(["media/Image2.PNG"]));
+
+            expect(parts.takePath("media", "image", "png")).to.equal("media/image1.png");
+            expect(parts.takePath("media", "image", "jpg")).to.equal("media/image1.jpg");
+            expect(parts.takePath("media", "IMAGE", "png")).to.equal("media/IMAGE3.png");
+            expect(parts.takePath("media", "image", "png")).to.equal("media/image4.png");
+            expect(parts.takePath("charts", "image", "png")).to.equal("charts/image1.png");
+        });
+
+        it("should not search all the numbers it has given out for each new path", () => {
+            const parts = new PackageParts({ addOverride: () => undefined });
+            const pathCount = 10000;
+            const paths = Array.from({ length: pathCount }, () => parts.takePath("media", "image", "png"));
+
+            expect(new Set(paths).size).to.equal(pathCount);
+            expect(paths[pathCount - 1]).to.equal(`media/image${pathCount}.png`);
+        });
+    });
 });
