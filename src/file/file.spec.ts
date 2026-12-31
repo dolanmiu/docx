@@ -727,7 +727,18 @@ describe("File", () => {
             expect(doc.CommentsExtended).to.not.be.undefined;
         });
 
-        it("should not create CommentsExtended when no parentId", () => {
+        it("should create CommentsExtended for a lone resolved comment", () => {
+            const doc = new File({
+                comments: {
+                    children: [{ id: 0, children: [new Paragraph("comment")], resolved: true }],
+                },
+                sections: [],
+            });
+
+            expect(doc.CommentsExtended).to.not.be.undefined;
+        });
+
+        it("should not create CommentsExtended when no comment is a reply or resolved", () => {
             const doc = new File({
                 comments: {
                     children: [{ id: 0, children: [new Paragraph("comment")] }],
