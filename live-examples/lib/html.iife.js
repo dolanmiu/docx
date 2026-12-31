@@ -9387,6 +9387,12 @@ var docxHtml = (function(exports, docx, docx_math) {
 		decorations: {},
 		customProperties: /* @__PURE__ */ new Map(),
 		display: "block",
+		containsMargins: false,
+		overflow: {
+			x: "visible",
+			y: "visible"
+		},
+		columns: {},
 		margin: {},
 		padding: {
 			top: 0,
@@ -9442,6 +9448,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 		rad: 180 / Math.PI,
 		turn: 360
 	};
+	/** The values of `display` whose elements' margins can join those of the blocks in them */
+	var JOINS_MARGINS = /* @__PURE__ */ new Set([
+		"block",
+		"list-item",
+		"inline",
+		"contents"
+	]);
 	/** Whether an element is a block in a line of text */
 	var isInlineBlock = (display) => /^inline-(?:block|flex|grid|table)$/.test(display);
 	/** The value a property has in its first cascaded value that `read` reads, `inherit` for the parent's, or the default */
@@ -9549,7 +9562,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param language - Its `lang` attribute, if it has one
 	*/
 	var computeStyle = (cascaded, parent, language) => {
-		var _own3, _own4, _paddingOf, _paddingOf2, _own5, _cascaded$values$get2;
+		var _own3, _own4, _paddingOf, _paddingOf2, _own6, _cascaded$values$get2;
 		const inheritedFrom = (property, read, inherited, initial) => valueOf(cascaded, property, read, {
 			inherited,
 			initial,
@@ -9588,7 +9601,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 			bottom: borderColorOf("bottom"),
 			left: borderColorOf("left")
 		};
-		const borderOf = (side) => {
+		/** A border's style and width, whatever its colour */
+		const borderLineOf = (side) => {
 			var _parent$border$side, _own2, _parent$border$side2;
 			const style = own(`border-${side}-style`, borderStyleOf, (_parent$border$side = parent.border[side]) === null || _parent$border$side === void 0 ? void 0 : _parent$border$side.style);
 			if (style === void 0 || style === "none" || style === "hidden") return;
@@ -9596,12 +9610,15 @@ var docxHtml = (function(exports, docx, docx_math) {
 				var _BORDER_WIDTHS$value$;
 				return (_BORDER_WIDTHS$value$ = BORDER_WIDTHS$1[value.trim().toLowerCase()]) !== null && _BORDER_WIDTHS$value$ !== void 0 ? _BORDER_WIDTHS$value$ : pointsOf(value, baseFontSize, rootFontSize);
 			}, (_parent$border$side2 = parent.border[side]) === null || _parent$border$side2 === void 0 ? void 0 : _parent$border$side2.width)) !== null && _own2 !== void 0 ? _own2 : BORDER_WIDTHS$1.medium;
-			const sideColor = borderColor[side];
-			return width <= 0 || sideColor === "transparent" ? void 0 : {
+			return width <= 0 ? void 0 : {
 				style,
-				width,
-				color: sideColor === "currentcolor" ? currentColor !== null && currentColor !== void 0 ? currentColor : "000000" : sideColor
+				width
 			};
+		};
+		const borderOf = (side) => {
+			const line = borderLineOf(side);
+			const sideColor = borderColor[side];
+			return line === void 0 || sideColor === "transparent" ? void 0 : _objectSpread2(_objectSpread2({}, line), {}, { color: sideColor === "currentcolor" ? currentColor !== null && currentColor !== void 0 ? currentColor : "000000" : sideColor });
 		};
 		const lengthWithAuto = (property, inherited) => own(property, (value) => value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, rootFontSize), inherited);
 		const paddingOf = (side) => own(`padding-${side}`, (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding[side]);
@@ -9641,7 +9658,25 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const [startSide, endSide] = parent.blockDirection === "rtl" ? ["right", "left"] : ["left", "right"];
 		const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
 		const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
-		const blockDirection = display === "inline" && !parent.itemContainer && (float === void 0 || float === "none") && position !== "absolute" && position !== "fixed" || display === "contents" ? parent.blockDirection : direction;
+		const isInFlow = !parent.itemContainer && (float === void 0 || float === "none") && position !== "absolute" && position !== "fixed";
+		const blockDirection = display === "inline" && isInFlow || display === "contents" ? parent.blockDirection : direction;
+		const overflowOf = (axis) => {
+			var _own5;
+			return (_own5 = own(`overflow-${axis}`, keywordOf("visible", "clip", "hidden", "auto", "scroll"), parent.overflow[axis])) !== null && _own5 !== void 0 ? _own5 : "visible";
+		};
+		const overflow = {
+			x: overflowOf("x"),
+			y: overflowOf("y")
+		};
+		const scrolls = [overflow.x, overflow.y].some((value) => value !== "visible" && value !== "clip");
+		const hasTransparentBorder = ["top", "bottom"].some((side) => borderColor[side] === "transparent" && borderLineOf(side));
+		const columns = Object.fromEntries([
+			"columns",
+			"column-count",
+			"column-width"
+		].map((property) => [property, own(property, (value) => value, parent.columns[property])]));
+		const hasColumns = Object.values(columns).some((value) => /\d/.test(value !== null && value !== void 0 ? value : ""));
+		const containsMargins = !isInFlow || !JOINS_MARGINS.has(display) || scrolls || hasTransparentBorder || hasColumns;
 		const verticalAlign = own("vertical-align", (value) => {
 			const keyword = keywordOf("super", "sub", "top", "middle", "bottom", "baseline", "text-top", "text-bottom")(value);
 			if (keyword) return keyword === "text-top" ? "top" : keyword === "text-bottom" ? "bottom" : keyword;
@@ -9701,6 +9736,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 			customProperties: cascaded.customProperties,
 			display
 		}, itemContainer ? { itemContainer } : {}), blockDirection ? { blockDirection } : {}), {}, {
+			containsMargins,
+			overflow,
+			columns,
 			margin: {
 				top: lengthWithAuto("margin-top", parent.margin.top),
 				right: lengthWithAuto("margin-right", parent.margin.right),
@@ -9733,7 +9771,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			position: position === "absolute" || position === "fixed" ? position : void 0,
 			breakBefore: breakBefore === "auto" ? void 0 : breakBefore,
 			breakAfter: breakAfter === "auto" ? void 0 : breakAfter,
-			breakInside: ((_own5 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own5 === void 0 ? void 0 : _own5.startsWith("avoid")) ? "avoid" : void 0,
+			breakInside: ((_own6 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own6 === void 0 ? void 0 : _own6.startsWith("avoid")) ? "avoid" : void 0,
 			tableLayout: own("table-layout", keywordOf("fixed", "auto"), parent.tableLayout) === "fixed" ? "fixed" : void 0,
 			wordStyle: (_cascaded$values$get2 = cascaded.values.get("-docx-word-style")) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.map(unquote)[0]
 		});
@@ -13419,6 +13457,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 				const [start, end = start] = wordsOf(value);
 				return [[`${property.split("-")[0]}-top`, start], [`${property.split("-")[0]}-bottom`, end]];
 			}
+			case "overflow": {
+				const [x, y = x] = wordsOf(value);
+				return [["overflow-x", x], ["overflow-y", y]];
+			}
 			case "border": return border(SIDES$1, value);
 			case "border-top":
 			case "border-right":
@@ -15904,7 +15946,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		var _ref;
 		const contents = element.children.map((child) => readNode(child, inner, conversion));
 		const content = (_ref = element.name === "ruby" ? rubyOf(element, contents) : void 0) !== null && _ref !== void 0 ? _ref : contents.flat();
-		return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block") : content;
+		return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block").map((item) => item.type === "paragraph" ? _objectSpread2(_objectSpread2({}, item), {}, { margin: void 0 }) : item) : content;
 	};
 	/** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
 	var endingLine = (content, style, parentState) => content.some(isBlock) || !isBlockDisplay(style.display) || isBeside(style, parentState) ? content : [{ type: "empty-block" }, ...content];
@@ -16263,24 +16305,52 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				before: before === 0 && style.margin.top === 0 && isOwn("before"),
 				after: after === 0 && style.margin.bottom === 0 && isOwn("after")
 			};
-			blocks = spacedAt(blocks, "before", before, noSpace.before);
-			blocks = spacedAt(blocks, "after", after, noSpace.after);
+			const { height, minHeight } = style;
+			const containsMargins = style.containsMargins || element.name === "fieldset";
+			const hasHeight = [height, minHeight].some((size) => size && "points" in size && size.points > 0);
+			const joins = {
+				before: !containsMargins && !style.border.top && style.padding.top === 0,
+				after: !containsMargins && !style.border.bottom && style.padding.bottom === 0 && !hasHeight
+			};
+			const isInFlow = !style.float && !style.position;
+			const margin = (side) => isInFlow ? twips(Math.max(points(style.margin[side]), 0)) : 0;
+			blocks = spacedAt(blocks, "before", {
+				space: before,
+				margin: margin("top"),
+				joins: joins.before,
+				always: noSpace.before
+			});
+			blocks = spacedAt(blocks, "after", {
+				space: after,
+				margin: margin("bottom"),
+				joins: joins.after,
+				always: noSpace.after
+			});
 		}
 		if (style.breakInside === "avoid") blocks = blocks.map((block, index) => block.type === "paragraph" ? _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { keepLines: true }, index < blocks.length - 1 ? { keepNext: true } : {}) }) : block);
 		return [...withBreaks(style, blocks), ...bookmarks];
 	};
 	/** The index of the first or last paragraph or table of blocks, or -1 if there is none */
 	var edgeOf = (blocks, edge) => edge === "before" ? blocks.findIndex((candidate) => candidate.type !== "block-break") : blocks.map((candidate) => candidate.type !== "block-break").lastIndexOf(true);
-	/** Blocks with space added before the first paragraph, or after the last, when it is one. No space is only written if `always` */
-	var spacedAt = (blocks, edge, space, always) => {
-		var _block$format$spacing, _block$format$spacing2;
+	/**
+	* Blocks with the space of the block they are in added before the first paragraph, or after the last, when it is one.
+	*
+	* @param space - The space, with the block's margin and padding
+	* @param margin - How much of it is a margin that can join those of the blocks around the block
+	* @param joins - Whether the space joins the paragraph's margin, so the larger of the two is written, rather than both
+	* @param always - Whether no space is written too
+	*/
+	var spacedAt = (blocks, edge, { space, margin, joins, always }) => {
+		var _block$margin$edge, _block$margin, _block$format$spacing, _block$format$spacing2;
 		const index = edgeOf(blocks, edge);
 		const block = blocks[index];
-		if (space === 0 && !always || (block === null || block === void 0 ? void 0 : block.type) !== "paragraph") return blocks;
-		const spacing = _objectSpread2(_objectSpread2({}, block.format.spacing), {}, { [edge]: ((_block$format$spacing = (_block$format$spacing2 = block.format.spacing) === null || _block$format$spacing2 === void 0 ? void 0 : _block$format$spacing2[edge]) !== null && _block$format$spacing !== void 0 ? _block$format$spacing : 0) + space });
+		if ((block === null || block === void 0 ? void 0 : block.type) !== "paragraph") return blocks;
+		const joined = joins ? (_block$margin$edge = (_block$margin = block.margin) === null || _block$margin === void 0 ? void 0 : _block$margin[edge]) !== null && _block$margin$edge !== void 0 ? _block$margin$edge : 0 : 0;
+		const spacing = _objectSpread2(_objectSpread2({}, block.format.spacing), {}, { [edge]: ((_block$format$spacing = (_block$format$spacing2 = block.format.spacing) === null || _block$format$spacing2 === void 0 ? void 0 : _block$format$spacing2[edge]) !== null && _block$format$spacing !== void 0 ? _block$format$spacing : 0) + Math.max(space - joined, 0) });
+		const spaced = _objectSpread2(_objectSpread2(_objectSpread2({}, block), space > 0 || always ? { format: _objectSpread2(_objectSpread2({}, block.format), {}, { spacing }) } : {}), {}, { margin: _objectSpread2(_objectSpread2({}, block.margin), {}, { [edge]: Math.max(joined, margin) }) });
 		return [
 			...blocks.slice(0, index),
-			_objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { spacing }) }),
+			spaced,
 			...blocks.slice(index + 1)
 		];
 	};
