@@ -17,6 +17,7 @@ import {
     HeadingLevel,
     HeightRule,
     type IBorderOptions,
+    LineRuleType,
     Math as MathElement,
     type ParagraphChild,
     RubyRun,
@@ -544,7 +545,7 @@ const readShown = (
             return selected ? [textItem(textOf(selected), stateIn(style, parentState, parentState.inline))] : [];
         }
         case "hr":
-            return withBreaks(style, [{ type: "paragraph", format: horizontalRuleOf(style, parentState), content: [] }]);
+            return withBreaks(style, withMargins(style, { type: "paragraph", format: horizontalRuleOf(style, parentState), content: [] }));
         case "table":
             return endingLine(readTable(element, style, parentState, conversion), style, parentState);
         case "q": {
@@ -622,6 +623,13 @@ const withBreaks = <T extends Content>(
     ...content,
     ...(breakAfter ? [{ type: "block-break", kind: breakAfter } as const] : []),
 ];
+
+/** The paragraph of a rule or a block image, with the space of its margins above and below it */
+const withMargins = ({ margin }: ComputedStyle, paragraph: ParagraphBlock): readonly Block[] => {
+    const [before, after] = [margin.top, margin.bottom].map((side) => twips(Math.max(points(side), 0)));
+    const above = spacedAt([paragraph], "before", { space: before, margin: before, joins: false, always: false });
+    return spacedAt(above, "after", { space: after, margin: after, joins: false, always: false });
+};
 
 /** An element's bookmark, when a link in the HTML goes to it */
 const bookmarkOf = (element: Element, conversion: Conversion): readonly BookmarkInline[] => {
@@ -926,7 +934,7 @@ const placed = (
     }
     const blockStyle = { ...state.style, wordStyle: style.wordStyle, textAlign: sideOf(style) ?? align, textIndent: undefined };
     const format = paragraphFormatOf(blockStyle, state.flow, listIndentOf(state.flow));
-    return withBreaks(style, [{ type: "paragraph", format, content: [content] }]);
+    return withBreaks(style, withMargins(style, { type: "paragraph", format, content: [content] }));
 };
 
 /** Math, as a Word equation, or its text, with a warning, if it can't be read */
@@ -979,7 +987,11 @@ const inputOf = (element: Element, state: State): readonly Content[] => {
 
 /** A horizontal rule: a paragraph with a line under it, of its CSS colour and thickness, or Word's own */
 const horizontalRuleOf = (style: ComputedStyle, state: State): ParagraphFormat => {
-    const format = paragraphFormatOf({ ...state.style, wordStyle: style.wordStyle }, state.flow, listIndentOf(state.flow));
+    const format: ParagraphFormat = {
+        ...paragraphFormatOf({ ...state.style, wordStyle: style.wordStyle }, state.flow, listIndentOf(state.flow)),
+        // The rule is under an empty line of text, which would add to its margin, so it's made a point high
+        ...(style.margin.top === undefined ? {} : { spacing: { line: 20, lineRule: LineRuleType.EXACT } }),
+    };
     const side = style.border.top ?? style.border.bottom;
     const color = side?.color ?? style.backgroundColor;
     if (!side && !style.backgroundColor) {
