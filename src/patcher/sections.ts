@@ -31,8 +31,8 @@ const PLACES: Readonly<Record<string, string>> = {
     "w:sdtContent": "content control",
 };
 
-// The block-level content of a body, which a section's content is made of
-const BLOCK_CONTENT: ReadonlySet<string | undefined> = new Set(["w:p", "w:tbl", "w:sdt", "w:customXml", "w:altChunk"]);
+/** The block content shared by document bodies and table cells, excluding run-level elements. */
+export const BLOCK_CONTENT: ReadonlySet<string | undefined> = new Set(["w:p", "w:tbl", "w:sdt", "w:customXml", "w:altChunk"]);
 
 // The order CT_SectPr gives its elements. References to headers and footers, which come first, can be in any order
 const SECTION_PROPERTY_ORDER: readonly (string | readonly string[])[] = [

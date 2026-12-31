@@ -2,15 +2,17 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { Formatter } from "@export/formatter";
-import { Packer } from "@export/packer/packer";
+import { Packer, PrettifyType } from "@export/packer/packer";
 import { EndnoteReferenceRun } from "@file/endnotes";
 import { File } from "@file/file";
+import type { FileChild } from "@file/file-child";
 import { FootnoteReferenceRun } from "@file/footnotes";
 import { Header } from "@file/header";
 import { LevelFormat } from "@file/numbering";
 import { PackagePart } from "@file/package-part";
 import { Bookmark, ExternalHyperlink, HeadingLevel, ImageRun, Paragraph, Run, TextRun } from "@file/paragraph";
 import { Table, TableCell, TableRow } from "@file/table";
+import { MoveToRangeEnd, MoveToRangeStart, MovedToTextRun } from "@file/track-revision";
 import { BuilderElement, type IContext, type IXmlableObject, ImportedXmlComponent, XmlComponent } from "@file/xml-components";
 
 import { EmbeddedFileRun } from "../embedded-files/embedded-file-run";
@@ -1507,6 +1509,136 @@ describe("from-docx", () => {
 
                 expect(drawingIdsIn(await read("word/document.xml"))).to.deep.equal([1]);
                 expect(drawingIdsIn(await read("word/footnotes.xml"))).to.deep.equal([2, 3]);
+            });
+        });
+
+        describe("Document patches in table cells", () => {
+            const table = (...children: readonly (Paragraph | Table)[]): Table =>
+                new Table({ rows: [new TableRow({ children: [new TableCell({ children })] })] });
+            const patchCell = async (data: Uint8Array, ...children: readonly FileChild[]): Promise<string> => {
+                const patched = await patchDocument({
+                    outputType: "uint8array",
+                    data,
+                    patches: { slot: { type: PatchType.DOCUMENT, children } },
+                });
+                return textOf(unzip(patched), "word/document.xml")!;
+            };
+            const packCell = (
+                children: readonly (Paragraph | Table)[],
+                prettify?: Parameters<typeof Packer.toBuffer>[1],
+            ): Promise<Buffer> => Packer.toBuffer(new File({ sections: [{ children: [table(...children)] }] }), prettify);
+            const prettyTemplate = (...paragraphs: readonly string[]): Promise<Buffer> =>
+                packCell(
+                    paragraphs.map((value) => new Paragraph(value)),
+                    PrettifyType.WITH_2_BLANKS,
+                );
+            const cellElements = (xml: string): readonly string[] => {
+                const document = new DOMParser().parseFromString(xml, "text/xml");
+                return [...document.getElementsByTagName("w:tc")[0].children].map((element) => element.tagName);
+            };
+
+            it("should leave an empty paragraph after an empty patch in a pretty-printed cell", async () => {
+                const xml = await patchCell(await prettyTemplate("{{slot}}"));
+
+                expect(cellElements(xml)).to.deep.equal(["w:p"]);
+            });
+
+            it("should add a paragraph after a nested table in a pretty-printed cell", async () => {
+                const xml = await patchCell(await prettyTemplate("{{slot}}"), table(new Paragraph("Nested")));
+
+                expect(cellElements(xml)).to.deep.equal(["w:tbl", "w:p"]);
+            });
+
+            it("should keep the following paragraph without adding one", async () => {
+                const xml = await patchCell(await prettyTemplate("{{slot}}", "Keep me"));
+
+                expect(cellElements(xml)).to.deep.equal(["w:p"]);
+                expect(xml).to.contain('<w:t xml:space="preserve">Keep me</w:t>');
+            });
+
+            it("should use the paragraph at the end of the patch without adding one", async () => {
+                const xml = await patchCell(await prettyTemplate("{{slot}}"), table(new Paragraph("Nested")), new Paragraph("Last"));
+
+                expect(cellElements(xml)).to.deep.equal(["w:tbl", "w:p"]);
+                expect(xml).to.contain('<w:t xml:space="preserve">Last</w:t>');
+            });
+
+            it("should add just one closing paragraph when patching two placeholders in the same cell", async () => {
+                const xml = await patchCell(await prettyTemplate("{{slot}}", "{{slot}}"), table(new Paragraph("Nested")));
+
+                expect(cellElements(xml)).to.deep.equal(["w:tbl", "w:tbl", "w:p"]);
+            });
+
+            describe.each([
+                ["pretty-printed", PrettifyType.WITH_2_BLANKS],
+                ["compact", undefined],
+            ] as const)("%s templates", (_, prettify) => {
+                it("should use the patch's last paragraph when a move range ends after it", async () => {
+                    const data = await packCell([new Paragraph("{{slot}}")], prettify);
+                    const change = { author: "Author", date: "2026-01-01T00:00:00Z" };
+                    const xml = await patchCell(
+                        data,
+                        new Paragraph({
+                            children: [
+                                new MoveToRangeStart({ ...change, id: 1, name: "move" }),
+                                new MovedToTextRun({ ...change, id: 2, text: "Moved" }),
+                            ],
+                        }),
+                        new MoveToRangeEnd(1),
+                    );
+
+                    expect(cellElements(xml)).to.deep.equal(["w:p", "w:moveToRangeEnd"]);
+                });
+
+                it("should keep the preceding paragraph as the last block after an empty patch", async () => {
+                    const data = await packCell([new Paragraph("Keep me"), new Paragraph("{{slot}}")], prettify);
+                    const xml = await patchCell(data);
+
+                    expect(cellElements(xml)).to.deep.equal(["w:p"]);
+                    expect(xml).to.contain('<w:t xml:space="preserve">Keep me</w:t>');
+                });
+
+                it("should add a closing paragraph when an empty patch follows a table", async () => {
+                    const data = await packCell([table(new Paragraph("Nested")), new Paragraph("{{slot}}")], prettify);
+                    const xml = await patchCell(data);
+
+                    expect(cellElements(xml)).to.deep.equal(["w:tbl", "w:p"]);
+                });
+            });
+
+            const slot = "<w:p><w:r><w:t>{{slot}}</w:t></w:r></w:p>";
+            const bodyWithCell = (cell: string): string =>
+                `<w:body><w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc>${cell}</w:tc></w:tr></w:tbl></w:body>`;
+            const compactTemplate = (cell: string): Uint8Array =>
+                zip({
+                    "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+                    "word/document.xml": `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${bodyWithCell(cell)}</w:document>`,
+                });
+
+            it.each([
+                ['<w:bookmarkStart w:id="1" w:name="mark"/>', '<w:bookmarkEnd w:id="1"/>'],
+                ['<w:commentRangeStart w:id="1"/>', '<w:commentRangeEnd w:id="1"/>'],
+            ])("should leave a closing paragraph between %s and %s", async (start, end) => {
+                const xml = await patchCell(compactTemplate(start + slot + end));
+
+                expect(xml).to.contain(bodyWithCell(`${start}<w:p/>${end}`));
+            });
+
+            it("should keep the existing closing paragraph behavior in a compact cell", async () => {
+                const xml = await patchCell(compactTemplate(slot));
+
+                expect(xml).to.contain(bodyWithCell("<w:p/>"));
+            });
+
+            it.each([
+                "<w:p/>",
+                "<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>",
+                "<w:sdt><w:sdtContent><w:p/></w:sdtContent></w:sdt>",
+                '<w:customXml w:element="note"><w:p/></w:customXml>',
+            ])("should leave a following block unchanged (%s)", async (block) => {
+                const xml = await patchCell(compactTemplate(slot + block));
+
+                expect(xml).to.contain(bodyWithCell(block));
             });
         });
 
