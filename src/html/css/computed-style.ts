@@ -90,6 +90,11 @@ export type ComputedStyle = {
      * inline or its display is `contents`.
      */
     readonly blockDirection?: "ltr" | "rtl";
+    /**
+     * Whether the margins of the blocks in it stay inside it, as in a flex container or with `overflow: hidden`, rather
+     * than join its own: https://www.w3.org/TR/CSS2/box.html#collapsing-margins
+     */
+    readonly containsMargins: boolean;
     readonly margin: {
         readonly top?: number | "auto";
         readonly right?: number | "auto";
@@ -155,6 +160,7 @@ export const ROOT_STYLE: ComputedStyle = {
     decorations: {},
     customProperties: new Map(),
     display: "block",
+    containsMargins: false,
     margin: {},
     padding: { top: 0, right: 0, bottom: 0, left: 0 },
     hasSidePadding: false,
@@ -200,6 +206,9 @@ const BORDER_WIDTHS: Readonly<Record<string, number>> = { thin: 0.75, medium: 2.
 // `oblique` and its angle, such as `oblique 14deg`
 const OBLIQUE_ANGLE = /^oblique\s+([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i;
 const DEGREES: Readonly<Record<string, number>> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
+
+/** The values of `display` whose elements' margins can join those of the blocks in them */
+const JOINS_MARGINS: ReadonlySet<string> = new Set(["block", "list-item", "inline", "contents"]);
 
 /** Whether an element is a block in a line of text */
 export const isInlineBlock = (display: string): boolean => /^inline-(?:block|flex|grid|table)$/.test(display);
@@ -442,15 +451,26 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const [startSide, endSide] = parent.blockDirection === "rtl" ? (["right", "left"] as const) : (["left", "right"] as const);
     const float = own("float", keywordOf("left", "right", "none", "inline-start", "inline-end"), parent.float);
     const position = own("position", keywordOf("static", "relative", "absolute", "fixed", "sticky"), parent.position);
+    const isInFlow = !parent.itemContainer && (float === undefined || float === "none") && position !== "absolute" && position !== "fixed";
     // An inline element that floats or is positioned, or is an item of a flex or grid container, is a block:
     // https://www.w3.org/TR/css-display-3/#blockify
-    const isInline =
-        display === "inline" &&
-        !parent.itemContainer &&
-        (float === undefined || float === "none") &&
-        position !== "absolute" &&
-        position !== "fixed";
+    const isInline = display === "inline" && isInFlow;
     const blockDirection = isInline || display === "contents" ? parent.blockDirection : direction;
+    const scrolls = (axis: "x" | "y"): boolean => {
+        const overflow = own(`overflow-${axis}`, keywordOf("visible", "clip", "hidden", "auto", "scroll"), undefined) ?? "visible";
+        return overflow !== "visible" && overflow !== "clip";
+    };
+    // A transparent border isn't in `border`, but margins don't join across it
+    const hasTransparentBorder = (["top", "bottom"] as const).some(
+        (side) =>
+            borderColor[side] === "transparent" &&
+            !["none", "hidden"].includes(own(`border-${side}-style`, borderStyleOf, undefined) ?? "none"),
+    );
+    // A number of columns or a width for them, rather than `auto`
+    const hasColumns = ["columns", "column-count", "column-width"].some((property) =>
+        /\d/.test(own(property, (value) => value, undefined) ?? ""),
+    );
+    const containsMargins = !isInFlow || !JOINS_MARGINS.has(display) || scrolls("x") || scrolls("y") || hasTransparentBorder || hasColumns;
     const verticalAlign = own(
         "vertical-align",
         (value): ComputedStyle["verticalAlign"] | "baseline" | undefined => {
@@ -573,6 +593,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         display,
         ...(itemContainer ? { itemContainer } : {}),
         ...(blockDirection ? { blockDirection } : {}),
+        containsMargins,
         margin: {
             top: lengthWithAuto("margin-top", parent.margin.top),
             right: lengthWithAuto("margin-right", parent.margin.right),

@@ -237,6 +237,13 @@ export const expandShorthand = (property: string, value: string): readonly Prope
                 [`${property.split("-")[0]}-bottom`, end],
             ];
         }
+        case "overflow": {
+            const [x, y = x] = wordsOf(value);
+            return [
+                ["overflow-x", x],
+                ["overflow-y", y],
+            ];
+        }
         case "border":
             return border(SIDES, value);
         case "border-top":
