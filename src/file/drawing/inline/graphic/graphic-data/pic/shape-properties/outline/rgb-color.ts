@@ -6,12 +6,13 @@
  * @module
  */
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
+import { hexColorValue } from "@util/values";
 
 /**
  * Options for RGB color.
  */
 type SolidRgbColorOptions = {
-    /** Hex color value (e.g., "FF0000" for red) */
+    /** A 6-digit hex color such as `"FF0000"` or `"#FF0000"` */
     readonly value: string;
 };
 
@@ -37,19 +38,27 @@ type SolidRgbColorOptions = {
  * </xsd:complexType>
  * ```
  *
+ * @throws If the color is not a 6-digit hex value
+ *
  * @example
  * ```typescript
  * const redColor = createSolidRgbColor({ value: "FF0000" });
  * const blueColor = createSolidRgbColor({ value: "0000FF" });
  * ```
  */
-export const createSolidRgbColor = (options: SolidRgbColorOptions): XmlComponent =>
-    new BuilderElement<SolidRgbColorOptions>({
+export const createSolidRgbColor = (options: SolidRgbColorOptions): XmlComponent => {
+    // hexColorValue takes "auto", which ST_HexColor allows and ST_HexColorRGB doesn't
+    if (options.value === "auto") {
+        throw new Error(`Invalid fill or outline color 'auto'. Expected 6 digit hex value`);
+    }
+
+    return new BuilderElement<SolidRgbColorOptions>({
         name: "a:srgbClr",
         attributes: {
             value: {
                 key: "val",
-                value: options.value,
+                value: hexColorValue(options.value),
             },
         },
     });
+};
