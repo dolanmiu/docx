@@ -1403,7 +1403,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
 
     let borders = hasBorders(conversion.cascade(element, style.customProperties));
     // Each cell's place: its row, its column, and how many it spans
-    const placedCells: {
+    const cellsInGrid: {
         readonly row: number;
         readonly column: number;
         /** The style of its row's group */
@@ -1422,7 +1422,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         readonly group: { readonly style: ComputedStyle; readonly first: number; readonly last: number };
     }[] = [];
     const taken = new Set<string>();
-    let width = 0;
+    // The last column that a cell starts in, and how many columns the cells span
+    let lastStart = 0;
+    let spanned = 0;
     // The bookmarks of column groups, row groups and rows, which go in the next cell
     let bookmarks = children.filter(({ name }) => name === "colgroup").flatMap((group) => bookmarkOf(group, conversion));
 
@@ -1468,7 +1470,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     }
                 }
                 // eslint-disable-next-line functional/immutable-data
-                placedCells.push({
+                cellsInGrid.push({
                     row: rowNumber,
                     column,
                     groupStyle: groupState.style,
@@ -1479,8 +1481,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                     bookmarks: [...bookmarks, ...bookmarkOf(cell, conversion)],
                 });
                 bookmarks = [];
+                lastStart = Math.max(lastStart, column);
                 column += columns;
-                width = Math.max(width, column);
+                spanned = Math.max(spanned, column);
             }
             const header =
                 group === head ||
@@ -1494,12 +1497,18 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         }
     }
 
-    if (width === 0) {
+    if (spanned === 0) {
         return [...captionBlocks, ...bookmarks];
     }
 
+    // Cells can span more columns than the table has, such as with colspan="100%", which is 100. As in browsers, the columns
+    // after the last that a cell starts in are left out, unless a <col> gives them a width. Word doesn't open a file that has a
+    // row with more than 63 cells, and the other rows would have an empty cell for each of them
+    const allSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent)).slice(0, spanned);
+    const width = Math.max(lastStart, allSizes.findLastIndex(Boolean)) + 1;
     // The <col>s after the last column have none
-    const givenSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent)).slice(0, width);
+    const givenSizes = allSizes.slice(0, width);
+    const placedCells = cellsInGrid.map((cell) => ({ ...cell, columns: Math.min(cell.columns, width - cell.column) }));
     const columnWidths = columnWidthsOf(givenSizes, width);
     // In a table with a width, columns in pixels have what is left when all of the others are percentages
     const isRestInPixels = style.width && givenSizes.length === width && givenSizes.every(Boolean) && givenSizes.some(isPercentage);

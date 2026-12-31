@@ -223,7 +223,25 @@ describe("htmlToContent: tables", () => {
         expect(grid('<table><tr><td colspan="x">a</td><td rowspan="-2">b</td><td colspan="0">c</td></tr></table>')).toEqual([
             ["a", "b", "c"],
         ]);
-        expect(grid('<table><tr><td colspan="5000">a</td></tr></table>')[0]).toEqual(["a*1000"]);
+        expect(grid('<table><col span="5000" width="1"><tr><td colspan="5000">a</td></tr></table>')[0]).toEqual(["a*1000"]);
+    });
+
+    it("leaves out the columns after the last that a cell starts in, as Word opens no file with more than 63 cells in a row", () => {
+        const rows = "<tr><td>a</td><td>b</td></tr><tr><td>c</td></tr>";
+        for (const colspan of ["100%", "1000", "3", "2"]) {
+            expect(grid(`<table>${rows}<tr><td colspan="${colspan}">d</td></tr></table>`)).toEqual([["a", "b"], ["c", ""], ["d*2"]]);
+        }
+        expect(grid(`<table><tr><td>a</td><td rowspan="2" colspan="100%">b</td></tr><tr><td>c</td></tr></table>`)).toEqual([
+            ["a", "b"],
+            ["c", "^"],
+        ]);
+        expect(grid('<table><tr><td colspan="100%">a</td></tr></table>')).toEqual([["a"]]);
+    });
+
+    it("keeps the columns that a <col> gives a width, though no cell starts in them", () => {
+        const cells = '<tr><td>a</td></tr><tr><td colspan="100%">b</td></tr>';
+        expect(grid(`<table><col><col width="50"><col>${cells}</table>`)).toEqual([["a", ""], ["b*2"]]);
+        expect(grid(`<table><col><col><col>${cells}</table>`)).toEqual([["a"], ["b"]]);
     });
 
     it("writes rows in order: the head first, then the bodies, then the foot, wherever they are in the HTML", () => {
