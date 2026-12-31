@@ -41,4 +41,44 @@ describe("createColumns", () => {
             ],
         });
     });
+
+    it("should write equalWidth as false for columns with widths of their own, as Word makes them equal without it", () => {
+        const columns = createColumns({
+            count: 2,
+            space: 720,
+            children: [new Column({ width: 2880, space: 720 }), new Column({ width: 5760 })],
+        });
+        const tree = new Formatter().format(columns);
+
+        expect(tree).to.deep.equal({
+            "w:cols": [
+                { _attr: { "w:num": 2, "w:space": 720, "w:equalWidth": false } },
+                { "w:col": { _attr: { "w:space": 720, "w:w": 2880 } } },
+                { "w:col": { _attr: { "w:w": 5760 } } },
+            ],
+        });
+    });
+
+    it("should count the columns with widths of their own when count isn't given, as Word takes it as 1", () => {
+        const columns = createColumns({
+            equalWidth: false,
+            children: [new Column({ width: 2880, space: 720 }), new Column({ width: 5760 })],
+        });
+        const tree = new Formatter().format(columns);
+
+        expect(tree).to.deep.equal({
+            "w:cols": [
+                { _attr: { "w:num": 2, "w:equalWidth": false } },
+                { "w:col": { _attr: { "w:space": 720, "w:w": 2880 } } },
+                { "w:col": { _attr: { "w:w": 5760 } } },
+            ],
+        });
+    });
+
+    it("should write no equalWidth or count of its own for an empty list of columns", () => {
+        const columns = createColumns({ space: 720, children: [] });
+        const tree = new Formatter().format(columns);
+
+        expect(tree).to.deep.equal({ "w:cols": { _attr: { "w:space": 720 } } });
+    });
 });

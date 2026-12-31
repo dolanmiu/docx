@@ -9,7 +9,7 @@ import { NumberFormat } from "@file/shared/number-format";
 import { VerticalAlignSection } from "@file/vertical-align";
 import { convertInchesToTwip } from "@util/convenience-functions";
 
-import { PageOrientation } from "./properties";
+import { Column, type IColumnsAttributes, PageOrientation } from "./properties";
 import { DocumentGridType } from "./properties/doc-grid";
 import { LineNumberRestartFormat } from "./properties/line-number";
 import { PageBorderOffsetFrom } from "./properties/page-borders";
@@ -82,6 +82,17 @@ describe("SectionProperties", () => {
             });
 
             expect(properties.AvailableTextWidth).to.be.closeTo((12240 - 2880 - 2 * 720) / 3, 1e-9);
+        });
+
+        it("counts the columns with widths of their own when count isn't given, as createColumns does", () => {
+            const children = [new Column({ width: 2880, space: 720 }), new Column({ width: 5760 })];
+            const widthWith = (column: IColumnsAttributes): number =>
+                new SectionProperties({ page: { size: { width: 12240, height: 15840 } }, column }).AvailableTextWidth;
+
+            expect(widthWith({ children })).to.equal((12240 - 2880 - 720) / 2);
+            // They are left out of columns of equal width, which are then 1 without a count
+            expect(widthWith({ equalWidth: true, children })).to.equal(12240 - 2880);
+            expect(widthWith({ children: [] })).to.equal(12240 - 2880);
         });
     });
 

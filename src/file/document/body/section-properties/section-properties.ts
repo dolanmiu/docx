@@ -392,7 +392,8 @@ export class SectionProperties extends XmlComponent {
             universalMeasureToTwips(right) -
             universalMeasureToTwips(gutter);
 
-        const columnCount = column?.count ?? 1;
+        // As createColumns counts them
+        const columnCount = column?.count ?? (column?.equalWidth ? 1 : (column?.children?.length ?? 1));
         if (columnCount <= 1) {
             return textWidth;
         }
