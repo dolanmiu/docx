@@ -14441,6 +14441,80 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}
 		return children;
 	};
+	// src/html/write-blocks.ts
+	/**
+	* Writes blocks as docx's paragraphs and tables, with their lists numbered, each page or column break in the block
+	* after it, a hidden paragraph between two tables, and their notes' references as footnotes' and endnotes' references.
+	*
+	* @module
+	*/
+	/** A cell's content with the break before its table or row, as Word moves them with it. An empty cell gets a paragraph for it */
+	var withBreakBefore = (content, kind) => [
+		{
+			type: "block-break",
+			kind
+		},
+		...content,
+		...content.some((block) => block.type !== "block-break") ? [] : [{
+			type: "paragraph",
+			format: {},
+			content: []
+		}]
+	];
+	/**
+	* A paragraph that keeps two tables apart, as Word joins tables that are next to each other into one. Its mark is hidden,
+	* as in the one Word puts there, so it takes no space.
+	*/
+	var createTableSeparator = () => new docx.Paragraph({ run: { vanish: true } });
+	/**
+	* Writes blocks. A break that ends the blocks is left out, as it would start a page or column with nothing on it.
+	*
+	* @param blocks - The blocks, in order
+	* @param idOf - Gives each tracked change an id no other in the document has
+	*/
+	var writeBlocks = (blocks, idOf) => {
+		const numbering = numberLists(blocks);
+		const written = [];
+		let pending;
+		for (const block of blocks) {
+			if (block.type === "block-break") {
+				pending = pending === "page" ? pending : block.kind;
+				continue;
+			}
+			if (block.type === "paragraph") {
+				const list = numbering.get(block);
+				const children = writeInline(withNotes(block.content, idOf), idOf);
+				written.push(new docx.Paragraph(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, block.format), pending === "page" ? { pageBreakBefore: true } : {}), list ? { numbering: {
+					reference: list.reference,
+					level: list.level
+				} } : {}), {}, { children: pending === "column" ? [new docx.ColumnBreak(), ...children] : children })));
+			} else {
+				const breakBefore = pending;
+				if (written[written.length - 1] instanceof docx.Table) written.push(createTableSeparator());
+				written.push(new docx.Table(_objectSpread2(_objectSpread2({}, block.options), {}, { rows: block.rows.map((row, rowIndex) => new docx.TableRow(_objectSpread2(_objectSpread2({}, row.options), {}, { children: row.cells.map((cell, cellIndex) => new docx.TableCell(_objectSpread2(_objectSpread2({}, cell.options), {}, { children: writeBlocks(rowIndex === 0 && cellIndex === 0 && breakBefore ? withBreakBefore(cell.content, breakBefore) : cell.content, idOf) }))) }))) })));
+			}
+			pending = void 0;
+		}
+		return written;
+	};
+	/**
+	* A paragraph's content, with each note's reference written as a footnote's or endnote's reference with the note's
+	* paragraphs, which each reference has a copy of, as Word's notes have one reference each. The reference to a note that
+	* isn't read, such as a hidden one, is written as it is in the HTML.
+	*
+	* @param content - The paragraph's content
+	* @param idOf - Gives each tracked change an id no other in the document has
+	*/
+	var withNotes = (content, idOf) => content.flatMap((item) => {
+		if (item.type !== "note") return [item];
+		const { note } = item;
+		if (note.content === void 0) return withNotes(item.fallback, idOf);
+		const children = writeBlocks(note.content, idOf);
+		return [{
+			type: "atom",
+			child: note.kind === "endnote" ? new docx.EndnoteReferenceRun({ children }) : new docx.FootnoteReferenceRun({ children })
+		}];
+	});
 	// src/html/read-html.ts
 	var _excluded = ["indent"];
 	var USER_AGENT_STYLE_SHEET = compileUserAgentStyleSheet(USER_AGENT_STYLES);
@@ -14707,7 +14781,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			textAlign: void 0,
 			blockAlign: void 0
 		} : {});
-		if (style.hidden && isHiddenWhole(element)) return style.display === "none" ? [] : endingLine([], style, parentState);
+		if (style.hidden && isHiddenWhole(element)) {
+			const breaks = isBlockDisplay(style.display) && !isBeside(style, parentState) ? withBreaks(style, []) : [];
+			return style.display === "none" ? [] : endingLine(breaks, style, parentState);
+		}
 		const scriptType = element.name === "script" ? (_element$attribs$type2 = element.attribs.type) !== null && _element$attribs$type2 !== void 0 ? _element$attribs$type2 : "" : "";
 		if (/^math\/tex\b/i.test(scriptType)) {
 			const display = /[;\s]mode\s*=\s*display(?:[;\s]|$)/i.test(scriptType) ? "block" : "inline";
@@ -14766,11 +14843,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				const selected = (_options$find = options.find((option) => option.attribs.selected !== void 0)) !== null && _options$find !== void 0 ? _options$find : options[0];
 				return selected ? [textItem(textOf(selected), stateIn(style, parentState, parentState.inline))] : [];
 			}
-			case "hr": return [{
+			case "hr": return withBreaks(style, [{
 				type: "paragraph",
 				format: horizontalRuleOf(style, parentState),
 				content: []
-			}];
+			}]);
 			case "table": return endingLine(readTable(element, style, parentState, conversion), style, parentState);
 			case "q": {
 				const [open, close] = QUOTES[parentState.quotes % 2];
@@ -14817,6 +14894,18 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
 	var endingLine = (content, style, parentState) => content.some(isBlock) || !isBlockDisplay(style.display) || isBeside(style, parentState) ? content : [{ type: "empty-block" }, ...content];
+	/** The content of a block, a rule or a table with the page or column breaks its CSS puts before and after it */
+	var withBreaks = ({ breakBefore, breakAfter }, content) => [
+		...breakBefore ? [{
+			type: "block-break",
+			kind: breakBefore
+		}] : [],
+		...content,
+		...breakAfter ? [{
+			type: "block-break",
+			kind: breakAfter
+		}] : []
+	];
 	/** An element's bookmark, when a link in the HTML goes to it */
 	var bookmarkOf = (element, conversion) => {
 		var _element$attribs$id;
@@ -15046,14 +15135,14 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	var placed = (content, style, state, align = state.style.blockAlign) => {
 		var _sideOf;
 		if (!isBlockDisplay(style.display) || style.float) return [content];
-		return [{
+		return withBreaks(style, [{
 			type: "paragraph",
 			format: paragraphFormatOf(_objectSpread2(_objectSpread2({}, state.style), {}, {
 				textAlign: (_sideOf = sideOf(style)) !== null && _sideOf !== void 0 ? _sideOf : align,
 				textIndent: void 0
 			}), state.flow, listIndentOf(state.flow)),
 			content: [content]
-		}];
+		}]);
 	};
 	/** Math, as a Word equation, or its text, with a warning, if it can't be read */
 	var mathContent = (element, style, state, conversion, read, text) => {
@@ -15161,18 +15250,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			blocks = spacedAt(blocks, "after", after, noSpace.after);
 		}
 		if (style.breakInside === "avoid") blocks = blocks.map((block, index) => block.type === "paragraph" ? _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { keepLines: true }, index < blocks.length - 1 ? { keepNext: true } : {}) }) : block);
-		return [
-			...style.breakBefore ? [{
-				type: "block-break",
-				kind: style.breakBefore
-			}] : [],
-			...blocks,
-			...style.breakAfter ? [{
-				type: "block-break",
-				kind: style.breakAfter
-			}] : [],
-			...bookmarks
-		];
+		return [...withBreaks(style, blocks), ...bookmarks];
 	};
 	/** The index of the first or last paragraph or table of blocks, or -1 if there is none */
 	var edgeOf = (blocks, edge) => edge === "before" ? blocks.findIndex((candidate) => candidate.type !== "block-break") : blocks.map((candidate) => candidate.type !== "block-break").lastIndexOf(true);
@@ -15348,6 +15426,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	});
 	/** The side of the page that a box's `float` or its `auto` margins put it on, or undefined if they put it on none */
 	var sideOf = ({ float, margin: { left, right } }) => float !== null && float !== void 0 ? float : left === "auto" ? right === "auto" ? "center" : "right" : right === "auto" ? "left" : void 0;
+	/** The break where two are, which is a page break if either is */
+	var pageOr = (a, b) => a === "page" || b === "page" ? "page" : a !== null && a !== void 0 ? a : b;
 	/** Whether a table is in the `<figure class="table">` that CKEditor 5 writes around each one */
 	var isInTableFigure = ({ parent }) => parent !== null && isElement(parent) && parent.name === "figure" && hasClass(parent, "table");
 	/**
@@ -15513,6 +15593,17 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				}), conversion, cell.bookmarks)
 			};
 		};
+		/** The break between a row and the one before it, from either of them, or from a row group that starts or ends there */
+		const breakBeforeRow = (rowNumber) => {
+			const previous = rowStates[rowNumber - 1];
+			const next = rowStates[rowNumber];
+			return [
+				previous === null || previous === void 0 ? void 0 : previous.state.style.breakAfter,
+				(previous === null || previous === void 0 ? void 0 : previous.group.last) === rowNumber - 1 ? previous.group.style.breakAfter : void 0,
+				(next === null || next === void 0 ? void 0 : next.group.first) === rowNumber ? next.group.style.breakBefore : void 0,
+				next === null || next === void 0 ? void 0 : next.state.style.breakBefore
+			].reduce(pageOr);
+		};
 		const rows = rowStates.map(({ state: rowState, header }, rowNumber) => {
 			const own = placedCells.filter((cell) => cell.row === rowNumber);
 			const free = Array.from({ length: width }, (_, column) => column).filter((column) => !taken.has(`${rowNumber} ${column}`));
@@ -15536,6 +15627,14 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				})]
 			};
 		});
+		let startsPage = false;
+		const rowsWithBreaks = rows.map((row, rowNumber) => {
+			startsPage || (startsPage = rowNumber > 0 && breakBeforeRow(rowNumber) === "page");
+			if (!startsPage || row.cells.length === 0) return row;
+			startsPage = false;
+			const [first, ...others] = row.cells;
+			return _objectSpread2(_objectSpread2({}, row), {}, { cells: [_objectSpread2(_objectSpread2({}, first), {}, { content: withBreakBefore(first.content, "page") }), ...others] });
+		});
 		const tableAlign = (_ref6 = (_sideOf2 = sideOf(style)) !== null && _sideOf2 !== void 0 ? _sideOf2 : isInTableFigure(element) ? sideOf(state.style) : void 0) !== null && _ref6 !== void 0 ? _ref6 : state.style.blockAlign;
 		const indent = twips(indentsOf(state.flow, rightToLeft).start + points(style.margin[pageSides.left])) + listIndentOf(state.flow);
 		const tableBorderOf = (side) => {
@@ -15555,20 +15654,12 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				insideHorizontal: NO_BORDER,
 				insideVertical: NO_BORDER
 			} } : {}), style.tableLayout === "fixed" ? { layout: docx.TableLayoutType.FIXED } : {}), rightToLeft ? { visuallyRightToLeft: true } : {}), style.wordStyle ? { style: style.wordStyle } : {}), columnWidths ? { columnWidths } : {}),
-			rows
+			rows: rowsWithBreaks
 		};
-		return [
-			...style.breakBefore ? [{
-				type: "block-break",
-				kind: style.breakBefore
-			}] : [],
-			...isBelow ? [table, ...captionBlocks] : [...captionBlocks, table],
-			...style.breakAfter ? [{
-				type: "block-break",
-				kind: style.breakAfter
-			}] : [],
-			...bookmarks
-		];
+		return [...withBreaks({
+			breakBefore: pageOr(style.breakBefore, breakBeforeRow(0)),
+			breakAfter: startsPage ? "page" : pageOr(style.breakAfter, breakBeforeRow(rowStates.length))
+		}, isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]), ...bookmarks];
 	};
 	/** Reads a cell's blocks, with its own bookmarks at their start, and then those that have no paragraph to go in */
 	var readCell = (element, style, state, conversion, own) => {
@@ -15700,80 +15791,6 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const state = stateIn(bodyStyle, rootState, {});
 		return withoutBookmarks(withBookmark(body, toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0)), conversion)).blocks;
 	};
-	// src/html/write-blocks.ts
-	/**
-	* Writes blocks as docx's paragraphs and tables, with their lists numbered, each page or column break in the block
-	* after it, a hidden paragraph between two tables, and their notes' references as footnotes' and endnotes' references.
-	*
-	* @module
-	*/
-	/** A table's first cell with the break before the table, as Word moves the table with it. An empty cell gets a paragraph for it */
-	var withBreakBefore = (content, kind) => [
-		{
-			type: "block-break",
-			kind
-		},
-		...content,
-		...content.some((block) => block.type !== "block-break") ? [] : [{
-			type: "paragraph",
-			format: {},
-			content: []
-		}]
-	];
-	/**
-	* A paragraph that keeps two tables apart, as Word joins tables that are next to each other into one. Its mark is hidden,
-	* as in the one Word puts there, so it takes no space.
-	*/
-	var createTableSeparator = () => new docx.Paragraph({ run: { vanish: true } });
-	/**
-	* Writes blocks. A break that ends the blocks is left out, as it would start a page or column with nothing on it.
-	*
-	* @param blocks - The blocks, in order
-	* @param idOf - Gives each tracked change an id no other in the document has
-	*/
-	var writeBlocks = (blocks, idOf) => {
-		const numbering = numberLists(blocks);
-		const written = [];
-		let pending;
-		for (const block of blocks) {
-			if (block.type === "block-break") {
-				pending = pending === "page" ? pending : block.kind;
-				continue;
-			}
-			if (block.type === "paragraph") {
-				const list = numbering.get(block);
-				const children = writeInline(withNotes(block.content, idOf), idOf);
-				written.push(new docx.Paragraph(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, block.format), pending === "page" ? { pageBreakBefore: true } : {}), list ? { numbering: {
-					reference: list.reference,
-					level: list.level
-				} } : {}), {}, { children: pending === "column" ? [new docx.ColumnBreak(), ...children] : children })));
-			} else {
-				const breakBefore = pending;
-				if (written[written.length - 1] instanceof docx.Table) written.push(createTableSeparator());
-				written.push(new docx.Table(_objectSpread2(_objectSpread2({}, block.options), {}, { rows: block.rows.map((row, rowIndex) => new docx.TableRow(_objectSpread2(_objectSpread2({}, row.options), {}, { children: row.cells.map((cell, cellIndex) => new docx.TableCell(_objectSpread2(_objectSpread2({}, cell.options), {}, { children: writeBlocks(rowIndex === 0 && cellIndex === 0 && breakBefore ? withBreakBefore(cell.content, breakBefore) : cell.content, idOf) }))) }))) })));
-			}
-			pending = void 0;
-		}
-		return written;
-	};
-	/**
-	* A paragraph's content, with each note's reference written as a footnote's or endnote's reference with the note's
-	* paragraphs, which each reference has a copy of, as Word's notes have one reference each. The reference to a note that
-	* isn't read, such as a hidden one, is written as it is in the HTML.
-	*
-	* @param content - The paragraph's content
-	* @param idOf - Gives each tracked change an id no other in the document has
-	*/
-	var withNotes = (content, idOf) => content.flatMap((item) => {
-		if (item.type !== "note") return [item];
-		const { note } = item;
-		if (note.content === void 0) return withNotes(item.fallback, idOf);
-		const children = writeBlocks(note.content, idOf);
-		return [{
-			type: "atom",
-			child: note.kind === "endnote" ? new docx.EndnoteReferenceRun({ children }) : new docx.FootnoteReferenceRun({ children })
-		}];
-	});
 	// src/html/html-to-content.ts
 	var revisions = 1e6;
 	var nextRevisionId = () => ++revisions;
