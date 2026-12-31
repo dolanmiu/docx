@@ -5372,19 +5372,24 @@ DOT: "dot" };
 	* </xsd:complexType>
 	* ```
 	*
+	* @throws If the color is not a 6-digit hex value
+	*
 	* @example
 	* ```typescript
 	* const redColor = createSolidRgbColor({ value: "FF0000" });
 	* const blueColor = createSolidRgbColor({ value: "0000FF" });
 	* ```
 	*/
-	var createSolidRgbColor = (options) => new BuilderElement({
-		name: "a:srgbClr",
-		attributes: { value: {
-			key: "val",
-			value: options.value
-		} }
-	});
+	var createSolidRgbColor = (options) => {
+		if (options.value === "auto") throw new Error(`Invalid fill or outline color 'auto'. Expected 6 digit hex value`);
+		return new BuilderElement({
+			name: "a:srgbClr",
+			attributes: { value: {
+				key: "val",
+				value: hexColorValue(options.value)
+			} }
+		});
+	};
 	// src/file/drawing/inline/graphic/graphic-data/pic/shape-properties/outline/scheme-color.ts
 	/**
 	* Scheme color element for DrawingML shapes.
