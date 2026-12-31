@@ -467,8 +467,9 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         ...(element.name === "table" && computed.blockAlign ? { textAlign: undefined, blockAlign: undefined } : {}),
     };
     if (style.hidden && isHiddenWhole(element)) {
-        // It keeps its place, so one that is a block, such as an <hr>, still ends the line, or the page
-        return style.display === "none" ? [] : endingLine(isBlockDisplay(style.display) ? withBreaks(style, []) : [], style, parentState);
+        // It keeps its place, so one that is a block, such as an <hr>, still ends the line, or the page, unless it is beside the text
+        const breaks = isBlockDisplay(style.display) && !isBeside(style, parentState) ? withBreaks(style, []) : [];
+        return style.display === "none" ? [] : endingLine(breaks, style, parentState);
     }
     const scriptType = element.name === "script" ? (element.attribs.type ?? "") : "";
     if (/^math\/tex\b/i.test(scriptType)) {

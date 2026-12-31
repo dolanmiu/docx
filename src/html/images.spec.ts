@@ -317,6 +317,16 @@ describe("htmlToContent: images", () => {
             );
         });
 
+        it("writes no page break for a hidden image beside the text, which doesn't end the line", () => {
+            const hidden = (style: string): string => `<p>a<img style="display: block; visibility: hidden; ${style}">b</p>`;
+            const line = formatted([new Paragraph({ children: [new TextRun({ children: ["ab"] })] })]);
+            for (const beside of ["float: left", "position: absolute"]) {
+                expect(html(hidden(beside))).toBe(line);
+                expect(html(hidden(`${beside}; break-before: page; break-after: page`))).toBe(line);
+            }
+            expect(html(hidden("break-before: page"))).toContain("<w:pageBreakBefore/>");
+        });
+
         it("writes an image that is a block in a paragraph of its own, centred by its auto margins", () => {
             const data = png(10, 10);
             expect(html(`<p>a<img src="${pngDataUrl(10, 10)}" style="display: block; margin: 0 auto">b</p>`)).toBe(
