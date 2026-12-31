@@ -40,7 +40,7 @@ const doc = new Document({
 | equalWidth | `boolean`  | Optional | Whether columns have equal width. Defaults to `false` with `children`, `true` without any  |
 | children   | `Column[]` | Optional | Individual column definitions. Left out when `equalWidth` is `true`                        |
 
-?> Leaving out `count` or `equalWidth` for columns with `children` needs docx 9.24.0, which isn't released yet.
+?> Leaving out `count` or `equalWidth` for columns with `children` needs docx 9.24.0.
 
 ## Column Separator
 
