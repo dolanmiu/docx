@@ -42,6 +42,13 @@ describe("createOutline", () => {
         });
     });
 
+    it("should write a color without the # it's given with", () => {
+        const tree = new Formatter().format(createOutline({ type: "solidFill", solidFillType: "rgb", value: "#FF0000", width: 9525 }));
+        expect(tree).to.deep.equal({
+            "a:ln": [{ _attr: { w: 9525 } }, { "a:solidFill": [{ "a:srgbClr": { _attr: { val: "FF0000" } } }] }],
+        });
+    });
+
     it("should create solid scheme fill", () => {
         const tree = new Formatter().format(createOutline({ type: "solidFill", solidFillType: "scheme", value: SchemeColor.ACCENT1 }));
         expect(tree).to.deep.equal({
