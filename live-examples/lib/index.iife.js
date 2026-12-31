@@ -11012,6 +11012,9 @@ MAX: 9026 };
 			this.root.push(attributes);
 		}
 	};
+	// src/file/paragraph/paragraph-children.ts
+	var inRunIfNeeded = (child) => elementOf(child) === "w:commentReference" ? new TextRun({ children: [child] }) : child;
+	var paragraphChildComponents = (children) => children.flatMap((child) => child instanceof Bookmark ? child.writtenAs.map(inRunIfNeeded) : [inRunIfNeeded(child)]);
 	// src/file/paragraph/links/hyperlink-attributes.ts
 	/**
 	* Hyperlink attributes module for WordprocessingML documents.
@@ -11116,13 +11119,7 @@ MAX: 9026 };
 				tooltip
 			});
 			this.root.push(attributes);
-			for (const child of children) {
-				if (child instanceof Bookmark) {
-					this.root.push(...child.writtenAs);
-					continue;
-				}
-				this.root.push(child);
-			}
+			for (const child of paragraphChildComponents(children)) this.root.push(child);
 		}
 		/**
 		* Creates the `a:hlinkClick` of a picture in the hyperlink, which links to the same address or bookmark.
@@ -12376,13 +12373,7 @@ MAX: 9026 };
 			this.properties = new ParagraphProperties(options);
 			this.root.push(this.properties);
 			if (options.text) this.root.push(new TextRun(options.text));
-			if (options.children) for (const child of options.children) {
-				if (child instanceof Bookmark) {
-					this.root.push(...child.writtenAs);
-					continue;
-				}
-				this.root.push(child);
-			}
+			if (options.children) for (const child of paragraphChildComponents(options.children)) this.root.push(child);
 		}
 		prepForXml(context) {
 			const children = [...this.root];
@@ -32794,7 +32785,7 @@ MAX: 9026 };
 					const hyperlinkRelationships = [];
 					const { didFindOccurrence } = replacer({
 						json: element,
-						patch: _objectSpread2(_objectSpread2({}, patchValue), {}, { children: patchValue.children.flatMap((child) => child instanceof Bookmark ? child.writtenAs : [child]).map((child) => {
+						patch: _objectSpread2(_objectSpread2({}, patchValue), {}, { children: paragraphChildComponents(patchValue.children).map((child) => {
 							if (child instanceof ExternalHyperlink) {
 								const { target, anchor } = externalHyperlinkTarget(child.options.link);
 								const concreteHyperlink = new ConcreteHyperlink(child.options.children, uniqueId(), anchor, child.options.link, child.options.tooltip);

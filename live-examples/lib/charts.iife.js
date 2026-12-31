@@ -3660,7 +3660,10 @@ var docxCharts = (function(exports, docx) {
 		xmlns: SPREADSHEET_NAMESPACE,
 		count,
 		uniqueCount: strings.length
-	}, strings.map((text) => createElement("si", {}, [/^\s|\s$/.test(text) ? createElement("t", { "xml:space": "preserve" }).addChildElement(text) : createText("t", text)])));
+	}, strings.map((value) => {
+		const text = value.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, "_x005F_");
+		return createElement("si", {}, [/^\s|\s$/.test(text) ? createElement("t", { "xml:space": "preserve" }).addChildElement(text) : createText("t", text)]);
+	}));
 	/**
 	* The workbook's files, to zip into the embedded package.
 	*
