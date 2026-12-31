@@ -94,6 +94,15 @@ describe("createWorkbookFiles", () => {
         expect(sheet["xl/worksheets/sheet1.xml"]).to.contain('<c r="C1" t="s"><v>0</v></c><c r="D1" t="s"><v>2</v></c>');
     });
 
+    it("should keep literal Excel escape sequences in chart labels, including padded and repeated labels", () => {
+        const sheet = files([["Bay_x0041_", " _x4e2d_ / _x005F_ ", "Bay_x0041_", "Bay_x12G4_"]]);
+
+        expect(sheet["xl/sharedStrings.xml"]).to.contain(
+            '<si><t>Bay_x005F_x0041_</t></si><si><t xml:space="preserve"> _x005F_x4e2d_ / _x005F_x005F_ </t></si><si><t>Bay_x12G4_</t></si>',
+        );
+        expect(sheet["xl/worksheets/sheet1.xml"]).to.contain('<c r="C1" t="s"><v>0</v></c>');
+    });
+
     it("should write the fewest styles Excel accepts", () => {
         expect(workbook["xl/styles.xml"]).to.equal(
             '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
