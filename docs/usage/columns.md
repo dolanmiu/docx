@@ -32,13 +32,13 @@ const doc = new Document({
 
 ## Column Options
 
-| Property   | Type       | Notes    | Description                                                                               |
-| ---------- | ---------- | -------- | ----------------------------------------------------------------------------------------- |
-| count      | `number`   | Optional | Number of columns. Defaults to the number of `children`, or 1 without any                 |
-| space      | `number`   | Optional | Space between columns (twips)                                                             |
-| separate   | `boolean`  | Optional | Draw a line between columns                                                               |
-| equalWidth | `boolean`  | Optional | Whether columns have equal width. Defaults to `false` with `children`, `true` without any |
-| children   | `Column[]` | Optional | Individual column definitions. Left out when `equalWidth` is `true`                       |
+| Property   | Type       | Notes    | Description                                                                                |
+| ---------- | ---------- | -------- | ------------------------------------------------------------------------------------------ |
+| count      | `number`   | Optional | Number of columns. Defaults to the number of `children` that are written, or 1 without any |
+| space      | `number`   | Optional | Space between columns (twips)                                                              |
+| separate   | `boolean`  | Optional | Draw a line between columns                                                                |
+| equalWidth | `boolean`  | Optional | Whether columns have equal width. Defaults to `false` with `children`, `true` without any  |
+| children   | `Column[]` | Optional | Individual column definitions. Left out when `equalWidth` is `true`                        |
 
 ## Column Separator
 

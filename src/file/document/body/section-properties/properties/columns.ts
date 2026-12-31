@@ -16,7 +16,7 @@ import type { Column } from "./column";
  * Options for configuring column layout in a section.
  *
  * @property space - Spacing between columns in twips (default: 720)
- * @property count - Number of columns (default: the number of children, or 1 without any)
+ * @property count - Number of columns (default: the number of children written, or 1 without any)
  * @property separate - Whether to draw vertical separator lines between columns
  * @property equalWidth - Whether all columns have equal width (default: false with children, or true without any)
  * @property children - Individual column definitions (left out when equalWidth is true)
@@ -24,7 +24,7 @@ import type { Column } from "./column";
 export type IColumnsAttributes = {
     /** Spacing between columns in twips (default: 720) */
     readonly space?: number | PositiveUniversalMeasure;
-    /** Number of columns (default: the number of children, or 1 without any) */
+    /** Number of columns (default: the number of children written, or 1 without any) */
     readonly count?: number;
     /** Whether to draw vertical separator lines between columns */
     readonly separate?: boolean;
