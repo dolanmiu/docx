@@ -16629,10 +16629,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			...foot ? [foot] : []
 		];
 		let borders = hasBorders(conversion.cascade(element, style.customProperties));
-		const placedCells = [];
+		const cellsInGrid = [];
 		const rowStates = [];
 		const taken = /* @__PURE__ */ new Set();
-		let width = 0;
+		let lastStart = 0;
+		let spanned = 0;
 		let bookmarks = children.filter(({ name }) => name === "colgroup").flatMap((group) => bookmarkOf(group, conversion));
 		for (const group of ordered) {
 			const groupState = styleOf(group, inner);
@@ -16666,7 +16667,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					const rowsLeft = groupRows.length - rowIndex;
 					const spannedRows = Number.isNaN(rowSpan) || rowSpan < 0 ? 1 : rowSpan === 0 ? rowsLeft : Math.min(rowSpan, rowsLeft, 65534);
 					for (let spannedRow = 0; spannedRow < spannedRows; spannedRow++) for (let spannedColumn = 0; spannedColumn < columns; spannedColumn++) taken.add(`${rowNumber + spannedRow} ${column + spannedColumn}`);
-					placedCells.push({
+					cellsInGrid.push({
 						row: rowNumber,
 						column,
 						groupStyle: groupState.style,
@@ -16677,8 +16678,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 						bookmarks: [...bookmarks, ...bookmarkOf(cell, conversion)]
 					});
 					bookmarks = [];
+					lastStart = Math.max(lastStart, column);
 					column += columns;
-					width = Math.max(width, column);
+					spanned = Math.max(spanned, column);
 				}
 				const header = group === head || head === void 0 && rowNumber === rowStates.length && cells.length > 0 && cells.every((cell) => cell.name === "th") && rowStates.every((other) => other.header);
 				rowStates.push({
@@ -16689,8 +16691,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				});
 			}
 		}
-		if (width === 0) return [...captionBlocks, ...bookmarks];
-		const givenSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent)).slice(0, width);
+		if (spanned === 0) return [...captionBlocks, ...bookmarks];
+		const allSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent)).slice(0, spanned);
+		const width = allSizes.reduce((last, size, column) => size ? Math.max(last, column) : last, lastStart) + 1;
+		const givenSizes = allSizes.slice(0, width);
+		const placedCells = cellsInGrid.map((cell) => _objectSpread2(_objectSpread2({}, cell), {}, { columns: Math.min(cell.columns, width - cell.column) }));
 		const columnWidths = columnWidthsOf(givenSizes, width);
 		const columnSizes = style.width && givenSizes.length === width && givenSizes.every(Boolean) && givenSizes.some(isPercentage) ? givenSizes.map((size) => isPercentage(size) ? size : void 0) : givenSizes;
 		/**
