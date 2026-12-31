@@ -125,6 +125,7 @@ const doc = new Document({
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | Letters, digits, `+ - = < >`, and characters such as `α` and `≤` typed as they are                     | `MathRun`, one for each run of text in the same font. `-` is written as the minus sign `−`              |
 | Greek letters, symbols, relations, arrows and dots, such as `\alpha`, `\infty`, `\le`, `\to`, `\cdots` | Their characters. Capital Greek letters are upright, as in LaTeX                                        |
+| AMS symbols, such as `\preccurlyeq` and `\nleqslant`, and `\lt` and `\gt`                              | Their characters. With no negated one of its own, a relation has a line through it, as for `\not`       |
 | `\dots`                                                                                                | `⋯` before an operator or a relation, as in `1 + \dots + n`, and `…` elsewhere, as in LaTeX             |
 | `x^2`, `x_i`, `x_i^2`, `f'`, `{}^{14}_6\mathrm{C}`                                                     | `MathSuperScript`, `MathSubScript`, `MathSubSuperScript`                                                |
 | `\frac`, `\dfrac`, `\tfrac`, `\cfrac`, `{a \over b}`                                                   | `MathFraction`                                                                                          |
