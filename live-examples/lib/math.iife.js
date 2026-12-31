@@ -2458,7 +2458,10 @@ var docxMath = (function(exports, docx) {
 			const { name, start } = token;
 			const what = `\\${name}`;
 			if (name === "&" || name === "#") return text(name, _objectSpread2(_objectSpread2({}, font), {}, { literal: true }));
-			if (hasEntry(UPRIGHT_GREEK, name)) return text(UPRIGHT_GREEK[name], isPlainFont(font) ? { style: "plain" } : font);
+			if (hasEntry(UPRIGHT_GREEK, name)) {
+				if (isPlainFont(font)) return text(UPRIGHT_GREEK[name], { style: "plain" });
+				return text(UPRIGHT_GREEK[name], font.style === "boldItalic" ? _objectSpread2(_objectSpread2({}, font), {}, { style: "bold" }) : font);
+			}
 			if (hasEntry(ITALIC_GREEK, name)) return text(ITALIC_GREEK[name], isPlainFont(font) ? { style: "italic" } : font);
 			const symbol = SYMBOLS.get(name === "dots" && isBeforeOperator() ? "dotsb" : name);
 			if (symbol !== void 0) return text(symbol.text, font, symbol.role);
