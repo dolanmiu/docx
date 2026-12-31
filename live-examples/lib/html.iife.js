@@ -350,7 +350,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* C1 Unicode control character reference replacements (code points 128-159).
 	* Index i gives the replacement for code point 128+i; 0 means "no replacement".
 	*/
-	var c1 = [
+	var c1$1 = [
 		8364,
 		0,
 		8218,
@@ -388,7 +388,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* True for NUL, UTF-16 surrogates, and values past U+10FFFF.
 	* @param codePoint Unicode code point to check.
 	*/
-	function isInvalidCodePoint(codePoint) {
+	function isInvalidCodePoint$1(codePoint) {
 		return codePoint === 0 || codePoint >= 55296 && codePoint <= 57343 || codePoint > 1114111;
 	}
 	/**
@@ -398,9 +398,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* HTML spec. All other code points are returned unchanged.
 	* @param codePoint Unicode code point to convert.
 	*/
-	function replaceCodePoint(codePoint) {
-		if (isInvalidCodePoint(codePoint)) return 65533;
-		if (codePoint >= 128 && codePoint <= 159) return c1[codePoint - 128] || codePoint;
+	function replaceCodePoint$1(codePoint) {
+		if (isInvalidCodePoint$1(codePoint)) return 65533;
+		if (codePoint >= 128 && codePoint <= 159) return c1$1[codePoint - 128] || codePoint;
 		return codePoint;
 	}
 	// node_modules/parse5/node_modules/entities/dist/generated/decode-data-html.js
@@ -410,18 +410,18 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* codes <= 0xFF: header, front-coded name suffixes, per-name metadata,
 	* cuckoo choice bits); `[1]` holds the replacement values.
 	*/
-	var htmlDecodeData = ["Q=¨`p0AEligMPacutebrevecircyfrgravelphamacrndogonpfpplyFunctionringscrsigntildeumlBackslashrvwedcyecausernoullistafropfrevescrumpeqCHcyOPYacutepitalDifferentialDyleyscaronedilirconintdotedillanterDotfrhiircleDotMinusPlusTimeslockwiseContourIntegralseCurlyDoubleQuoteQuoteolonengruentinttourIntegralpfroductunterClockwiseContourIntegralrossscrupCapDDotrahdJcyScyZcyaggerrrshvcaronyeltafriacriticalAcuteDotubleAcuteGraveTildemondfferentialDopftDotEqualubleContourIntegralDotwnArrowLeftArrowRightArrowTeeongLeftArrowRightArrowRightArrowRightArrowTeeUpArrowDownArrowVerticalBarwnArrowBarUpArrowBreveLeftRightVectorTeeVectorVectorBarRightTeeVectorVectorBarTeeArrowarrowscrtrokENGTHacutecaronircydotfrgravelementmacrptySmallSquareVerySmallSquareogonpfpsilonqualTildeilibriumscrimtaumlxistsponentialEFcyfrilledSmallSquareVerySmallSquareopfrAlluriertrfscrGJcyTammadbrevecedilircydotfrgopfreaterEqualLessFullEqualGreaterLessSlantEqualTildescrtHARDcyacektcircfrilbertSpaceopfrizontalLinescrtrokumpDownHumpEqualIEcyJligOcyacutecircydotfrgravemacrginaryIpliesntegralrsectionvisibleCommaTimesogonpftascrtildeukcymlJcircyfropfscrercyukcyKHcyJcyappacedilyfropfscrLJcyTacutembdangplacetrfrrcaronedilyeftAngleBracketrrowBarRightArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorRightArrowVectorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowrightarrowssEqualGreaterFullEqualGreaterLessSlantEqualTildefrleftarrowmidotongLeftArrowRightArrowRightArrowleftarrowrightarrowrightarrowpfwerLeftArrowRightArrowscrhtroktMapcyediumSpacellintrffrinusPlusopfscruNJcyacutecaronedilyegativeMediumSpaceThickSpacenSpaceVeryThinSpacestedGreaterGreaterLessLesswLinefroBreaknBreakingSpacepftCongruentupCapDoubleVerticalBarElementqualTildexistsGreaterEqualFullEqualGreaterLessSlantEqualTildeHumpDownHumpEqualLeftTriangleBarEqualssEqualGreaterLessSlantEqualTildeNestedGreaterGreaterLessLessPrecedesEqualSlantEqualReverseElementightTriangleBarEqualSquareSubsetEqualpersetEqualubsetEqualcceedsEqualSlantEqualTildepersetEqualTildeEqualFullEqualTildeVerticalBarscrtildeuOEligacutecircydblacfrgravemacregaicronopfpenCurlyDoubleQuoteQuoterscrlashtildemesumlverBarraceketParenthesisPartialDcyfrhiilusMinusoincareplanepfrecedesEqualSlantEqualTildeimeoductportionalscriQUOTfropfscrRBarrEGacutengrrtlcaronedilyeverseElementquilibriumUpEquilibriumfrhoightAngleBracketrrowBarLeftArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowopfundImpliesrightarrowscrhuleDelayedSHCHcycyOFTcyacutecaronedilircyfrhortDownArrowLeftArrowRightArrowUpArrowigmamallCircleopfqrtuareIntersectionSubsetEqualpersetEqualUnionscrtarubsetEqualcceedsEqualSlantEqualTildehThatmpersetEqualsetTHORNRADESHcycyabucaronedilyfrhereforetaickSpacenSpaceildeEqualFullEqualTildeopfripleDotscrtrokUacuterrocirbrcyevecircydblacfrgravemacrnderBarraceketParenthesisionPlusogonpfpArrowBarDownArrowDownArrowEquilibriumTeeArrowarrowdownarrowperLeftArrowRightArrowsilonringscrtildeumlVDashbarcydashleerbarticalBarLineSeparatorTildeyThinSpacefropfscrvdashWcircedgefropfscrXfriopfscrYAcyIcyUcyacutecircyfropfscrumlZHcyacutecaronydoteroWidthSpacetafropfscraacutebrevecEdircuteyeligfrgravelefsymphphamacrlgpndanddslopevgelemsdaabcdefghrtvbdsphtzarrogonpfpEacireidosproxeqringscrtympeqtildeumlwconintintbNotackcongepsilonprimesimeqrveewedgebrktbrkcongydquoecausemptyvpsirnoutahweenfrigcapircupodotplustimessqcuptartriangledownupuplusveewedgekarowlacklozengesquaretriangledownleftrightnkk12434ocknequivotopfttomwtiexDLRlrHDUduULRlrVHLRhlrboxdLRlrhDUduminusplustimesuLRlrvHLRhlrprimerevevbarscremiimeolbhsubulletmpEeqcacutepandbrcupcapupdotsretoncapsronedilircupssmdotedilmptyvnterdotfrhcyeckmarkiirEceqlearrowleftrightdRSastcircdashefnintmidscirlubsuitoloneqmmatpfnlementxesngdotintpfrodysrrarrossscrubepetdotudarrlreprsclarrppbrcapcapupdotorsrarrmlyeqprecsuccveewedgerenvearrowleftrightveewedwconintintylctydArrHaraggerlethrrshvbkarowlaccaronydaggerrrotseqegltamptyvfishtrharlriamondsuitsegammasinvideontimesonxjcylcornropollarpfteqdotminusplussquareublebarwedgewnarrowdownarrowsharpoonleftrightrbkarowcornropscryoltroktdotrifuarrharwanglezcyigrarreDDototacutestercaronircolonydotefDotrgravesdotlinterslsdotmacrptysetvsp134ngspogonpfparsllussilonvqcircolonsimlantgtrlessualsestivDDvparslrDotarrscrdotimtahumlroxclistpectationonentialefallingdotseqcyemalefiligligligriligjliglatligtnsnofopfrallkvpartintrac123456823534584556878slownscrgElacutemmadpbrevecircydotelqqslantsccdotollesfrggimeljcylEajnEapproxeqqsimopfravescrimeltccirdotlParquestrapproxrrdoteqlessqlesslesssimvertneqqnEhArrairsplfmiltrdcyrcirwbarcirceartsuitlliprconfrksearowwarowoarrmthtokleftarrowrightarrowpfrbarscrlashtrokybullpheniacutecircyecyxclffrgraveiiintntnfinotajligmacrgelinepartthofpedncarefintieodottcalegersrcallarhkprodocygonpftaprodquestscrinEdotsvvtildeukcymljcircyfrmathopfscrercyukcykappavcedilyfrgreenhcyjcyopfscrlAarrrrtailBarrEgHaracuteemptyvgranmbdangdlepquorrbfsfshklpplsimtltailesbarrbrkracekkeslducaronedililubydcaquorrdharusharsheftarrowtailharpoondownupleftarrowsrightarrowsharpoonssquigarrowthreetimesgqqslantsccdotorgessapproxdoteqgtrqgtrgtrsimfishtloorrgEhardulblkjcylarrcornerhardtrimidotoustachenEapproxeqqsimoangrrbrkngleftarrowrightarrowmapstorightarrowoparrowleftrightparflustimeswastbarzengefparltrarrcornerhardmtrisaquocrhimegqbuortroktccirdothreeimeslarrquestrPariefurdsharuharvertneqqnEmDDotacrletesepstodownleftuprkercommaydasheasuredanglefrhoicrodastcirdotnusbdulcpdrnplusodelspfpscrtposultimapmapnGgtvLeftarrowrightarrowltvRightarrowVDashdashablacutengpEidosproxturalsbspumpecapronedilongdotupydasheArrarhkrowdotquivsearimxistsfrgEeqqslantssimtrhArrarrparisdvjcylArrEarrdreftarrowrightarrowqqslantsssimtriemidopftinEdotvabcnivabcparallelsltolintrcueeceqrArrarrcwightarrowtriesccueerhortmidparallelimeqmidparqsubepeubEeseteqqcceqpEeseteqqtglildelgrianglelefteqrightequmerospvDashHarrapdashgetinfinlArretrierArrtriesimwArrarhkrownearoSacutestcircydashblacivotsoldeligfcirrgonravethbarmintlarrcirrossinetmacregaicrondnusopfparerplusrarrderoffmigoforslopevscrlasholtildemesasumlvbarparallelsimltcyercntiodmilptenkfrhivmmatoneitchforkvlanckhkvusacirbcirdouemnsimtwomointintpfundrEapcueecapproxcurlyeqeqnapproxeqqsimsimimesnEapsimodfalarlinesurfptosimurelscriuncspqfrintopfprimescruaternionsintesteqotrAarrrrtailBarrHaraceutedicemptyvngdelequorrapbfscfshklpplsimtlwtailionalsbarrbrkracekkeslducaronedililubydcaldharquorshealinepartsctgfishtloorrhardulovightarrowtailharpoondownupleftarrowsharpoonsrightarrowssquigarrowthreetimesngsingdotseqlarrharmmoustachenmidoangrrbrkparflustimespargtpolintrarrsaquocrhqbuorthreeimesriefltriuluharxsacutebquocEaproncueedilircnEapsimpolintsimydotbeeArrarhkrowctmiswartminusnxtfrownharpchcyyortmidparallelyigmafvmdoteqgElEneplusrarrlarrmallsetminusshpeparslidletesoftcylbarpfpadesuitrqcapsupssubeseteqpesetequareffrarrscretmnmiletarftarfraightepsilonphinsubEdotedotmultnEeplusrarrseteqqneqqimubpccapproxcurlyeqeqnapproxeqqsimsimmngp123EdotsubedothsolublarrmultnEeplusseteqqneqqimubpwArrarhkrownwarzligtargetubrkcaronedilydotelrecfrhere4foretasymvickapproxsimnspkapsimornildemesbardntoeapbotcirforksaprimeradeiangledownlefteqqrighteqdoteminusplussbtimepeziumscryhcytrokwixtoheadleftarrowrightarrowuArrHaracuterrbrcyevecircydarrblacharfishtrgraveharlrblklcornerroptrimacrlogonpfparrowdownarrowharpoonleftrightlussihlonuparrowsrcornerropingtriscrtdotilderifuarrmlwanglevArrBarvDashangrtrepsilonkappanothingphiiroptorhosigmaubsetneqqpsetneqqthetariangleleftrightcydasheebareqlliprbartfrltrinsubpopfproprtriscrubnEepnEezigzagwcircedbargeqierpfropfpreathscrxcapircupdtrifrhArrarrilArrarrmapnisodotpflustimerArrarrscrqcupuplustriveewedgeyacuteycircyenfricyopfscrucymlzacutecaronydoteetrftafrhcyigrarropfscrwjnjC(D%D($(D'%$$ED($'$'$%$'%E$/D'$F%'D(D&#,%%&&$%$)%+%%$E$F$'$&$(#'D&$(%$&4%($(E'%&%($&$)%*$%$%$+)()')($:&5-($'($%*&&&/%%&)%@$'$F$%&&#%%)$&$&$&$(%%%&$(%$$%&%$E$2.&0,.(.(&'%.$F%$&&&(%6)&+*),---&*/1---)-.&)*+,).%*,&,*'('2+,+)1&'1,)2&'&*('($F%'#&D%D($(E&%$$&$ED($)$'%1(2$'%E$)$'((&+$&%%$%D&$(%-#&$E$3)2$F%'%+$&#'D$$'($$($(%&%$$&$E$$$F$./'*,***'*-*($F$$#)$'%$$'$%$.$&%/$&%'$.'(#'$'$&D(D'%$$&$%D($$%&&*%($%&('+%/,($'%E%%$&$($'E%#(%$$E$F$F%'$'#'$&$'$(%$$E$F$F#'D$$(%'%%%+%%$(%'%$$2(',&,-'*'0).+)1&'('-,)'&*(*)(*/&/('/),))/&')-&'('-%1','*'''-'($E$$%+$($/+-'-',+-'-%E%/(-$&%$%'$$#&$%$-%*$E$+$F$&$$#'$($(%'%$$5+-.)+0%5)+%($E$)%1%%%$&,'(&4&*''+H'(&*-(-L-J-'-M-(&O*H&/2F2((%*(***G*M*(&W,K&+.H.-&1'/3F3(&O2(.I4('H,(().H.-.H(I.(&(+(+,+(&.$FD($$#(D(D'%$$($ED($'%&%($F$6,($$$FE'D(&&D&$)('+&'.#+$%$E$%$$$+$/%%$$%)+(+-+(%&%(&*-%$F%$C'$E$&$F#(D%$(%%%%'%$(%'%$$$%/+-*0$%$%$3)'-&-,(*(0*.,)2&(((&+(+))*0&0((/*,*)0&().&(($&%-$-$&%$$-#)%%$($($$%'%'%&%$$E$0(,(-(*$'$-$F$&%')/))/(+)1()($F$&$%&&)(%)+(+-+(&(%$%$&(+(&&C($'$'%%$%%$$(%'%$$E$+&%%K&)$'(((,(($F$+$F%'C)%%''$'&&D'%$$($ED($'$*)',&(.%&('$'%E$)*&*,%,%.%&((%(%,%/(-%%'&$'$F$(D&#($&$%$'($$%%'&$'*+'+,+(&-$E$F$F$(#($'$E$F$F#F$$$F$F#'$&$&D($'%$$E$F$F$&#'$($(%$$&$0%%$%$&$FC)$($$%D%$E&E&%$D'$$%DD($)&%%&$'&%E$$%&&&$&(&$%$&$&%&&)%*$*$*$*$*$*$*$&%(%*$&&'$&'$'%E$$%$%'%$%%%%%')%D'$F%$%&(%D(D&$*%&#'$*'*'('&*%%'&&)%$&''$'%$$'$()$%(%&%'%%&$&'$E$('&'%&''''(&('&&/.%&(&&&($($.()(+0'0'0(&%%&'$&%%&$E&G%%$F%$&&%'%&'$'$'$&$'$'$'$'$&%'$'$'$&$'$'$'$'$'$'$&&&%'$'$'$&$'$'$'$'$&(&'&(&%'$'$'$&$'$'$'$'$'$'$$($'E'$F%&%%'$%%'$''$&'%%%'$'$($#)%$&&&(&&'%&&&D%&&%$'&&E'%&%&(%$&D'%(E%'($E$&%&('%$$%&$&$'%'..()%*$*&*'*'&$&(&&&'$'(&$'($)$%&($&$'%'))&%%'&&&%E&&F$'%$'%&$F%%'$&$'$$'$))$%&&%%')$%$&(&&'%&&&%&D%')$&+*'(&((F&&.-(%&%&$*%&$(#'$&$(%'%%%%'$$)%&$(%$$$%(&%%(D%%&%($(%D$''$$&'&*''$%$%(%&%$F&)*&&$&$(&&$(%E%$&%(&&(&'&)%/%*'-'..($*%'&&$F&$%%%'$'%%'$$'%&$)$&%)#(%%D(%'$(%%G$%'%$$&$$$'%D$$E'%$&&$$%)%$%$&&$'%&(&($%%'%($$%%%$'%E$&'%%&%%'&'$$(&'%&&**'%'&&&%(%%)$'%&$&%&%%$%E$D&%%$&%&%,&,#0$%$($(%&&&%D$'$G$&%&%&$&$F%'&$'$$*D(($H$($($($'%($G%($($'%'%($'%&%%&$F#%%$$(%&($%$$($'%$$&$$%$%$&$&(%$&%&&)$*$&D'%$E$$%$$'$&$$%$%$%$$%%%''%$&$'$%&$F$'$&%%'$'$D$%%&%%&%'%(%*'%&&&)((&'&&$K%E#'$(%%%'%'&$'&'$$&$'$()&%'%'$E$*&($'%'%.'-%E%'$F%'%'$(%'C)$$E&%$$&E&$%%DD($$%'&%%'%&$'$'&%''''&%%%%&$$%'%&(&%'%$&&&(''&(&'$&%&%E%%$'D($F%%'$'&'$($'$$$%'$'E%#(%$$E$'$F$F%'$'#(($$(%$$E$($&$&$F$F#(%%%'$'$$%$$&$(%)%'%'%%'$'%%$E&%%'$(%'%'%'%'%'&'%%$&&&$'D$'%&%'($&%'&)$$(%'&%%%%$$&%&($%(&(%%$$%*,''..%'-'-1$,+,-'-%$%$&$&(%$&%&&)$*$&D'%&*'&'()''&'&$(%'%D$$%$$''$($%&$&$$%&%)%'%&$(%')'$%%%''%$&$'$%&$'&%%&%.+-')'-%.,(%&&D&&%(%'&&%$&'&$$&'%$'%)%&($%$%&$(%E%$%%'$'$%%&%($%'D$%%&%%&%'%'%'%(%'&$'$'$$*&'$K%E#(D&%%&$'&%$&&)')')%%'$(%$$'$/$E$%D'%$&&&&F&%&($($)$$&%%$($(%E$$$F%'$$%)%&#F%D&D$,(-%D%D&D$-$(%'$'%'%E%$&D&E&%&'%&(%*$D&%F(D$&&&%'%&(F%%%$$'$$%&%''$(%%F%'%'&E%')$$E$E%$&$'D'H&D%&%$&$$'%&%&$$%$&$%$$&$'%D%&%%%$&*(-&$'D'H&D'$%&%$&%($$&$FE$&%(D(F(%)$)$&%(%)$)$$&'('E'D%(%$&&&D'$(E$'%&(D(D%,%&($$%&&&D&D%*)+%%'$($%&%&%((%%%'D'$'F*%,D&%(E&$'D'$'F*%,D$&E'%%%.0%,(1%$$%$&&&%$(%'%E%'%E&D%(%'&D&D'F%'&G%F$'%''$(%%'#%D(%%$&G$%$$'%'%%%%%'$'$'%D$&E'%$$'%$$&$'%&&'%&%$$'%&%(&$&&$F$&%&%&$$%&%$&%(%F$F$%'%%%(%$$&E'%%D(&&)%D&$'#&F$''&&'$&$$%$(&&&&&$&'$E$%&$%'%&$$%*%$$()$'%%%'''$'&'%($'$G%'&'&$$$*%EE&$$%$%%%&%$&$')'*'%'*(&(&'&%&($%%&%&&%%&(''''&$'%%&%'$F%$$(#F$&$F$($F$-'&%&(%E%#(%%%'$'$&$F&&%&%)%%'$'$'%E&%%'%'$(%'$'%'%'%'%'&'%'$%'&%('$'%&%'($&%'&)$$(%'&%%%%$$&%(%&($%%$&'&'''$%%E$$(%'%D$''$($%$&$$,-'(./%(-,+(.(-(-%%%-$'%&%$$()'$'$'&%%&%&&D&&%($&'%%)$'$(%E%$%%&%($$(%'%%'$'$''$)$$#)$'$$%$%%&&%&%$&&%&%%&%&&%)%&%$$&'$'$$'%''$(%E%%%%'%)'$%%$E&&$'%'&$%)(+E$$'($($%$&&&$'$&$'$&$'$&%&'&'$'$/&&%)%%&%%$&$'D$(%$&$'%%E$()&&$$'(D&%(D%&($(&+%'$($(&+%%$&&($&$$'$F%'%'%'$&'$%0+&&%$%&$&&&$'&&'&%'$&'&'&&)%+$)&,$'%'%($%%')'*'%'*(&(&'&%$%%%$F$F$F$&$&&'&&$'&&'(%&'&'&%'$&'&&)%+$)&,$'%'%($$'%''$(%%'D'#)%$$&$(%'%$$&$($E$(('&%(&($%,(&&&%&&&E&$'E&($)%($%%$&%$&&&&&D'&%%$($'%)+'+'/%+$+(0%&&&$&(&'&%&'%)$F&$%&%'$'%1*-#'$&D(%%$'&&D'%$$'%'%&$(%DD($''$%&$()%&&%&$'E$$'%E$)%,%.,(%&%%'$'&%+$()%&&%&%&$F$'%'%%'$$'E%$)#'$&'$$'$(%+&(&*&&'$'(&$'%&('K/D(J/D&('..($%$'$%&&&%%'%'&$$E$'$G'D$F$'$'$F%G(D&F(D$)#($(&%($%'$E$F$$$$%'$F#'%&%%$'$E$'%&$$$'%&$&$&$'%E&&%'$'%&$F%'$(%&$&$(C)&$$'%$D%$E$&$F$F$&E%#)$(%$$&$(%%$E$&$)$F$F$%%%0@0000H8H40H000047P00P@001000@0B0HP@:H9T8P000LB8d@800@I0<110000QQ8400P10030005940@410020000Q02000@0200000@P0101@8000440400000000808000000000@00000000P`0000000040400@0004<000000000008000030000000000P020T400020@0@00000000000000000000000000P0000000400400000400220080000100000000000000000P000000000000P000000@00402000000000@00000000000000000000040000000000000", "Æ&ÁĂÂА𝔄ÀΑĀ⩓Ą𝔸⁡Å𝒜≔ÃÄ∖⫧⌆Б∵ℬΒ𝔅𝔹˘ℬ≎Ч©Ć⋒ⅅℭČÇĈ∰Ċ¸·ℭΧ⊙⊖⊕⊗∲”’∷⩴≡∯∮ℂ∐∳⨯𝒞⋓≍ⅅ⤑ЂЅЏ‡↡⫤ĎД∇Δ𝔇´˙˝`˜⋄ⅆ𝔻¨⃜≐∯¨⇓⇐⇔⫤⟸⟺⟹⇒⊨⇑⇕∥↓⤓⇵̑⥐⥞↽⥖⥟⇁⥗⊤↧⇓𝒟ĐŊÐÉĚÊЭĖ𝔈È∈Ē◻▫Ę𝔼Ε⩵≂⇌ℰ⩳ΗË∃ⅇФ𝔉◼▪𝔽∀ℱℱЃ>ΓϜĞĢĜГĠ𝔊⋙𝔾≥⋛≧⪢≷⩾≳𝒢≫Ъˇ^Ĥℌℋℍ─ℋĦ≎≏ЕĲЁÍÎИİℑÌℑĪⅈ⇒∬∫⋂⁣⁢Į𝕀ΙℐĨІÏĴЙ𝔍𝕁𝒥ЈЄХЌΚĶК𝔎𝕂𝒦Љ<ĹΛ⟪ℒ↞ĽĻЛ⟨←⇤⇆⌈⟦⥡⇃⥙⌊↔⥎⊣↤⥚⊲⧏⊴⥑⥠↿⥘↼⥒⇐⇔⋚≦≶⪡⩽≲𝔏⋘⇚Ŀ⟵⟷⟶⟸⟺⟹𝕃↙↘ℒ↰Ł≪⤅М ℳ𝔐∓𝕄ℳΜЊŃŇŅН​​​​≫≪\n𝔑⁠\xA0ℕ⫬≢≭∦∉≠≂̸∄≯≱≧̸≫̸≹⩾̸≵≎̸≏̸⋪⧏̸⋬≮≰≸≪̸⩽̸≴⪢̸⪡̸⊀⪯̸⋠∌⋫⧐̸⋭⊏̸⋢⊐̸⋣⊂⃒⊈⊁⪰̸⋡≿̸⊃⃒⊉≁≄≇≉∤𝒩ÑΝŒÓÔОŐ𝔒ÒŌΩΟ𝕆“‘⩔𝒪ØÕ⨷Ö‾⏞⎴⏜∂П𝔓ΦΠ±ℌℙ⪻≺⪯≼≾″∏∷∝𝒫Ψ\"𝔔ℚ𝒬⤐®Ŕ⟫↠⤖ŘŖРℜ∋⇋⥯ℜΡ⟩→⇥⇄⌉⟧⥝⇂⥕⌋⊢↦⥛⊳⧐⊵⥏⥜↾⥔⇀⥓⇒ℝ⥰⇛ℛ↱⧴ЩШЬŚ⪼ŠŞŜС𝔖↓←→↑Σ∘𝕊√□⊓⊏⊑⊐⊒⊔𝒮⋆⋐⋐⊆≻⪰≽≿∋∑⋑⊃⊇⋑Þ™ЋЦ	ΤŤŢТ𝔗∴Θ   ∼≃≅≈𝕋⃛𝒯ŦÚ↟⥉ЎŬÛУŰ𝔘ÙŪ_⏟⎵⏝⋃⊎Ų𝕌↑⤒⇅↕⥮⊥↥⇑⇕↖↗ϒΥŮ𝒰ŨÜ⊫⫫В⊩⫦⋁‖‖∣|❘≀ 𝔙𝕍𝒱⊪Ŵ⋀𝔚𝕎𝒲𝔛Ξ𝕏𝒳ЯЇЮÝŶЫ𝔜𝕐𝒴ŸЖŹŽЗŻ​Ζℨℤ𝒵áă∾∾̳∿â´аæ⁡𝔞àℵℵαā⨿&∧⩕⩜⩘⩚∠⦤∠∡⦨⦩⦪⦫⦬⦭⦮⦯∟⊾⦝∢Å⍼ą𝕒≈⩰⩯≊≋'≈≊å𝒶*≈≍ãä∳⨑⫭≌϶‵∽⋍⊽⌅⌅⎵⎶≌б„∵∵⦰϶ℬβℶ≬𝔟⋂◯⋃⨀⨁⨂⨆★▽△⨄⋁⋀⤍⧫▪▴▾◂▸␣▒░▓█=⃥≡⃥⌐𝕓⊥⊥⋈╗╔╖╓═╦╩╤╧╝╚╜╙║╬╣╠╫╢╟⧉╕╒┐┌─╥╨┬┴⊟⊞⊠╛╘┘└│╪╡╞┼┤├‵˘¦𝒷⁏∽⋍\\⧅⟈••≎⪮≏≏ć∩⩄⩉⩋⩇⩀∩︀⁁ˇ⩍čçĉ⩌⩐ċ¸⦲¢·𝔠ч✓✓χ○⧃ˆ≗↺↻®Ⓢ⊛⊚⊝≗⨐⫯⧂♣♣:≔≔,@∁∘∁ℂ≅⩭∮𝕔∐©℗↵✗𝒸⫏⫑⫐⫒⋯⤸⤵⋞⋟↶⤽∪⩈⩆⩊⊍⩅∪︀↷⤼⋞⋟⋎⋏¤↶↷⋎⋏∲∱⌭⇓⥥†ℸ↓‐⊣⤏˝ďдⅆ‡⇊⩷°δ⦱⥿𝔡⇃⇂⋄⋄♦♦¨ϝ⋲÷÷⋇⋇ђ⌞⌍$𝕕˙≐≑∸∔⊡⌆↓⇊⇃⇂⤐⌟⌌𝒹ѕ⧶đ⋱▿▾⇵⥯⦦џ⟿⩷≑é⩮ě≖ê≕эėⅇ≒𝔢⪚è⪖⪘⪙⏧ℓ⪕⪗ē∅∅∅   ŋ ę𝕖⋕⧣⩱εεϵ≖≕≂⪖⪕=≟≡⩸⧥≓⥱ℯ≐≂ηðë€!∃ℰⅇ≒ф♀ﬃﬀﬄ𝔣ﬁfj♭ﬂ▱ƒ𝕗∀⋔⫙⨍½⅓¼⅕⅙⅛⅔⅖¾⅗⅜⅘⅚⅝⅞⁄⌢𝒻≧⪌ǵγϝ⪆ğĝгġ≥⋛≥≧⩾⩾⪩⪀⪂⪄⋛︀⪔𝔤≫⋙ℷѓ≷⪒⪥⪤≩⪊⪊⪈⪈≩⋧𝕘`ℊ≳⪎⪐>⪧⩺⋗⦕⩼⪆⥸⋗⋛⪌≷≳≩︀≩︀⇔ ½ℋъ↔⥈↭ℏĥ♥♥…⊹𝔥⤥⤦⇿∻↩↪𝕙―𝒽ℏħ⁃‐í⁣îие¡⇔𝔦ìⅈ⨌∭⧜℩ĳīℑℐℑı⊷Ƶ∈℅∞⧝ı∫⊺ℤ⊺⨗⨼ёį𝕚ι⨼¿𝒾∈⋹⋵⋴⋳∈⁢ĩіïĵй𝔧ȷ𝕛𝒿јєκϰķк𝔨ĸхќ𝕜𝓀⇚⇐⤛⤎≦⪋⥢ĺ⦴ℒλ⟨⦑⟨⪅«←⇤⤟⤝↩↫⤹⥳↢⪫⤙⪭⪭︀⤌❲{[⦋⦏⦍ľļ⌈{л⤶“„⥧⥋↲≤←↢↽↼⇇↔⇆⇋↭⋋⋚≤≦⩽⩽⪨⩿⪁⪃⋚︀⪓⪅⋖⋚⪋≶≲⥼⌊𝔩≶⪑↽↼⥪▄љ≪⇇⌞⥫◺ŀ⎰⎰≨⪉⪉⪇⪇≨⋦⟬⇽⟦⟵⟷⟼⟶↫↬⦅𝕝⨭⨴∗_◊◊⧫(⦓⇆⌟⇋⥭‎⊿‹𝓁↰≲⪍⪏[‘‚ł<⪦⩹⋖⋋⋉⥶⩻⦖◃⊴◂⥊⥦≨︀≨︀∺¯♂✠✠↦↦↧↤↥▮⨩м—∡𝔪℧µ∣*⫰·−⊟∸⨪⫛…∓⊧𝕞∓𝓂∾μ⊸⊸⋙̸≫⃒≫̸⇍⇎⋘̸≪⃒≪̸⇏⊯⊮∇ń∠⃒≉⩰̸≋̸ŉ≉♮♮ℕ\xA0≎̸≏̸⩃ňņ≇⩭̸⩂н–≠⇗⤤↗↗≐̸≢⤨≂̸∄∄𝔫≧̸≱≱≧̸⩾̸⩾̸≵≯≯⇎↮⫲∋⋼⋺∋њ⇍≦̸↚‥≰↚↮≰≦̸⩽̸⩽̸≮≴≮⋪⋬∤𝕟¬∉⋹̸⋵̸∉⋷⋶∌∌⋾⋽∦∦⫽⃥∂̸⨔⊀⋠⪯̸⊀⪯̸⇏↛⤳̸↝̸↛⋫⋭⊁⋡⪰̸𝓃∤∦≁≄≄∤∦⋢⋣⊄⫅̸⊈⊂⃒⊈⫅̸⊁⪰̸⊅⫆̸⊉⊃⃒⊉⫆̸≹ñ≸⋪⋬⋫⋭ν#№ ⊭⤄≍⃒⊬≥⃒>⃒⧞⤂≤⃒<⃒⊴⃒⤃⊵⃒∼⃒⇖⤣↖↖⤧Ⓢó⊛⊚ôо⊝ő⨸⊙⦼œ⦿𝔬˛ò⧁⦵Ω∮↺⦾⦻‾⧀ōωο⦶⊖𝕠⦷⦹⊕∨↻⩝ℴℴªº⊶⩖⩗⩛ℴø⊘õ⊗⨶ö⌽∥¶∥⫳⫽∂п%.‰⊥‱𝔭φϕℳ☎π⋔ϖℏℎℏ+⨣⊞⨢∔⨥⩲±⨦⨧±⨕𝕡£≺⪳⪷≼⪯≺⪷≼⪯⪹⪵⋨≾′ℙ⪵⪹⋨∏⌮⌒⌓∝∝≾⊰𝓅ψ 𝔮⨌𝕢⁗𝓆ℍ⨖?≟\"⇛⇒⤜⤏⥤∽̱ŕ√⦳⟩⦒⦥⟩»→⥵⇥⤠⤳⤞↪↬⥅⥴↣↝⤚∶ℚ⤍❳}]⦌⦎⦐řŗ⌉}р⤷⥩””↳ℜℛℜℝ▭®⥽⌋𝔯⇁⇀⥬ρϱ→↣⇁⇀⇄⇌⇉↝⋌˚≓⇄⇌‏⎱⎱⫮⟭⇾⟧⦆𝕣⨮⨵)⦔⨒⇉›𝓇↱]’’⋌⋊▹⊵▸⧎⥨℞ś‚≻⪴⪸š≽⪰şŝ⪶⪺⋩⨓≿с⋅⊡⩦⇘⤥↘↘§;⤩∖∖✶𝔰⌢♯щш∣∥­σςς∼⩪≃≃⪞⪠⪝⪟≆⨤⥲←∖⨳⧤∣⌣⪪⪬⪬︀ь/⧄⌿𝕤♠♠∥⊓⊓︀⊔⊔︀⊏⊑⊏⊑⊐⊒⊐⊒□□▪▪→𝓈∖⌣⋆☆★ϵϕ¯⊂⫅⪽⊆⫃⫁⫋⊊⪿⥹⊂⊆⫅⊊⫋⫇⫕⫓≻⪸≽⪰⪺⪶⋩≿∑♪⊃¹²³⫆⪾⫘⊇⫄⟉⫗⥻⫂⫌⊋⫀⊃⊇⫆⊋⫌⫈⫔⫖⇙⤦↙↙⤪ß⌖τ⎴ťţт⃛⌕𝔱∴∴θϑϑ≈∼ ≈∼þ˜×⊠⨱⨰∭⤨⊤⌶⫱𝕥⫚⤩‴™▵▿◃⊴≜▹⊵◬≜⨺⨹⧍⨻⏢𝓉цћŧ≬↞↠⇑⥣ú↑ўŭûу⇅ű⥮⥾𝔲ù↿↾▀⌜⌜⌏◸ū¨ų𝕦↑↕↿↾⊎υϒυ⇈⌝⌝⌎ů◹𝓊⋰ũ▵▴⇈ü⦧⇕⫨⫩⊨⦜ϵϰ∅ϕϖ∝↕ϱς⊊︀⫋︀⊋︀⫌︀ϑ⊲⊳в⊢∨⊻≚⋮||𝔳⊲⊂⃒⊃⃒𝕧∝⊳𝓋⫋︀⊊︀⫌︀⊋︀⦚ŵ⩟∧≙℘𝔴𝕨℘≀≀𝓌⋂◯⋃▽𝔵⟺⟷ξ⟸⟵⟼⋻⨀𝕩⨁⨂⟹⟶𝓍⨆⨄△⋁⋀ýяŷы¥𝔶ї𝕪𝓎юÿźžзżℨζ𝔷ж⇝𝕫𝓏‍‌"];
+	var htmlDecodeData$1 = ["Q=¨`p0AEligMPacutebrevecircyfrgravelphamacrndogonpfpplyFunctionringscrsigntildeumlBackslashrvwedcyecausernoullistafropfrevescrumpeqCHcyOPYacutepitalDifferentialDyleyscaronedilirconintdotedillanterDotfrhiircleDotMinusPlusTimeslockwiseContourIntegralseCurlyDoubleQuoteQuoteolonengruentinttourIntegralpfroductunterClockwiseContourIntegralrossscrupCapDDotrahdJcyScyZcyaggerrrshvcaronyeltafriacriticalAcuteDotubleAcuteGraveTildemondfferentialDopftDotEqualubleContourIntegralDotwnArrowLeftArrowRightArrowTeeongLeftArrowRightArrowRightArrowRightArrowTeeUpArrowDownArrowVerticalBarwnArrowBarUpArrowBreveLeftRightVectorTeeVectorVectorBarRightTeeVectorVectorBarTeeArrowarrowscrtrokENGTHacutecaronircydotfrgravelementmacrptySmallSquareVerySmallSquareogonpfpsilonqualTildeilibriumscrimtaumlxistsponentialEFcyfrilledSmallSquareVerySmallSquareopfrAlluriertrfscrGJcyTammadbrevecedilircydotfrgopfreaterEqualLessFullEqualGreaterLessSlantEqualTildescrtHARDcyacektcircfrilbertSpaceopfrizontalLinescrtrokumpDownHumpEqualIEcyJligOcyacutecircydotfrgravemacrginaryIpliesntegralrsectionvisibleCommaTimesogonpftascrtildeukcymlJcircyfropfscrercyukcyKHcyJcyappacedilyfropfscrLJcyTacutembdangplacetrfrrcaronedilyeftAngleBracketrrowBarRightArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorRightArrowVectorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowrightarrowssEqualGreaterFullEqualGreaterLessSlantEqualTildefrleftarrowmidotongLeftArrowRightArrowRightArrowleftarrowrightarrowrightarrowpfwerLeftArrowRightArrowscrhtroktMapcyediumSpacellintrffrinusPlusopfscruNJcyacutecaronedilyegativeMediumSpaceThickSpacenSpaceVeryThinSpacestedGreaterGreaterLessLesswLinefroBreaknBreakingSpacepftCongruentupCapDoubleVerticalBarElementqualTildexistsGreaterEqualFullEqualGreaterLessSlantEqualTildeHumpDownHumpEqualLeftTriangleBarEqualssEqualGreaterLessSlantEqualTildeNestedGreaterGreaterLessLessPrecedesEqualSlantEqualReverseElementightTriangleBarEqualSquareSubsetEqualpersetEqualubsetEqualcceedsEqualSlantEqualTildepersetEqualTildeEqualFullEqualTildeVerticalBarscrtildeuOEligacutecircydblacfrgravemacregaicronopfpenCurlyDoubleQuoteQuoterscrlashtildemesumlverBarraceketParenthesisPartialDcyfrhiilusMinusoincareplanepfrecedesEqualSlantEqualTildeimeoductportionalscriQUOTfropfscrRBarrEGacutengrrtlcaronedilyeverseElementquilibriumUpEquilibriumfrhoightAngleBracketrrowBarLeftArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowopfundImpliesrightarrowscrhuleDelayedSHCHcycyOFTcyacutecaronedilircyfrhortDownArrowLeftArrowRightArrowUpArrowigmamallCircleopfqrtuareIntersectionSubsetEqualpersetEqualUnionscrtarubsetEqualcceedsEqualSlantEqualTildehThatmpersetEqualsetTHORNRADESHcycyabucaronedilyfrhereforetaickSpacenSpaceildeEqualFullEqualTildeopfripleDotscrtrokUacuterrocirbrcyevecircydblacfrgravemacrnderBarraceketParenthesisionPlusogonpfpArrowBarDownArrowDownArrowEquilibriumTeeArrowarrowdownarrowperLeftArrowRightArrowsilonringscrtildeumlVDashbarcydashleerbarticalBarLineSeparatorTildeyThinSpacefropfscrvdashWcircedgefropfscrXfriopfscrYAcyIcyUcyacutecircyfropfscrumlZHcyacutecaronydoteroWidthSpacetafropfscraacutebrevecEdircuteyeligfrgravelefsymphphamacrlgpndanddslopevgelemsdaabcdefghrtvbdsphtzarrogonpfpEacireidosproxeqringscrtympeqtildeumlwconintintbNotackcongepsilonprimesimeqrveewedgebrktbrkcongydquoecausemptyvpsirnoutahweenfrigcapircupodotplustimessqcuptartriangledownupuplusveewedgekarowlacklozengesquaretriangledownleftrightnkk12434ocknequivotopfttomwtiexDLRlrHDUduULRlrVHLRhlrboxdLRlrhDUduminusplustimesuLRlrvHLRhlrprimerevevbarscremiimeolbhsubulletmpEeqcacutepandbrcupcapupdotsretoncapsronedilircupssmdotedilmptyvnterdotfrhcyeckmarkiirEceqlearrowleftrightdRSastcircdashefnintmidscirlubsuitoloneqmmatpfnlementxesngdotintpfrodysrrarrossscrubepetdotudarrlreprsclarrppbrcapcapupdotorsrarrmlyeqprecsuccveewedgerenvearrowleftrightveewedwconintintylctydArrHaraggerlethrrshvbkarowlaccaronydaggerrrotseqegltamptyvfishtrharlriamondsuitsegammasinvideontimesonxjcylcornropollarpfteqdotminusplussquareublebarwedgewnarrowdownarrowsharpoonleftrightrbkarowcornropscryoltroktdotrifuarrharwanglezcyigrarreDDototacutestercaronircolonydotefDotrgravesdotlinterslsdotmacrptysetvsp134ngspogonpfparsllussilonvqcircolonsimlantgtrlessualsestivDDvparslrDotarrscrdotimtahumlroxclistpectationonentialefallingdotseqcyemalefiligligligriligjliglatligtnsnofopfrallkvpartintrac123456823534584556878slownscrgElacutemmadpbrevecircydotelqqslantsccdotollesfrggimeljcylEajnEapproxeqqsimopfravescrimeltccirdotlParquestrapproxrrdoteqlessqlesslesssimvertneqqnEhArrairsplfmiltrdcyrcirwbarcirceartsuitlliprconfrksearowwarowoarrmthtokleftarrowrightarrowpfrbarscrlashtrokybullpheniacutecircyecyxclffrgraveiiintntnfinotajligmacrgelinepartthofpedncarefintieodottcalegersrcallarhkprodocygonpftaprodquestscrinEdotsvvtildeukcymljcircyfrmathopfscrercyukcykappavcedilyfrgreenhcyjcyopfscrlAarrrrtailBarrEgHaracuteemptyvgranmbdangdlepquorrbfsfshklpplsimtltailesbarrbrkracekkeslducaronedililubydcaquorrdharusharsheftarrowtailharpoondownupleftarrowsrightarrowsharpoonssquigarrowthreetimesgqqslantsccdotorgessapproxdoteqgtrqgtrgtrsimfishtloorrgEhardulblkjcylarrcornerhardtrimidotoustachenEapproxeqqsimoangrrbrkngleftarrowrightarrowmapstorightarrowoparrowleftrightparflustimeswastbarzengefparltrarrcornerhardmtrisaquocrhimegqbuortroktccirdothreeimeslarrquestrPariefurdsharuharvertneqqnEmDDotacrletesepstodownleftuprkercommaydasheasuredanglefrhoicrodastcirdotnusbdulcpdrnplusodelspfpscrtposultimapmapnGgtvLeftarrowrightarrowltvRightarrowVDashdashablacutengpEidosproxturalsbspumpecapronedilongdotupydasheArrarhkrowdotquivsearimxistsfrgEeqqslantssimtrhArrarrparisdvjcylArrEarrdreftarrowrightarrowqqslantsssimtriemidopftinEdotvabcnivabcparallelsltolintrcueeceqrArrarrcwightarrowtriesccueerhortmidparallelimeqmidparqsubepeubEeseteqqcceqpEeseteqqtglildelgrianglelefteqrightequmerospvDashHarrapdashgetinfinlArretrierArrtriesimwArrarhkrownearoSacutestcircydashblacivotsoldeligfcirrgonravethbarmintlarrcirrossinetmacregaicrondnusopfparerplusrarrderoffmigoforslopevscrlasholtildemesasumlvbarparallelsimltcyercntiodmilptenkfrhivmmatoneitchforkvlanckhkvusacirbcirdouemnsimtwomointintpfundrEapcueecapproxcurlyeqeqnapproxeqqsimsimimesnEapsimodfalarlinesurfptosimurelscriuncspqfrintopfprimescruaternionsintesteqotrAarrrrtailBarrHaraceutedicemptyvngdelequorrapbfscfshklpplsimtlwtailionalsbarrbrkracekkeslducaronedililubydcaldharquorshealinepartsctgfishtloorrhardulovightarrowtailharpoondownupleftarrowsharpoonsrightarrowssquigarrowthreetimesngsingdotseqlarrharmmoustachenmidoangrrbrkparflustimespargtpolintrarrsaquocrhqbuorthreeimesriefltriuluharxsacutebquocEaproncueedilircnEapsimpolintsimydotbeeArrarhkrowctmiswartminusnxtfrownharpchcyyortmidparallelyigmafvmdoteqgElEneplusrarrlarrmallsetminusshpeparslidletesoftcylbarpfpadesuitrqcapsupssubeseteqpesetequareffrarrscretmnmiletarftarfraightepsilonphinsubEdotedotmultnEeplusrarrseteqqneqqimubpccapproxcurlyeqeqnapproxeqqsimsimmngp123EdotsubedothsolublarrmultnEeplusseteqqneqqimubpwArrarhkrownwarzligtargetubrkcaronedilydotelrecfrhere4foretasymvickapproxsimnspkapsimornildemesbardntoeapbotcirforksaprimeradeiangledownlefteqqrighteqdoteminusplussbtimepeziumscryhcytrokwixtoheadleftarrowrightarrowuArrHaracuterrbrcyevecircydarrblacharfishtrgraveharlrblklcornerroptrimacrlogonpfparrowdownarrowharpoonleftrightlussihlonuparrowsrcornerropingtriscrtdotilderifuarrmlwanglevArrBarvDashangrtrepsilonkappanothingphiiroptorhosigmaubsetneqqpsetneqqthetariangleleftrightcydasheebareqlliprbartfrltrinsubpopfproprtriscrubnEepnEezigzagwcircedbargeqierpfropfpreathscrxcapircupdtrifrhArrarrilArrarrmapnisodotpflustimerArrarrscrqcupuplustriveewedgeyacuteycircyenfricyopfscrucymlzacutecaronydoteetrftafrhcyigrarropfscrwjnjC(D%D($(D'%$$ED($'$'$%$'%E$/D'$F%'D(D&#,%%&&$%$)%+%%$E$F$'$&$(#'D&$(%$&4%($(E'%&%($&$)%*$%$%$+)()')($:&5-($'($%*&&&/%%&)%@$'$F$%&&#%%)$&$&$&$(%%%&$(%$$%&%$E$2.&0,.(.(&'%.$F%$&&&(%6)&+*),---&*/1---)-.&)*+,).%*,&,*'('2+,+)1&'1,)2&'&*('($F%'#&D%D($(E&%$$&$ED($)$'%1(2$'%E$)$'((&+$&%%$%D&$(%-#&$E$3)2$F%'%+$&#'D$$'($$($(%&%$$&$E$$$F$./'*,***'*-*($F$$#)$'%$$'$%$.$&%/$&%'$.'(#'$'$&D(D'%$$&$%D($$%&&*%($%&('+%/,($'%E%%$&$($'E%#(%$$E$F$F%'$'#'$&$'$(%$$E$F$F#'D$$(%'%%%+%%$(%'%$$2(',&,-'*'0).+)1&'('-,)'&*(*)(*/&/('/),))/&')-&'('-%1','*'''-'($E$$%+$($/+-'-',+-'-%E%/(-$&%$%'$$#&$%$-%*$E$+$F$&$$#'$($(%'%$$5+-.)+0%5)+%($E$)%1%%%$&,'(&4&*''+H'(&*-(-L-J-'-M-(&O*H&/2F2((%*(***G*M*(&W,K&+.H.-&1'/3F3(&O2(.I4('H,(().H.-.H(I.(&(+(+,+(&.$FD($$#(D(D'%$$($ED($'%&%($F$6,($$$FE'D(&&D&$)('+&'.#+$%$E$%$$$+$/%%$$%)+(+-+(%&%(&*-%$F%$C'$E$&$F#(D%$(%%%%'%$(%'%$$$%/+-*0$%$%$3)'-&-,(*(0*.,)2&(((&+(+))*0&0((/*,*)0&().&(($&%-$-$&%$$-#)%%$($($$%'%'%&%$$E$0(,(-(*$'$-$F$&%')/))/(+)1()($F$&$%&&)(%)+(+-+(&(%$%$&(+(&&C($'$'%%$%%$$(%'%$$E$+&%%K&)$'(((,(($F$+$F%'C)%%''$'&&D'%$$($ED($'$*)',&(.%&('$'%E$)*&*,%,%.%&((%(%,%/(-%%'&$'$F$(D&#($&$%$'($$%%'&$'*+'+,+(&-$E$F$F$(#($'$E$F$F#F$$$F$F#'$&$&D($'%$$E$F$F$&#'$($(%$$&$0%%$%$&$FC)$($$%D%$E&E&%$D'$$%DD($)&%%&$'&%E$$%&&&$&(&$%$&$&%&&)%*$*$*$*$*$*$*$&%(%*$&&'$&'$'%E$$%$%'%$%%%%%')%D'$F%$%&(%D(D&$*%&#'$*'*'('&*%%'&&)%$&''$'%$$'$()$%(%&%'%%&$&'$E$('&'%&''''(&('&&/.%&(&&&($($.()(+0'0'0(&%%&'$&%%&$E&G%%$F%$&&%'%&'$'$'$&$'$'$'$'$&%'$'$'$&$'$'$'$'$'$'$&&&%'$'$'$&$'$'$'$'$&(&'&(&%'$'$'$&$'$'$'$'$'$'$$($'E'$F%&%%'$%%'$''$&'%%%'$'$($#)%$&&&(&&'%&&&D%&&%$'&&E'%&%&(%$&D'%(E%'($E$&%&('%$$%&$&$'%'..()%*$*&*'*'&$&(&&&'$'(&$'($)$%&($&$'%'))&%%'&&&%E&&F$'%$'%&$F%%'$&$'$$'$))$%&&%%')$%$&(&&'%&&&%&D%')$&+*'(&((F&&.-(%&%&$*%&$(#'$&$(%'%%%%'$$)%&$(%$$$%(&%%(D%%&%($(%D$''$$&'&*''$%$%(%&%$F&)*&&$&$(&&$(%E%$&%(&&(&'&)%/%*'-'..($*%'&&$F&$%%%'$'%%'$$'%&$)$&%)#(%%D(%'$(%%G$%'%$$&$$$'%D$$E'%$&&$$%)%$%$&&$'%&(&($%%'%($$%%%$'%E$&'%%&%%'&'$$(&'%&&**'%'&&&%(%%)$'%&$&%&%%$%E$D&%%$&%&%,&,#0$%$($(%&&&%D$'$G$&%&%&$&$F%'&$'$$*D(($H$($($($'%($G%($($'%'%($'%&%%&$F#%%$$(%&($%$$($'%$$&$$%$%$&$&(%$&%&&)$*$&D'%$E$$%$$'$&$$%$%$%$$%%%''%$&$'$%&$F$'$&%%'$'$D$%%&%%&%'%(%*'%&&&)((&'&&$K%E#'$(%%%'%'&$'&'$$&$'$()&%'%'$E$*&($'%'%.'-%E%'$F%'%'$(%'C)$$E&%$$&E&$%%DD($$%'&%%'%&$'$'&%''''&%%%%&$$%'%&(&%'%$&&&(''&(&'$&%&%E%%$'D($F%%'$'&'$($'$$$%'$'E%#(%$$E$'$F$F%'$'#(($$(%$$E$($&$&$F$F#(%%%'$'$$%$$&$(%)%'%'%%'$'%%$E&%%'$(%'%'%'%'%'&'%%$&&&$'D$'%&%'($&%'&)$$(%'&%%%%$$&%&($%(&(%%$$%*,''..%'-'-1$,+,-'-%$%$&$&(%$&%&&)$*$&D'%&*'&'()''&'&$(%'%D$$%$$''$($%&$&$$%&%)%'%&$(%')'$%%%''%$&$'$%&$'&%%&%.+-')'-%.,(%&&D&&%(%'&&%$&'&$$&'%$'%)%&($%$%&$(%E%$%%'$'$%%&%($%'D$%%&%%&%'%'%'%(%'&$'$'$$*&'$K%E#(D&%%&$'&%$&&)')')%%'$(%$$'$/$E$%D'%$&&&&F&%&($($)$$&%%$($(%E$$$F%'$$%)%&#F%D&D$,(-%D%D&D$-$(%'$'%'%E%$&D&E&%&'%&(%*$D&%F(D$&&&%'%&(F%%%$$'$$%&%''$(%%F%'%'&E%')$$E$E%$&$'D'H&D%&%$&$$'%&%&$$%$&$%$$&$'%D%&%%%$&*(-&$'D'H&D'$%&%$&%($$&$FE$&%(D(F(%)$)$&%(%)$)$$&'('E'D%(%$&&&D'$(E$'%&(D(D%,%&($$%&&&D&D%*)+%%'$($%&%&%((%%%'D'$'F*%,D&%(E&$'D'$'F*%,D$&E'%%%.0%,(1%$$%$&&&%$(%'%E%'%E&D%(%'&D&D'F%'&G%F$'%''$(%%'#%D(%%$&G$%$$'%'%%%%%'$'$'%D$&E'%$$'%$$&$'%&&'%&%$$'%&%(&$&&$F$&%&%&$$%&%$&%(%F$F$%'%%%(%$$&E'%%D(&&)%D&$'#&F$''&&'$&$$%$(&&&&&$&'$E$%&$%'%&$$%*%$$()$'%%%'''$'&'%($'$G%'&'&$$$*%EE&$$%$%%%&%$&$')'*'%'*(&(&'&%&($%%&%&&%%&(''''&$'%%&%'$F%$$(#F$&$F$($F$-'&%&(%E%#(%%%'$'$&$F&&%&%)%%'$'$'%E&%%'%'$(%'$'%'%'%'%'&'%'$%'&%('$'%&%'($&%'&)$$(%'&%%%%$$&%(%&($%%$&'&'''$%%E$$(%'%D$''$($%$&$$,-'(./%(-,+(.(-(-%%%-$'%&%$$()'$'$'&%%&%&&D&&%($&'%%)$'$(%E%$%%&%($$(%'%%'$'$''$)$$#)$'$$%$%%&&%&%$&&%&%%&%&&%)%&%$$&'$'$$'%''$(%E%%%%'%)'$%%$E&&$'%'&$%)(+E$$'($($%$&&&$'$&$'$&$'$&%&'&'$'$/&&%)%%&%%$&$'D$(%$&$'%%E$()&&$$'(D&%(D%&($(&+%'$($(&+%%$&&($&$$'$F%'%'%'$&'$%0+&&%$%&$&&&$'&&'&%'$&'&'&&)%+$)&,$'%'%($%%')'*'%'*(&(&'&%$%%%$F$F$F$&$&&'&&$'&&'(%&'&'&%'$&'&&)%+$)&,$'%'%($$'%''$(%%'D'#)%$$&$(%'%$$&$($E$(('&%(&($%,(&&&%&&&E&$'E&($)%($%%$&%$&&&&&D'&%%$($'%)+'+'/%+$+(0%&&&$&(&'&%&'%)$F&$%&%'$'%1*-#'$&D(%%$'&&D'%$$'%'%&$(%DD($''$%&$()%&&%&$'E$$'%E$)%,%.,(%&%%'$'&%+$()%&&%&%&$F$'%'%%'$$'E%$)#'$&'$$'$(%+&(&*&&'$'(&$'%&('K/D(J/D&('..($%$'$%&&&%%'%'&$$E$'$G'D$F$'$'$F%G(D&F(D$)#($(&%($%'$E$F$$$$%'$F#'%&%%$'$E$'%&$$$'%&$&$&$'%E&&%'$'%&$F%'$(%&$&$(C)&$$'%$D%$E$&$F$F$&E%#)$(%$$&$(%%$E$&$)$F$F$%%%0@0000H8H40H000047P00P@001000@0B0HP@:H9T8P000LB8d@800@I0<110000QQ8400P10030005940@410020000Q02000@0200000@P0101@8000440400000000808000000000@00000000P`0000000040400@0004<000000000008000030000000000P020T400020@0@00000000000000000000000000P0000000400400000400220080000100000000000000000P000000000000P000000@00402000000000@00000000000000000000040000000000000", "Æ&ÁĂÂА𝔄ÀΑĀ⩓Ą𝔸⁡Å𝒜≔ÃÄ∖⫧⌆Б∵ℬΒ𝔅𝔹˘ℬ≎Ч©Ć⋒ⅅℭČÇĈ∰Ċ¸·ℭΧ⊙⊖⊕⊗∲”’∷⩴≡∯∮ℂ∐∳⨯𝒞⋓≍ⅅ⤑ЂЅЏ‡↡⫤ĎД∇Δ𝔇´˙˝`˜⋄ⅆ𝔻¨⃜≐∯¨⇓⇐⇔⫤⟸⟺⟹⇒⊨⇑⇕∥↓⤓⇵̑⥐⥞↽⥖⥟⇁⥗⊤↧⇓𝒟ĐŊÐÉĚÊЭĖ𝔈È∈Ē◻▫Ę𝔼Ε⩵≂⇌ℰ⩳ΗË∃ⅇФ𝔉◼▪𝔽∀ℱℱЃ>ΓϜĞĢĜГĠ𝔊⋙𝔾≥⋛≧⪢≷⩾≳𝒢≫Ъˇ^Ĥℌℋℍ─ℋĦ≎≏ЕĲЁÍÎИİℑÌℑĪⅈ⇒∬∫⋂⁣⁢Į𝕀ΙℐĨІÏĴЙ𝔍𝕁𝒥ЈЄХЌΚĶК𝔎𝕂𝒦Љ<ĹΛ⟪ℒ↞ĽĻЛ⟨←⇤⇆⌈⟦⥡⇃⥙⌊↔⥎⊣↤⥚⊲⧏⊴⥑⥠↿⥘↼⥒⇐⇔⋚≦≶⪡⩽≲𝔏⋘⇚Ŀ⟵⟷⟶⟸⟺⟹𝕃↙↘ℒ↰Ł≪⤅М ℳ𝔐∓𝕄ℳΜЊŃŇŅН​​​​≫≪\n𝔑⁠\xA0ℕ⫬≢≭∦∉≠≂̸∄≯≱≧̸≫̸≹⩾̸≵≎̸≏̸⋪⧏̸⋬≮≰≸≪̸⩽̸≴⪢̸⪡̸⊀⪯̸⋠∌⋫⧐̸⋭⊏̸⋢⊐̸⋣⊂⃒⊈⊁⪰̸⋡≿̸⊃⃒⊉≁≄≇≉∤𝒩ÑΝŒÓÔОŐ𝔒ÒŌΩΟ𝕆“‘⩔𝒪ØÕ⨷Ö‾⏞⎴⏜∂П𝔓ΦΠ±ℌℙ⪻≺⪯≼≾″∏∷∝𝒫Ψ\"𝔔ℚ𝒬⤐®Ŕ⟫↠⤖ŘŖРℜ∋⇋⥯ℜΡ⟩→⇥⇄⌉⟧⥝⇂⥕⌋⊢↦⥛⊳⧐⊵⥏⥜↾⥔⇀⥓⇒ℝ⥰⇛ℛ↱⧴ЩШЬŚ⪼ŠŞŜС𝔖↓←→↑Σ∘𝕊√□⊓⊏⊑⊐⊒⊔𝒮⋆⋐⋐⊆≻⪰≽≿∋∑⋑⊃⊇⋑Þ™ЋЦ	ΤŤŢТ𝔗∴Θ   ∼≃≅≈𝕋⃛𝒯ŦÚ↟⥉ЎŬÛУŰ𝔘ÙŪ_⏟⎵⏝⋃⊎Ų𝕌↑⤒⇅↕⥮⊥↥⇑⇕↖↗ϒΥŮ𝒰ŨÜ⊫⫫В⊩⫦⋁‖‖∣|❘≀ 𝔙𝕍𝒱⊪Ŵ⋀𝔚𝕎𝒲𝔛Ξ𝕏𝒳ЯЇЮÝŶЫ𝔜𝕐𝒴ŸЖŹŽЗŻ​Ζℨℤ𝒵áă∾∾̳∿â´аæ⁡𝔞àℵℵαā⨿&∧⩕⩜⩘⩚∠⦤∠∡⦨⦩⦪⦫⦬⦭⦮⦯∟⊾⦝∢Å⍼ą𝕒≈⩰⩯≊≋'≈≊å𝒶*≈≍ãä∳⨑⫭≌϶‵∽⋍⊽⌅⌅⎵⎶≌б„∵∵⦰϶ℬβℶ≬𝔟⋂◯⋃⨀⨁⨂⨆★▽△⨄⋁⋀⤍⧫▪▴▾◂▸␣▒░▓█=⃥≡⃥⌐𝕓⊥⊥⋈╗╔╖╓═╦╩╤╧╝╚╜╙║╬╣╠╫╢╟⧉╕╒┐┌─╥╨┬┴⊟⊞⊠╛╘┘└│╪╡╞┼┤├‵˘¦𝒷⁏∽⋍\\⧅⟈••≎⪮≏≏ć∩⩄⩉⩋⩇⩀∩︀⁁ˇ⩍čçĉ⩌⩐ċ¸⦲¢·𝔠ч✓✓χ○⧃ˆ≗↺↻®Ⓢ⊛⊚⊝≗⨐⫯⧂♣♣:≔≔,@∁∘∁ℂ≅⩭∮𝕔∐©℗↵✗𝒸⫏⫑⫐⫒⋯⤸⤵⋞⋟↶⤽∪⩈⩆⩊⊍⩅∪︀↷⤼⋞⋟⋎⋏¤↶↷⋎⋏∲∱⌭⇓⥥†ℸ↓‐⊣⤏˝ďдⅆ‡⇊⩷°δ⦱⥿𝔡⇃⇂⋄⋄♦♦¨ϝ⋲÷÷⋇⋇ђ⌞⌍$𝕕˙≐≑∸∔⊡⌆↓⇊⇃⇂⤐⌟⌌𝒹ѕ⧶đ⋱▿▾⇵⥯⦦џ⟿⩷≑é⩮ě≖ê≕эėⅇ≒𝔢⪚è⪖⪘⪙⏧ℓ⪕⪗ē∅∅∅   ŋ ę𝕖⋕⧣⩱εεϵ≖≕≂⪖⪕=≟≡⩸⧥≓⥱ℯ≐≂ηðë€!∃ℰⅇ≒ф♀ﬃﬀﬄ𝔣ﬁfj♭ﬂ▱ƒ𝕗∀⋔⫙⨍½⅓¼⅕⅙⅛⅔⅖¾⅗⅜⅘⅚⅝⅞⁄⌢𝒻≧⪌ǵγϝ⪆ğĝгġ≥⋛≥≧⩾⩾⪩⪀⪂⪄⋛︀⪔𝔤≫⋙ℷѓ≷⪒⪥⪤≩⪊⪊⪈⪈≩⋧𝕘`ℊ≳⪎⪐>⪧⩺⋗⦕⩼⪆⥸⋗⋛⪌≷≳≩︀≩︀⇔ ½ℋъ↔⥈↭ℏĥ♥♥…⊹𝔥⤥⤦⇿∻↩↪𝕙―𝒽ℏħ⁃‐í⁣îие¡⇔𝔦ìⅈ⨌∭⧜℩ĳīℑℐℑı⊷Ƶ∈℅∞⧝ı∫⊺ℤ⊺⨗⨼ёį𝕚ι⨼¿𝒾∈⋹⋵⋴⋳∈⁢ĩіïĵй𝔧ȷ𝕛𝒿јєκϰķк𝔨ĸхќ𝕜𝓀⇚⇐⤛⤎≦⪋⥢ĺ⦴ℒλ⟨⦑⟨⪅«←⇤⤟⤝↩↫⤹⥳↢⪫⤙⪭⪭︀⤌❲{[⦋⦏⦍ľļ⌈{л⤶“„⥧⥋↲≤←↢↽↼⇇↔⇆⇋↭⋋⋚≤≦⩽⩽⪨⩿⪁⪃⋚︀⪓⪅⋖⋚⪋≶≲⥼⌊𝔩≶⪑↽↼⥪▄љ≪⇇⌞⥫◺ŀ⎰⎰≨⪉⪉⪇⪇≨⋦⟬⇽⟦⟵⟷⟼⟶↫↬⦅𝕝⨭⨴∗_◊◊⧫(⦓⇆⌟⇋⥭‎⊿‹𝓁↰≲⪍⪏[‘‚ł<⪦⩹⋖⋋⋉⥶⩻⦖◃⊴◂⥊⥦≨︀≨︀∺¯♂✠✠↦↦↧↤↥▮⨩м—∡𝔪℧µ∣*⫰·−⊟∸⨪⫛…∓⊧𝕞∓𝓂∾μ⊸⊸⋙̸≫⃒≫̸⇍⇎⋘̸≪⃒≪̸⇏⊯⊮∇ń∠⃒≉⩰̸≋̸ŉ≉♮♮ℕ\xA0≎̸≏̸⩃ňņ≇⩭̸⩂н–≠⇗⤤↗↗≐̸≢⤨≂̸∄∄𝔫≧̸≱≱≧̸⩾̸⩾̸≵≯≯⇎↮⫲∋⋼⋺∋њ⇍≦̸↚‥≰↚↮≰≦̸⩽̸⩽̸≮≴≮⋪⋬∤𝕟¬∉⋹̸⋵̸∉⋷⋶∌∌⋾⋽∦∦⫽⃥∂̸⨔⊀⋠⪯̸⊀⪯̸⇏↛⤳̸↝̸↛⋫⋭⊁⋡⪰̸𝓃∤∦≁≄≄∤∦⋢⋣⊄⫅̸⊈⊂⃒⊈⫅̸⊁⪰̸⊅⫆̸⊉⊃⃒⊉⫆̸≹ñ≸⋪⋬⋫⋭ν#№ ⊭⤄≍⃒⊬≥⃒>⃒⧞⤂≤⃒<⃒⊴⃒⤃⊵⃒∼⃒⇖⤣↖↖⤧Ⓢó⊛⊚ôо⊝ő⨸⊙⦼œ⦿𝔬˛ò⧁⦵Ω∮↺⦾⦻‾⧀ōωο⦶⊖𝕠⦷⦹⊕∨↻⩝ℴℴªº⊶⩖⩗⩛ℴø⊘õ⊗⨶ö⌽∥¶∥⫳⫽∂п%.‰⊥‱𝔭φϕℳ☎π⋔ϖℏℎℏ+⨣⊞⨢∔⨥⩲±⨦⨧±⨕𝕡£≺⪳⪷≼⪯≺⪷≼⪯⪹⪵⋨≾′ℙ⪵⪹⋨∏⌮⌒⌓∝∝≾⊰𝓅ψ 𝔮⨌𝕢⁗𝓆ℍ⨖?≟\"⇛⇒⤜⤏⥤∽̱ŕ√⦳⟩⦒⦥⟩»→⥵⇥⤠⤳⤞↪↬⥅⥴↣↝⤚∶ℚ⤍❳}]⦌⦎⦐řŗ⌉}р⤷⥩””↳ℜℛℜℝ▭®⥽⌋𝔯⇁⇀⥬ρϱ→↣⇁⇀⇄⇌⇉↝⋌˚≓⇄⇌‏⎱⎱⫮⟭⇾⟧⦆𝕣⨮⨵)⦔⨒⇉›𝓇↱]’’⋌⋊▹⊵▸⧎⥨℞ś‚≻⪴⪸š≽⪰şŝ⪶⪺⋩⨓≿с⋅⊡⩦⇘⤥↘↘§;⤩∖∖✶𝔰⌢♯щш∣∥­σςς∼⩪≃≃⪞⪠⪝⪟≆⨤⥲←∖⨳⧤∣⌣⪪⪬⪬︀ь/⧄⌿𝕤♠♠∥⊓⊓︀⊔⊔︀⊏⊑⊏⊑⊐⊒⊐⊒□□▪▪→𝓈∖⌣⋆☆★ϵϕ¯⊂⫅⪽⊆⫃⫁⫋⊊⪿⥹⊂⊆⫅⊊⫋⫇⫕⫓≻⪸≽⪰⪺⪶⋩≿∑♪⊃¹²³⫆⪾⫘⊇⫄⟉⫗⥻⫂⫌⊋⫀⊃⊇⫆⊋⫌⫈⫔⫖⇙⤦↙↙⤪ß⌖τ⎴ťţт⃛⌕𝔱∴∴θϑϑ≈∼ ≈∼þ˜×⊠⨱⨰∭⤨⊤⌶⫱𝕥⫚⤩‴™▵▿◃⊴≜▹⊵◬≜⨺⨹⧍⨻⏢𝓉цћŧ≬↞↠⇑⥣ú↑ўŭûу⇅ű⥮⥾𝔲ù↿↾▀⌜⌜⌏◸ū¨ų𝕦↑↕↿↾⊎υϒυ⇈⌝⌝⌎ů◹𝓊⋰ũ▵▴⇈ü⦧⇕⫨⫩⊨⦜ϵϰ∅ϕϖ∝↕ϱς⊊︀⫋︀⊋︀⫌︀ϑ⊲⊳в⊢∨⊻≚⋮||𝔳⊲⊂⃒⊃⃒𝕧∝⊳𝓋⫋︀⊊︀⫌︀⊋︀⦚ŵ⩟∧≙℘𝔴𝕨℘≀≀𝓌⋂◯⋃▽𝔵⟺⟷ξ⟸⟵⟼⋻⨀𝕩⨁⨂⟹⟶𝓍⨆⨄△⋁⋀ýяŷы¥𝔶ї𝕪𝓎юÿźžзżℨζ𝔷ж⇝𝕫𝓏‍‌"];
 	/** Multiplier deriving the first candidate bucket from a key. */
-	var BUCKET_HASH_1 = 0x9e3779b1;
+	var BUCKET_HASH_1$1 = 0x9e3779b1;
 	/** Multiplier deriving the second candidate bucket from a key. */
-	var BUCKET_HASH_2 = 0x85ebca6b;
+	var BUCKET_HASH_2$1 = 0x85ebca6b;
 	/** Size of the (c0,c1) class table (10-bit index). */
-	var PAIR_TABLE_SIZE = 1024;
+	var PAIR_TABLE_SIZE$1 = 1024;
 	/**
 	* Map an alphanumeric char code to 6 bits (1..62); 0 = not alphanumeric.
 	* Used for the key's last-character field.
 	*/
-	var CHAR_REMAP = (() => {
+	var CHAR_REMAP$1 = (() => {
 		const remap = /* @__PURE__ */ new Uint8Array(128);
 		for (let code = 48; code <= 57; code++) remap[code] = code - 47;
 		for (let code = 65; code <= 90; code++) remap[code] = code - 54;
@@ -439,8 +439,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param nameStart Index of the name's first character.
 	* @param length Length of the name.
 	*/
-	function exactKey(text, nameStart, length) {
-		return text.charCodeAt(nameStart) << 25 | text.charCodeAt(nameStart + 1) << 18 | text.charCodeAt(nameStart + length - 2) << 11 | CHAR_REMAP[text.charCodeAt(nameStart + length - 1)] << 5 | length;
+	function exactKey$1(text, nameStart, length) {
+		return text.charCodeAt(nameStart) << 25 | text.charCodeAt(nameStart + 1) << 18 | text.charCodeAt(nameStart + length - 2) << 11 | CHAR_REMAP$1[text.charCodeAt(nameStart + length - 1)] << 5 | length;
 	}
 	/**
 	* The 10-bit (c0,c1) class index used by the probe front end. The function
@@ -449,7 +449,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param c0 First char code of the candidate name.
 	* @param c1 Second char code.
 	*/
-	function pairIndex(c0, c1) {
+	function pairIndex$1(c0, c1) {
 		return (c0 * 3 << 3 ^ c1) & 1023;
 	}
 	/**
@@ -457,22 +457,22 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param key Exact key.
 	* @param buckets Bucket count.
 	*/
-	function bucketOne(key, buckets) {
-		return (Math.imul(key, BUCKET_HASH_1) >>> 16) * buckets >>> 16;
+	function bucketOne$1(key, buckets) {
+		return (Math.imul(key, BUCKET_HASH_1$1) >>> 16) * buckets >>> 16;
 	}
 	/**
 	* Second candidate bucket for a key.
 	* @param key Exact key.
 	* @param buckets Bucket count.
 	*/
-	function bucketTwo(key, buckets) {
-		return (Math.imul(key, BUCKET_HASH_2) >>> 16) * buckets >>> 16;
+	function bucketTwo$1(key, buckets) {
+		return (Math.imul(key, BUCKET_HASH_2$1) >>> 16) * buckets >>> 16;
 	}
 	/**
 	* Build the lookup structures from a serialized dataset.
 	* @param packed Serialized decode data, see `decode-data-format.ts`.
 	*/
-	function initDecodeData(packed) {
+	function initDecodeData$1(packed) {
 		const [data, values] = packed;
 		const nameCount = data.charCodeAt(0) - 48 << 6 | data.charCodeAt(1) - 48;
 		const suffixesLength = data.charCodeAt(2) - 48 << 6 | data.charCodeAt(3) - 48;
@@ -483,7 +483,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const keys = new Int32Array(slotCount);
 		const slotMidOff = new Uint16Array(slotCount);
 		const slotValue = new Uint16Array(slotCount);
-		const lengthBits = new Uint32Array(PAIR_TABLE_SIZE);
+		const lengthBits = new Uint32Array(PAIR_TABLE_SIZE$1);
 		const middleOffsets = /* @__PURE__ */ new Map();
 		const middles = [];
 		let name = "";
@@ -497,8 +497,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const valueLength = (meta1 >> 5) + 1;
 			name = name.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length - prefixLength);
 			suffixOffset += length - prefixLength;
-			const key = exactKey(name, 0, length);
-			let slot = 2 * ((data.charCodeAt(choicesStart + Math.floor(index / 6)) - 48 & 1 << index % 6) === 0 ? bucketOne : bucketTwo)(key, buckets);
+			const key = exactKey$1(name, 0, length);
+			let slot = 2 * ((data.charCodeAt(choicesStart + Math.floor(index / 6)) - 48 & 1 << index % 6) === 0 ? bucketOne$1 : bucketTwo$1)(key, buckets);
 			if (keys[slot] !== 0) slot += 1;
 			keys[slot] = key;
 			if (length > 4) {
@@ -510,7 +510,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 					for (let middleIndex = 0; middleIndex < middle.length; middleIndex += 2) middles.push(middle.charCodeAt(middleIndex) | middle.charCodeAt(middleIndex + 1) << 16);
 				} else slotMidOff[slot] = existing;
 			}
-			const pair = pairIndex(name.charCodeAt(0), name.charCodeAt(1));
+			const pair = pairIndex$1(name.charCodeAt(0), name.charCodeAt(1));
 			lengthBits[pair] |= length <= 16 ? 1 << length - 2 : 32768;
 			if ((meta0 & 32) !== 0) lengthBits[pair] |= 1 << length - 2 + 16;
 			slotValue[slot] = valueOffset << 2 | valueLength - 1 | (meta0 & 32) >> 4;
@@ -561,25 +561,25 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}) : e[r] = t, e;
 	}
 	// node_modules/parse5/node_modules/entities/dist/decode.js
-	var CHAR_NUM = 35;
-	var CHAR_SEMI = 59;
-	var CHAR_EQUALS = 61;
-	var CHAR_ZERO = 48;
-	var CHAR_LOWER_A = 97;
-	var CHAR_LOWER_X = 120;
-	var CHAR_UPPER_A = 65;
+	var CHAR_NUM$1 = 35;
+	var CHAR_SEMI$1 = 59;
+	var CHAR_EQUALS$1 = 61;
+	var CHAR_ZERO$1 = 48;
+	var CHAR_LOWER_A$1 = 97;
+	var CHAR_LOWER_X$1 = 120;
+	var CHAR_UPPER_A$1 = 65;
 	/** Bit that needs to be set to convert an upper case ASCII character to lower case */
-	var TO_LOWER_BIT = 32;
+	var TO_LOWER_BIT$1 = 32;
 	/**
 	* Unsigned subtraction trick: (code - lo) >>> 0 wraps negatives to large
 	* values, so a single `<=` covers the entire [lo..hi] range check.
 	* @param code Code point to check.
 	*/
-	function isNumber(code) {
-		return code - CHAR_ZERO >>> 0 <= 9;
+	function isNumber$1(code) {
+		return code - CHAR_ZERO$1 >>> 0 <= 9;
 	}
-	function isAlphaNumeric(code) {
-		return isNumber(code) || (code | TO_LOWER_BIT) - CHAR_LOWER_A >>> 0 <= 25;
+	function isAlphaNumeric$1(code) {
+		return isNumber$1(code) || (code | TO_LOWER_BIT$1) - CHAR_LOWER_A$1 >>> 0 <= 25;
 	}
 	/**
 	* Checks if the given character is a valid end character for an entity in an attribute.
@@ -588,13 +588,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* See the example in https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state
 	* @param code Code point to check.
 	*/
-	function isEntityInAttributeInvalidEnd(code) {
-		return code === CHAR_EQUALS || isAlphaNumeric(code);
+	function isEntityInAttributeInvalidEnd$1(code) {
+		return code === CHAR_EQUALS$1 || isAlphaNumeric$1(code);
 	}
 	/**
 	* Decoding mode for named entities.
 	*/
-	var DecodingMode;
+	var DecodingMode$1;
 	(function(DecodingMode) {
 		/** Entities in text nodes that can end with any character. */
 		DecodingMode[DecodingMode["Legacy"] = 0] = "Legacy";
@@ -602,17 +602,17 @@ var docxHtml = (function(exports, docx, docx_math) {
 		DecodingMode[DecodingMode["Strict"] = 1] = "Strict";
 		/** Entities in attributes have limitations on ending characters. */
 		DecodingMode[DecodingMode["Attribute"] = 2] = "Attribute";
-	})(DecodingMode || (DecodingMode = {}));
+	})(DecodingMode$1 || (DecodingMode$1 = {}));
 	/** Decode data for HTML entities. */
-	var htmlDecode = /* #__PURE__ */ initDecodeData(htmlDecodeData);
-	var htmlKeys = /* #__PURE__ */ (() => htmlDecode.keys)();
-	var htmlBuckets = /* #__PURE__ */ (() => htmlDecode.buckets)();
-	var htmlSlotMidOff = /* #__PURE__ */ (() => htmlDecode.slotMidOff)();
-	var htmlLengthBits = /* #__PURE__ */ (() => htmlDecode.lengthBits)();
-	var htmlMiddles = /* #__PURE__ */ (() => htmlDecode.middles)();
+	var htmlDecode$1 = /* #__PURE__ */ initDecodeData$1(htmlDecodeData$1);
+	var htmlKeys$1 = /* #__PURE__ */ (() => htmlDecode$1.keys)();
+	var htmlBuckets$1 = /* #__PURE__ */ (() => htmlDecode$1.buckets)();
+	var htmlSlotMidOff$1 = /* #__PURE__ */ (() => htmlDecode$1.slotMidOff)();
+	var htmlLengthBits$1 = /* #__PURE__ */ (() => htmlDecode$1.lengthBits)();
+	var htmlMiddles$1 = /* #__PURE__ */ (() => htmlDecode$1.middles)();
 	/** Hoisted for the specialized HTML cores; see `emitHtmlValue`. */
-	var htmlSlotValue = /* #__PURE__ */ (() => htmlDecode.slotValue)();
-	var htmlValues = /* #__PURE__ */ (() => htmlDecode.values)();
+	var htmlSlotValue$1 = /* #__PURE__ */ (() => htmlDecode$1.slotValue)();
+	var htmlValues$1 = /* #__PURE__ */ (() => htmlDecode$1.values)();
 	/**
 	* Find the slot matching `text[start..start+length)`, or -1. A match proves
 	* every character of the span (exact key + middle comparison).
@@ -620,19 +620,19 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param start Start of the span in `text`.
 	* @param length Length of the span.
 	*/
-	function findSlotHtml(text, start, length) {
+	function findSlotHtml$1(text, start, length) {
 		const c0 = text.charCodeAt(start);
 		const c1 = text.charCodeAt(start + 1);
 		const c2 = text.charCodeAt(start + length - 2);
 		const c3 = text.charCodeAt(start + length - 1);
 		if ((c0 | c1 | c2 | c3) > 127) return -1;
-		const key = c0 << 25 | c1 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length;
-		let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
+		const key = c0 << 25 | c1 << 18 | c2 << 11 | CHAR_REMAP$1[c3] << 5 | length;
+		let slot = 2 * ((Math.imul(key, BUCKET_HASH_1$1) >>> 16) * htmlBuckets$1 >>> 16);
 		for (let attempt = 0;; attempt++) {
-			if (htmlKeys[slot] === key && (length <= 4 || isMidMatchHtml(slot, text, start, length))) return slot;
-			if (htmlKeys[slot + 1] === key && (length <= 4 || isMidMatchHtml(slot + 1, text, start, length))) return slot + 1;
+			if (htmlKeys$1[slot] === key && (length <= 4 || isMidMatchHtml$1(slot, text, start, length))) return slot;
+			if (htmlKeys$1[slot + 1] === key && (length <= 4 || isMidMatchHtml$1(slot + 1, text, start, length))) return slot + 1;
 			if (attempt === 1) return -1;
-			slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
+			slot = 2 * ((Math.imul(key, BUCKET_HASH_2$1) >>> 16) * htmlBuckets$1 >>> 16);
 		}
 	}
 	/**
@@ -644,23 +644,23 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param start Start of the span in `text`.
 	* @param length Length of the span.
 	*/
-	function isMidMatchHtml(slot, text, start, length) {
-		let wordIndex = htmlSlotMidOff[slot];
+	function isMidMatchHtml$1(slot, text, start, length) {
+		let wordIndex = htmlSlotMidOff$1[slot];
 		let index = start + 2;
 		const end = start + length - 2;
 		while (index + 1 < end) {
-			if ((text.charCodeAt(index) | text.charCodeAt(index + 1) << 16) !== htmlMiddles[wordIndex++]) return false;
+			if ((text.charCodeAt(index) | text.charCodeAt(index + 1) << 16) !== htmlMiddles$1[wordIndex++]) return false;
 			index += 2;
 		}
-		return index === end || text.charCodeAt(index) === (htmlMiddles[wordIndex] & 65535);
+		return index === end || text.charCodeAt(index) === (htmlMiddles$1[wordIndex] & 65535);
 	}
 	/** ASCII digit values; 0xff marks characters outside the hexadecimal range. */
-	var numericDigits = /* #__PURE__ */ (() => {
+	var numericDigits$1 = /* #__PURE__ */ (() => {
 		const digits = (/* @__PURE__ */ new Uint8Array(128)).fill(255);
-		for (let digit = 0; digit < 10; digit++) digits[CHAR_ZERO + digit] = digit;
+		for (let digit = 0; digit < 10; digit++) digits[CHAR_ZERO$1 + digit] = digit;
 		for (let digit = 0; digit < 6; digit++) {
-			digits[CHAR_UPPER_A + digit] = digit + 10;
-			digits[CHAR_LOWER_A + digit] = digit + 10;
+			digits[CHAR_UPPER_A$1 + digit] = digit + 10;
+			digits[CHAR_LOWER_A$1 + digit] = digit + 10;
 		}
 		return digits;
 	})();
@@ -673,14 +673,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param start Start of the name.
 	* @param maxLength Number of available run characters.
 	*/
-	function findLegacySlot(input, start, maxLength) {
-		let legacy = htmlLengthBits[pairIndex(input.charCodeAt(start), input.charCodeAt(start + 1))] >>> 16 & 31;
+	function findLegacySlot$1(input, start, maxLength) {
+		let legacy = htmlLengthBits$1[pairIndex$1(input.charCodeAt(start), input.charCodeAt(start + 1))] >>> 16 & 31;
 		while (legacy !== 0) {
 			const top = 31 - Math.clz32(legacy);
 			legacy ^= 1 << top;
 			if (top + 2 > maxLength) continue;
-			const slot = findSlotHtml(input, start, top + 2);
-			if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0) return slot << 3 | top + 2;
+			const slot = findSlotHtml$1(input, start, top + 2);
+			if (slot >= 0 && (htmlSlotValue$1[slot] & 2) !== 0) return slot << 3 | top + 2;
 		}
 		return -1;
 	}
@@ -692,17 +692,17 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param start Start of the name.
 	* @param mode Decoding mode, including the rules for legacy matches.
 	*/
-	function findLongClassMatch(input, start, mode) {
+	function findLongClassMatch$1(input, start, mode) {
 		const length = input.slice(start, start + 32).indexOf(";");
 		if (length - 2 >>> 0 <= 29) {
-			const slot = findSlotHtml(input, start, length);
+			const slot = findSlotHtml$1(input, start, length);
 			if (slot >= 0) return slot << 6 | length + 1;
 		}
-		if (mode !== DecodingMode.Strict) {
-			const packed = findLegacySlot(input, start, Math.min(31, input.length - start));
+		if (mode !== DecodingMode$1.Strict) {
+			const packed = findLegacySlot$1(input, start, Math.min(31, input.length - start));
 			if (packed >= 0) {
 				const length = packed & 7;
-				if (mode !== DecodingMode.Attribute || start + length >= input.length || !isEntityInAttributeInvalidEnd(input.charCodeAt(start + length))) return packed >> 3 << 6 | length;
+				if (mode !== DecodingMode$1.Attribute || start + length >= input.length || !isEntityInAttributeInvalidEnd$1(input.charCodeAt(start + length))) return packed >> 3 << 6 | length;
 			}
 		}
 		return -1;
@@ -751,13 +751,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 				this,
 				/** The mode in which the decoder is operating. */
 				"decodeMode",
-				DecodingMode.Strict
+				DecodingMode$1.Strict
 			);
 			_defineProperty(
 				this,
 				/** Replacement rules for numeric character references. */
 				"replaceNumericCodePoint",
-				replaceCodePoint
+				replaceCodePoint$1
 			);
 			this.emitCodePoint = emitCodePoint;
 			this.errors = errors;
@@ -772,7 +772,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		*/
 		stateNumericStart(input, offset) {
 			if (offset >= input.length) return -1;
-			if ((input.charCodeAt(offset) | TO_LOWER_BIT) === CHAR_LOWER_X) {
+			if ((input.charCodeAt(offset) | TO_LOWER_BIT$1) === CHAR_LOWER_X$1) {
 				this.state = STATE_NUMERIC_HEX;
 				this.consumed += 1;
 				return this.stateNumericHex(input, offset + 1);
@@ -794,7 +794,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			let index = offset;
 			while (index < inputLength) {
 				const char = input.charCodeAt(index);
-				const digit = numericDigits[char];
+				const digit = numericDigits$1[char];
 				if (digit <= 15) result = result * 16 + digit;
 				else {
 					this.result = result;
@@ -821,11 +821,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 			let { result, consumed } = this;
 			let index = offset;
 			while (index < inputLength) {
-				const digit = input.charCodeAt(index) - CHAR_ZERO;
+				const digit = input.charCodeAt(index) - CHAR_ZERO$1;
 				if (digit >>> 0 > 9) {
 					this.result = result;
 					this.consumed = consumed;
-					return this.emitNumericEntity(digit + CHAR_ZERO, 2);
+					return this.emitNumericEntity(digit + CHAR_ZERO$1, 2);
 				}
 				result = result * 10 + digit;
 				consumed += 1;
@@ -853,11 +853,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 				(_this$errors = this.errors) === null || _this$errors === void 0 || _this$errors.absenceOfDigitsInNumericCharacterReference(this.consumed);
 				return 0;
 			}
-			if (lastCp === CHAR_SEMI) this.consumed += 1;
-			else if (this.decodeMode === DecodingMode.Strict) return 0;
+			if (lastCp === CHAR_SEMI$1) this.consumed += 1;
+			else if (this.decodeMode === DecodingMode$1.Strict) return 0;
 			this.emitCodePoint(this.replaceNumericCodePoint(this.result), this.consumed);
 			if (this.errors) {
-				if (lastCp !== CHAR_SEMI) this.errors.missingSemicolonAfterCharacterReference();
+				if (lastCp !== CHAR_SEMI$1) this.errors.missingSemicolonAfterCharacterReference();
 				this.errors.validateNumericCharacterReference(this.result);
 			}
 			return this.consumed;
@@ -882,7 +882,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		write(input, offset) {
 			switch (this.state) {
 				case STATE_ENTITY_START:
-					if (input.charCodeAt(offset) === CHAR_NUM) {
+					if (input.charCodeAt(offset) === CHAR_NUM$1) {
 						this.state = STATE_NUMERIC_START;
 						this.consumed += 1;
 						return this.stateNumericStart(input, offset + 1);
@@ -944,10 +944,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 		* @param slot The matched slot.
 		*/
 		emitSlot(slot) {
-			const packed = htmlSlotValue[slot];
+			const packed = htmlSlotValue$1[slot];
 			const off = packed >> 2;
-			this.emitCodePoint(htmlValues.charCodeAt(off), this.consumed);
-			if ((packed & 1) !== 0) this.emitCodePoint(htmlValues.charCodeAt(off + 1), this.consumed);
+			this.emitCodePoint(htmlValues$1.charCodeAt(off), this.consumed);
+			if ((packed & 1) !== 0) this.emitCodePoint(htmlValues$1.charCodeAt(off + 1), this.consumed);
 		}
 		startEntity(decodeMode) {
 			super.startEntity(decodeMode);
@@ -956,14 +956,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 		stateNamedEntity(input, offset) {
 			const inputLength = input.length;
 			if (this.runLength === 0 && offset + 17 <= inputLength) {
-				const bits = htmlLengthBits[pairIndex(input.charCodeAt(offset), input.charCodeAt(offset + 1))];
+				const bits = htmlLengthBits$1[pairIndex$1(input.charCodeAt(offset), input.charCodeAt(offset + 1))];
 				if ((bits & 32768) !== 0 && offset + 32 <= inputLength) {
-					const packed = findLongClassMatch(input, offset, this.decodeMode);
+					const packed = findLongClassMatch$1(input, offset, this.decodeMode);
 					if (packed >= 0) {
 						const length = packed & 63;
 						this.consumed = length + 1;
 						this.emitSlot(packed >> 6);
-						if (input.charCodeAt(offset + length - 1) !== CHAR_SEMI) {
+						if (input.charCodeAt(offset + length - 1) !== CHAR_SEMI$1) {
 							var _this$errors3;
 							(_this$errors3 = this.errors) === null || _this$errors3 === void 0 || _this$errors3.missingSemicolonAfterCharacterReference();
 						}
@@ -976,8 +976,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 					const low = probed & -probed;
 					probed ^= low;
 					const length = 33 - Math.clz32(low);
-					if (input.charCodeAt(offset + length) === CHAR_SEMI) {
-						const slot = findSlotHtml(input, offset, length);
+					if (input.charCodeAt(offset + length) === CHAR_SEMI$1) {
+						const slot = findSlotHtml$1(input, offset, length);
 						if (slot >= 0) {
 							this.consumed = length + 2;
 							this.emitSlot(slot);
@@ -986,13 +986,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 					}
 				}
 				if ((bits & 32768) === 0) {
-					if (this.decodeMode !== DecodingMode.Strict) {
-						const packed = findLegacySlot(input, offset, 31);
+					if (this.decodeMode !== DecodingMode$1.Strict) {
+						const packed = findLegacySlot$1(input, offset, 31);
 						if (packed >= 0) {
 							var _this$errors4;
 							const matchLength = packed & 7;
 							const next = input.charCodeAt(offset + matchLength);
-							if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next)) return 0;
+							if (this.decodeMode === DecodingMode$1.Attribute && isEntityInAttributeInvalidEnd$1(next)) return 0;
 							this.consumed = matchLength + 1;
 							this.emitSlot(packed >> 3);
 							(_this$errors4 = this.errors) === null || _this$errors4 === void 0 || _this$errors4.missingSemicolonAfterCharacterReference();
@@ -1008,7 +1008,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const scanEnd = Math.min(inputLength, offset + 32 - runLength);
 			while (index < scanEnd) {
 				const char = input.charCodeAt(index);
-				if (!isAlphaNumeric(char)) {
+				if (!isAlphaNumeric$1(char)) {
 					terminator = char;
 					break;
 				}
@@ -1019,7 +1019,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				this.runLength = runLength;
 				return -1;
 			}
-			if (terminator === CHAR_SEMI && runLength - 2 >>> 0 <= 29) {
+			if (terminator === CHAR_SEMI$1 && runLength - 2 >>> 0 <= 29) {
 				const slot = findBufferedHtmlSlot(this.nameBuffer, runLength);
 				if (slot >= 0) {
 					this.consumed = runLength + 2;
@@ -1027,13 +1027,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 					return this.consumed;
 				}
 			}
-			if (this.decodeMode !== DecodingMode.Strict && runLength >= 2) {
+			if (this.decodeMode !== DecodingMode$1.Strict && runLength >= 2) {
 				const packed = findBufferedLegacySlot(this.nameBuffer, runLength);
 				if (packed >= 0) {
 					var _this$errors5;
 					const length = packed & 7;
 					const next = length < runLength ? this.nameBuffer[length] : terminator;
-					if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next)) return 0;
+					if (this.decodeMode === DecodingMode$1.Attribute && isEntityInAttributeInvalidEnd$1(next)) return 0;
 					this.consumed = length + 1;
 					this.emitSlot(packed >> 3);
 					(_this$errors5 = this.errors) === null || _this$errors5 === void 0 || _this$errors5.missingSemicolonAfterCharacterReference();
@@ -1044,10 +1044,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}
 		endNamedEntity() {
 			var _this$errors6;
-			if (this.decodeMode === DecodingMode.Strict || this.runLength < 2) return 0;
+			if (this.decodeMode === DecodingMode$1.Strict || this.runLength < 2) return 0;
 			const packed = findBufferedLegacySlot(this.nameBuffer, this.runLength);
 			if (packed < 0) return 0;
-			if (this.decodeMode === DecodingMode.Attribute && (packed & 7) < this.runLength) return 0;
+			if (this.decodeMode === DecodingMode$1.Attribute && (packed & 7) < this.runLength) return 0;
 			this.consumed = (packed & 7) + 1;
 			this.emitSlot(packed >> 3);
 			(_this$errors6 = this.errors) === null || _this$errors6 === void 0 || _this$errors6.missingSemicolonAfterCharacterReference();
@@ -1061,24 +1061,24 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param length Number of characters to match.
 	*/
 	function findBufferedHtmlSlot(buffer, length) {
-		const key = buffer[0] << 25 | buffer[1] << 18 | buffer[length - 2] << 11 | CHAR_REMAP[buffer[length - 1]] << 5 | length;
-		let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
+		const key = buffer[0] << 25 | buffer[1] << 18 | buffer[length - 2] << 11 | CHAR_REMAP$1[buffer[length - 1]] << 5 | length;
+		let slot = 2 * ((Math.imul(key, BUCKET_HASH_1$1) >>> 16) * htmlBuckets$1 >>> 16);
 		for (let attempt = 0;; attempt++) {
-			if (htmlKeys[slot] === key && (length <= 4 || isBufferedMiddle(slot, buffer, length))) return slot;
-			if (htmlKeys[slot + 1] === key && (length <= 4 || isBufferedMiddle(slot + 1, buffer, length))) return slot + 1;
+			if (htmlKeys$1[slot] === key && (length <= 4 || isBufferedMiddle(slot, buffer, length))) return slot;
+			if (htmlKeys$1[slot + 1] === key && (length <= 4 || isBufferedMiddle(slot + 1, buffer, length))) return slot + 1;
 			if (attempt === 1) return -1;
-			slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
+			slot = 2 * ((Math.imul(key, BUCKET_HASH_2$1) >>> 16) * htmlBuckets$1 >>> 16);
 		}
 	}
 	function isBufferedMiddle(slot, buffer, length) {
-		let wordIndex = htmlSlotMidOff[slot];
+		let wordIndex = htmlSlotMidOff$1[slot];
 		let index = 2;
 		const end = length - 2;
 		while (index + 1 < end) {
-			if ((buffer[index] | buffer[index + 1] << 16) !== htmlMiddles[wordIndex++]) return false;
+			if ((buffer[index] | buffer[index + 1] << 16) !== htmlMiddles$1[wordIndex++]) return false;
 			index += 2;
 		}
-		return index === end || buffer[index] === (htmlMiddles[wordIndex] & 65535);
+		return index === end || buffer[index] === (htmlMiddles$1[wordIndex] & 65535);
 	}
 	/**
 	* Find the longest legacy name in the buffer, packed as `(slot << 3) | length`.
@@ -1086,13 +1086,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param length Number of buffered characters.
 	*/
 	function findBufferedLegacySlot(buffer, length) {
-		let legacy = htmlLengthBits[pairIndex(buffer[0], buffer[1])] >>> 16 & 31;
+		let legacy = htmlLengthBits$1[pairIndex$1(buffer[0], buffer[1])] >>> 16 & 31;
 		while (legacy !== 0) {
 			const top = 31 - Math.clz32(legacy);
 			legacy ^= 1 << top;
 			if (top + 2 > length) continue;
 			const slot = findBufferedHtmlSlot(buffer, top + 2);
-			if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0) return slot << 3 | top + 2;
+			if (slot >= 0 && (htmlSlotValue$1[slot] & 2) !== 0) return slot << 3 | top + 2;
 		}
 		return -1;
 	}
@@ -2192,7 +2192,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			this.returnState = this.state;
 			this.state = State.CHARACTER_REFERENCE;
 			this.entityStartPos = this.preprocessor.pos;
-			this.entityDecoder.startEntity(this._isCharacterReferenceInAttribute() ? DecodingMode.Attribute : DecodingMode.Legacy);
+			this.entityDecoder.startEntity(this._isCharacterReferenceInAttribute() ? DecodingMode$1.Attribute : DecodingMode$1.Legacy);
 		}
 		_isCharacterReferenceInAttribute() {
 			return this.returnState === State.ATTRIBUTE_VALUE_DOUBLE_QUOTED || this.returnState === State.ATTRIBUTE_VALUE_SINGLE_QUOTED || this.returnState === State.ATTRIBUTE_VALUE_UNQUOTED;
@@ -9775,7 +9775,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		AttributeAction["Start"] = "start";
 	})(AttributeAction || (AttributeAction = {}));
 	// node_modules/css-what/dist/parse.js
-	var reName = /^[^#\\]?(?:\\(?:[\da-f]{1,6}\s?|.)|[\w\u00B0-\uFFFF-])+/;
+	var reName = /^[^#\\{}@(]?(?:\\(?:[\da-f]{1,6}\s?|.)|[\w\u00B0-\uFFFF-])+/;
 	var reEscape = /\\([\da-f]{1,6}\s?|(\s)|.)/gi;
 	var CharCode;
 	(function(CharCode) {
@@ -9861,8 +9861,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 	}
 	var stripQuotesFromPseudos = /* @__PURE__ */ new Set(["contains", "icontains"]);
 	function funescape(_, escaped, escapedWhitespace) {
-		const high = Number.parseInt(escaped, 16) - 65536;
-		return Number.isNaN(high) || escapedWhitespace ? escaped : high < 0 ? String.fromCharCode(high + 65536) : String.fromCharCode(high >> 10 | 55296, high & 1023 | 56320);
+		const codePoint = Number.parseInt(escaped, 16);
+		if (Number.isNaN(codePoint) || escapedWhitespace) return escaped;
+		if (codePoint === 0 || codePoint > 1114111) return "�";
+		return String.fromCodePoint(codePoint);
 	}
 	function unescapeCSS(cssString) {
 		return cssString.replace(reEscape, funescape);
@@ -9882,7 +9884,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	*/
 	function parse$1(selector) {
 		const subselects = [];
-		const endIndex = parseSelector(subselects, `${selector}`, 0);
+		const endIndex = parseSelector(subselects, selector, 0);
 		if (endIndex < selector.length) throw new Error(`Unmatched selector: ${selector.slice(endIndex)}`);
 		return subselects;
 	}
@@ -9950,6 +9952,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}
 		stripWhitespace(0);
 		if (selector.length === selectorIndex) return selectorIndex;
+		const stack = [];
 		loop: while (selectorIndex < selector.length) {
 			const firstChar = selector.charCodeAt(selectorIndex);
 			switch (firstChar) {
@@ -10001,6 +10004,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 							name = getName(1);
 						}
 					}
+					while (selector.charCodeAt(selectorIndex) === CharCode.Colon) name += `:${getName(1)}`;
 					stripWhitespace(0);
 					let action = AttributeAction.Exists;
 					const possibleAction = actionTypes.get(selector.charCodeAt(selectorIndex));
@@ -10075,9 +10079,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 						if (unpackPseudos.has(name)) {
 							if (isQuote(selector.charCodeAt(selectorIndex + 1))) throw new Error(`Pseudo-selector ${name} cannot be quoted`);
 							data = [];
-							selectorIndex = parseSelector(data, selector, selectorIndex + 1);
-							if (selector.charCodeAt(selectorIndex) !== CharCode.RightParenthesis) throw new Error(`Missing closing parenthesis in :${name} (${selector})`);
-							selectorIndex += 1;
+							stripWhitespace(1);
+							if (selectorIndex === selector.length) throw new Error(`Missing closing parenthesis in :${name} (${selector})`);
 						} else {
 							data = readValueWithParenthesis();
 							if (stripQuotesFromPseudos.has(name)) {
@@ -10092,6 +10095,15 @@ var docxHtml = (function(exports, docx, docx_math) {
 						name,
 						data
 					});
+					if (Array.isArray(data)) {
+						stack.push({
+							subselects,
+							tokens,
+							name
+						});
+						subselects = data;
+						tokens = [];
+					}
 					break;
 				}
 				case CharCode.Comma:
@@ -10120,7 +10132,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 							break;
 						}
 					} else if (reName.test(selector.slice(selectorIndex))) name = getName(0);
-					else break loop;
+					else if (stack.length > 0 && firstChar === CharCode.RightParenthesis) {
+						finalizeSubselector();
+						({subselects, tokens} = stack[stack.length - 1]);
+						stack.pop();
+						selectorIndex += 1;
+						break;
+					} else break loop;
 					if (selector.charCodeAt(selectorIndex) === CharCode.Pipe && selector.charCodeAt(selectorIndex + 1) !== CharCode.Pipe) {
 						namespace = name;
 						if (selector.charCodeAt(selectorIndex + 1) === CharCode.Asterisk) {
@@ -10140,71 +10158,119 @@ var docxHtml = (function(exports, docx, docx_math) {
 			}
 		}
 		finalizeSubselector();
+		if (stack.length > 0) throw new Error(`Missing closing parenthesis in :${stack[stack.length - 1].name} (${selector})`);
 		return selectorIndex;
 	}
 	// node_modules/domutils/dist/querying.js
-	/**
-	* Search a node and its children for nodes passing a test function. If `node` is not an array, it will be wrapped in one.
-	*
-	* @category Querying
-	* @param test Function to test nodes on.
-	* @param node Node to search. Will be included in the result set if it matches.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes passing `test`.
-	*/
-	function filter(test, node, recurse = true, limit = Number.POSITIVE_INFINITY) {
-		return find(test, Array.isArray(node) ? node : [node], recurse, limit);
+	function filter(isMatch, node, shouldRecurse = true, limit = Number.POSITIVE_INFINITY) {
+		return find(isMatch, Array.isArray(node) ? node : [node], shouldRecurse, limit);
 	}
-	/**
-	* Search an array of nodes and their children for nodes passing a test function.
-	*
-	* @category Querying
-	* @param test Function to test nodes on.
-	* @param nodes Array of nodes to search.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes passing `test`.
-	*/
-	function find(test, nodes, recurse, limit) {
+	function find(isMatch, nodes, shouldRecurse, limit) {
 		const result = [];
+		if (limit <= 0) return result;
+		if (!shouldRecurse) {
+			const searchedNodes = Array.isArray(nodes) ? nodes : [nodes];
+			for (let index = 0; index < searchedNodes.length; index++) {
+				const node = searchedNodes[index];
+				if (!isMatch(node)) continue;
+				result.push(node);
+				if (--limit <= 0) break;
+			}
+			return result;
+		}
 		/** Stack of the arrays we are looking at. */
 		const nodeStack = [Array.isArray(nodes) ? nodes : [nodes]];
 		/** Stack of the indices within the arrays. */
 		const indexStack = [0];
-		for (;;) {
-			if (indexStack[0] >= nodeStack[0].length) {
+		while (true) {
+			const top = nodeStack.length - 1;
+			if (indexStack[top] >= nodeStack[top].length) {
 				if (indexStack.length === 1) return result;
-				nodeStack.shift();
-				indexStack.shift();
+				nodeStack.pop();
+				indexStack.pop();
 				continue;
 			}
-			const element = nodeStack[0][indexStack[0]++];
-			if (test(element)) {
+			const element = nodeStack[top][indexStack[top]++];
+			if (isMatch(element)) {
 				result.push(element);
 				if (--limit <= 0) return result;
 			}
-			if (recurse && hasChildren(element) && element.children.length > 0) {
-				indexStack.unshift(0);
-				nodeStack.unshift(element.children);
+			if (hasChildren(element) && element.children.length > 0) {
+				indexStack.push(0);
+				nodeStack.push(element.children);
 			}
 		}
 	}
-	/**
-	* Finds one element in a tree that passes a test.
-	*
-	* @category Querying
-	* @param test Function to test nodes on.
-	* @param nodes Node or array of nodes to search.
-	* @param recurse Also consider child nodes.
-	* @returns The first node that passes `test`.
-	*/
-	function findOne$1(test, nodes, recurse = true) {
+	function findOne$1(isMatch, nodes, shouldRecurse = true) {
 		const searchedNodes = Array.isArray(nodes) ? nodes : [nodes];
 		for (const node of searchedNodes) {
-			if (isTag(node) && test(node)) return node;
-			if (recurse && hasChildren(node) && node.children.length > 0) {
-				const found = findOne$1(test, node.children, true);
+			if (isTag(node) && isMatch(node)) return node;
+			if (!(shouldRecurse && hasChildren(node))) continue;
+			const { children } = node;
+			if (children.length > 0) {
+				const found = findOneNested(isMatch, children, 1);
+				if (found) return found;
+			}
+		}
+		return null;
+	}
+	/**
+	* `findOne` that recurses for the first levels of nesting only.
+	*
+	* @param isMatch Function to test nodes on.
+	* @param nodes Array of nodes to search.
+	* @param depth Number of levels above `nodes` that were searched recursively.
+	* @returns The first node that passes `isMatch`.
+	*/
+	function findOneNested(isMatch, nodes, depth) {
+		if (depth > 256) {
+			const root = nodes[Symbol.iterator]();
+			const stack = [{
+				iterator: root,
+				next: root.next
+			}];
+			let found = null;
+			let failure;
+			try {
+				while (stack.length > 0) {
+					const list = stack.pop();
+					const next = Reflect.apply(list.next, list.iterator, []);
+					if (next.done) continue;
+					const node = next.value;
+					stack.push(list);
+					if (isTag(node) && isMatch(node)) {
+						found = node;
+						break;
+					}
+					if (!hasChildren(node)) continue;
+					const { children } = node;
+					if (children.length > 0) {
+						const iterator = children[Symbol.iterator]();
+						stack.push({
+							iterator,
+							next: iterator.next
+						});
+					}
+				}
+			} catch (error) {
+				failure = { error };
+			}
+			while (stack.length > 0) try {
+				var _stack$pop, _stack$pop$iterator, _stack$pop$iterator$r;
+				(_stack$pop = stack.pop()) === null || _stack$pop === void 0 || (_stack$pop$iterator$r = (_stack$pop$iterator = _stack$pop.iterator).return) === null || _stack$pop$iterator$r === void 0 || _stack$pop$iterator$r.call(_stack$pop$iterator);
+			} catch (error) {
+				var _failure;
+				(_failure = failure) !== null && _failure !== void 0 || (failure = { error });
+			}
+			if (failure) throw failure.error;
+			return found;
+		}
+		for (const node of nodes) {
+			if (isTag(node) && isMatch(node)) return node;
+			if (!hasChildren(node)) continue;
+			const { children } = node;
+			if (children.length > 0) {
+				const found = findOneNested(isMatch, children, depth + 1);
 				if (found) return found;
 			}
 		}
@@ -10214,852 +10280,32 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* Checks if a tree of nodes contains at least one node passing a test.
 	*
 	* @category Querying
-	* @param test Function to test nodes on.
+	* @param isMatch Function to test nodes on.
 	* @param nodes Array of nodes to search.
 	* @returns Whether a tree of nodes contains at least one node passing the test.
 	*/
-	function existsOne(test, nodes) {
-		return (Array.isArray(nodes) ? nodes : [nodes]).some((node) => isTag(node) && test(node) || hasChildren(node) && existsOne(test, node.children));
+	function existsOne(isMatch, nodes) {
+		return findOne$1(isMatch, nodes) !== null;
 	}
-	/**
-	* Search an array of nodes and their children for elements passing a test function.
-	*
-	* Same as `find`, but limited to elements and with less options, leading to reduced complexity.
-	*
-	* @category Querying
-	* @param test Function to test nodes on.
-	* @param nodes Array of nodes to search.
-	* @returns All nodes passing `test`.
-	*/
-	function findAll$1(test, nodes) {
+	function findAll$1(isMatch, nodes) {
 		const result = [];
 		const nodeStack = [Array.isArray(nodes) ? nodes : [nodes]];
 		const indexStack = [0];
-		for (;;) {
-			if (indexStack[0] >= nodeStack[0].length) {
+		while (true) {
+			const top = nodeStack.length - 1;
+			if (indexStack[top] >= nodeStack[top].length) {
 				if (nodeStack.length === 1) return result;
-				nodeStack.shift();
-				indexStack.shift();
+				nodeStack.pop();
+				indexStack.pop();
 				continue;
 			}
-			const element = nodeStack[0][indexStack[0]++];
-			if (isTag(element) && test(element)) result.push(element);
+			const element = nodeStack[top][indexStack[top]++];
+			if (isTag(element) && isMatch(element)) result.push(element);
 			if (hasChildren(element) && element.children.length > 0) {
-				indexStack.unshift(0);
-				nodeStack.unshift(element.children);
+				indexStack.push(0);
+				nodeStack.push(element.children);
 			}
 		}
-	}
-	// node_modules/domutils/dist/legacy.js
-	/**
-	* A map of functions to check nodes against.
-	*/
-	var Checks = {
-		tag_name(name) {
-			if (typeof name === "function") return (element) => isTag(element) && name(element.name);
-			if (name === "*") return isTag;
-			return (element) => isTag(element) && element.name === name;
-		},
-		tag_type(type) {
-			if (typeof type === "function") return (element) => type(element.type);
-			return (element) => element.type === type;
-		},
-		tag_contains(data) {
-			if (typeof data === "function") return (element) => isText(element) && data(element.data);
-			return (element) => isText(element) && element.data === data;
-		}
-	};
-	/**
-	* Returns a function to check whether a node has an attribute with a particular
-	* value.
-	*
-	* @param attrib Attribute to check.
-	* @param value Attribute value to look for.
-	* @returns A function to check whether the a node has an attribute with a
-	*   particular value.
-	*/
-	function getAttribCheck(attrib, value) {
-		if (typeof value === "function") return (element) => isTag(element) && value(element.attribs[attrib]);
-		return (element) => isTag(element) && element.attribs[attrib] === value;
-	}
-	/**
-	* Returns a function that returns `true` if either of the input functions
-	* returns `true` for a node.
-	*
-	* @param a First function to combine.
-	* @param b Second function to combine.
-	* @returns A function taking a node and returning `true` if either of the input
-	*   functions returns `true` for the node.
-	*/
-	function combineFuncs(a, b) {
-		return (element) => a(element) || b(element);
-	}
-	/**
-	* Returns a function that executes all checks in `options` and returns `true`
-	* if any of them match a node.
-	*
-	* @param options An object describing nodes to look for.
-	* @returns A function that executes all checks in `options` and returns `true`
-	*   if any of them match a node.
-	*/
-	function compileTest(options) {
-		const funcs = Object.keys(options).map((key) => {
-			const value = options[key];
-			return Object.hasOwn(Checks, key) ? Checks[key](value) : getAttribCheck(key, value);
-		});
-		return funcs.length === 0 ? null : funcs.reduce(combineFuncs);
-	}
-	/**
-	* Checks whether a node matches the description in `options`.
-	*
-	* @category Legacy Query Functions
-	* @param options An object describing nodes to look for.
-	* @param node The element to test.
-	* @returns Whether the element matches the description in `options`.
-	*/
-	function testElement(options, node) {
-		const test = compileTest(options);
-		return test ? test(node) : true;
-	}
-	/**
-	* Returns all nodes that match `options`.
-	*
-	* @category Legacy Query Functions
-	* @param options An object describing nodes to look for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes that match `options`.
-	*/
-	function getElements(options, nodes, recurse, limit = Number.POSITIVE_INFINITY) {
-		const test = compileTest(options);
-		return test ? filter(test, nodes, recurse, limit) : [];
-	}
-	/**
-	* Returns the node with the supplied ID.
-	*
-	* @category Legacy Query Functions
-	* @param id The unique ID attribute value to look for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @returns The node with the supplied ID.
-	*/
-	function getElementById(id, nodes, recurse = true) {
-		if (!Array.isArray(nodes)) nodes = [nodes];
-		return findOne$1(getAttribCheck("id", id), nodes, recurse);
-	}
-	/**
-	* Returns all nodes with the supplied `tagName`.
-	*
-	* @category Legacy Query Functions
-	* @param tagName Tag name to search for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes with the supplied `tagName`.
-	*/
-	function getElementsByTagName(tagName, nodes, recurse = true, limit = Number.POSITIVE_INFINITY) {
-		return filter(Checks["tag_name"](tagName), nodes, recurse, limit);
-	}
-	/**
-	* Returns all nodes with the supplied `className`.
-	*
-	* @category Legacy Query Functions
-	* @param className Class name to search for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes with the supplied `className`.
-	*/
-	function getElementsByClassName(className, nodes, recurse = true, limit = Number.POSITIVE_INFINITY) {
-		return filter(getAttribCheck("class", className), nodes, recurse, limit);
-	}
-	/**
-	* Returns all nodes with the supplied `type`.
-	*
-	* @category Legacy Query Functions
-	* @param type Element type to look for.
-	* @param nodes Nodes to search through.
-	* @param recurse Also consider child nodes.
-	* @param limit Maximum number of nodes to return.
-	* @returns All nodes with the supplied `type`.
-	*/
-	function getElementsByTagType(type, nodes, recurse = true, limit = Number.POSITIVE_INFINITY) {
-		return filter(Checks["tag_type"](type), nodes, recurse, limit);
-	}
-	// node_modules/dom-serializer/node_modules/entities/dist/escape.js
-	/**
-	* Get the named reference for an XML special character or U+00A0.
-	* @param char Code unit matched by one of the escape regexes.
-	*/
-	function getEscape(char) {
-		return char === 34 ? "&quot;" : char === 38 ? "&amp;" : char === 39 ? "&apos;" : char === 60 ? "&lt;" : char === 62 ? "&gt;" : "&nbsp;";
-	}
-	/**
-	* Matches exactly the characters `encodeXML` escapes: the five XML special
-	* characters plus every non-ASCII code unit (lone surrogates included — no
-	* `u` flag). Kept in sync with `XML_BITSET_VALUE`.
-	*
-	* Shared with `encodeNonAsciiHTML` in `encode.ts`. Because the regex is
-	* stateful (`g` flag), every call site must set `lastIndex` before use.
-	*/
-	var xmlEncodeRegex = /["&'<>\u0080-\uFFFF]/g;
-	/**
-	* Whether `code` (a UTF-16 code unit) is escaped by {@link encodeXML}: a
-	* non-ASCII unit, or one of the five XML specials flagged in
-	* `XML_BITSET_VALUE` (which is only meaningful for code units 32-63).
-	* @param code Code unit to test.
-	*/
-	function isXmlEscapable(code) {
-		return code >= 128 || code >= 32 && code < 64 && (0x500000c4 >>> code & 1) === 1;
-	}
-	/**
-	* Encodes all non-ASCII characters, as well as characters not valid in XML
-	* documents using XML entities.
-	*
-	* If a character has no equivalent entity, a numeric hexadecimal reference
-	* (eg. `&#xfc;`) will be used.
-	* @param input Input string to encode.
-	*/
-	function encodeXML(input) {
-		const { length } = input;
-		let out;
-		let last = 0;
-		let index = 0;
-		while (index < length) {
-			const char = input.charCodeAt(index);
-			if (!isXmlEscapable(char)) {
-				const bound = Math.min(index + 32, length);
-				let next = index + 1;
-				while (next < bound && !isXmlEscapable(input.charCodeAt(next))) next++;
-				if (next < bound) {
-					index = next;
-					continue;
-				}
-				if (next >= length) break;
-				xmlEncodeRegex.lastIndex = next;
-				if (!xmlEncodeRegex.test(input)) break;
-				index = xmlEncodeRegex.lastIndex - 1;
-				continue;
-			}
-			if (out === void 0) out = input.substring(0, index);
-			else if (last !== index) out += input.substring(last, index);
-			if (char < 64) {
-				out += getEscape(char);
-				last = index += 1;
-				continue;
-			}
-			const cp = input.codePointAt(index);
-			out += `&#x${cp.toString(16)};`;
-			if (cp !== char) index++;
-			last = index += 1;
-		}
-		if (out === void 0) return input;
-		if (last < length) out += input.substr(last);
-		return out;
-	}
-	/**
-	* Escape `data` using `re`, mapping each matched character to its entity.
-	* Every match is one UTF-16 code unit, so its index is `lastIndex - 1`.
-	* @param re Global regex matching exactly the characters to escape
-	*   (`"`, `&`, `'`, `<`, `>`, `\u00A0` at most).
-	* @param data String to escape.
-	*/
-	function escapeWithRegex(re, data) {
-		re.lastIndex = 0;
-		if (!re.test(data)) return data;
-		let out = "";
-		let last = 0;
-		do {
-			const index = re.lastIndex - 1;
-			if (last !== index) out += data.substring(last, index);
-			const char = data.charCodeAt(index);
-			out += getEscape(char);
-			last = index + 1;
-		} while (re.test(data));
-		return out + data.substring(last);
-	}
-	var attributeEscapeRegex = /["&\u{A0}]/gu;
-	/**
-	* Encodes all characters that have to be escaped in HTML attributes,
-	* following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
-	* @param data String to escape.
-	*/
-	function escapeAttribute(data) {
-		return escapeWithRegex(attributeEscapeRegex, data);
-	}
-	var textEscapeRegex = /[&<>\u{A0}]/gu;
-	/**
-	* Encodes all characters that have to be escaped in HTML text,
-	* following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
-	* @param data String to escape.
-	*/
-	function escapeText(data) {
-		return escapeWithRegex(textEscapeRegex, data);
-	}
-	// node_modules/dom-serializer/dist/foreign-names.js
-	/**
-	* Mixed-case SVG and MathML element names recognized in foreign content.
-	* @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
-	*/
-	var elementNames = new Map("altGlyph altGlyphDef altGlyphItem animateColor animateMotion animateTransform clipPath feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feImage feMerge feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence foreignObject glyphRef linearGradient radialGradient textPath".split(" ").map((name) => [name.toLowerCase(), name]));
-	/**
-	* Mixed-case SVG and MathML attribute names recognized in foreign content.
-	* @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
-	*/
-	var attributeNames = new Map("definitionURL attributeName attributeType baseFrequency baseProfile calcMode clipPathUnits diffuseConstant edgeMode filterUnits glyphRef gradientTransform gradientUnits kernelMatrix kernelUnitLength keyPoints keySplines keyTimes lengthAdjust limitingConeAngle markerHeight markerUnits markerWidth maskContentUnits maskUnits numOctaves pathLength patternContentUnits patternTransform patternUnits pointsAtX pointsAtY pointsAtZ preserveAlpha preserveAspectRatio primitiveUnits refX refY repeatCount repeatDur requiredExtensions requiredFeatures specularConstant specularExponent spreadMethod startOffset stdDeviation stitchTiles surfaceScale systemLanguage tableValues targetX targetY textLength viewBox viewTarget xChannelSelector yChannelSelector zoomAndPan".split(" ").map((name) => [name.toLowerCase(), name]));
-	// node_modules/dom-serializer/dist/index.js
-	/** Elements whose text content is never entity-encoded. */
-	var unencodedElements = new Set("style script xmp iframe noembed noframes plaintext noscript".split(" "));
-	/** HTML void elements — they cannot have children. */
-	var voidElements = new Set("area base basefont br col command embed frame hr img input isindex keygen link meta param source track wbr".split(" "));
-	/** Elements that switch the parser into foreign (XML-like) mode. */
-	var foreignElements = /* @__PURE__ */ new Set(["svg", "math"]);
-	/**
-	* Foreign-mode integration points: children of these elements are parsed
-	* as HTML again, not as foreign content.
-	*/
-	var foreignModeIntegrationPoints = new Set("mi mo mn ms mtext annotation-xml foreignObject desc title".split(" "));
-	/**
-	* Renders a DOM node or an array of DOM nodes to a string.
-	*
-	* Can be thought of as the equivalent of the `outerHTML` of the passed
-	* node(s).
-	* @param node Node to be rendered.
-	* @param options Changes serialization behavior
-	*/
-	function render(node, options = {}) {
-		var _options$xmlMode;
-		const nodes = "length" in node ? node : [node];
-		const xmlMode = (_options$xmlMode = options.xmlMode) !== null && _options$xmlMode !== void 0 ? _options$xmlMode : false;
-		let output = "";
-		for (let index = 0; index < nodes.length; index++) output += renderNode(nodes[index], options, xmlMode);
-		return output;
-	}
-	/**
-	* Render an array of child nodes (skips the single-node wrapping in `render`).
-	* @param children The child nodes to render.
-	* @param options The serialization options.
-	* @param xmlMode The XML mode to use.
-	*/
-	function renderChildren(children, options, xmlMode) {
-		let output = "";
-		for (let index = 0; index < children.length; index++) output += renderNode(children[index], options, xmlMode);
-		return output;
-	}
-	function renderNode(node, options, xmlMode) {
-		switch (node.type) {
-			case Root: return renderChildren(node.children, options, xmlMode);
-			case Directive: return `<${node.data}>`;
-			case Comment$1: return `<!--${node.data}-->`;
-			case CDATA$1: return `<![CDATA[${node.children[0].data}]]>`;
-			case Script:
-			case Style:
-			case Tag: return renderTag(node, options, xmlMode);
-			case Text$1: {
-				var _options$encodeEntiti;
-				const element = node;
-				const data = element.data || "";
-				if (((_options$encodeEntiti = options.encodeEntities) !== null && _options$encodeEntiti !== void 0 ? _options$encodeEntiti : options.decodeEntities) !== false && !(!xmlMode && element.parent && unencodedElements.has(element.parent.name))) return xmlMode || options.encodeEntities !== "utf8" ? encodeXML(data) : escapeText(data);
-				return data;
-			}
-		}
-	}
-	function renderTag(element, options, xmlMode) {
-		if (xmlMode === "foreign") {
-			var _elementNames$get;
-			element.name = (_elementNames$get = elementNames.get(element.name)) !== null && _elementNames$get !== void 0 ? _elementNames$get : element.name;
-			if (element.parent && foreignModeIntegrationPoints.has(element.parent.name)) xmlMode = false;
-		}
-		if (!xmlMode && foreignElements.has(element.name)) xmlMode = "foreign";
-		const { name, children } = element;
-		const isVoid = !xmlMode && voidElements.has(name);
-		let tag = `<${name}${formatAttributes(element.attribs, options, xmlMode)}`;
-		if (children.length === 0 && (xmlMode ? options.selfClosingTags !== false : options.selfClosingTags && isVoid)) tag += xmlMode ? "/>" : " />";
-		else {
-			tag += ">";
-			if (children.length > 0) tag += renderChildren(children, options, xmlMode);
-			if (!isVoid) tag += `</${name}>`;
-		}
-		return tag;
-	}
-	function replaceQuotes(value) {
-		return value.replaceAll("\"", "&quot;");
-	}
-	/**
-	* Serialize an element's attribute map to a string.
-	*
-	* Returns a string with a leading space before each attribute, or an
-	* empty string if there are no attributes. This convention lets the
-	* caller unconditionally concatenate the result onto the tag name.
-	* @param attributes
-	* @param options
-	* @param xmlMode
-	*/
-	function formatAttributes(attributes, options, xmlMode) {
-		var _options$encodeEntiti2, _options$emptyAttrs;
-		if (!attributes) return "";
-		const encode = ((_options$encodeEntiti2 = options.encodeEntities) !== null && _options$encodeEntiti2 !== void 0 ? _options$encodeEntiti2 : options.decodeEntities) === false ? replaceQuotes : xmlMode || options.encodeEntities !== "utf8" ? encodeXML : escapeAttribute;
-		const isForeign = xmlMode === "foreign";
-		const showEmpty = !!((_options$emptyAttrs = options.emptyAttrs) !== null && _options$emptyAttrs !== void 0 ? _options$emptyAttrs : xmlMode);
-		let result = "";
-		for (const key in attributes) {
-			var _attributeNames$get;
-			if (!Object.hasOwn(attributes, key)) continue;
-			const value = attributes[key];
-			const k = isForeign ? (_attributeNames$get = attributeNames.get(key)) !== null && _attributeNames$get !== void 0 ? _attributeNames$get : key : key;
-			result += !showEmpty && (value == null || value === "") ? ` ${k}` : ` ${k}="${encode(value == null ? "" : String(value))}"`;
-		}
-		return result;
-	}
-	// node_modules/domutils/dist/stringify.js
-	/**
-	* @category Stringify
-	* @deprecated Use the `dom-serializer` module directly.
-	* @param node Node to get the outer HTML of.
-	* @param options Options for serialization.
-	* @returns `node`'s outer HTML.
-	*/
-	function getOuterHTML(node, options) {
-		return render(node, options);
-	}
-	/**
-	* @category Stringify
-	* @deprecated Use the `dom-serializer` module directly.
-	* @param node Node to get the inner HTML of.
-	* @param options Options for serialization.
-	* @returns `node`'s inner HTML.
-	*/
-	function getInnerHTML(node, options) {
-		return hasChildren(node) ? node.children.map((node) => getOuterHTML(node, options)).join("") : "";
-	}
-	/**
-	* Get a node's inner text. Same as `textContent`, but inserts newlines for `<br>` tags. Ignores comments.
-	*
-	* @category Stringify
-	* @deprecated Use `textContent` instead.
-	* @param node Node to get the inner text of.
-	* @returns `node`'s inner text.
-	*/
-	function getText(node) {
-		if (Array.isArray(node)) return node.map(getText).join("");
-		if (isTag(node)) return node.name === "br" ? "\n" : getText(node.children);
-		if (isCDATA(node)) return getText(node.children);
-		if (isText(node)) return node.data;
-		return "";
-	}
-	/**
-	* Get a node's text content. Ignores comments.
-	*
-	* @category Stringify
-	* @param node Node to get the text content of.
-	* @returns `node`'s text content.
-	* @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent}
-	*/
-	function textContent(node) {
-		if (Array.isArray(node)) return node.map(textContent).join("");
-		if (hasChildren(node) && !isComment(node)) return textContent(node.children);
-		if (isText(node)) return node.data;
-		return "";
-	}
-	/**
-	* Get a node's inner text, ignoring `<script>` and `<style>` tags. Ignores comments.
-	*
-	* @category Stringify
-	* @param node Node to get the inner text of.
-	* @returns `node`'s inner text.
-	* @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Node/innerText}
-	*/
-	function innerText(node) {
-		if (Array.isArray(node)) return node.map(innerText).join("");
-		if (hasChildren(node) && (node.type === ElementType.Tag || isCDATA(node))) return innerText(node.children);
-		if (isText(node)) return node.data;
-		return "";
-	}
-	// node_modules/domutils/dist/feeds.js
-	/**
-	* Get the feed object from the root of a DOM tree.
-	*
-	* @category Feeds
-	* @param document The DOM to extract the feed from.
-	* @returns The feed.
-	*/
-	function getFeed(document) {
-		const feedRoot = getOneElement(isValidFeed, document);
-		return feedRoot ? feedRoot.name === "feed" ? getAtomFeed(feedRoot) : getRssFeed(feedRoot) : null;
-	}
-	/**
-	* Parse an Atom feed.
-	*
-	* @param feedRoot The root of the feed.
-	* @returns The parsed feed.
-	*/
-	function getAtomFeed(feedRoot) {
-		var _getOneElement2;
-		const childs = feedRoot.children;
-		const feed = {
-			type: "atom",
-			items: getElementsByTagName("entry", childs).map((item) => {
-				var _getOneElement;
-				const { children } = item;
-				const entry = { media: getMediaElements(children) };
-				addConditionally(entry, "id", "id", children);
-				addConditionally(entry, "title", "title", children);
-				const href = (_getOneElement = getOneElement("link", children)) === null || _getOneElement === void 0 ? void 0 : _getOneElement.attribs["href"];
-				if (href) entry.link = href;
-				const description = fetch("summary", children) || fetch("content", children);
-				if (description) entry.description = description;
-				const pubDate = fetch("updated", children);
-				if (pubDate) entry.pubDate = new Date(pubDate);
-				return entry;
-			})
-		};
-		addConditionally(feed, "id", "id", childs);
-		addConditionally(feed, "title", "title", childs);
-		const href = (_getOneElement2 = getOneElement("link", childs)) === null || _getOneElement2 === void 0 ? void 0 : _getOneElement2.attribs["href"];
-		if (href) feed.link = href;
-		addConditionally(feed, "description", "subtitle", childs);
-		const updated = fetch("updated", childs);
-		if (updated) feed.updated = new Date(updated);
-		addConditionally(feed, "author", "email", childs, true);
-		return feed;
-	}
-	/**
-	* Parse a RSS feed.
-	*
-	* @param feedRoot The root of the feed.
-	* @returns The parsed feed.
-	*/
-	function getRssFeed(feedRoot) {
-		var _getOneElement$childr, _getOneElement3;
-		const childs = (_getOneElement$childr = (_getOneElement3 = getOneElement("channel", feedRoot.children)) === null || _getOneElement3 === void 0 ? void 0 : _getOneElement3.children) !== null && _getOneElement$childr !== void 0 ? _getOneElement$childr : [];
-		const feed = {
-			type: feedRoot.name.substr(0, 3),
-			id: "",
-			items: getElementsByTagName("item", feedRoot.children).map((item) => {
-				const { children } = item;
-				const entry = { media: getMediaElements(children) };
-				addConditionally(entry, "id", "guid", children);
-				addConditionally(entry, "title", "title", children);
-				addConditionally(entry, "link", "link", children);
-				addConditionally(entry, "description", "description", children);
-				const pubDate = fetch("pubDate", children) || fetch("dc:date", children);
-				if (pubDate) entry.pubDate = new Date(pubDate);
-				return entry;
-			})
-		};
-		addConditionally(feed, "title", "title", childs);
-		addConditionally(feed, "link", "link", childs);
-		addConditionally(feed, "description", "description", childs);
-		const updated = fetch("lastBuildDate", childs);
-		if (updated) feed.updated = new Date(updated);
-		addConditionally(feed, "author", "managingEditor", childs, true);
-		return feed;
-	}
-	var MEDIA_KEYS_STRING = [
-		"url",
-		"type",
-		"lang"
-	];
-	var MEDIA_KEYS_INT = [
-		"fileSize",
-		"bitrate",
-		"framerate",
-		"samplingrate",
-		"channels",
-		"duration",
-		"height",
-		"width"
-	];
-	/**
-	* Get all media elements of a feed item.
-	*
-	* @param where Nodes to search in.
-	* @returns Media elements.
-	*/
-	function getMediaElements(where) {
-		return getElementsByTagName("media:content", where).map((element) => {
-			const { attribs } = element;
-			const media = {
-				medium: attribs["medium"],
-				isDefault: !!attribs["isDefault"]
-			};
-			for (const attrib of MEDIA_KEYS_STRING) if (attribs[attrib]) media[attrib] = attribs[attrib];
-			for (const attrib of MEDIA_KEYS_INT) if (attribs[attrib]) media[attrib] = Number.parseInt(attribs[attrib], 10);
-			if (attribs["expression"]) media.expression = attribs["expression"];
-			return media;
-		});
-	}
-	/**
-	* Get one element by tag name.
-	*
-	* @param tagName Tag name to look for
-	* @param node Node to search in
-	* @returns The element or null
-	*/
-	function getOneElement(tagName, node) {
-		return getElementsByTagName(tagName, node, true, 1)[0];
-	}
-	/**
-	* Get the text content of an element with a certain tag name.
-	*
-	* @param tagName Tag name to look for.
-	* @param where Node to search in.
-	* @param recurse Whether to recurse into child nodes.
-	* @returns The text content of the element.
-	*/
-	function fetch(tagName, where, recurse = false) {
-		return textContent(getElementsByTagName(tagName, where, recurse, 1)).trim();
-	}
-	/**
-	* Adds a property to an object if it has a value.
-	*
-	* @param object Object to be extended.
-	* @param property Property name.
-	* @param tagName Tag name that contains the conditionally added property.
-	* @param where Element to search for the property.
-	* @param recurse Whether to recurse into child nodes.
-	*/
-	function addConditionally(object, property, tagName, where, recurse = false) {
-		const value = fetch(tagName, where, recurse);
-		if (value) object[property] = value;
-	}
-	/**
-	* Checks if an element is a feed root node.
-	*
-	* @param value The name of the element to check.
-	* @returns Whether an element is a feed root node.
-	*/
-	function isValidFeed(value) {
-		return value === "rss" || value === "feed" || value === "rdf:RDF";
-	}
-	// node_modules/domutils/dist/helpers.js
-	/**
-	* Given an array of nodes, remove any member that is contained by another
-	* member.
-	*
-	* @category Helpers
-	* @param nodes Nodes to filter.
-	* @returns Remaining nodes that aren't contained by other nodes.
-	*/
-	function removeSubsets(nodes) {
-		let index = nodes.length;
-		while (--index >= 0) {
-			const node = nodes[index];
-			if (index > 0 && nodes.lastIndexOf(node, index - 1) >= 0) {
-				nodes.splice(index, 1);
-				continue;
-			}
-			for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) if (nodes.includes(ancestor)) {
-				nodes.splice(index, 1);
-				break;
-			}
-		}
-		return nodes;
-	}
-	/**
-	* @category Helpers
-	* @see {@link http://dom.spec.whatwg.org/#dom-node-comparedocumentposition}
-	*/
-	var DocumentPosition;
-	(function(DocumentPosition) {
-		DocumentPosition[DocumentPosition["DISCONNECTED"] = 1] = "DISCONNECTED";
-		DocumentPosition[DocumentPosition["PRECEDING"] = 2] = "PRECEDING";
-		DocumentPosition[DocumentPosition["FOLLOWING"] = 4] = "FOLLOWING";
-		DocumentPosition[DocumentPosition["CONTAINS"] = 8] = "CONTAINS";
-		DocumentPosition[DocumentPosition["CONTAINED_BY"] = 16] = "CONTAINED_BY";
-	})(DocumentPosition || (DocumentPosition = {}));
-	/**
-	* Compare the position of one node against another node in any other document,
-	* returning a bitmask with the values from {@link DocumentPosition}.
-	*
-	* Document order:
-	* > There is an ordering, document order, defined on all the nodes in the
-	* > document corresponding to the order in which the first character of the
-	* > XML representation of each node occurs in the XML representation of the
-	* > document after expansion of general entities. Thus, the document element
-	* > node will be the first node. Element nodes occur before their children.
-	* > Thus, document order orders element nodes in order of the occurrence of
-	* > their start-tag in the XML (after expansion of entities). The attribute
-	* > nodes of an element occur after the element and before its children. The
-	* > relative order of attribute nodes is implementation-dependent.
-	*
-	* Source:
-	* http://www.w3.org/TR/DOM-Level-3-Core/glossary.html#dt-document-order
-	*
-	* @category Helpers
-	* @param nodeA The first node to use in the comparison
-	* @param nodeB The second node to use in the comparison
-	* @returns A bitmask describing the input nodes' relative position.
-	*
-	* See http://dom.spec.whatwg.org/#dom-node-comparedocumentposition for
-	* a description of these values.
-	*/
-	function compareDocumentPosition(nodeA, nodeB) {
-		const aParents = [];
-		const bParents = [];
-		if (nodeA === nodeB) return 0;
-		let current = hasChildren(nodeA) ? nodeA : nodeA.parent;
-		while (current) {
-			aParents.unshift(current);
-			current = current.parent;
-		}
-		current = hasChildren(nodeB) ? nodeB : nodeB.parent;
-		while (current) {
-			bParents.unshift(current);
-			current = current.parent;
-		}
-		const maxIndex = Math.min(aParents.length, bParents.length);
-		let index = 0;
-		while (index < maxIndex && aParents[index] === bParents[index]) index++;
-		if (index === 0) return DocumentPosition.DISCONNECTED;
-		const sharedParent = aParents[index - 1];
-		const siblings = sharedParent.children;
-		const aSibling = aParents[index];
-		const bSibling = bParents[index];
-		if (siblings.indexOf(aSibling) > siblings.indexOf(bSibling)) {
-			if (sharedParent === nodeB) return DocumentPosition.FOLLOWING | DocumentPosition.CONTAINED_BY;
-			return DocumentPosition.FOLLOWING;
-		}
-		if (sharedParent === nodeA) return DocumentPosition.PRECEDING | DocumentPosition.CONTAINS;
-		return DocumentPosition.PRECEDING;
-	}
-	/**
-	* Sort an array of nodes based on their relative position in the document,
-	* removing any duplicate nodes. If the array contains nodes that do not belong
-	* to the same document, sort order is unspecified.
-	*
-	* @category Helpers
-	* @param nodes Array of DOM nodes.
-	* @returns Collection of unique nodes, sorted in document order.
-	*/
-	function uniqueSort(nodes) {
-		nodes = nodes.filter((node, index, array) => !array.includes(node, index + 1));
-		nodes.sort((a, b) => {
-			const relative = compareDocumentPosition(a, b);
-			if (relative & DocumentPosition.PRECEDING) return -1;
-			if (relative & DocumentPosition.FOLLOWING) return 1;
-			return 0;
-		});
-		return nodes;
-	}
-	// node_modules/domutils/dist/manipulation.js
-	/**
-	* Remove an element from the dom
-	*
-	* @category Manipulation
-	* @param element The element to be removed.
-	*/
-	function removeElement(element) {
-		if (element.prev) element.prev.next = element.next;
-		if (element.next) element.next.prev = element.prev;
-		if (element.parent) {
-			const childs = element.parent.children;
-			const childsIndex = childs.lastIndexOf(element);
-			if (childsIndex !== -1) childs.splice(childsIndex, 1);
-		}
-		element.next = null;
-		element.prev = null;
-		element.parent = null;
-	}
-	/**
-	* Replace an element in the dom
-	*
-	* @category Manipulation
-	* @param element The element to be replaced.
-	* @param replacement The element to be added
-	*/
-	function replaceElement(element, replacement) {
-		replacement.prev = element.prev;
-		if (replacement.prev) replacement.prev.next = replacement;
-		replacement.next = element.next;
-		if (replacement.next) replacement.next.prev = replacement;
-		replacement.parent = element.parent;
-		if (replacement.parent) {
-			const { children } = replacement.parent;
-			const elementIndex = children.lastIndexOf(element);
-			if (elementIndex === -1) return;
-			children[elementIndex] = replacement;
-			element.parent = null;
-		}
-	}
-	/**
-	* Append a child to an element.
-	*
-	* @category Manipulation
-	* @param parent The element to append to.
-	* @param child The element to be added as a child.
-	*/
-	function appendChild(parent, child) {
-		removeElement(child);
-		child.next = null;
-		child.parent = parent;
-		if (parent.children.push(child) > 1) {
-			const sibling = parent.children[parent.children.length - 2];
-			sibling.next = child;
-			child.prev = sibling;
-		} else child.prev = null;
-	}
-	/**
-	* Append an element after another.
-	*
-	* @category Manipulation
-	* @param element The element to append after.
-	* @param next The element be added.
-	*/
-	function append(element, next) {
-		removeElement(next);
-		const { parent } = element;
-		const currentNext = element.next;
-		next.next = currentNext;
-		next.prev = element;
-		element.next = next;
-		next.parent = parent;
-		if (currentNext) {
-			currentNext.prev = next;
-			if (parent) {
-				const childs = parent.children;
-				childs.splice(childs.lastIndexOf(currentNext), 0, next);
-			}
-		} else if (parent) parent.children.push(next);
-	}
-	/**
-	* Prepend a child to an element.
-	*
-	* @category Manipulation
-	* @param parent The element to prepend before.
-	* @param child The element to be added as a child.
-	*/
-	function prependChild(parent, child) {
-		removeElement(child);
-		child.parent = parent;
-		child.prev = null;
-		if (parent.children.unshift(child) === 1) child.next = null;
-		else {
-			const sibling = parent.children[1];
-			sibling.prev = child;
-			child.next = sibling;
-		}
-	}
-	/**
-	* Prepend an element before another.
-	*
-	* @category Manipulation
-	* @param element The element to prepend before.
-	* @param previous The element to be added.
-	*/
-	function prepend(element, previous) {
-		removeElement(previous);
-		const { parent } = element;
-		if (parent) {
-			const childs = parent.children;
-			childs.splice(childs.indexOf(element), 0, previous);
-		}
-		if (element.prev) element.prev.next = previous;
-		previous.parent = parent;
-		previous.prev = element.prev;
-		previous.next = element;
-		element.prev = previous;
 	}
 	// node_modules/domutils/dist/traversal.js
 	/**
@@ -11092,9 +10338,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const siblings = [element];
 		let { prev, next } = element;
 		while (prev != null) {
-			siblings.unshift(prev);
+			siblings.push(prev);
 			({prev} = prev);
 		}
+		if (siblings.length > 1) siblings.reverse();
 		while (next != null) {
 			siblings.push(next);
 			({next} = next);
@@ -11111,7 +10358,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	*/
 	function getAttributeValue(element, name) {
 		const { attribs } = element;
-		return attribs === null || attribs === void 0 ? void 0 : attribs[name];
+		return attribs != null && Object.hasOwn(attribs, name) ? attribs[name] : void 0;
 	}
 	/**
 	* Checks whether an element has an attribute.
@@ -11160,6 +10407,1760 @@ var docxHtml = (function(exports, docx, docx_math) {
 		let { prev } = element;
 		while (prev !== null && !isTag(prev)) ({prev} = prev);
 		return prev;
+	}
+	// node_modules/domutils/dist/legacy.js
+	/**
+	* A map of functions to check nodes against.
+	*/
+	var Checks = {
+		tag_name(name) {
+			if (typeof name === "function") return (element) => isTag(element) && name(element.name);
+			if (name === "*") return isTag;
+			return (element) => isTag(element) && element.name === name;
+		},
+		tag_type(type) {
+			if (typeof type === "function") return (element) => type(element.type);
+			return (element) => element.type === type;
+		},
+		tag_contains(data) {
+			if (typeof data === "function") return (element) => isText(element) && data(element.data);
+			return (element) => isText(element) && element.data === data;
+		}
+	};
+	/**
+	* Returns a function to check whether a node has an attribute with a particular
+	* value.
+	*
+	* @param attrib Attribute to check.
+	* @param value Attribute value to look for.
+	* @returns A function to check whether the a node has an attribute with a
+	*   particular value.
+	*/
+	function getAttribCheck(attrib, value) {
+		if (typeof value === "function") return (element) => isTag(element) && value(getAttributeValue(element, attrib));
+		return (element) => isTag(element) && getAttributeValue(element, attrib) === value;
+	}
+	/**
+	* Returns a function that returns `true` if either of the input functions
+	* returns `true` for a node.
+	*
+	* @param isFirstMatch First function to combine.
+	* @param isSecondMatch Second function to combine.
+	* @returns A function taking a node and returning `true` if either of the input
+	*   functions returns `true` for the node.
+	*/
+	function combineFuncs(isFirstMatch, isSecondMatch) {
+		return (element) => isFirstMatch(element) || isSecondMatch(element);
+	}
+	/**
+	* Returns a function that executes all checks in `options` and returns `true`
+	* if any of them match a node.
+	*
+	* @param options An object describing nodes to look for.
+	* @returns A function that executes all checks in `options` and returns `true`
+	*   if any of them match a node.
+	*/
+	function compileTest(options) {
+		const funcs = Object.entries(options).map(([key, value]) => Object.hasOwn(Checks, key) ? Checks[key](value) : getAttribCheck(key, value));
+		return funcs.length === 0 ? null : funcs.reduce(combineFuncs);
+	}
+	/**
+	* Checks whether a node matches the description in `options`.
+	*
+	* @category Legacy Query Functions
+	* @param options An object describing nodes to look for.
+	* @param node The element to test.
+	* @returns Whether the element matches the description in `options`.
+	*/
+	function testElement(options, node) {
+		const test = compileTest(options);
+		return test ? test(node) : true;
+	}
+	/**
+	* Returns all nodes that match `options`.
+	*
+	* @category Legacy Query Functions
+	* @param options An object describing nodes to look for.
+	* @param nodes Nodes to search through.
+	* @param shouldRecurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes that match `options`.
+	*/
+	function getElements(options, nodes, shouldRecurse, limit = Number.POSITIVE_INFINITY) {
+		const test = compileTest(options);
+		return test ? filter(test, nodes, shouldRecurse, limit) : [];
+	}
+	/**
+	* Returns the node with the supplied ID.
+	*
+	* @category Legacy Query Functions
+	* @param id The unique ID attribute value to look for.
+	* @param nodes Nodes to search through.
+	* @param shouldRecurse Also consider child nodes.
+	* @returns The node with the supplied ID.
+	*/
+	function getElementById(id, nodes, shouldRecurse = true) {
+		if (!Array.isArray(nodes)) nodes = [nodes];
+		return findOne$1(getAttribCheck("id", id), nodes, shouldRecurse);
+	}
+	/**
+	* Returns all nodes with the supplied `tagName`.
+	*
+	* @category Legacy Query Functions
+	* @param tagName Tag name to search for.
+	* @param nodes Nodes to search through.
+	* @param shouldRecurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes with the supplied `tagName`.
+	*/
+	function getElementsByTagName(tagName, nodes, shouldRecurse = true, limit = Number.POSITIVE_INFINITY) {
+		return filter(Checks["tag_name"](tagName), nodes, shouldRecurse, limit);
+	}
+	/**
+	* Returns all nodes with the supplied `className`.
+	*
+	* @category Legacy Query Functions
+	* @param className Class name to search for.
+	* @param nodes Nodes to search through.
+	* @param shouldRecurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes with the supplied `className`.
+	*/
+	function getElementsByClassName(className, nodes, shouldRecurse = true, limit = Number.POSITIVE_INFINITY) {
+		return filter(getAttribCheck("class", className), nodes, shouldRecurse, limit);
+	}
+	/**
+	* Returns all nodes with the supplied `type`.
+	*
+	* @category Legacy Query Functions
+	* @param type Element type to look for.
+	* @param nodes Nodes to search through.
+	* @param shouldRecurse Also consider child nodes.
+	* @param limit Maximum number of nodes to return.
+	* @returns All nodes with the supplied `type`.
+	*/
+	function getElementsByTagType(type, nodes, shouldRecurse = true, limit = Number.POSITIVE_INFINITY) {
+		return filter(Checks["tag_type"](type), nodes, shouldRecurse, limit);
+	}
+	// node_modules/dom-serializer/node_modules/entities/dist/decode-codepoint.js
+	/**
+	* C1 Unicode control character reference replacements (code points 128-159).
+	* Index i gives the replacement for code point 128+i; 0 means "no replacement".
+	*/
+	var c1 = [
+		8364,
+		0,
+		8218,
+		402,
+		8222,
+		8230,
+		8224,
+		8225,
+		710,
+		8240,
+		352,
+		8249,
+		338,
+		0,
+		381,
+		0,
+		0,
+		8216,
+		8217,
+		8220,
+		8221,
+		8226,
+		8211,
+		8212,
+		732,
+		8482,
+		353,
+		8250,
+		339,
+		0,
+		382,
+		376
+	];
+	/**
+	* True for NUL, UTF-16 surrogates, and values past U+10FFFF.
+	* @param codePoint Unicode code point to check.
+	*/
+	function isInvalidCodePoint(codePoint) {
+		return codePoint === 0 || codePoint >= 55296 && codePoint <= 57343 || codePoint > 1114111;
+	}
+	/**
+	* Replace the given code point with U+FFFD if it is NUL (0), a surrogate, or
+	* outside the valid Unicode range. Code points in the C1 controls range
+	* (128-159) are remapped to their Windows-1252 equivalents, following the
+	* HTML spec. All other code points are returned unchanged.
+	* @param codePoint Unicode code point to convert.
+	*/
+	function replaceCodePoint(codePoint) {
+		if (isInvalidCodePoint(codePoint)) return 65533;
+		if (codePoint >= 128 && codePoint <= 159) return c1[codePoint - 128] || codePoint;
+		return codePoint;
+	}
+	/**
+	* Convert the code point of a decoded numeric entity to a string, replacing
+	* invalid values.
+	*
+	* Fast path for plain BMP code points: [1..0x7F] and [0xA0..0xD7FF] pass
+	* `replaceCodePoint` unchanged (no NUL, C1 remap, surrogate, or out-of-range
+	* handling) and fit a single charCode. 0xd760 = 0xD800 (the first surrogate)
+	* - 0xA0.
+	* @param codePoint Unicode code point to convert.
+	*/
+	function codePointToString(codePoint) {
+		return codePoint - 1 >>> 0 < 127 || codePoint - 160 >>> 0 < 55136 ? String.fromCharCode(codePoint) : String.fromCodePoint(replaceCodePoint(codePoint));
+	}
+	// node_modules/dom-serializer/node_modules/entities/dist/generated/decode-data-html.js
+	/**
+	* Serialized decode data; the format is documented in
+	* `src/internal/decode-data-format.ts`. `[0]` is one-byte data (all char
+	* codes <= 0xFF: header, front-coded name suffixes, per-name metadata,
+	* cuckoo choice bits); `[1]` holds the replacement values.
+	*/
+	var htmlDecodeData = ["Q=¨`p0AEligMPacutebrevecircyfrgravelphamacrndogonpfpplyFunctionringscrsigntildeumlBackslashrvwedcyecausernoullistafropfrevescrumpeqCHcyOPYacutepitalDifferentialDyleyscaronedilirconintdotedillanterDotfrhiircleDotMinusPlusTimeslockwiseContourIntegralseCurlyDoubleQuoteQuoteolonengruentinttourIntegralpfroductunterClockwiseContourIntegralrossscrupCapDDotrahdJcyScyZcyaggerrrshvcaronyeltafriacriticalAcuteDotubleAcuteGraveTildemondfferentialDopftDotEqualubleContourIntegralDotwnArrowLeftArrowRightArrowTeeongLeftArrowRightArrowRightArrowRightArrowTeeUpArrowDownArrowVerticalBarwnArrowBarUpArrowBreveLeftRightVectorTeeVectorVectorBarRightTeeVectorVectorBarTeeArrowarrowscrtrokENGTHacutecaronircydotfrgravelementmacrptySmallSquareVerySmallSquareogonpfpsilonqualTildeilibriumscrimtaumlxistsponentialEFcyfrilledSmallSquareVerySmallSquareopfrAlluriertrfscrGJcyTammadbrevecedilircydotfrgopfreaterEqualLessFullEqualGreaterLessSlantEqualTildescrtHARDcyacektcircfrilbertSpaceopfrizontalLinescrtrokumpDownHumpEqualIEcyJligOcyacutecircydotfrgravemacrginaryIpliesntegralrsectionvisibleCommaTimesogonpftascrtildeukcymlJcircyfropfscrercyukcyKHcyJcyappacedilyfropfscrLJcyTacutembdangplacetrfrrcaronedilyeftAngleBracketrrowBarRightArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorRightArrowVectorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowrightarrowssEqualGreaterFullEqualGreaterLessSlantEqualTildefrleftarrowmidotongLeftArrowRightArrowRightArrowleftarrowrightarrowrightarrowpfwerLeftArrowRightArrowscrhtroktMapcyediumSpacellintrffrinusPlusopfscruNJcyacutecaronedilyegativeMediumSpaceThickSpacenSpaceVeryThinSpacestedGreaterGreaterLessLesswLinefroBreaknBreakingSpacepftCongruentupCapDoubleVerticalBarElementqualTildexistsGreaterEqualFullEqualGreaterLessSlantEqualTildeHumpDownHumpEqualLeftTriangleBarEqualssEqualGreaterLessSlantEqualTildeNestedGreaterGreaterLessLessPrecedesEqualSlantEqualReverseElementightTriangleBarEqualSquareSubsetEqualpersetEqualubsetEqualcceedsEqualSlantEqualTildepersetEqualTildeEqualFullEqualTildeVerticalBarscrtildeuOEligacutecircydblacfrgravemacregaicronopfpenCurlyDoubleQuoteQuoterscrlashtildemesumlverBarraceketParenthesisPartialDcyfrhiilusMinusoincareplanepfrecedesEqualSlantEqualTildeimeoductportionalscriQUOTfropfscrRBarrEGacutengrrtlcaronedilyeverseElementquilibriumUpEquilibriumfrhoightAngleBracketrrowBarLeftArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowopfundImpliesrightarrowscrhuleDelayedSHCHcycyOFTcyacutecaronedilircyfrhortDownArrowLeftArrowRightArrowUpArrowigmamallCircleopfqrtuareIntersectionSubsetEqualpersetEqualUnionscrtarubsetEqualcceedsEqualSlantEqualTildehThatmpersetEqualsetTHORNRADESHcycyabucaronedilyfrhereforetaickSpacenSpaceildeEqualFullEqualTildeopfripleDotscrtrokUacuterrocirbrcyevecircydblacfrgravemacrnderBarraceketParenthesisionPlusogonpfpArrowBarDownArrowDownArrowEquilibriumTeeArrowarrowdownarrowperLeftArrowRightArrowsilonringscrtildeumlVDashbarcydashleerbarticalBarLineSeparatorTildeyThinSpacefropfscrvdashWcircedgefropfscrXfriopfscrYAcyIcyUcyacutecircyfropfscrumlZHcyacutecaronydoteroWidthSpacetafropfscraacutebrevecEdircuteyeligfrgravelefsymphphamacrlgpndanddslopevgelemsdaabcdefghrtvbdsphtzarrogonpfpEacireidosproxeqringscrtympeqtildeumlwconintintbNotackcongepsilonprimesimeqrveewedgebrktbrkcongydquoecausemptyvpsirnoutahweenfrigcapircupodotplustimessqcuptartriangledownupuplusveewedgekarowlacklozengesquaretriangledownleftrightnkk12434ocknequivotopfttomwtiexDLRlrHDUduULRlrVHLRhlrboxdLRlrhDUduminusplustimesuLRlrvHLRhlrprimerevevbarscremiimeolbhsubulletmpEeqcacutepandbrcupcapupdotsretoncapsronedilircupssmdotedilmptyvnterdotfrhcyeckmarkiirEceqlearrowleftrightdRSastcircdashefnintmidscirlubsuitoloneqmmatpfnlementxesngdotintpfrodysrrarrossscrubepetdotudarrlreprsclarrppbrcapcapupdotorsrarrmlyeqprecsuccveewedgerenvearrowleftrightveewedwconintintylctydArrHaraggerlethrrshvbkarowlaccaronydaggerrrotseqegltamptyvfishtrharlriamondsuitsegammasinvideontimesonxjcylcornropollarpfteqdotminusplussquareublebarwedgewnarrowdownarrowsharpoonleftrightrbkarowcornropscryoltroktdotrifuarrharwanglezcyigrarreDDototacutestercaronircolonydotefDotrgravesdotlinterslsdotmacrptysetvsp134ngspogonpfparsllussilonvqcircolonsimlantgtrlessualsestivDDvparslrDotarrscrdotimtahumlroxclistpectationonentialefallingdotseqcyemalefiligligligriligjliglatligtnsnofopfrallkvpartintrac123456823534584556878slownscrgElacutemmadpbrevecircydotelqqslantsccdotollesfrggimeljcylEajnEapproxeqqsimopfravescrimeltccirdotlParquestrapproxrrdoteqlessqlesslesssimvertneqqnEhArrairsplfmiltrdcyrcirwbarcirceartsuitlliprconfrksearowwarowoarrmthtokleftarrowrightarrowpfrbarscrlashtrokybullpheniacutecircyecyxclffrgraveiiintntnfinotajligmacrgelinepartthofpedncarefintieodottcalegersrcallarhkprodocygonpftaprodquestscrinEdotsvvtildeukcymljcircyfrmathopfscrercyukcykappavcedilyfrgreenhcyjcyopfscrlAarrrrtailBarrEgHaracuteemptyvgranmbdangdlepquorrbfsfshklpplsimtltailesbarrbrkracekkeslducaronedililubydcaquorrdharusharsheftarrowtailharpoondownupleftarrowsrightarrowsharpoonssquigarrowthreetimesgqqslantsccdotorgessapproxdoteqgtrqgtrgtrsimfishtloorrgEhardulblkjcylarrcornerhardtrimidotoustachenEapproxeqqsimoangrrbrkngleftarrowrightarrowmapstorightarrowoparrowleftrightparflustimeswastbarzengefparltrarrcornerhardmtrisaquocrhimegqbuortroktccirdothreeimeslarrquestrPariefurdsharuharvertneqqnEmDDotacrletesepstodownleftuprkercommaydasheasuredanglefrhoicrodastcirdotnusbdulcpdrnplusodelspfpscrtposultimapmapnGgtvLeftarrowrightarrowltvRightarrowVDashdashablacutengpEidosproxturalsbspumpecapronedilongdotupydasheArrarhkrowdotquivsearimxistsfrgEeqqslantssimtrhArrarrparisdvjcylArrEarrdreftarrowrightarrowqqslantsssimtriemidopftinEdotvabcnivabcparallelsltolintrcueeceqrArrarrcwightarrowtriesccueerhortmidparallelimeqmidparqsubepeubEeseteqqcceqpEeseteqqtglildelgrianglelefteqrightequmerospvDashHarrapdashgetinfinlArretrierArrtriesimwArrarhkrownearoSacutestcircydashblacivotsoldeligfcirrgonravethbarmintlarrcirrossinetmacregaicrondnusopfparerplusrarrderoffmigoforslopevscrlasholtildemesasumlvbarparallelsimltcyercntiodmilptenkfrhivmmatoneitchforkvlanckhkvusacirbcirdouemnsimtwomointintpfundrEapcueecapproxcurlyeqeqnapproxeqqsimsimimesnEapsimodfalarlinesurfptosimurelscriuncspqfrintopfprimescruaternionsintesteqotrAarrrrtailBarrHaraceutedicemptyvngdelequorrapbfscfshklpplsimtlwtailionalsbarrbrkracekkeslducaronedililubydcaldharquorshealinepartsctgfishtloorrhardulovightarrowtailharpoondownupleftarrowsharpoonsrightarrowssquigarrowthreetimesngsingdotseqlarrharmmoustachenmidoangrrbrkparflustimespargtpolintrarrsaquocrhqbuorthreeimesriefltriuluharxsacutebquocEaproncueedilircnEapsimpolintsimydotbeeArrarhkrowctmiswartminusnxtfrownharpchcyyortmidparallelyigmafvmdoteqgElEneplusrarrlarrmallsetminusshpeparslidletesoftcylbarpfpadesuitrqcapsupssubeseteqpesetequareffrarrscretmnmiletarftarfraightepsilonphinsubEdotedotmultnEeplusrarrseteqqneqqimubpccapproxcurlyeqeqnapproxeqqsimsimmngp123EdotsubedothsolublarrmultnEeplusseteqqneqqimubpwArrarhkrownwarzligtargetubrkcaronedilydotelrecfrhere4foretasymvickapproxsimnspkapsimornildemesbardntoeapbotcirforksaprimeradeiangledownlefteqqrighteqdoteminusplussbtimepeziumscryhcytrokwixtoheadleftarrowrightarrowuArrHaracuterrbrcyevecircydarrblacharfishtrgraveharlrblklcornerroptrimacrlogonpfparrowdownarrowharpoonleftrightlussihlonuparrowsrcornerropingtriscrtdotilderifuarrmlwanglevArrBarvDashangrtrepsilonkappanothingphiiroptorhosigmaubsetneqqpsetneqqthetariangleleftrightcydasheebareqlliprbartfrltrinsubpopfproprtriscrubnEepnEezigzagwcircedbargeqierpfropfpreathscrxcapircupdtrifrhArrarrilArrarrmapnisodotpflustimerArrarrscrqcupuplustriveewedgeyacuteycircyenfricyopfscrucymlzacutecaronydoteetrftafrhcyigrarropfscrwjnjC(D%D($(D'%$$ED($'$'$%$'%E$/D'$F%'D(D&#,%%&&$%$)%+%%$E$F$'$&$(#'D&$(%$&4%($(E'%&%($&$)%*$%$%$+)()')($:&5-($'($%*&&&/%%&)%@$'$F$%&&#%%)$&$&$&$(%%%&$(%$$%&%$E$2.&0,.(.(&'%.$F%$&&&(%6)&+*),---&*/1---)-.&)*+,).%*,&,*'('2+,+)1&'1,)2&'&*('($F%'#&D%D($(E&%$$&$ED($)$'%1(2$'%E$)$'((&+$&%%$%D&$(%-#&$E$3)2$F%'%+$&#'D$$'($$($(%&%$$&$E$$$F$./'*,***'*-*($F$$#)$'%$$'$%$.$&%/$&%'$.'(#'$'$&D(D'%$$&$%D($$%&&*%($%&('+%/,($'%E%%$&$($'E%#(%$$E$F$F%'$'#'$&$'$(%$$E$F$F#'D$$(%'%%%+%%$(%'%$$2(',&,-'*'0).+)1&'('-,)'&*(*)(*/&/('/),))/&')-&'('-%1','*'''-'($E$$%+$($/+-'-',+-'-%E%/(-$&%$%'$$#&$%$-%*$E$+$F$&$$#'$($(%'%$$5+-.)+0%5)+%($E$)%1%%%$&,'(&4&*''+H'(&*-(-L-J-'-M-(&O*H&/2F2((%*(***G*M*(&W,K&+.H.-&1'/3F3(&O2(.I4('H,(().H.-.H(I.(&(+(+,+(&.$FD($$#(D(D'%$$($ED($'%&%($F$6,($$$FE'D(&&D&$)('+&'.#+$%$E$%$$$+$/%%$$%)+(+-+(%&%(&*-%$F%$C'$E$&$F#(D%$(%%%%'%$(%'%$$$%/+-*0$%$%$3)'-&-,(*(0*.,)2&(((&+(+))*0&0((/*,*)0&().&(($&%-$-$&%$$-#)%%$($($$%'%'%&%$$E$0(,(-(*$'$-$F$&%')/))/(+)1()($F$&$%&&)(%)+(+-+(&(%$%$&(+(&&C($'$'%%$%%$$(%'%$$E$+&%%K&)$'(((,(($F$+$F%'C)%%''$'&&D'%$$($ED($'$*)',&(.%&('$'%E$)*&*,%,%.%&((%(%,%/(-%%'&$'$F$(D&#($&$%$'($$%%'&$'*+'+,+(&-$E$F$F$(#($'$E$F$F#F$$$F$F#'$&$&D($'%$$E$F$F$&#'$($(%$$&$0%%$%$&$FC)$($$%D%$E&E&%$D'$$%DD($)&%%&$'&%E$$%&&&$&(&$%$&$&%&&)%*$*$*$*$*$*$*$&%(%*$&&'$&'$'%E$$%$%'%$%%%%%')%D'$F%$%&(%D(D&$*%&#'$*'*'('&*%%'&&)%$&''$'%$$'$()$%(%&%'%%&$&'$E$('&'%&''''(&('&&/.%&(&&&($($.()(+0'0'0(&%%&'$&%%&$E&G%%$F%$&&%'%&'$'$'$&$'$'$'$'$&%'$'$'$&$'$'$'$'$'$'$&&&%'$'$'$&$'$'$'$'$&(&'&(&%'$'$'$&$'$'$'$'$'$'$$($'E'$F%&%%'$%%'$''$&'%%%'$'$($#)%$&&&(&&'%&&&D%&&%$'&&E'%&%&(%$&D'%(E%'($E$&%&('%$$%&$&$'%'..()%*$*&*'*'&$&(&&&'$'(&$'($)$%&($&$'%'))&%%'&&&%E&&F$'%$'%&$F%%'$&$'$$'$))$%&&%%')$%$&(&&'%&&&%&D%')$&+*'(&((F&&.-(%&%&$*%&$(#'$&$(%'%%%%'$$)%&$(%$$$%(&%%(D%%&%($(%D$''$$&'&*''$%$%(%&%$F&)*&&$&$(&&$(%E%$&%(&&(&'&)%/%*'-'..($*%'&&$F&$%%%'$'%%'$$'%&$)$&%)#(%%D(%'$(%%G$%'%$$&$$$'%D$$E'%$&&$$%)%$%$&&$'%&(&($%%'%($$%%%$'%E$&'%%&%%'&'$$(&'%&&**'%'&&&%(%%)$'%&$&%&%%$%E$D&%%$&%&%,&,#0$%$($(%&&&%D$'$G$&%&%&$&$F%'&$'$$*D(($H$($($($'%($G%($($'%'%($'%&%%&$F#%%$$(%&($%$$($'%$$&$$%$%$&$&(%$&%&&)$*$&D'%$E$$%$$'$&$$%$%$%$$%%%''%$&$'$%&$F$'$&%%'$'$D$%%&%%&%'%(%*'%&&&)((&'&&$K%E#'$(%%%'%'&$'&'$$&$'$()&%'%'$E$*&($'%'%.'-%E%'$F%'%'$(%'C)$$E&%$$&E&$%%DD($$%'&%%'%&$'$'&%''''&%%%%&$$%'%&(&%'%$&&&(''&(&'$&%&%E%%$'D($F%%'$'&'$($'$$$%'$'E%#(%$$E$'$F$F%'$'#(($$(%$$E$($&$&$F$F#(%%%'$'$$%$$&$(%)%'%'%%'$'%%$E&%%'$(%'%'%'%'%'&'%%$&&&$'D$'%&%'($&%'&)$$(%'&%%%%$$&%&($%(&(%%$$%*,''..%'-'-1$,+,-'-%$%$&$&(%$&%&&)$*$&D'%&*'&'()''&'&$(%'%D$$%$$''$($%&$&$$%&%)%'%&$(%')'$%%%''%$&$'$%&$'&%%&%.+-')'-%.,(%&&D&&%(%'&&%$&'&$$&'%$'%)%&($%$%&$(%E%$%%'$'$%%&%($%'D$%%&%%&%'%'%'%(%'&$'$'$$*&'$K%E#(D&%%&$'&%$&&)')')%%'$(%$$'$/$E$%D'%$&&&&F&%&($($)$$&%%$($(%E$$$F%'$$%)%&#F%D&D$,(-%D%D&D$-$(%'$'%'%E%$&D&E&%&'%&(%*$D&%F(D$&&&%'%&(F%%%$$'$$%&%''$(%%F%'%'&E%')$$E$E%$&$'D'H&D%&%$&$$'%&%&$$%$&$%$$&$'%D%&%%%$&*(-&$'D'H&D'$%&%$&%($$&$FE$&%(D(F(%)$)$&%(%)$)$$&'('E'D%(%$&&&D'$(E$'%&(D(D%,%&($$%&&&D&D%*)+%%'$($%&%&%((%%%'D'$'F*%,D&%(E&$'D'$'F*%,D$&E'%%%.0%,(1%$$%$&&&%$(%'%E%'%E&D%(%'&D&D'F%'&G%F$'%''$(%%'#%D(%%$&G$%$$'%'%%%%%'$'$'%D$&E'%$$'%$$&$'%&&'%&%$$'%&%(&$&&$F$&%&%&$$%&%$&%(%F$F$%'%%%(%$$&E'%%D(&&)%D&$'#&F$''&&'$&$$%$(&&&&&$&'$E$%&$%'%&$$%*%$$()$'%%%'''$'&'%($'$G%'&'&$$$*%EE&$$%$%%%&%$&$')'*'%'*(&(&'&%&($%%&%&&%%&(''''&$'%%&%'$F%$$(#F$&$F$($F$-'&%&(%E%#(%%%'$'$&$F&&%&%)%%'$'$'%E&%%'%'$(%'$'%'%'%'%'&'%'$%'&%('$'%&%'($&%'&)$$(%'&%%%%$$&%(%&($%%$&'&'''$%%E$$(%'%D$''$($%$&$$,-'(./%(-,+(.(-(-%%%-$'%&%$$()'$'$'&%%&%&&D&&%($&'%%)$'$(%E%$%%&%($$(%'%%'$'$''$)$$#)$'$$%$%%&&%&%$&&%&%%&%&&%)%&%$$&'$'$$'%''$(%E%%%%'%)'$%%$E&&$'%'&$%)(+E$$'($($%$&&&$'$&$'$&$'$&%&'&'$'$/&&%)%%&%%$&$'D$(%$&$'%%E$()&&$$'(D&%(D%&($(&+%'$($(&+%%$&&($&$$'$F%'%'%'$&'$%0+&&%$%&$&&&$'&&'&%'$&'&'&&)%+$)&,$'%'%($%%')'*'%'*(&(&'&%$%%%$F$F$F$&$&&'&&$'&&'(%&'&'&%'$&'&&)%+$)&,$'%'%($$'%''$(%%'D'#)%$$&$(%'%$$&$($E$(('&%(&($%,(&&&%&&&E&$'E&($)%($%%$&%$&&&&&D'&%%$($'%)+'+'/%+$+(0%&&&$&(&'&%&'%)$F&$%&%'$'%1*-#'$&D(%%$'&&D'%$$'%'%&$(%DD($''$%&$()%&&%&$'E$$'%E$)%,%.,(%&%%'$'&%+$()%&&%&%&$F$'%'%%'$$'E%$)#'$&'$$'$(%+&(&*&&'$'(&$'%&('K/D(J/D&('..($%$'$%&&&%%'%'&$$E$'$G'D$F$'$'$F%G(D&F(D$)#($(&%($%'$E$F$$$$%'$F#'%&%%$'$E$'%&$$$'%&$&$&$'%E&&%'$'%&$F%'$(%&$&$(C)&$$'%$D%$E$&$F$F$&E%#)$(%$$&$(%%$E$&$)$F$F$%%%0@0000H8H40H000047P00P@001000@0B0HP@:H9T8P000LB8d@800@I0<110000QQ8400P10030005940@410020000Q02000@0200000@P0101@8000440400000000808000000000@00000000P`0000000040400@0004<000000000008000030000000000P020T400020@0@00000000000000000000000000P0000000400400000400220080000100000000000000000P000000000000P000000@00402000000000@00000000000000000000040000000000000", "Æ&ÁĂÂА𝔄ÀΑĀ⩓Ą𝔸⁡Å𝒜≔ÃÄ∖⫧⌆Б∵ℬΒ𝔅𝔹˘ℬ≎Ч©Ć⋒ⅅℭČÇĈ∰Ċ¸·ℭΧ⊙⊖⊕⊗∲”’∷⩴≡∯∮ℂ∐∳⨯𝒞⋓≍ⅅ⤑ЂЅЏ‡↡⫤ĎД∇Δ𝔇´˙˝`˜⋄ⅆ𝔻¨⃜≐∯¨⇓⇐⇔⫤⟸⟺⟹⇒⊨⇑⇕∥↓⤓⇵̑⥐⥞↽⥖⥟⇁⥗⊤↧⇓𝒟ĐŊÐÉĚÊЭĖ𝔈È∈Ē◻▫Ę𝔼Ε⩵≂⇌ℰ⩳ΗË∃ⅇФ𝔉◼▪𝔽∀ℱℱЃ>ΓϜĞĢĜГĠ𝔊⋙𝔾≥⋛≧⪢≷⩾≳𝒢≫Ъˇ^Ĥℌℋℍ─ℋĦ≎≏ЕĲЁÍÎИİℑÌℑĪⅈ⇒∬∫⋂⁣⁢Į𝕀ΙℐĨІÏĴЙ𝔍𝕁𝒥ЈЄХЌΚĶК𝔎𝕂𝒦Љ<ĹΛ⟪ℒ↞ĽĻЛ⟨←⇤⇆⌈⟦⥡⇃⥙⌊↔⥎⊣↤⥚⊲⧏⊴⥑⥠↿⥘↼⥒⇐⇔⋚≦≶⪡⩽≲𝔏⋘⇚Ŀ⟵⟷⟶⟸⟺⟹𝕃↙↘ℒ↰Ł≪⤅М ℳ𝔐∓𝕄ℳΜЊŃŇŅН​​​​≫≪\n𝔑⁠\xA0ℕ⫬≢≭∦∉≠≂̸∄≯≱≧̸≫̸≹⩾̸≵≎̸≏̸⋪⧏̸⋬≮≰≸≪̸⩽̸≴⪢̸⪡̸⊀⪯̸⋠∌⋫⧐̸⋭⊏̸⋢⊐̸⋣⊂⃒⊈⊁⪰̸⋡≿̸⊃⃒⊉≁≄≇≉∤𝒩ÑΝŒÓÔОŐ𝔒ÒŌΩΟ𝕆“‘⩔𝒪ØÕ⨷Ö‾⏞⎴⏜∂П𝔓ΦΠ±ℌℙ⪻≺⪯≼≾″∏∷∝𝒫Ψ\"𝔔ℚ𝒬⤐®Ŕ⟫↠⤖ŘŖРℜ∋⇋⥯ℜΡ⟩→⇥⇄⌉⟧⥝⇂⥕⌋⊢↦⥛⊳⧐⊵⥏⥜↾⥔⇀⥓⇒ℝ⥰⇛ℛ↱⧴ЩШЬŚ⪼ŠŞŜС𝔖↓←→↑Σ∘𝕊√□⊓⊏⊑⊐⊒⊔𝒮⋆⋐⋐⊆≻⪰≽≿∋∑⋑⊃⊇⋑Þ™ЋЦ	ΤŤŢТ𝔗∴Θ   ∼≃≅≈𝕋⃛𝒯ŦÚ↟⥉ЎŬÛУŰ𝔘ÙŪ_⏟⎵⏝⋃⊎Ų𝕌↑⤒⇅↕⥮⊥↥⇑⇕↖↗ϒΥŮ𝒰ŨÜ⊫⫫В⊩⫦⋁‖‖∣|❘≀ 𝔙𝕍𝒱⊪Ŵ⋀𝔚𝕎𝒲𝔛Ξ𝕏𝒳ЯЇЮÝŶЫ𝔜𝕐𝒴ŸЖŹŽЗŻ​Ζℨℤ𝒵áă∾∾̳∿â´аæ⁡𝔞àℵℵαā⨿&∧⩕⩜⩘⩚∠⦤∠∡⦨⦩⦪⦫⦬⦭⦮⦯∟⊾⦝∢Å⍼ą𝕒≈⩰⩯≊≋'≈≊å𝒶*≈≍ãä∳⨑⫭≌϶‵∽⋍⊽⌅⌅⎵⎶≌б„∵∵⦰϶ℬβℶ≬𝔟⋂◯⋃⨀⨁⨂⨆★▽△⨄⋁⋀⤍⧫▪▴▾◂▸␣▒░▓█=⃥≡⃥⌐𝕓⊥⊥⋈╗╔╖╓═╦╩╤╧╝╚╜╙║╬╣╠╫╢╟⧉╕╒┐┌─╥╨┬┴⊟⊞⊠╛╘┘└│╪╡╞┼┤├‵˘¦𝒷⁏∽⋍\\⧅⟈••≎⪮≏≏ć∩⩄⩉⩋⩇⩀∩︀⁁ˇ⩍čçĉ⩌⩐ċ¸⦲¢·𝔠ч✓✓χ○⧃ˆ≗↺↻®Ⓢ⊛⊚⊝≗⨐⫯⧂♣♣:≔≔,@∁∘∁ℂ≅⩭∮𝕔∐©℗↵✗𝒸⫏⫑⫐⫒⋯⤸⤵⋞⋟↶⤽∪⩈⩆⩊⊍⩅∪︀↷⤼⋞⋟⋎⋏¤↶↷⋎⋏∲∱⌭⇓⥥†ℸ↓‐⊣⤏˝ďдⅆ‡⇊⩷°δ⦱⥿𝔡⇃⇂⋄⋄♦♦¨ϝ⋲÷÷⋇⋇ђ⌞⌍$𝕕˙≐≑∸∔⊡⌆↓⇊⇃⇂⤐⌟⌌𝒹ѕ⧶đ⋱▿▾⇵⥯⦦џ⟿⩷≑é⩮ě≖ê≕эėⅇ≒𝔢⪚è⪖⪘⪙⏧ℓ⪕⪗ē∅∅∅   ŋ ę𝕖⋕⧣⩱εεϵ≖≕≂⪖⪕=≟≡⩸⧥≓⥱ℯ≐≂ηðë€!∃ℰⅇ≒ф♀ﬃﬀﬄ𝔣ﬁfj♭ﬂ▱ƒ𝕗∀⋔⫙⨍½⅓¼⅕⅙⅛⅔⅖¾⅗⅜⅘⅚⅝⅞⁄⌢𝒻≧⪌ǵγϝ⪆ğĝгġ≥⋛≥≧⩾⩾⪩⪀⪂⪄⋛︀⪔𝔤≫⋙ℷѓ≷⪒⪥⪤≩⪊⪊⪈⪈≩⋧𝕘`ℊ≳⪎⪐>⪧⩺⋗⦕⩼⪆⥸⋗⋛⪌≷≳≩︀≩︀⇔ ½ℋъ↔⥈↭ℏĥ♥♥…⊹𝔥⤥⤦⇿∻↩↪𝕙―𝒽ℏħ⁃‐í⁣îие¡⇔𝔦ìⅈ⨌∭⧜℩ĳīℑℐℑı⊷Ƶ∈℅∞⧝ı∫⊺ℤ⊺⨗⨼ёį𝕚ι⨼¿𝒾∈⋹⋵⋴⋳∈⁢ĩіïĵй𝔧ȷ𝕛𝒿јєκϰķк𝔨ĸхќ𝕜𝓀⇚⇐⤛⤎≦⪋⥢ĺ⦴ℒλ⟨⦑⟨⪅«←⇤⤟⤝↩↫⤹⥳↢⪫⤙⪭⪭︀⤌❲{[⦋⦏⦍ľļ⌈{л⤶“„⥧⥋↲≤←↢↽↼⇇↔⇆⇋↭⋋⋚≤≦⩽⩽⪨⩿⪁⪃⋚︀⪓⪅⋖⋚⪋≶≲⥼⌊𝔩≶⪑↽↼⥪▄љ≪⇇⌞⥫◺ŀ⎰⎰≨⪉⪉⪇⪇≨⋦⟬⇽⟦⟵⟷⟼⟶↫↬⦅𝕝⨭⨴∗_◊◊⧫(⦓⇆⌟⇋⥭‎⊿‹𝓁↰≲⪍⪏[‘‚ł<⪦⩹⋖⋋⋉⥶⩻⦖◃⊴◂⥊⥦≨︀≨︀∺¯♂✠✠↦↦↧↤↥▮⨩м—∡𝔪℧µ∣*⫰·−⊟∸⨪⫛…∓⊧𝕞∓𝓂∾μ⊸⊸⋙̸≫⃒≫̸⇍⇎⋘̸≪⃒≪̸⇏⊯⊮∇ń∠⃒≉⩰̸≋̸ŉ≉♮♮ℕ\xA0≎̸≏̸⩃ňņ≇⩭̸⩂н–≠⇗⤤↗↗≐̸≢⤨≂̸∄∄𝔫≧̸≱≱≧̸⩾̸⩾̸≵≯≯⇎↮⫲∋⋼⋺∋њ⇍≦̸↚‥≰↚↮≰≦̸⩽̸⩽̸≮≴≮⋪⋬∤𝕟¬∉⋹̸⋵̸∉⋷⋶∌∌⋾⋽∦∦⫽⃥∂̸⨔⊀⋠⪯̸⊀⪯̸⇏↛⤳̸↝̸↛⋫⋭⊁⋡⪰̸𝓃∤∦≁≄≄∤∦⋢⋣⊄⫅̸⊈⊂⃒⊈⫅̸⊁⪰̸⊅⫆̸⊉⊃⃒⊉⫆̸≹ñ≸⋪⋬⋫⋭ν#№ ⊭⤄≍⃒⊬≥⃒>⃒⧞⤂≤⃒<⃒⊴⃒⤃⊵⃒∼⃒⇖⤣↖↖⤧Ⓢó⊛⊚ôо⊝ő⨸⊙⦼œ⦿𝔬˛ò⧁⦵Ω∮↺⦾⦻‾⧀ōωο⦶⊖𝕠⦷⦹⊕∨↻⩝ℴℴªº⊶⩖⩗⩛ℴø⊘õ⊗⨶ö⌽∥¶∥⫳⫽∂п%.‰⊥‱𝔭φϕℳ☎π⋔ϖℏℎℏ+⨣⊞⨢∔⨥⩲±⨦⨧±⨕𝕡£≺⪳⪷≼⪯≺⪷≼⪯⪹⪵⋨≾′ℙ⪵⪹⋨∏⌮⌒⌓∝∝≾⊰𝓅ψ 𝔮⨌𝕢⁗𝓆ℍ⨖?≟\"⇛⇒⤜⤏⥤∽̱ŕ√⦳⟩⦒⦥⟩»→⥵⇥⤠⤳⤞↪↬⥅⥴↣↝⤚∶ℚ⤍❳}]⦌⦎⦐řŗ⌉}р⤷⥩””↳ℜℛℜℝ▭®⥽⌋𝔯⇁⇀⥬ρϱ→↣⇁⇀⇄⇌⇉↝⋌˚≓⇄⇌‏⎱⎱⫮⟭⇾⟧⦆𝕣⨮⨵)⦔⨒⇉›𝓇↱]’’⋌⋊▹⊵▸⧎⥨℞ś‚≻⪴⪸š≽⪰şŝ⪶⪺⋩⨓≿с⋅⊡⩦⇘⤥↘↘§;⤩∖∖✶𝔰⌢♯щш∣∥­σςς∼⩪≃≃⪞⪠⪝⪟≆⨤⥲←∖⨳⧤∣⌣⪪⪬⪬︀ь/⧄⌿𝕤♠♠∥⊓⊓︀⊔⊔︀⊏⊑⊏⊑⊐⊒⊐⊒□□▪▪→𝓈∖⌣⋆☆★ϵϕ¯⊂⫅⪽⊆⫃⫁⫋⊊⪿⥹⊂⊆⫅⊊⫋⫇⫕⫓≻⪸≽⪰⪺⪶⋩≿∑♪⊃¹²³⫆⪾⫘⊇⫄⟉⫗⥻⫂⫌⊋⫀⊃⊇⫆⊋⫌⫈⫔⫖⇙⤦↙↙⤪ß⌖τ⎴ťţт⃛⌕𝔱∴∴θϑϑ≈∼ ≈∼þ˜×⊠⨱⨰∭⤨⊤⌶⫱𝕥⫚⤩‴™▵▿◃⊴≜▹⊵◬≜⨺⨹⧍⨻⏢𝓉цћŧ≬↞↠⇑⥣ú↑ўŭûу⇅ű⥮⥾𝔲ù↿↾▀⌜⌜⌏◸ū¨ų𝕦↑↕↿↾⊎υϒυ⇈⌝⌝⌎ů◹𝓊⋰ũ▵▴⇈ü⦧⇕⫨⫩⊨⦜ϵϰ∅ϕϖ∝↕ϱς⊊︀⫋︀⊋︀⫌︀ϑ⊲⊳в⊢∨⊻≚⋮||𝔳⊲⊂⃒⊃⃒𝕧∝⊳𝓋⫋︀⊊︀⫌︀⊋︀⦚ŵ⩟∧≙℘𝔴𝕨℘≀≀𝓌⋂◯⋃▽𝔵⟺⟷ξ⟸⟵⟼⋻⨀𝕩⨁⨂⟹⟶𝓍⨆⨄△⋁⋀ýяŷы¥𝔶ї𝕪𝓎юÿźžзżℨζ𝔷ж⇝𝕫𝓏‍‌"];
+	/** Multiplier deriving the first candidate bucket from a key. */
+	var BUCKET_HASH_1 = 0x9e3779b1;
+	/** Multiplier deriving the second candidate bucket from a key. */
+	var BUCKET_HASH_2 = 0x85ebca6b;
+	/** Size of the (c0,c1) class table (10-bit index). */
+	var PAIR_TABLE_SIZE = 1024;
+	/**
+	* Map an alphanumeric char code to 6 bits (1..62); 0 = not alphanumeric.
+	* Used for the key's last-character field.
+	*/
+	var CHAR_REMAP = (() => {
+		const remap = /* @__PURE__ */ new Uint8Array(128);
+		for (let code = 48; code <= 57; code++) remap[code] = code - 47;
+		for (let code = 65; code <= 90; code++) remap[code] = code - 54;
+		for (let code = 97; code <= 122; code++) remap[code] = code - 60;
+		return remap;
+	})();
+	/**
+	* The exact 32-bit key for a name occurring at `nameStart` with `length`
+	* chars. Covers the first two and last two characters plus the length;
+	* middle characters are verified separately against the names blob.
+	*
+	* The hot decoder inlines this computation; tests assert both stay in sync
+	* by looking every entity up through the public API.
+	* @param text Text containing the name.
+	* @param nameStart Index of the name's first character.
+	* @param length Length of the name.
+	*/
+	function exactKey(text, nameStart, length) {
+		return text.charCodeAt(nameStart) << 25 | text.charCodeAt(nameStart + 1) << 18 | text.charCodeAt(nameStart + length - 2) << 11 | CHAR_REMAP[text.charCodeAt(nameStart + length - 1)] << 5 | length;
+	}
+	/**
+	* The 10-bit (c0,c1) class index used by the probe front end. The function
+	* was chosen by exhaustive search over load-free mixers for minimal
+	* candidate-set collisions on the real entity set.
+	* @param c0 First char code of the candidate name.
+	* @param c1 Second char code.
+	*/
+	function pairIndex(c0, c1) {
+		return (c0 * 3 << 3 ^ c1) & 1023;
+	}
+	/**
+	* First candidate bucket for a key in a table of `buckets` buckets.
+	* @param key Exact key.
+	* @param buckets Bucket count.
+	*/
+	function bucketOne(key, buckets) {
+		return (Math.imul(key, BUCKET_HASH_1) >>> 16) * buckets >>> 16;
+	}
+	/**
+	* Second candidate bucket for a key.
+	* @param key Exact key.
+	* @param buckets Bucket count.
+	*/
+	function bucketTwo(key, buckets) {
+		return (Math.imul(key, BUCKET_HASH_2) >>> 16) * buckets >>> 16;
+	}
+	/**
+	* Build the lookup structures from a serialized dataset.
+	* @param packed Serialized decode data, see `decode-data-format.ts`.
+	*/
+	function initDecodeData(packed) {
+		const [data, values] = packed;
+		const nameCount = data.charCodeAt(0) - 48 << 6 | data.charCodeAt(1) - 48;
+		const suffixesLength = data.charCodeAt(2) - 48 << 6 | data.charCodeAt(3) - 48;
+		const buckets = data.charCodeAt(4) - 48 << 6 | data.charCodeAt(5) - 48;
+		const metaStart = 6 + suffixesLength;
+		const choicesStart = metaStart + 2 * nameCount;
+		const slotCount = 2 * buckets;
+		const keys = new Int32Array(slotCount);
+		const slotMidOff = new Uint16Array(slotCount);
+		const slotValue = new Uint16Array(slotCount);
+		const lengthBits = new Uint32Array(PAIR_TABLE_SIZE);
+		const middleOffsets = /* @__PURE__ */ new Map();
+		const middles = [];
+		let name = "";
+		let suffixOffset = 6;
+		let valueOffset = 0;
+		for (let index = 0; index < nameCount; index++) {
+			const meta0 = data.charCodeAt(metaStart + 2 * index) - 35;
+			const meta1 = data.charCodeAt(metaStart + 2 * index + 1) - 35;
+			const prefixLength = meta0 & 31;
+			const length = prefixLength + (meta1 & 31);
+			const valueLength = (meta1 >> 5) + 1;
+			name = name.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length - prefixLength);
+			suffixOffset += length - prefixLength;
+			const key = exactKey(name, 0, length);
+			let slot = 2 * ((data.charCodeAt(choicesStart + Math.floor(index / 6)) - 48 & 1 << index % 6) === 0 ? bucketOne : bucketTwo)(key, buckets);
+			if (keys[slot] !== 0) slot += 1;
+			keys[slot] = key;
+			if (length > 4) {
+				const middle = name.slice(2, length - 2);
+				const existing = middleOffsets.get(middle);
+				if (existing === void 0) {
+					middleOffsets.set(middle, middles.length);
+					slotMidOff[slot] = middles.length;
+					for (let middleIndex = 0; middleIndex < middle.length; middleIndex += 2) middles.push(middle.charCodeAt(middleIndex) | middle.charCodeAt(middleIndex + 1) << 16);
+				} else slotMidOff[slot] = existing;
+			}
+			const pair = pairIndex(name.charCodeAt(0), name.charCodeAt(1));
+			lengthBits[pair] |= length <= 16 ? 1 << length - 2 : 32768;
+			if ((meta0 & 32) !== 0) lengthBits[pair] |= 1 << length - 2 + 16;
+			slotValue[slot] = valueOffset << 2 | valueLength - 1 | (meta0 & 32) >> 4;
+			valueOffset += valueLength;
+		}
+		return {
+			keys,
+			buckets,
+			slotMidOff,
+			slotValue,
+			values,
+			lengthBits,
+			middles: new Uint32Array(middles)
+		};
+	}
+	// node_modules/dom-serializer/node_modules/entities/dist/decode.js
+	var CHAR_AMP = 38;
+	var CHAR_NUM = 35;
+	var CHAR_SEMI = 59;
+	var CHAR_EQUALS = 61;
+	var CHAR_ZERO = 48;
+	var CHAR_LOWER_A = 97;
+	var CHAR_LOWER_X = 120;
+	var CHAR_UPPER_A = 65;
+	/** Bit that needs to be set to convert an upper case ASCII character to lower case */
+	var TO_LOWER_BIT = 32;
+	/**
+	* Unsigned subtraction trick: (code - lo) >>> 0 wraps negatives to large
+	* values, so a single `<=` covers the entire [lo..hi] range check.
+	* @param code Code point to check.
+	*/
+	function isNumber(code) {
+		return code - CHAR_ZERO >>> 0 <= 9;
+	}
+	function isAlphaNumeric(code) {
+		return isNumber(code) || (code | TO_LOWER_BIT) - CHAR_LOWER_A >>> 0 <= 25;
+	}
+	/**
+	* Checks if the given character is a valid end character for an entity in an attribute.
+	*
+	* Attribute values that aren't terminated properly aren't parsed, and shouldn't lead to a parser error.
+	* See the example in https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state
+	* @param code Code point to check.
+	*/
+	function isEntityInAttributeInvalidEnd(code) {
+		return code === CHAR_EQUALS || isAlphaNumeric(code);
+	}
+	/**
+	* Decoding mode for named entities.
+	*/
+	var DecodingMode;
+	(function(DecodingMode) {
+		/** Entities in text nodes that can end with any character. */
+		DecodingMode[DecodingMode["Legacy"] = 0] = "Legacy";
+		/** Only allow entities terminated with a semicolon. */
+		DecodingMode[DecodingMode["Strict"] = 1] = "Strict";
+		/** Entities in attributes have limitations on ending characters. */
+		DecodingMode[DecodingMode["Attribute"] = 2] = "Attribute";
+	})(DecodingMode || (DecodingMode = {}));
+	/** Decode data for HTML entities. */
+	var htmlDecode = /* #__PURE__ */ initDecodeData(htmlDecodeData);
+	var htmlKeys = /* #__PURE__ */ (() => htmlDecode.keys)();
+	var htmlBuckets = /* #__PURE__ */ (() => htmlDecode.buckets)();
+	var htmlSlotMidOff = /* #__PURE__ */ (() => htmlDecode.slotMidOff)();
+	var htmlLengthBits = /* #__PURE__ */ (() => htmlDecode.lengthBits)();
+	var htmlMiddles = /* #__PURE__ */ (() => htmlDecode.middles)();
+	/** Hoisted for the specialized HTML cores; see `emitHtmlValue`. */
+	var htmlSlotValue = /* #__PURE__ */ (() => htmlDecode.slotValue)();
+	var htmlValues = /* #__PURE__ */ (() => htmlDecode.values)();
+	/**
+	* The replacement string for a packed `slotValue` entry. Most values need
+	* just one UTF-16 code unit.
+	* @param packed Replacement offset, legacy flag, and length from `htmlSlotValue`.
+	*/
+	function emitHtmlValue(packed) {
+		const off = packed >> 2;
+		return (packed & 1) === 0 ? htmlValues.charAt(off) : htmlValues.slice(off, off + (packed & 1) + 1);
+	}
+	/**
+	* Find the slot matching `text[start..start+length)`, or -1. A match proves
+	* every character of the span (exact key + middle comparison).
+	* @param text Input text.
+	* @param start Start of the span in `text`.
+	* @param length Length of the span.
+	*/
+	function findSlotHtml(text, start, length) {
+		const c0 = text.charCodeAt(start);
+		const c1 = text.charCodeAt(start + 1);
+		const c2 = text.charCodeAt(start + length - 2);
+		const c3 = text.charCodeAt(start + length - 1);
+		if ((c0 | c1 | c2 | c3) > 127) return -1;
+		const key = c0 << 25 | c1 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length;
+		let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
+		for (let attempt = 0;; attempt++) {
+			if (htmlKeys[slot] === key && (length <= 4 || isMidMatchHtml(slot, text, start, length))) return slot;
+			if (htmlKeys[slot + 1] === key && (length <= 4 || isMidMatchHtml(slot + 1, text, start, length))) return slot + 1;
+			if (attempt === 1) return -1;
+			slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
+		}
+	}
+	/**
+	* Compare the middle characters (positions 2..length-3) of the candidate at
+	* `slot` against the input. The key already proves the outer characters and
+	* the length. Names of length at most four are accepted by the caller.
+	* @param slot Slot of the candidate.
+	* @param text Input text.
+	* @param start Start of the span in `text`.
+	* @param length Length of the span.
+	*/
+	function isMidMatchHtml(slot, text, start, length) {
+		let wordIndex = htmlSlotMidOff[slot];
+		let index = start + 2;
+		const end = start + length - 2;
+		while (index + 1 < end) {
+			if ((text.charCodeAt(index) | text.charCodeAt(index + 1) << 16) !== htmlMiddles[wordIndex++]) return false;
+			index += 2;
+		}
+		return index === end || text.charCodeAt(index) === (htmlMiddles[wordIndex] & 65535);
+	}
+	/**
+	* `parseNumericEntity` packs its two results into one integer:
+	* `(consumed << CONSUMED_SHIFT) | codePoint`. The code point occupies the low
+	* 21 bits (max 0x110000, clamped before packing); `consumed` takes the upper
+	* 11 bits and is read back with `>>> CONSUMED_SHIFT`, so the sign bit set by a
+	* large `consumed` is harmless. The maximum consumed field is reserved for
+	* long references, whose full length is stored in `longNumericConsumed`.
+	* A zero return means "no numeric entity".
+	*/
+	var NUMERIC_CONSUMED_SHIFT = 21;
+	var NUMERIC_CODE_POINT_MASK = 2097151;
+	var NUMERIC_CONSUMED_OVERFLOW = 2047;
+	/** Full length, including `&`, when the packed consumed field overflows. */
+	var longNumericConsumed = 0;
+	/**
+	* Recover the consumed count before the next numeric parse can overwrite
+	* `longNumericConsumed`. This avoids allocating a tuple for each reference.
+	* @param packed Packed result of `parseNumericEntity`.
+	*/
+	function unpackConsumed(packed) {
+		const consumed = packed >>> NUMERIC_CONSUMED_SHIFT;
+		return consumed === NUMERIC_CONSUMED_OVERFLOW ? longNumericConsumed : consumed;
+	}
+	/** ASCII digit values; 0xff marks characters outside the hexadecimal range. */
+	var numericDigits = /* #__PURE__ */ (() => {
+		const digits = (/* @__PURE__ */ new Uint8Array(128)).fill(255);
+		for (let digit = 0; digit < 10; digit++) digits[CHAR_ZERO + digit] = digit;
+		for (let digit = 0; digit < 6; digit++) {
+			digits[CHAR_UPPER_A + digit] = digit + 10;
+			digits[CHAR_LOWER_A + digit] = digit + 10;
+		}
+		return digits;
+	})();
+	/**
+	* Parse a numeric entity starting right after the `#`. In legacy mode the
+	* terminating semicolon is optional. Returns the number of characters
+	* consumed (counting the `&` and `#`) packed with the code point (see
+	* the packing constants above), or 0 if there is no valid numeric entity at this
+	* position.
+	* @param input Input string.
+	* @param offset Index right after the `#`.
+	* @param isStrict Whether a terminating semicolon is required.
+	*/
+	function parseNumericEntity(input, offset, isStrict) {
+		const inputLength = input.length;
+		let index = offset;
+		let codePoint = 0;
+		let digitsStart;
+		if ((input.charCodeAt(index) | TO_LOWER_BIT) === CHAR_LOWER_X) {
+			index += 1;
+			digitsStart = index;
+			while (index < inputLength) {
+				const char = input.charCodeAt(index);
+				if (char >= 128) break;
+				const digit = numericDigits[char];
+				if (digit <= 15) {
+					codePoint = codePoint * 16 + digit;
+					index++;
+				} else break;
+			}
+		} else {
+			digitsStart = index;
+			while (index < inputLength) {
+				const char = input.charCodeAt(index);
+				if (char >= 128) break;
+				const digit = numericDigits[char];
+				if (digit <= 9) {
+					codePoint = codePoint * 10 + digit;
+					index++;
+				} else break;
+			}
+		}
+		if (index === digitsStart) return 0;
+		if (codePoint > 1114111) codePoint = 1114112;
+		let consumed = index - offset + 2;
+		if (index < inputLength && input.charCodeAt(index) === CHAR_SEMI) consumed += 1;
+		else if (isStrict) return 0;
+		if (consumed >= NUMERIC_CONSUMED_OVERFLOW) {
+			longNumericConsumed = consumed;
+			consumed = NUMERIC_CONSUMED_OVERFLOW;
+		}
+		return consumed << NUMERIC_CONSUMED_SHIFT | codePoint;
+	}
+	/**
+	* Find the longest legacy (semicolon-less) match for the name starting at
+	* `start`, using the per-class legacy length bits. Returns
+	* `slot << 3 | matchLength`, or -1 if there is no match. Only called after
+	* the exact probes failed (the miss path).
+	* @param input Input text.
+	* @param start Start of the name.
+	* @param maxLength Number of available run characters.
+	*/
+	function findLegacySlot(input, start, maxLength) {
+		let legacy = htmlLengthBits[pairIndex(input.charCodeAt(start), input.charCodeAt(start + 1))] >>> 16 & 31;
+		while (legacy !== 0) {
+			const top = 31 - Math.clz32(legacy);
+			legacy ^= 1 << top;
+			if (top + 2 > maxLength) continue;
+			const slot = findSlotHtml(input, start, top + 2);
+			if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0) return slot << 3 | top + 2;
+		}
+		return -1;
+	}
+	/**
+	* Match a class containing long names without probing all its shorter lengths.
+	* The 32-character window bounds the scan even for invalid or unterminated runs.
+	* Returns `(slot << 6) | consumed`, excluding the `&`, or -1 on a miss.
+	* @param input Input containing the candidate name.
+	* @param start Start of the name.
+	* @param mode Decoding mode, including the rules for legacy matches.
+	*/
+	function findLongClassMatch(input, start, mode) {
+		const length = input.slice(start, start + 32).indexOf(";");
+		if (length - 2 >>> 0 <= 29) {
+			const slot = findSlotHtml(input, start, length);
+			if (slot >= 0) return slot << 6 | length + 1;
+		}
+		if (mode !== DecodingMode.Strict) {
+			const packed = findLegacySlot(input, start, Math.min(31, input.length - start));
+			if (packed >= 0) {
+				const length = packed & 7;
+				if (mode !== DecodingMode.Attribute || start + length >= input.length || !isEntityInAttributeInvalidEnd(input.charCodeAt(start + length))) return packed >> 3 << 6 | length;
+			}
+		}
+		return -1;
+	}
+	/**
+	* The next `&` to resume from after emitting a replacement, given the index
+	* just past it. A leaf the decoders call after every emit: the common
+	* adjacent-entity case (`&amp;&lt;`) skips the `indexOf` C++ call.
+	* @param input Input text.
+	* @param last Index just past the entity that was emitted.
+	*/
+	function nextOffset(input, last) {
+		if (last >= input.length) return -1;
+		return input.charCodeAt(last) === CHAR_AMP ? last : input.indexOf("&", last);
+	}
+	/**
+	* Synchronous HTML decoder, shared by all three decoding modes.
+	* @param input String to decode.
+	* @param mode Decoding mode for named entities.
+	*/
+	function decodeHtmlText(input, mode) {
+		const isLegacyAllowed = mode !== DecodingMode.Strict;
+		let offset = input.indexOf("&");
+		if (offset < 0) return input;
+		const inputLength = input.length;
+		let result = "";
+		let last = 0;
+		do {
+			const start = offset + 1;
+			if (start + 1 >= inputLength) break;
+			const c0 = input.charCodeAt(start);
+			if (c0 === CHAR_AMP) {
+				offset = start;
+				continue;
+			}
+			if (c0 === CHAR_NUM) {
+				const packed = parseNumericEntity(input, start + 1, !isLegacyAllowed);
+				const consumed = unpackConsumed(packed);
+				if (consumed === 0) offset = input.indexOf("&", start);
+				else {
+					if (last !== offset) result += input.slice(last, offset);
+					result += codePointToString(packed & NUMERIC_CODE_POINT_MASK);
+					last = offset + consumed;
+					offset = nextOffset(input, last);
+				}
+				continue;
+			}
+			const bits = htmlLengthBits[pairIndex(c0, input.charCodeAt(start + 1))];
+			if ((bits & 32768) !== 0) {
+				const packed = findLongClassMatch(input, start, mode);
+				if (packed >= 0) {
+					if (last !== offset) result += input.slice(last, offset);
+					result += emitHtmlValue(htmlSlotValue[packed >> 6]);
+					last = start + (packed & 63);
+					offset = nextOffset(input, last);
+				} else offset = input.indexOf("&", start);
+				continue;
+			}
+			let probed = bits & 32767;
+			let matched = -1;
+			while (probed !== 0) {
+				const low = probed & -probed;
+				probed ^= low;
+				const length = 33 - Math.clz32(low);
+				const end = start + length;
+				if (end > inputLength) break;
+				const isTerminated = end < inputLength && input.charCodeAt(end) === CHAR_SEMI;
+				if (!(isTerminated || isLegacyAllowed && (bits >>> length + 14 & 1) !== 0)) continue;
+				const slot = findSlotHtml(input, start, length);
+				if (slot < 0) continue;
+				if (isTerminated) {
+					matched = slot << 6 | 32 | length + 1;
+					break;
+				}
+				if ((htmlSlotValue[slot] & 2) !== 0) matched = slot << 6 | length;
+			}
+			if (matched >= 0) {
+				const length = matched & 31;
+				if ((matched & 32) !== 0 || mode !== DecodingMode.Attribute || start + length >= inputLength || !isEntityInAttributeInvalidEnd(input.charCodeAt(start + length))) {
+					if (last !== offset) result += input.slice(last, offset);
+					result += emitHtmlValue(htmlSlotValue[matched >> 6]);
+					last = start + length;
+					offset = nextOffset(input, last);
+					continue;
+				}
+			}
+			offset = input.indexOf("&", start + 1);
+		} while (offset >= 0);
+		return result + input.slice(last);
+	}
+	/**
+	* Decodes an HTML string in an attribute.
+	* @param htmlAttribute The string to decode.
+	* @returns The decoded string.
+	*/
+	function decodeHTMLAttribute(htmlAttribute) {
+		return decodeHtmlText(htmlAttribute, DecodingMode.Attribute);
+	}
+	// node_modules/dom-serializer/node_modules/entities/dist/escape.js
+	/**
+	* Get the named reference for an XML special character or U+00A0.
+	* @param char Code unit matched by one of the escape regexes.
+	*/
+	function getEscape(char) {
+		return char === 34 ? "&quot;" : char === 38 ? "&amp;" : char === 39 ? "&apos;" : char === 60 ? "&lt;" : char === 62 ? "&gt;" : "&nbsp;";
+	}
+	/**
+	* Matches exactly the characters `encodeXML` escapes: the five XML special
+	* characters plus every non-ASCII code unit (lone surrogates included — no
+	* `u` flag). Kept in sync with `XML_BITSET_VALUE`.
+	*
+	* Shared with `encodeNonAsciiHTML` in `encode.ts`. Because the regex is
+	* stateful (`g` flag), every call site must set `lastIndex` before use.
+	*/
+	var xmlEncodeRegex = /["&'<>\u0080-\uFFFF]/g;
+	/**
+	* Whether `code` (a UTF-16 code unit) is escaped by {@link encodeXML}: a
+	* non-ASCII unit, or one of the five XML specials flagged in
+	* `XML_BITSET_VALUE` (which is only meaningful for code units 32-63).
+	* @param code Code unit to test.
+	*/
+	function isXmlEscapable(code) {
+		return code >= 128 || code >= 32 && code < 64 && (0x500000c4 >>> code & 1) === 1;
+	}
+	/**
+	* Encodes all non-ASCII characters, as well as characters not valid in XML
+	* documents using XML entities.
+	*
+	* If a character has no equivalent entity, a numeric decimal reference
+	* (eg. `&#252;`) will be used.
+	* @param input Input string to encode.
+	*/
+	function encodeXML(input) {
+		const { length } = input;
+		let out;
+		let last = 0;
+		let index = 0;
+		while (index < length) {
+			const char = input.charCodeAt(index);
+			if (!isXmlEscapable(char)) {
+				const bound = Math.min(index + 32, length);
+				let next = index + 1;
+				while (next < bound && !isXmlEscapable(input.charCodeAt(next))) next++;
+				if (next < bound) {
+					index = next;
+					continue;
+				}
+				if (next >= length) break;
+				xmlEncodeRegex.lastIndex = next;
+				if (!xmlEncodeRegex.test(input)) break;
+				index = xmlEncodeRegex.lastIndex - 1;
+				continue;
+			}
+			if (out === void 0) out = input.substring(0, index);
+			else if (last !== index) out += input.substring(last, index);
+			if (char < 64) {
+				out += getEscape(char);
+				last = index += 1;
+				continue;
+			}
+			const cp = input.codePointAt(index);
+			out += `&#${cp};`;
+			if (cp !== char) index++;
+			last = index += 1;
+		}
+		if (out === void 0) return input;
+		if (last < length) out += input.substr(last);
+		return out;
+	}
+	/**
+	* Escape `data` using `re`, mapping each matched character to its entity.
+	* Every match is one UTF-16 code unit, so its index is `lastIndex - 1`.
+	* @param re Global regex matching exactly the characters to escape
+	*   (`"`, `&`, `'`, `<`, `>`, `\u00A0` at most).
+	* @param data String to escape.
+	*/
+	function escapeWithRegex(re, data) {
+		re.lastIndex = 0;
+		if (!re.test(data)) return data;
+		let out = "";
+		let last = 0;
+		do {
+			const index = re.lastIndex - 1;
+			if (last !== index) out += data.substring(last, index);
+			const char = data.charCodeAt(index);
+			out += getEscape(char);
+			last = index + 1;
+		} while (re.test(data));
+		return out + data.substring(last);
+	}
+	var attributeEscapeRegex = /["&<>\u{A0}]/gu;
+	/**
+	* Encodes all characters that have to be escaped in HTML attributes,
+	* following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
+	* @param data String to escape.
+	*/
+	function escapeAttribute(data) {
+		return escapeWithRegex(attributeEscapeRegex, data);
+	}
+	var textEscapeRegex = /[&<>\u{A0}]/gu;
+	/**
+	* Encodes all characters that have to be escaped in HTML text,
+	* following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
+	* @param data String to escape.
+	*/
+	function escapeText(data) {
+		return escapeWithRegex(textEscapeRegex, data);
+	}
+	// node_modules/dom-serializer/dist/foreign-names.js
+	/**
+	* Mixed-case SVG and MathML element names recognized in foreign content.
+	* @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+	*/
+	var elementNames = new Map("altGlyph altGlyphDef altGlyphItem animateColor animateMotion animateTransform clipPath feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feImage feMerge feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence foreignObject glyphRef linearGradient radialGradient textPath".split(" ").map((name) => [name.toLowerCase(), name]));
+	/**
+	* Mixed-case SVG and MathML attribute names recognized in foreign content.
+	* @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+	*/
+	var attributeNames = new Map("definitionURL attributeName attributeType baseFrequency baseProfile calcMode clipPathUnits diffuseConstant edgeMode filterUnits glyphRef gradientTransform gradientUnits kernelMatrix kernelUnitLength keyPoints keySplines keyTimes lengthAdjust limitingConeAngle markerHeight markerUnits markerWidth maskContentUnits maskUnits numOctaves pathLength patternContentUnits patternTransform patternUnits pointsAtX pointsAtY pointsAtZ preserveAlpha preserveAspectRatio primitiveUnits refX refY repeatCount repeatDur requiredExtensions requiredFeatures specularConstant specularExponent spreadMethod startOffset stdDeviation stitchTiles surfaceScale systemLanguage tableValues targetX targetY textLength viewBox viewTarget xChannelSelector yChannelSelector zoomAndPan".split(" ").map((name) => [name.toLowerCase(), name]));
+	// node_modules/dom-serializer/dist/index.js
+	/** Elements whose text content is never entity-encoded. */
+	var unencodedElements = new Set("style script xmp iframe noembed noframes plaintext".split(" "));
+	/** HTML void elements — they cannot have children. */
+	var voidElements = new Set("area base basefont br col command embed frame hr img input isindex keygen link meta param source track wbr".split(" "));
+	/** Elements that switch the parser into foreign (XML-like) mode. */
+	var foreignElements = /* @__PURE__ */ new Set(["svg", "math"]);
+	/**
+	* Foreign-mode integration points: children of these elements are parsed
+	* as HTML again, not as foreign content. Used as one set when the
+	* `xmlMode: "foreign"` option leaves the namespace unknown.
+	*/
+	var foreignModeIntegrationPoints = new Set("mi mo mn ms mtext annotation-xml foreignObject desc title".split(" "));
+	/** MathML integration points; `annotation-xml` depends on its `encoding`. */
+	var mathIntegrationPoints = /* @__PURE__ */ new Set([
+		"mi",
+		"mo",
+		"mn",
+		"ms",
+		"mtext"
+	]);
+	/** `encoding` values that make MathML `annotation-xml` an HTML integration point. */
+	var reHtmlEncoding = /^(?:text\/html|application\/xhtml\+xml)$/i;
+	/**
+	* Renders a DOM node or an array of DOM nodes to a string.
+	*
+	* Can be thought of as the equivalent of the `outerHTML` of the passed
+	* node(s).
+	* @param node Node to be rendered.
+	* @param options Changes serialization behavior
+	*/
+	function render(node, options = {}) {
+		var _options$xmlMode;
+		let nodes = "length" in node ? node : [node];
+		const first = nodes.length === 1 ? nodes[0] : void 0;
+		if ((first === null || first === void 0 ? void 0 : first.type) === Root) nodes = first.children;
+		if (nodes.length === 0) return "";
+		const xmlMode = (_options$xmlMode = options.xmlMode) !== null && _options$xmlMode !== void 0 ? _options$xmlMode : false;
+		return renderChildren(nodes, options, xmlMode);
+	}
+	/**
+	* Render an array of child nodes (skips the single-node wrapping in `render`).
+	* @param nodes The child nodes to render.
+	* @param options The serialization options.
+	* @param mode The XML mode to use.
+	*/
+	function renderChildren(nodes, options, mode) {
+		let output = "";
+		let index = 0;
+		let close = "";
+		let stack;
+		let htmlAnnotations;
+		while (true) {
+			siblings: while (index < nodes.length) {
+				const node = nodes[index++];
+				switch (node.type) {
+					case Tag:
+					case Script:
+					case Style: {
+						const element = node;
+						let xmlMode = mode;
+						if (typeof xmlMode === "string") {
+							if (xmlMode === "foreign") {
+								var _elementNames$get;
+								element.name = (_elementNames$get = elementNames.get(element.name)) !== null && _elementNames$get !== void 0 ? _elementNames$get : element.name;
+							}
+							const parent = element.parent;
+							if (parent) {
+								if (options.xmlMode === "foreign") {
+									if (foreignModeIntegrationPoints.has(parent.name)) xmlMode = false;
+								} else if (xmlMode === "foreign") switch (parent.name) {
+									case "foreignObject":
+									case "desc":
+									case "title": xmlMode = false;
+								}
+								else if (mathIntegrationPoints.has(parent.name) && element.name !== "mglyph" && element.name !== "malignmark") xmlMode = false;
+								else if (parent.name === "annotation-xml") {
+									if (element.name === "svg") xmlMode = "foreign";
+									else {
+										let isHtml = htmlAnnotations === null || htmlAnnotations === void 0 ? void 0 : htmlAnnotations.get(parent);
+										if (isHtml === void 0) {
+											isHtml = hasHtmlEncoding(parent.attribs, options);
+											if (parent.children.length > 1) {
+												var _htmlAnnotations;
+												(_htmlAnnotations = htmlAnnotations) !== null && _htmlAnnotations !== void 0 || (htmlAnnotations = /* @__PURE__ */ new Map());
+												htmlAnnotations.set(parent, isHtml);
+											}
+										}
+										if (isHtml) xmlMode = false;
+									}
+								}
+							}
+						}
+						if (!xmlMode && foreignElements.has(element.name)) xmlMode = element.name === "math" && options.xmlMode !== "foreign" ? "math" : "foreign";
+						const { name, children } = element;
+						const isVoid = !xmlMode && voidElements.has(name);
+						let tag = `<${name}${formatAttributes(element.attribs, options, xmlMode)}`;
+						if (children.length === 0 && (xmlMode ? options.selfClosingTags !== false || xmlMode !== true && name === "br" : options.selfClosingTags && isVoid)) tag += xmlMode ? "/>" : " />";
+						else {
+							tag += ">";
+							if (children.length === 1 && children[0].type === Text$1) {
+								tag += renderText(children[0], options, xmlMode);
+								if (!isVoid) tag += `</${name}>`;
+							} else if (children.length > 0) {
+								const end = isVoid ? "" : `</${name}>`;
+								if (index < nodes.length) {
+									stack = {
+										nodes,
+										index,
+										mode,
+										close,
+										parent: stack
+									};
+									close = end;
+								} else close = end + close;
+								nodes = children;
+								index = 0;
+								mode = xmlMode;
+							} else if (!isVoid) tag += `</${name}>`;
+						}
+						output += tag;
+						continue siblings;
+					}
+					case Root:
+						if (index < nodes.length) {
+							stack = {
+								nodes,
+								index,
+								mode,
+								close,
+								parent: stack
+							};
+							close = "";
+						}
+						nodes = node.children;
+						index = 0;
+						continue siblings;
+					default: output += renderNode(node, options, mode);
+				}
+			}
+			output += close;
+			if (!stack) return output;
+			({nodes, index, mode, close, parent: stack} = stack);
+		}
+	}
+	function renderNode(node, options, xmlMode) {
+		switch (node.type) {
+			case Directive: return `<${node.data}>`;
+			case Comment$1: return `<!--${node.data}-->`;
+			case CDATA$1: return `<![CDATA[${node.children[0].data}]]>`;
+			case Text$1: return renderText(node, options, xmlMode);
+		}
+	}
+	function renderText(element, options, xmlMode) {
+		var _options$encodeEntiti;
+		const data = element.data || "";
+		if (((_options$encodeEntiti = options.encodeEntities) !== null && _options$encodeEntiti !== void 0 ? _options$encodeEntiti : options.decodeEntities) !== false && !(!xmlMode && element.parent && unencodedElements.has(element.parent.name))) return (xmlMode || options.encodeEntities !== "utf8" ? encodeXML : escapeText)(data);
+		return data;
+	}
+	function replaceQuotes(value) {
+		return value.replaceAll("\"", "&quot;");
+	}
+	/**
+	* Whether the first `encoding` attribute, its name in any case, makes MathML
+	* `annotation-xml` an HTML integration point.
+	* @param attributes The attributes of the `annotation-xml` element.
+	* @param options Options of the render, which decide how the value is written.
+	*/
+	function hasHtmlEncoding(attributes, options) {
+		for (const key in attributes) {
+			var _options$encodeEntiti2;
+			if (!Object.hasOwn(attributes, key) || key.toLowerCase() !== "encoding") continue;
+			let value = String(attributes[key]);
+			if (((_options$encodeEntiti2 = options.encodeEntities) !== null && _options$encodeEntiti2 !== void 0 ? _options$encodeEntiti2 : options.decodeEntities) === false) value = decodeHTMLAttribute(value);
+			return value === "text/html" || value === "application/xhtml+xml" || reHtmlEncoding.test(value);
+		}
+		return false;
+	}
+	/**
+	* Serialize an element's attribute map to a string.
+	*
+	* Returns a string with a leading space before each attribute, or an
+	* empty string if there are no attributes. This convention lets the
+	* caller unconditionally concatenate the result onto the tag name.
+	* @param attributes
+	* @param options
+	* @param xmlMode
+	*/
+	function formatAttributes(attributes, options, xmlMode) {
+		var _options$encodeEntiti3, _options$emptyAttrs;
+		if (!attributes) return "";
+		const encode = ((_options$encodeEntiti3 = options.encodeEntities) !== null && _options$encodeEntiti3 !== void 0 ? _options$encodeEntiti3 : options.decodeEntities) === false ? replaceQuotes : xmlMode || options.encodeEntities !== "utf8" ? encodeXML : escapeAttribute;
+		const isForeign = typeof xmlMode === "string";
+		const isShowEmpty = !!((_options$emptyAttrs = options.emptyAttrs) !== null && _options$emptyAttrs !== void 0 ? _options$emptyAttrs : xmlMode);
+		let result = "";
+		for (const key in attributes) {
+			var _attributeNames$get;
+			if (!Object.hasOwn(attributes, key)) continue;
+			const value = attributes[key];
+			const k = isForeign ? (_attributeNames$get = attributeNames.get(key)) !== null && _attributeNames$get !== void 0 ? _attributeNames$get : key : key;
+			result += !isShowEmpty && (value == null || value === "") ? ` ${k}` : ` ${k}="${encode(value == null ? "" : String(value))}"`;
+		}
+		return result;
+	}
+	// node_modules/domutils/dist/stringify.js
+	/**
+	* @category Stringify
+	* @deprecated Use the `dom-serializer` module directly.
+	* @param node Node to get the outer HTML of.
+	* @param options Options for serialization.
+	* @returns `node`'s outer HTML.
+	*/
+	function getOuterHTML(node, options) {
+		return render(node, options);
+	}
+	/**
+	* @category Stringify
+	* @deprecated Use the `dom-serializer` module directly.
+	* @param node Node to get the inner HTML of.
+	* @param options Options for serialization.
+	* @returns `node`'s inner HTML.
+	*/
+	function getInnerHTML(node, options) {
+		return hasChildren(node) ? node.children.map((node) => getOuterHTML(node, options)).join("") : "";
+	}
+	/**
+	* Get a node's inner text. Same as `textContent`, but inserts newlines for `<br>` tags. Ignores comments.
+	*
+	* @category Stringify
+	* @deprecated Use `textContent` instead.
+	* @param node Node to get the inner text of.
+	* @returns `node`'s inner text.
+	*/
+	function getText(node) {
+		return collectText(node, "getText");
+	}
+	/**
+	* Get a node's text content. Ignores comments.
+	*
+	* @category Stringify
+	* @param node Node to get the text content of.
+	* @returns `node`'s text content.
+	* @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent}
+	*/
+	function textContent(node) {
+		return collectText(node, "textContent");
+	}
+	/**
+	* Get a node's inner text, ignoring `<script>` and `<style>` tags. Ignores comments.
+	*
+	* @category Stringify
+	* @param node Node to get the inner text of.
+	* @returns `node`'s inner text.
+	* @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Node/innerText}
+	*/
+	function innerText(node) {
+		if (Array.isArray(node)) return node.map(innerText).join("");
+		return collectText(node.type === ElementType.Root ? node.children : node, "innerText");
+	}
+	/**
+	* Concatenates the text of `node` and its descendants.
+	*
+	* @param node Node or nodes to read; holes in sparse arrays are skipped.
+	* @param rule The text function whose rules apply to each node.
+	* @returns The text of `node`.
+	*/
+	function collectText(node, rule) {
+		let nodes = Array.isArray(node) ? node : readNode$1(node, rule);
+		if (typeof nodes === "string") return nodes;
+		let end = nodes.length;
+		if (end === 0) return "";
+		let text = "";
+		let parts = end > 1024 ? [] : void 0;
+		const parents = [];
+		const indices = [];
+		const ends = [];
+		let depth = 0;
+		let index = 0;
+		while (true) {
+			if (index >= end) {
+				if (depth === 0) return parts ? parts.join("") : text;
+				nodes = parents[--depth];
+				index = indices[depth];
+				end = ends[depth];
+				continue;
+			}
+			const current = nodes[index++];
+			if (current === void 0) continue;
+			const result = readNode$1(current, rule);
+			if (typeof result === "string") {
+				if (parts) {
+					if (result.length > 0) parts.push(result);
+				} else text += result;
+			} else if (result.length > 0) {
+				if (index < end) {
+					parents[depth] = nodes;
+					indices[depth] = index;
+					ends[depth++] = end;
+				}
+				nodes = result;
+				end = nodes.length;
+				index = 0;
+				if (!parts && end > 1024) parts = [text];
+			}
+		}
+	}
+	/**
+	* @param node Node to read.
+	* @param rule The text function whose rules apply.
+	* @returns The text of `node` itself, or the children its text is made of.
+	*/
+	function readNode$1(node, rule) {
+		if (isText(node)) return node.data;
+		if (rule === "getText") {
+			if (isTag(node)) return node.name === "br" ? "\n" : node.children;
+			return isCDATA(node) ? node.children : "";
+		}
+		if (rule === "textContent") return !isComment(node) && hasChildren(node) ? node.children : "";
+		return (node.type === ElementType.Tag || isCDATA(node)) && hasChildren(node) ? node.children : "";
+	}
+	// node_modules/domutils/dist/feeds.js
+	/**
+	* Get the feed object from the root of a DOM tree.
+	*
+	* @category Feeds
+	* @param document The DOM to extract the feed from.
+	* @returns The feed.
+	*/
+	function getFeed(document) {
+		const feedRoot = getOneElement(isValidFeed, document);
+		if (!feedRoot) return null;
+		const isAtom = feedRoot.name === "feed";
+		const itemName = isAtom ? "entry" : "item";
+		const items = [];
+		const lists = [feedRoot.children];
+		const indices = [0];
+		while (lists.length > 0) {
+			const top = lists.length - 1;
+			if (indices[top] >= lists[top].length) {
+				lists.pop();
+				indices.pop();
+				continue;
+			}
+			const node = lists[top][indices[top]++];
+			if (isTag(node) && node.name === itemName) items.push(node);
+			else if (hasChildren(node)) {
+				lists.push(node.children);
+				indices.push(0);
+			}
+		}
+		if (isAtom) return getAtomFeed(feedRoot, items);
+		return getRssFeed(feedRoot, items);
+	}
+	/**
+	* Parse an Atom feed.
+	*
+	* @param feedRoot The root of the feed.
+	* @param items The entries of the feed.
+	* @returns The parsed feed.
+	*/
+	function getAtomFeed(feedRoot, items) {
+		const childs = feedRoot.children;
+		const feed = {
+			type: "atom",
+			items: items.map((item) => {
+				const { children } = item;
+				const entry = { media: getMediaElements(children) };
+				addConditionally(entry, "id", "id", children);
+				addConditionally(entry, "title", "title", children);
+				const href = getAtomLink(children);
+				if (href) entry.link = href;
+				const description = fetch("summary", children) || fetch("content", children);
+				if (description) entry.description = description;
+				const pubDate = fetch("published", children) || fetch("updated", children);
+				if (pubDate) entry.pubDate = new Date(pubDate);
+				return entry;
+			})
+		};
+		addConditionally(feed, "id", "id", childs);
+		addConditionally(feed, "title", "title", childs);
+		const href = getAtomLink(childs);
+		if (href) feed.link = href;
+		addConditionally(feed, "description", "subtitle", childs);
+		const updated = fetch("updated", childs);
+		if (updated) feed.updated = new Date(updated);
+		const author = getAtomFeedAuthorEmail(childs);
+		if (author) feed.author = author;
+		return feed;
+	}
+	/**
+	* Get the email of the feed's author: the first direct feed author with an
+	* email, else the first author with one inside the feed's other elements.
+	*
+	* In HTML mode, an element written self-closing, such as
+	* `<category term="x"/>`, stays open around the elements after it, so the
+	* feed's author can end up inside it. Authors of entries and of embedded
+	* feeds, and authors inside authors, are never used.
+	*
+	* @param nodes Children of the feed.
+	* @returns The email, if any.
+	*/
+	function getAtomFeedAuthorEmail(nodes) {
+		for (const node of nodes) {
+			if (!isTag(node) || node.name !== "author") continue;
+			const email = getAuthorEmail(node);
+			if (email) return email;
+		}
+		const stack = [];
+		let children = nodes;
+		let index = 0;
+		while (true) {
+			if (index === children.length) {
+				const frame = stack.pop();
+				if (!frame) return void 0;
+				({children, index} = frame);
+				continue;
+			}
+			const node = children[index++];
+			if (isTag(node)) {
+				const { name } = node;
+				if (name === "entry" || name === "feed") continue;
+				if (name === "author") {
+					if (children !== nodes) {
+						const email = getAuthorEmail(node);
+						if (email) return email;
+					}
+					continue;
+				}
+			} else if (!hasChildren(node)) continue;
+			const descendants = node.children;
+			if (descendants.length === 0) continue;
+			if (index < children.length) stack.push({
+				children,
+				index
+			});
+			children = descendants;
+			index = 0;
+		}
+	}
+	/**
+	* Get the email of an Atom author. In HTML mode, an element written
+	* self-closing before the email stays open, so the email can end up inside
+	* it; authors inside the author are skipped, also within the email's text.
+	*
+	* @param author The author element.
+	* @returns The email, or an empty string.
+	*/
+	function getAuthorEmail(author) {
+		const stack = [author];
+		let isInEmail = false;
+		let text = "";
+		for (let node = stack.pop(); node; node = stack.pop()) {
+			if (isInEmail) {
+				if (isText(node)) text += node.data;
+			} else if (isTag(node) && node.name === "email") {
+				isInEmail = true;
+				stack.length = 0;
+			}
+			if (!hasChildren(node)) continue;
+			const { children } = node;
+			for (let index = children.length - 1; index >= 0; index--) {
+				const child = children[index];
+				if (!isTag(child) || child.name !== "author") stack.push(child);
+			}
+		}
+		return trimCopy(text);
+	}
+	/**
+	* Parse a RSS feed.
+	*
+	* @param feedRoot The root of the feed.
+	* @param items The items of the feed.
+	* @returns The parsed feed.
+	*/
+	function getRssFeed(feedRoot, items) {
+		var _getOneElement$childr, _getOneElement;
+		const childs = (_getOneElement$childr = (_getOneElement = getOneElement("channel", feedRoot.children)) === null || _getOneElement === void 0 ? void 0 : _getOneElement.children) !== null && _getOneElement$childr !== void 0 ? _getOneElement$childr : [];
+		const feed = {
+			type: feedRoot.name.substr(0, 3),
+			id: "",
+			items: items.map((item) => {
+				const { children } = item;
+				const entry = { media: getMediaElements(children) };
+				addConditionally(entry, "id", "guid", children);
+				addConditionally(entry, "title", "title", children);
+				addConditionally(entry, "link", "link", children);
+				addConditionally(entry, "description", "description", children);
+				const pubDate = fetch("pubDate", children) || fetch("dc:date", children);
+				if (pubDate) entry.pubDate = new Date(pubDate);
+				return entry;
+			})
+		};
+		addConditionally(feed, "title", "title", childs);
+		addConditionally(feed, "link", "link", childs);
+		addConditionally(feed, "description", "description", childs);
+		const updated = fetch("lastBuildDate", childs);
+		if (updated) feed.updated = new Date(updated);
+		addConditionally(feed, "author", "managingEditor", childs, true);
+		return feed;
+	}
+	var MEDIA_KEYS_STRING = [
+		"url",
+		"type",
+		"lang"
+	];
+	var MEDIA_NUMBERS = [
+		["fileSize", Number.parseInt],
+		["bitrate", Number.parseFloat],
+		["framerate", Number.parseFloat],
+		["samplingrate", Number.parseFloat],
+		["channels", Number.parseInt],
+		["duration", Number.parseFloat],
+		["height", Number.parseInt],
+		["width", Number.parseInt]
+	];
+	/**
+	* Get all media elements of a feed item.
+	*
+	* @param where Nodes to search in.
+	* @returns Media elements.
+	*/
+	function getMediaElements(where) {
+		return getElementsByTagName("media:content", where).map((element) => {
+			const { attribs } = element;
+			const media = {
+				medium: attribs["medium"],
+				isDefault: !!attribs["isDefault"]
+			};
+			for (const attrib of MEDIA_KEYS_STRING) {
+				const value = attribs[attrib];
+				if (value) media[attrib] = value;
+			}
+			for (const [attrib, parse] of MEDIA_NUMBERS) {
+				const value = attribs[attrib];
+				if (value) media[attrib] = parse(value, 10);
+			}
+			if (attribs["expression"]) media.expression = attribs["expression"];
+			return media;
+		});
+	}
+	/**
+	* Get one element by tag name.
+	*
+	* @param tagName Tag name to look for
+	* @param node Node to search in
+	* @returns The element or null
+	*/
+	function getOneElement(tagName, node) {
+		return getElementsByTagName(tagName, node, true, 1)[0];
+	}
+	var ATOM_ALTERNATE = "http://www.iana.org/assignments/relation/alternate";
+	/**
+	* Get the page an Atom feed or entry points to: the first `alternate` link
+	* (a link without `rel` is `alternate`, and RFC 4287 also writes it as an
+	* IANA URI), else the first link.
+	*
+	* @param nodes Children of the feed or entry.
+	* @returns The link's `href`, if any.
+	*/
+	function getAtomLink(nodes) {
+		let first;
+		for (const node of nodes) {
+			var _first;
+			if (!isTag(node) || node.name !== "link") continue;
+			const { rel: relation } = node.attribs;
+			if (!relation || relation === "alternate" || relation === ATOM_ALTERNATE) return node.attribs["href"];
+			(_first = first) !== null && _first !== void 0 || (first = node);
+		}
+		return first === null || first === void 0 ? void 0 : first.attribs["href"];
+	}
+	/**
+	* Get the text content of an element with a certain tag name.
+	*
+	* @param tagName Tag name to look for.
+	* @param where Node to search in.
+	* @param shouldRecurse Whether to recurse into child nodes.
+	* @returns The text content of the element.
+	*/
+	function fetch(tagName, where, shouldRecurse = false) {
+		return trimCopy(textContent(getElementsByTagName(tagName, where, shouldRecurse, 1)));
+	}
+	/**
+	* Trim the text of a feed field.
+	*
+	* @param text The text to trim.
+	* @returns The trimmed text.
+	*/
+	function trimCopy(text) {
+		const trimmed = text.trim();
+		return trimmed.length === text.length ? trimmed : ` ${trimmed}`.slice(1);
+	}
+	/**
+	* Adds a property to an object if it has a value.
+	*
+	* @param object Object to be extended.
+	* @param property Property name.
+	* @param tagName Tag name that contains the conditionally added property.
+	* @param where Element to search for the property.
+	* @param shouldRecurse Whether to recurse into child nodes.
+	*/
+	function addConditionally(object, property, tagName, where, shouldRecurse = false) {
+		const value = fetch(tagName, where, shouldRecurse);
+		if (value) object[property] = value;
+	}
+	/**
+	* Checks if an element is a feed root node.
+	*
+	* @param value The name of the element to check.
+	* @returns Whether an element is a feed root node.
+	*/
+	function isValidFeed(value) {
+		return [
+			"rss",
+			"feed",
+			"rdf:RDF"
+		].includes(value);
+	}
+	// node_modules/domutils/dist/helpers.js
+	/**
+	* Given an array of nodes, remove any member that is contained by another
+	* member.
+	*
+	* @category Helpers
+	* @param nodes Nodes to filter.
+	* @returns Remaining nodes that aren't contained by other nodes.
+	*/
+	function removeSubsets(nodes) {
+		if (nodes.length < 2) return nodes;
+		const members = new Set(nodes);
+		const known = /* @__PURE__ */ new Map();
+		let kept = 0;
+		for (const node of members) {
+			let ancestor = node.parent;
+			while (ancestor && !members.has(ancestor) && !known.has(ancestor)) ancestor = ancestor.parent;
+			const isContained = ancestor !== null && (members.has(ancestor) || known.get(ancestor) === true);
+			for (let walked = node.parent; walked && walked !== ancestor; walked = walked.parent) known.set(walked, isContained);
+			if (!isContained) {
+				if (nodes[kept] !== node) nodes[kept] = node;
+				kept++;
+			}
+		}
+		if (kept !== nodes.length) nodes.length = kept;
+		return nodes;
+	}
+	/**
+	* @category Helpers
+	* @see {@link https://dom.spec.whatwg.org/#dom-node-comparedocumentposition}
+	*/
+	var DocumentPosition;
+	(function(DocumentPosition) {
+		DocumentPosition[DocumentPosition["DISCONNECTED"] = 1] = "DISCONNECTED";
+		DocumentPosition[DocumentPosition["PRECEDING"] = 2] = "PRECEDING";
+		DocumentPosition[DocumentPosition["FOLLOWING"] = 4] = "FOLLOWING";
+		DocumentPosition[DocumentPosition["CONTAINS"] = 8] = "CONTAINS";
+		DocumentPosition[DocumentPosition["CONTAINED_BY"] = 16] = "CONTAINED_BY";
+	})(DocumentPosition || (DocumentPosition = {}));
+	/**
+	* Compare the position of one node against another node in any other document,
+	* returning a bitmask with the values from {@link DocumentPosition}.
+	*
+	* Document order:
+	* > There is an ordering, document order, defined on all the nodes in the
+	* > document corresponding to the order in which the first character of the
+	* > XML representation of each node occurs in the XML representation of the
+	* > document after expansion of general entities. Thus, the document element
+	* > node will be the first node. Element nodes occur before their children.
+	* > Thus, document order orders element nodes in order of the occurrence of
+	* > their start-tag in the XML (after expansion of entities). The attribute
+	* > nodes of an element occur after the element and before its children. The
+	* > relative order of attribute nodes is implementation-dependent.
+	*
+	* Source:
+	* https://www.w3.org/TR/DOM-Level-3-Core/glossary.html#dt-document-order
+	*
+	* @category Helpers
+	* @param nodeA The first node to use in the comparison
+	* @param nodeB The second node to use in the comparison
+	* @returns A bitmask describing the input nodes' relative position.
+	*
+	* See https://dom.spec.whatwg.org/#dom-node-comparedocumentposition for
+	* a description of these values.
+	*/
+	function compareDocumentPosition(nodeA, nodeB) {
+		if (nodeA === nodeB) return 0;
+		const aParents = [];
+		const bParents = [];
+		let current = hasChildren(nodeA) ? nodeA : nodeA.parent;
+		while (current) {
+			aParents.push(current);
+			current = current.parent;
+		}
+		current = hasChildren(nodeB) ? nodeB : nodeB.parent;
+		while (current) {
+			bParents.push(current);
+			current = current.parent;
+		}
+		let a = aParents.length - 1;
+		let b = bParents.length - 1;
+		while (a >= 0 && b >= 0 && aParents[a] === bParents[b]) {
+			a--;
+			b--;
+		}
+		if (a === aParents.length - 1) return DocumentPosition.DISCONNECTED;
+		const sharedParent = aParents[a + 1];
+		const siblings = sharedParent.children;
+		const aSibling = a >= 0 ? aParents[a] : nodeA;
+		const bSibling = b >= 0 ? bParents[b] : nodeB;
+		if (siblings.indexOf(aSibling) > siblings.indexOf(bSibling)) {
+			if (sharedParent === nodeB) return DocumentPosition.FOLLOWING | DocumentPosition.CONTAINED_BY;
+			return DocumentPosition.FOLLOWING;
+		}
+		if (sharedParent === nodeA) return DocumentPosition.PRECEDING | DocumentPosition.CONTAINS;
+		return DocumentPosition.PRECEDING;
+	}
+	/**
+	* Sort an array of nodes based on their relative position in the document,
+	* removing any duplicate nodes. If the array contains nodes that do not belong
+	* to the same document, sort order is unspecified.
+	*
+	* @category Helpers
+	* @param nodes Array of DOM nodes.
+	* @returns Collection of unique nodes, sorted in document order.
+	*/
+	function uniqueSort(nodes) {
+		const lastIndex = /* @__PURE__ */ new Map();
+		for (let index = 0; index < nodes.length; index++) if (index in nodes) lastIndex.set(nodes[index], index);
+		nodes = nodes.filter((node, index) => lastIndex.get(node) === index);
+		if (nodes.length >= 32) {
+			const roots = [];
+			climb: for (const node of nodes) {
+				let child = node;
+				while (true) {
+					const { parent } = child;
+					if (parent === null) {
+						roots.push(child);
+						continue climb;
+					}
+					const known = lastIndex.get(parent);
+					if (known !== void 0) {
+						if (typeof known === "number") lastIndex.set(parent, known < 0 ? known - 1 : parent);
+						else if (known !== parent) lastIndex.set(parent, -2);
+						continue climb;
+					}
+					lastIndex.set(parent, child);
+					child = parent;
+				}
+			}
+			const sorted = [];
+			const rootOf = /* @__PURE__ */ new Map();
+			const stack = [];
+			const links = [];
+			walk: for (const root of roots) {
+				let node = root;
+				let next = lastIndex.get(root);
+				while (true) {
+					while (typeof next === "object" && next !== null && next !== node) {
+						node = next;
+						next = lastIndex.get(node);
+					}
+					if (next === void 0 || next === null) break walk;
+					let count = Number.POSITIVE_INFINITY;
+					if (typeof next === "number" && next < 0) count = -next;
+					else {
+						if (roots.length > 1) {
+							rootOf.set(node, root);
+							lastIndex.set(node, sorted.length);
+						}
+						sorted.push(node);
+						if (next !== node) count = 0;
+					}
+					if (count > 0 && hasChildren(node)) {
+						const { children } = node;
+						const start = stack.length;
+						for (let index = 0; count > 0 && index < children.length; index++) {
+							const child = children[index];
+							const link = lastIndex.get(child);
+							if (link !== void 0) {
+								if (link === null || child.parent !== node) break walk;
+								lastIndex.set(child, null);
+								stack.push(child);
+								links.push(link);
+								count--;
+							}
+						}
+						for (let a = start, b = stack.length - 1; a < b; a++, b--) {
+							const child = stack[a];
+							stack[a] = stack[b];
+							stack[b] = child;
+							const link = links[a];
+							links[a] = links[b];
+							links[b] = link;
+						}
+					}
+					const found = stack.pop();
+					if (found === void 0) continue walk;
+					node = found;
+					next = links.pop();
+				}
+			}
+			if (sorted.length === nodes.length) {
+				if (roots.length === 1) return sorted;
+				nodes.sort((a, b) => rootOf.get(a) === rootOf.get(b) ? lastIndex.get(a) - lastIndex.get(b) : 0);
+				return nodes;
+			}
+		}
+		nodes.sort((a, b) => {
+			const relative = compareDocumentPosition(a, b);
+			if (relative & DocumentPosition.PRECEDING) return -1;
+			if (relative & DocumentPosition.FOLLOWING) return 1;
+			return 0;
+		});
+		return nodes;
+	}
+	// node_modules/domutils/dist/manipulation.js
+	/**
+	* Remove an element from the dom
+	*
+	* @category Manipulation
+	* @param element The element to be removed.
+	*/
+	function removeElement(element) {
+		if (element.prev) element.prev.next = element.next;
+		if (element.next) element.next.prev = element.prev;
+		if (element.parent) {
+			const childs = element.parent.children;
+			const childsIndex = childs.lastIndexOf(element);
+			if (childsIndex !== -1) childs.splice(childsIndex, 1);
+		}
+		element.next = null;
+		element.prev = null;
+		element.parent = null;
+	}
+	/**
+	* Check whether `node` is `target` itself or one of its ancestors.
+	*
+	* The walk up from `target` stops at `node`'s parent, and after as many steps
+	* as `node` has descendants, so it is bounded by the smaller of the two.
+	* Ancestors are read from the `parent` links, so the check covers linked
+	* trees: a cycle through a child passed to a domhandler constructor, which
+	* has no `parent` link, is not detected.
+	*
+	* @param node The potential ancestor.
+	* @param target The node to start from.
+	* @returns Whether `node` is `target` or one of its ancestors.
+	*/
+	function isInclusiveAncestor(node, target) {
+		if (!("children" in node)) return node === target;
+		let list = node.children;
+		let index = 0;
+		let pending;
+		for (let current = target; current !== null && current !== node.parent; current = current.parent) {
+			if (current === node) return true;
+			if (index === list.length) {
+				const next = pending === null || pending === void 0 ? void 0 : pending.pop();
+				if (next === void 0) return false;
+				list = next;
+				index = 0;
+			}
+			const descendant = list[index++];
+			if ("children" in descendant && descendant.children.length > 0) {
+				if (index === list.length) {
+					list = descendant.children;
+					index = 0;
+				} else {
+					var _pending;
+					(_pending = pending) !== null && _pending !== void 0 || (pending = []);
+					pending.push(descendant.children);
+				}
+			}
+		}
+		return false;
+	}
+	/**
+	* Replace an element in the dom
+	*
+	* @category Manipulation
+	* @param element The element to be replaced.
+	* @param replacement The element to be added
+	*/
+	function replaceElement(element, replacement) {
+		if (isInclusiveAncestor(replacement, element)) return;
+		removeElement(replacement);
+		replacement.prev = element.prev;
+		if (replacement.prev) replacement.prev.next = replacement;
+		replacement.next = element.next;
+		if (replacement.next) replacement.next.prev = replacement;
+		replacement.parent = element.parent;
+		if (replacement.parent) {
+			const { children } = replacement.parent;
+			const elementIndex = children.lastIndexOf(element);
+			if (elementIndex === -1) return;
+			children[elementIndex] = replacement;
+			element.parent = null;
+		}
+		element.prev = null;
+		element.next = null;
+	}
+	/**
+	* Append a child to an element.
+	*
+	* @category Manipulation
+	* @param parent The element to append to.
+	* @param child The element to be added as a child.
+	*/
+	function appendChild(parent, child) {
+		if (isInclusiveAncestor(child, parent)) return;
+		removeElement(child);
+		child.next = null;
+		child.parent = parent;
+		parent.children.push(child);
+		if (parent.children.length > 1) {
+			const sibling = parent.children[parent.children.length - 2];
+			sibling.next = child;
+			child.prev = sibling;
+		} else child.prev = null;
+	}
+	/**
+	* Append an element after another.
+	*
+	* @category Manipulation
+	* @param element The element to append after.
+	* @param next The element be added.
+	*/
+	function append(element, next) {
+		if (isInclusiveAncestor(next, element)) return;
+		removeElement(next);
+		const { parent } = element;
+		const currentNext = element.next;
+		next.next = currentNext;
+		next.prev = element;
+		element.next = next;
+		next.parent = parent;
+		if (currentNext) {
+			currentNext.prev = next;
+			if (parent) {
+				const childs = parent.children;
+				childs.splice(childs.lastIndexOf(currentNext), 0, next);
+			}
+		} else if (parent) parent.children.push(next);
+	}
+	/**
+	* Prepend a child to an element.
+	*
+	* @category Manipulation
+	* @param parent The element to prepend before.
+	* @param child The element to be added as a child.
+	*/
+	function prependChild(parent, child) {
+		if (isInclusiveAncestor(child, parent)) return;
+		removeElement(child);
+		child.parent = parent;
+		child.prev = null;
+		parent.children.unshift(child);
+		if (parent.children.length === 1) child.next = null;
+		else {
+			const [, sibling] = parent.children;
+			sibling.prev = child;
+			child.next = sibling;
+		}
+	}
+	/**
+	* Prepend an element before another.
+	*
+	* @category Manipulation
+	* @param element The element to prepend before.
+	* @param previous The element to be added.
+	*/
+	function prepend(element, previous) {
+		if (isInclusiveAncestor(previous, element)) return;
+		removeElement(previous);
+		const { parent } = element;
+		if (parent) {
+			const childs = parent.children;
+			childs.splice(childs.indexOf(element), 0, previous);
+		}
+		if (element.prev) element.prev.next = previous;
+		previous.parent = parent;
+		previous.prev = element.prev;
+		previous.next = element;
+		element.prev = previous;
 	}
 	// node_modules/domutils/dist/index.js
 	var dist_exports = /* @__PURE__ */ __exportAll({
