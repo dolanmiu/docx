@@ -145,11 +145,13 @@ const createSharedStrings = (strings: readonly string[], count: number): XmlComp
     createElement(
         "sst",
         { xmlns: SPREADSHEET_NAMESPACE, count, uniqueCount: strings.length },
-        strings.map((text) =>
-            createElement("si", {}, [
+        strings.map((value) => {
+            // Excel reads _xHHHH_ as a character. Escape its leading underscore to keep the label literal.
+            const text = value.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, "_x005F_");
+            return createElement("si", {}, [
                 /^\s|\s$/.test(text) ? createElement("t", { "xml:space": "preserve" }).addChildElement(text) : createText("t", text),
-            ]),
-        ),
+            ]);
+        }),
     );
 
 /**
