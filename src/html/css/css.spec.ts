@@ -307,6 +307,16 @@ describe("CSS", () => {
             expect(expandShorthand("padding-block-end", "7px")).toEqual([["padding-bottom", "7px"]]);
         });
 
+        it.each(["margin-inline", "padding-inline", "margin-block", "padding-block", "overflow"])(
+            "leaves out %s without one or two values",
+            (property) => {
+                expect(expandShorthand(property, "")).toBeUndefined();
+                expect(expandShorthand(property, "   ")).toBeUndefined();
+                expect(expandShorthand(property, "1px 2px 3px")).toBeUndefined();
+                expect(expandShorthand(property, "1px 2px 3px 4px")).toBeUndefined();
+            },
+        );
+
         it("expands border in any order, with what it leaves out as its initial value", () => {
             expect(expandShorthand("border-top", "red 2px dashed")).toEqual([
                 ["border-top-width", "2px"],

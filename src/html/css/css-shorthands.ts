@@ -85,6 +85,18 @@ const border = (sides: readonly string[], value: string): readonly PropertyValue
 const fourSides = (property: (side: string) => string, value: string): readonly PropertyValue[] | undefined =>
     sidesOf(wordsOf(value))?.map((sideValue, index) => [property(SIDES[index]), sideValue]);
 
+const twoValues = (first: string, second: string, value: string): readonly PropertyValue[] | undefined => {
+    const words = wordsOf(value);
+    if (words.length === 0 || words.length > 2) {
+        return undefined;
+    }
+    const [start, end = start] = words;
+    return [
+        [first, start],
+        [second, end],
+    ];
+};
+
 const FONT_STYLES: ReadonlySet<string> = new Set(["italic", "oblique", "normal"]);
 const FONT_VARIANTS: ReadonlySet<string> = new Set(["small-caps"]);
 const FONT_WEIGHTS: ReadonlySet<string> = new Set(["bold", "bolder", "lighter"]);
@@ -222,28 +234,13 @@ export const expandShorthand = (property: string, value: string): readonly Prope
         case "padding":
             return fourSides((side) => `${property}-${side}`, value);
         case "margin-inline":
-        case "padding-inline": {
-            const [start, end = start] = wordsOf(value);
-            return [
-                [`${property.split("-")[0]}-left`, start],
-                [`${property.split("-")[0]}-right`, end],
-            ];
-        }
+        case "padding-inline":
+            return twoValues(`${property.split("-")[0]}-left`, `${property.split("-")[0]}-right`, value);
         case "margin-block":
-        case "padding-block": {
-            const [start, end = start] = wordsOf(value);
-            return [
-                [`${property.split("-")[0]}-top`, start],
-                [`${property.split("-")[0]}-bottom`, end],
-            ];
-        }
-        case "overflow": {
-            const [x, y = x] = wordsOf(value);
-            return [
-                ["overflow-x", x],
-                ["overflow-y", y],
-            ];
-        }
+        case "padding-block":
+            return twoValues(`${property.split("-")[0]}-top`, `${property.split("-")[0]}-bottom`, value);
+        case "overflow":
+            return twoValues("overflow-x", "overflow-y", value);
         case "border":
             return border(SIDES, value);
         case "border-top":
@@ -297,15 +294,11 @@ export const expandShorthand = (property: string, value: string): readonly Prope
             const borders = /^border-(inline|block)-(width|style|color)$/.exec(property);
             if (borders) {
                 const [, axis, part] = borders;
-                const words = wordsOf(value);
-                const [start, end = start] = words;
-                if (words.length === 0 || words.length > 2) {
-                    return undefined;
-                }
-                return [
-                    [`border-${axis === "inline" ? "left" : "top"}-${part}`, start],
-                    [`border-${axis === "inline" ? "right" : "bottom"}-${part}`, end],
-                ];
+                return twoValues(
+                    `border-${axis === "inline" ? "left" : "top"}-${part}`,
+                    `border-${axis === "inline" ? "right" : "bottom"}-${part}`,
+                    value,
+                );
             }
             return [[property, value]];
         }
