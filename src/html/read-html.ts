@@ -1539,13 +1539,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                 ...(rowState.style.breakInside === "avoid" ? { cantSplit: true } : {}),
             },
             cells: [
-                ...own.map((cell, index) => {
-                    const block = cellBlockOf(cell);
-                    // Word starts a page with the row of a paragraph that breaks the page before it
-                    return index === 0 && rowNumber > 0 && breakBeforeRow(rowNumber) === "page"
-                        ? { ...block, content: withBreakBefore(block.content, "page") }
-                        : block;
-                }),
+                ...own.map(cellBlockOf),
                 ...free.map((column): CellBlock => {
                     // An empty cell where the row has none, with the row's borders
                     const place = { row: rowNumber, column, rows: 1, columns: 1 };
@@ -1553,6 +1547,19 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                 }),
             ],
         };
+    });
+
+    // Word starts a page with the row of a paragraph that breaks the page before it. A row with only the cells that span down
+    // to it has no paragraph for that, and nothing of its own to show, so its break goes to the next row, or after the table
+    let startsPage = false;
+    const rowsWithBreaks = rows.map((row, rowNumber): RowBlock => {
+        startsPage ||= rowNumber > 0 && breakBeforeRow(rowNumber) === "page";
+        if (!startsPage || row.cells.length === 0) {
+            return row;
+        }
+        startsPage = false;
+        const [first, ...others] = row.cells;
+        return { ...row, cells: [{ ...first, content: withBreakBefore(first.content, "page") }, ...others] };
     });
 
     // The side of the page the table is on: its own, or that of the <figure> CKEditor 5 puts it in, which its styles are on,
@@ -1591,12 +1598,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
             ...(style.wordStyle ? { style: style.wordStyle } : {}),
             ...(columnWidths ? { columnWidths } : {}),
         },
-        rows,
+        rows: rowsWithBreaks,
     };
     // Breaks before the first row and after the last are the table's: https://www.w3.org/TR/css-break-3/#break-propagation
     const breaks = {
         breakBefore: pageOr(style.breakBefore, breakBeforeRow(0)),
-        breakAfter: pageOr(style.breakAfter, breakBeforeRow(rowStates.length)),
+        breakAfter: startsPage ? "page" : pageOr(style.breakAfter, breakBeforeRow(rowStates.length)),
     };
     return [...withBreaks(breaks, isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]), ...bookmarks];
 };
