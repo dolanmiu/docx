@@ -239,6 +239,29 @@ const TEXT_ALIGN = keywordOf("left", "right", "center", "justify", "start", "end
 /** A border's style, or undefined for what isn't one */
 export const borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
 
+/** The lines of a `text-decoration-line`, or undefined for a value that isn't one */
+const decorationLinesOf = (value: string): readonly string[] | undefined => {
+    const words = wordsOf(value.toLowerCase());
+    const isValid =
+        words.every((word) => ["underline", "line-through", "overline", "none", "blink"].includes(word)) &&
+        new Set(words).size === words.length &&
+        (words.length === 1 || !words.includes("none"));
+    return isValid ? words : undefined;
+};
+
+/**
+ * Whether CSS takes off the underline that a browser gives a link, by a `text-decoration` without one, such as `none` or
+ * another line, or by `initial`, `unset` or `inherit`, but not by `revert`, which is the browser's own style
+ */
+export const removesUnderline = ({ values }: CascadedStyle, parent: ComputedStyle): boolean => {
+    const line = values.get("text-decoration-line")?.find((value) => isCssWideKeyword(value) || decorationLinesOf(value) !== undefined);
+    const keepsUnderline =
+        line === undefined ||
+        /\b(?:underline|revert)\b/i.test(line) ||
+        (/\binherit\b/i.test(line) && parent.decorations.underline !== undefined);
+    return !keepsUnderline;
+};
+
 /**
  * A `font-style`. `oblique` can have an angle after it, from -90 to 90 degrees, which Word's italics can't: text at any
  * angle but 0 is italic
@@ -399,14 +422,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         return value === "none" ? undefined : value;
     };
 
-    const decorationLines = own(
-        "text-decoration-line",
-        (value) => {
-            const words = wordsOf(value.toLowerCase());
-            return words.every((word) => ["underline", "line-through", "overline", "none", "blink"].includes(word)) ? words : undefined;
-        },
-        undefined,
-    );
+    const decorationLines = own("text-decoration-line", decorationLinesOf, undefined);
     const decorationStyle = own("text-decoration-style", keywordOf("solid", "double", "dotted", "dashed", "wavy"), undefined) ?? "solid";
     const decorationColor = own("text-decoration-color", (value) => colorOf(value, currentColor), undefined);
     const decoration: Decoration = {
