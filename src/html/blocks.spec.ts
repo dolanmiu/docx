@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { AlignmentType, BorderStyle, ColumnBreak, ExternalHyperlink, LineRuleType, Paragraph, ShadingType, TextRun } from "docx";
+import {
+    AlignmentType,
+    BorderStyle,
+    ColumnBreak,
+    ExternalHyperlink,
+    HeadingLevel,
+    LineRuleType,
+    Paragraph,
+    ShadingType,
+    TextRun,
+} from "docx";
 import { formatted } from "tests/html";
 
 import { htmlToContent } from "./html-to-content";
@@ -349,6 +359,25 @@ describe("htmlToContent: blocks", () => {
             expect(html('<p style="margin-top: -10px">a</p>')).toBe(paragraphs(paragraph("a")));
         });
 
+        it("writes a margin of 0 as no space, rather than leaving the Word style's, for the block's own paragraphs", () => {
+            expect(html('<p style="margin: 0">a</p><p style="margin-bottom: 0">b</p><h1 style="margin-top: 0">c</h1>')).toBe(
+                paragraphs(
+                    paragraph("a", { spacing: { before: 0, after: 0 } }),
+                    paragraph("b", { spacing: { after: 0 } }),
+                    paragraph("c", { heading: HeadingLevel.HEADING_1, spacing: { before: 0 } }),
+                ),
+            );
+            expect(html('<div style="margin: 0">a<p>b</p></div><div style="margin: 0"><p>c</p></div>')).toBe(
+                paragraphs(paragraph("a", { spacing: { before: 0 } }), paragraph("b"), paragraph("c")),
+            );
+            expect(html('<div style="margin: 10pt 0"><p style="margin: 0">a</p></div>')).toBe(
+                paragraphs(paragraph("a", { spacing: { before: 200, after: 200 } })),
+            );
+            expect(html('<p style="margin: 0; padding-top: 6pt">a</p>')).toBe(
+                paragraphs(paragraph("a", { spacing: { before: 120, after: 0 } })),
+            );
+        });
+
         it("writes a block's margins above its first paragraph and below its last", () => {
             expect(html('<div style="margin: 20pt 0"><p>a</p><p>b</p></div>')).toBe(
                 paragraphs(paragraph("a", { spacing: { before: 400 } }), paragraph("b", { spacing: { after: 400 } })),
@@ -450,11 +479,12 @@ describe("htmlToContent: blocks", () => {
                 "blockquote { margin: 0; border-left: .25em solid #ddd } .large { font-size: 24pt } .rem { border-left: .375rem solid #ddd }";
             const quotes = '<blockquote>a</blockquote><blockquote class="large">b</blockquote><blockquote class="large rem">c</blockquote>';
             const left = { style: BorderStyle.SINGLE, color: "DDDDDD", space: 0 };
+            const spacing = { before: 0, after: 0 };
             expect(html(`<style>${css}</style>${quotes}`)).toBe(
                 paragraphs(
-                    paragraph("a", { border: { left: { ...left, size: 24 } } }),
-                    new Paragraph({ border: { left: { ...left, size: 48 } }, children: [text("b", { size: 48 })] }),
-                    new Paragraph({ border: { left: { ...left, size: 36 } }, children: [text("c", { size: 48 })] }),
+                    paragraph("a", { border: { left: { ...left, size: 24 } }, spacing }),
+                    new Paragraph({ border: { left: { ...left, size: 48 } }, spacing, children: [text("b", { size: 48 })] }),
+                    new Paragraph({ border: { left: { ...left, size: 36 } }, spacing, children: [text("c", { size: 48 })] }),
                 ),
             );
         });
@@ -550,7 +580,7 @@ describe("htmlToContent: blocks", () => {
             ["padding-right: 40px", { left: 600 }],
             ["margin-right: 40px", { left: 600 }],
             ["padding-left: 40px", { right: 600 }],
-            ["margin: 0 40px 0 20px", { left: 600, right: 300 }],
+            ["margin-right: 40px; margin-left: 20px", { left: 600, right: 300 }],
             ["margin-inline-start: 40px", { left: 600 }],
             ["padding-inline: 40px 20px", { left: 600, right: 300 }],
             ["padding-right: 40px; padding-inline-start: 20px", { left: 300 }],
@@ -886,6 +916,7 @@ describe("htmlToContent: blocks", () => {
             expect(html(`<style>${css}</style><p class=MsoNormal>a<span class=Strong>b</span><o:p></o:p></p>`)).toBe(
                 paragraphs(
                     new Paragraph({
+                        spacing: { before: 0, after: 0 },
                         children: [
                             text("a", { size: 22, font: "Calibri" }),
                             text("b", { bold: true, italics: true, size: 24, font: "Georgia" }),

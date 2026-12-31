@@ -97,6 +97,8 @@ export type ComputedStyle = {
         readonly left?: number | "auto";
     };
     readonly padding: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
+    /** Whether it is given a left or right padding, even of 0, as a table's cells have Word's own margins there without one */
+    readonly hasSidePadding: boolean;
     readonly border: {
         readonly top?: BorderSide;
         readonly right?: BorderSide;
@@ -155,6 +157,7 @@ export const ROOT_STYLE: ComputedStyle = {
     display: "block",
     margin: {},
     padding: { top: 0, right: 0, bottom: 0, left: 0 },
+    hasSidePadding: false,
     borderColor: { top: "currentcolor", right: "currentcolor", bottom: "currentcolor", left: "currentcolor" },
     border: {},
 };
@@ -251,11 +254,11 @@ const fontStyleOf = (value: string): "italic" | "oblique" | "normal" | undefined
 
 /**
  * A colour's hex digits, blended over white when it is partly transparent, "transparent" when it is all transparent,
- * and the text's colour for `currentcolor`, or the fallback when the HTML gives the text no colour
+ * and the text's colour for `currentcolor`, or what's given instead for that keyword on its own
  */
-const colorOf = (value: string, currentColor: string | undefined, fallback?: string): string | undefined => {
-    const color = parseColor(value);
-    return color === "currentcolor" ? (currentColor ?? fallback) : color && (toHex(color) ?? "transparent");
+const colorOf = (value: string, currentColor: string | undefined, keyword = currentColor): string | undefined => {
+    const color = parseColor(value, currentColor);
+    return color === "currentcolor" ? keyword : color && (toHex(color) ?? "transparent");
 };
 
 /** The first family of a `font-family` that Word can have, or a font for its generic family */
@@ -361,7 +364,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), undefined, "normal");
 
     const borderColorOf = (side: Side): string =>
-        own(`border-${side}-color`, (value) => colorOf(value, "currentcolor"), parent.borderColor[side]) ?? "currentcolor";
+        own(`border-${side}-color`, (value) => colorOf(value, currentColor, "currentcolor"), parent.borderColor[side]) ?? "currentcolor";
     const borderColor = {
         top: borderColorOf("top"),
         right: borderColorOf("right"),
@@ -387,6 +390,10 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
 
     const lengthWithAuto = (property: string, inherited: number | "auto" | undefined): number | "auto" | undefined =>
         own(property, (value) => (value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, rootFontSize)), inherited);
+    const paddingOf = (side: Side): number | undefined =>
+        own(`padding-${side}`, (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding[side]);
+    const paddingLeft = paddingOf("left");
+    const paddingRight = paddingOf("right");
     const size = (property: keyof ComputedStyle & string, cssProperty: string, keywords: readonly string[]): Size | undefined => {
         const value = own(cssProperty, sizeOf(baseFontSize, rootFontSize, keywords), parent[property] as Size | undefined);
         return value === "none" ? undefined : value;
@@ -501,7 +508,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         },
         parent.blockAlign,
     );
-    const backgroundColor = own("background-color", (value) => colorOf(value, currentColor, "000000"), parent.backgroundColor);
+    const backgroundColor = own("background-color", (value) => colorOf(value, currentColor ?? "000000"), parent.backgroundColor);
 
     return {
         color: currentColor,
@@ -573,11 +580,12 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             left: lengthWithAuto("margin-left", parent.margin.left),
         },
         padding: {
-            top: own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.top) ?? 0,
-            right: own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.right) ?? 0,
-            bottom: own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom) ?? 0,
-            left: own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left) ?? 0,
+            top: paddingOf("top") ?? 0,
+            right: paddingRight ?? 0,
+            bottom: paddingOf("bottom") ?? 0,
+            left: paddingLeft ?? 0,
         },
+        hasSidePadding: paddingRight !== undefined || paddingLeft !== undefined,
         borderColor,
         border: { top: borderOf("top"), right: borderOf("right"), bottom: borderOf("bottom"), left: borderOf("left") },
         backgroundColor: backgroundColor === "transparent" ? undefined : backgroundColor,

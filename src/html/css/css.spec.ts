@@ -927,6 +927,19 @@ describe("CSS", () => {
             expect(style("color: transparent").color).toBeUndefined();
         });
 
+        it("mixes the text's colour for a currentcolor in color-mix(), or its parent's in the text's own colour", () => {
+            const half = "color-mix(in srgb, currentcolor, transparent)";
+            const css = `background-color: ${half}; border-top-style: solid; border-top-color: ${half};
+                text-decoration-line: underline; text-decoration-color: ${half}`;
+            expect(style(`color: #0000ff; ${css}`)).toMatchObject({
+                backgroundColor: "8080FF",
+                border: { top: { color: "8080FF" } },
+                decorations: { underline: { color: "8080FF" } },
+            });
+            expect(style(css)).toMatchObject({ backgroundColor: "808080", border: { top: { color: "808080" } } });
+            expect(style(`color: ${half}`, style("color: #0000ff")).color).toBe("8080FF");
+        });
+
         it("reads a margin of auto, and leaves out a padding it can't read", () => {
             expect(style("margin-left: AUTO; padding-left: x")).toMatchObject({ margin: { left: "auto" }, padding: { left: 0 } });
         });
