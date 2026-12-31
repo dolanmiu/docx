@@ -9464,6 +9464,26 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var TEXT_ALIGN = keywordOf("left", "right", "center", "justify", "start", "end");
 	/** A border's style, or undefined for what isn't one */
 	var borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
+	/** The lines of a `text-decoration-line`, or undefined for a value that isn't one */
+	var decorationLinesOf = (value) => {
+		const words = wordsOf(value.toLowerCase());
+		return words.every((word) => [
+			"underline",
+			"line-through",
+			"overline",
+			"none",
+			"blink"
+		].includes(word)) && new Set(words).size === words.length && (words.length === 1 || !words.includes("none")) ? words : void 0;
+	};
+	/**
+	* Whether CSS takes off the underline that a browser gives a link, by a `text-decoration` without one, such as `none` or
+	* another line, or by `initial`, `unset` or `inherit`, but not by `revert`, which is the browser's own style
+	*/
+	var removesUnderline = ({ values }, parent) => {
+		var _values$get;
+		const line = (_values$get = values.get("text-decoration-line")) === null || _values$get === void 0 ? void 0 : _values$get.find((value) => isCssWideKeyword(value) || decorationLinesOf(value) !== void 0);
+		return !(line === void 0 || /\b(?:underline|revert)\b/i.test(line) || /\binherit\b/i.test(line) && parent.decorations.underline !== void 0);
+	};
 	/**
 	* A `font-style`. `oblique` can have an angle after it, from -90 to 90 degrees, which Word's italics can't: text at any
 	* angle but 0 is italic
@@ -9591,16 +9611,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const value = own(cssProperty, sizeOf$1(baseFontSize, rootFontSize, keywords), parent[property]);
 			return value === "none" ? void 0 : value;
 		};
-		const decorationLines = own("text-decoration-line", (value) => {
-			const words = wordsOf(value.toLowerCase());
-			return words.every((word) => [
-				"underline",
-				"line-through",
-				"overline",
-				"none",
-				"blink"
-			].includes(word)) ? words : void 0;
-		}, void 0);
+		const decorationLines = own("text-decoration-line", decorationLinesOf, void 0);
 		const decorationStyle = (_own3 = own("text-decoration-style", keywordOf("solid", "double", "dotted", "dashed", "wavy"), void 0)) !== null && _own3 !== void 0 ? _own3 : "solid";
 		const decorationColor = own("text-decoration-color", (value) => colorOf$1(value, currentColor), void 0);
 		const decoration = _objectSpread2({ style: decorationStyle }, decorationColor && decorationColor !== "transparent" ? { color: decorationColor } : {});
@@ -14986,7 +14997,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** The inline formatting of an inline element's content: its link, background, script, character style and revision */
 	var inlineOf = (element, style, state, conversion, cascaded) => {
-		var _ref2, _revisionDateOf, _cascaded$values$get$, _cascaded$values$get2, _style$backgroundColo, _style$wordStyle;
+		var _ref2, _revisionDateOf, _style$backgroundColo, _style$wordStyle;
 		const link = element.name === "a" ? linkOf(element, conversion) : void 0;
 		const tracked = conversion.options.trackChanges;
 		const revision = tracked && (element.name === "ins" || element.name === "del") ? {
@@ -14995,7 +15006,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			date: (_ref2 = (_revisionDateOf = revisionDateOf(element.attribs.datetime)) !== null && _revisionDateOf !== void 0 ? _revisionDateOf : revisionDateOf(tracked.date)) !== null && _ref2 !== void 0 ? _ref2 : (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d+Z$/, "Z")
 		} : state.inline.revision;
 		const script = style.verticalAlign === "super" || style.verticalAlign === "sub" || typeof style.verticalAlign === "object" ? style.verticalAlign : state.inline.script;
-		const removeUnderline = link ? /\bnone\b/i.test((_cascaded$values$get$ = (_cascaded$values$get2 = cascaded.values.get("text-decoration-line")) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2[0]) !== null && _cascaded$values$get$ !== void 0 ? _cascaded$values$get$ : "") : state.inline.removeUnderline;
+		const removeUnderline = link ? removesUnderline(cascaded, state.style) : state.inline.removeUnderline;
 		return _objectSpread2(_objectSpread2(_objectSpread2({
 			background: (_style$backgroundColo = style.backgroundColor) !== null && _style$backgroundColo !== void 0 ? _style$backgroundColo : state.inline.background,
 			script,
@@ -15421,8 +15432,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** Whether a table or its cells say what their borders are, in their CSS or attributes. A style that isn't valid says nothing */
 	var hasBorders = (cascaded) => SIDES.some((side) => {
-		var _cascaded$values$get3;
-		return (_cascaded$values$get3 = cascaded.values.get(`border-${side}-style`)) === null || _cascaded$values$get3 === void 0 ? void 0 : _cascaded$values$get3.some((value) => borderStyleOf(value) !== void 0 || isCssWideKeyword(value));
+		var _cascaded$values$get2;
+		return (_cascaded$values$get2 = cascaded.values.get(`border-${side}-style`)) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.some((value) => borderStyleOf(value) !== void 0 || isCssWideKeyword(value));
 	});
 	/** The side of the page that a box's `float` or its `auto` margins put it on, or undefined if they put it on none */
 	var sideOf = ({ float, margin: { left, right } }) => float !== null && float !== void 0 ? float : left === "auto" ? right === "auto" ? "center" : "right" : right === "auto" ? "left" : void 0;
