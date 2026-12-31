@@ -1332,6 +1332,185 @@ describe("Table", () => {
             expect(inner.ColumnWidths).to.deep.equal([3000, 3000]);
         });
 
+        it("resolves a nested table against a cell whose columnWidths are scaled up to the parent's width", () => {
+            const inner = twoColumnTable();
+            const outer = new Table({
+                width: { size: 6000, type: WidthType.DXA },
+                columnWidths: [1, 2],
+                rows: [
+                    new TableRow({
+                        children: [new TableCell({ children: [new Paragraph("a")] }), new TableCell({ children: [inner] })],
+                    }),
+                ],
+            });
+
+            const tree = new Formatter().format(outer);
+            const cellB = tree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][1];
+
+            expect(gridOf(tree)).to.deep.equal([col(1), col(2)]);
+            expect(cellWidthsOf(tree)).to.deep.equal([[dxa(2000), dxa(4000)]]);
+            expect(gridOf(tablesIn(cellB, "w:tc")[0])).to.deep.equal([col(2000), col(2000)]);
+            expect(inner.ColumnWidths).to.deep.equal([2000, 2000]);
+        });
+
+        it("resolves a nested table against a percentage-width parent's scaled cell during serialization", () => {
+            const inner = twoColumnTable();
+            const outer = new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                columnWidths: [1, 2],
+                rows: [
+                    new TableRow({
+                        children: [new TableCell({ children: [new Paragraph("a")] }), new TableCell({ children: [inner] })],
+                    }),
+                ],
+            });
+            const doc = new File({
+                sections: [{ properties: { page: { size: { width: 12240, height: 15840 } } }, children: [outer] }],
+            });
+
+            const outerTree = tablesIn(new Formatter().format(doc.Document.View.Body), "w:body")[0];
+            const cellB = outerTree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][1];
+
+            // Letter with 1 inch margins: 9360 twips of text width -> columns scale to 3120 and 6240
+            expect(cellWidthsOf(outerTree)).to.deep.equal([[dxa(3120), dxa(6240)]]);
+            expect(gridOf(tablesIn(cellB, "w:tc")[0])).to.deep.equal([col(3120), col(3120)]);
+            expect(inner.ColumnWidths).to.deep.equal([3120, 3120]);
+        });
+
+        it("resolves a nested table in a cell spanning two scaled columns", () => {
+            const inner = twoColumnTable();
+            const outer = new Table({
+                width: { size: 6000, type: WidthType.DXA },
+                columnWidths: [1, 2, 3],
+                rows: [
+                    new TableRow({
+                        children: [new TableCell({ children: [new Paragraph("a")] }), new TableCell({ columnSpan: 2, children: [inner] })],
+                    }),
+                ],
+            });
+
+            const tree = new Formatter().format(outer);
+            const spannedCell = tree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][1];
+
+            expect(cellWidthsOf(tree)).to.deep.equal([[dxa(1000), dxa(5000)]]);
+            expect(gridOf(tablesIn(spannedCell, "w:tc")[0])).to.deep.equal([col(2500), col(2500)]);
+            expect(inner.ColumnWidths).to.deep.equal([2500, 2500]);
+        });
+
+        it("resolves a table nested two levels deep with proportions on both outer tables", () => {
+            const inner = twoColumnTable();
+            const middle = new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                columnWidths: [1, 3],
+                rows: [
+                    new TableRow({
+                        children: [new TableCell({ children: [new Paragraph("b")] }), new TableCell({ children: [inner] })],
+                    }),
+                ],
+            });
+            const outer = new Table({
+                width: { size: 9000, type: WidthType.DXA },
+                columnWidths: [1, 2],
+                rows: [
+                    new TableRow({
+                        children: [new TableCell({ children: [new Paragraph("a")] }), new TableCell({ children: [middle] })],
+                    }),
+                ],
+            });
+
+            const outerTree = new Formatter().format(outer);
+            const middleTree = tablesIn(outerTree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][1], "w:tc")[0];
+            const innerTree = tablesIn(middleTree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][1], "w:tc")[0];
+
+            expect(cellWidthsOf(outerTree)).to.deep.equal([[dxa(3000), dxa(6000)]]);
+            expect(cellWidthsOf(middleTree)).to.deep.equal([[dxa(1500), dxa(4500)]]);
+            expect(gridOf(innerTree)).to.deep.equal([col(2250), col(2250)]);
+            expect(inner.ColumnWidths).to.deep.equal([2250, 2250]);
+        });
+
+        it("leaves a nested table unchanged when the parent's columnWidths already fill its width", () => {
+            const inner = twoColumnTable();
+            const outer = new Table({
+                width: { size: 6000, type: WidthType.DXA },
+                columnWidths: [2000, 4000],
+                rows: [
+                    new TableRow({
+                        children: [new TableCell({ children: [new Paragraph("a")] }), new TableCell({ children: [inner] })],
+                    }),
+                ],
+            });
+
+            const tree = new Formatter().format(outer);
+            const cellB = tree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][1];
+
+            expect(gridOf(tree)).to.deep.equal([col(2000), col(4000)]);
+            expect(cellWidthsOf(tree)).to.deep.equal([[dxa(2000), dxa(4000)]]);
+            expect(gridOf(tablesIn(cellB, "w:tc")[0])).to.deep.equal([col(2000), col(2000)]);
+            expect(inner.ColumnWidths).to.deep.equal([2000, 2000]);
+        });
+
+        it("does not scale a nested table when the parent cell has its own width", () => {
+            const inner = twoColumnTable();
+            const outer = new Table({
+                width: { size: 6000, type: WidthType.DXA },
+                columnWidths: [1000, 2000],
+                rows: [
+                    new TableRow({
+                        children: [
+                            new TableCell({ children: [new Paragraph("a")] }),
+                            new TableCell({ width: { size: 2000, type: WidthType.DXA }, children: [inner] }),
+                        ],
+                    }),
+                ],
+            });
+
+            const tree = new Formatter().format(outer);
+            const cellB = tree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][1];
+
+            expect(cellWidthsOf(tree)).to.deep.equal([[dxa(2000), dxa(2000)]]);
+            expect(gridOf(tablesIn(cellB, "w:tc")[0])).to.deep.equal([col(1000), col(1000)]);
+            expect(inner.ColumnWidths).to.deep.equal([1000, 1000]);
+        });
+
+        it("does not scale a nested table when the parent cell spans past the grid", () => {
+            const inner = twoColumnTable();
+            const outer = new Table({
+                width: { size: 6000, type: WidthType.DXA },
+                columnWidths: [1000, 2000],
+                rows: [
+                    new TableRow({
+                        children: [new TableCell({ children: [new Paragraph("a")] }), new TableCell({ columnSpan: 2, children: [inner] })],
+                    }),
+                ],
+            });
+
+            const tree = new Formatter().format(outer);
+            const spannedCell = tree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][1];
+
+            expect(cellWidthsOf(tree)).to.deep.equal([[dxa(2000), undefined]]);
+            expect(gridOf(tablesIn(spannedCell, "w:tc")[0])).to.deep.equal([col(1000), col(1000)]);
+            expect(inner.ColumnWidths).to.deep.equal([1000, 1000]);
+        });
+
+        it("resolves a nested table against columns that aren't whole twips as they are given", () => {
+            const inner = twoColumnTable();
+            const outer = new Table({
+                width: { size: 3000, type: WidthType.DXA },
+                columnWidths: [1000.75, 1999.25],
+                rows: [
+                    new TableRow({
+                        children: [new TableCell({ children: [inner] }), new TableCell({ children: [new Paragraph("a")] })],
+                    }),
+                ],
+            });
+
+            const tree = new Formatter().format(outer);
+            const cellA = tree["w:tbl"].find((x: any) => x["w:tr"])["w:tr"][0];
+
+            expect(gridOf(tablesIn(cellA, "w:tc")[0])).to.deep.equal([col(500), col(500)]);
+            expect(inner.ColumnWidths).to.deep.equal([500, 500]);
+        });
+
         it("resolves a nested table against all the columns its cell spans", () => {
             const inner = twoColumnTable({ width: { size: 50, type: WidthType.PERCENTAGE } });
             const outer = new Table({

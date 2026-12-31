@@ -26,6 +26,8 @@ const text = (value: string, options: Omit<ConstructorParameters<typeof TextRun>
 const cell = (value: string, options: Omit<ConstructorParameters<typeof TableCell>[0], "children"> = {}): TableCell =>
     new TableCell({ ...options, children: value === "" ? [] : [new Paragraph({ children: [text(value)] })] });
 const row = (...cells: readonly TableCell[]): TableRow => new TableRow({ children: cells });
+/** The hidden paragraph between two tables */
+const separator = (): Paragraph => new Paragraph({ run: { vanish: true } });
 const NONE = { style: BorderStyle.NONE, size: 0, color: "auto" } as const;
 const SINGLE = { style: BorderStyle.SINGLE, size: 6, color: "000000", space: 0 } as const;
 
@@ -47,6 +49,51 @@ describe("htmlToContent: tables", () => {
         expect(html("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>")).toBe(
             formatted([new Table({ rows: [row(cell("a"), cell("b")), row(cell("c"), cell("d"))] })]),
         );
+    });
+
+    describe("next to each other, which Word joins into one", () => {
+        const table = (value: string): Table => new Table({ rows: [row(cell(value))] });
+
+        it("writes a hidden paragraph between them, and none before or after them", () => {
+            expect(
+                html("<table><tr><td>a</td></tr></table>\n<div><table><tr><td>b</td></tr></table></div><table><tr><td>c</td></tr></table>"),
+            ).toBe(formatted([table("a"), separator(), table("b"), separator(), table("c")]));
+        });
+
+        it("writes one when what is between them isn't shown, as in Word's own HTML", () => {
+            expect(
+                html(
+                    "<table><tr><td>a</td></tr></table><p class=MsoNormal style='display:none;mso-hide:all'><o:p>&nbsp;</o:p></p><table><tr><td>b</td></tr></table>",
+                ),
+            ).toBe(formatted([table("a"), separator(), table("b")]));
+        });
+
+        it("writes one between tables in a cell", () => {
+            expect(html("<table><tr><td><table><tr><td>a</td></tr></table><table><tr><td>b</td></tr></table></td></tr></table>")).toBe(
+                formatted([new Table({ rows: [row(new TableCell({ children: [table("a"), separator(), table("b")] }))] })]),
+            );
+        });
+
+        it("writes one before a table that starts a page, with the break still in the table", () => {
+            expect(html('<table><tr><td>a</td></tr></table><table style="page-break-before: always"><tr><td>b</td></tr></table>')).toBe(
+                formatted([
+                    table("a"),
+                    separator(),
+                    new Table({
+                        rows: [row(new TableCell({ children: [new Paragraph({ pageBreakBefore: true, children: [text("b")] })] }))],
+                    }),
+                ]),
+            );
+        });
+
+        it("writes none when a paragraph is between them, such as a caption or an empty one", () => {
+            expect(html("<table><tr><td>a</td></tr></table><p></p><table><tr><td>b</td></tr></table>")).toBe(
+                formatted([table("a"), new Paragraph({}), table("b")]),
+            );
+            expect(html("<table><tr><td>a</td></tr></table><table><caption>c</caption><tr><td>b</td></tr></table>")).not.toContain(
+                "w:vanish",
+            );
+        });
     });
 
     it("writes <th> bold and centred, as a browser does", () => {
@@ -673,6 +720,7 @@ describe("htmlToContent: tables", () => {
             expect(html('<table width="100%"><tr><td>a</td></tr></table><table style="width: 300px"><tr><td>b</td></tr></table>')).toBe(
                 formatted([
                     new Table({ width: { size: "100%", type: WidthType.PERCENTAGE }, rows: [row(cell("a"))] }),
+                    separator(),
                     new Table({ width: { size: 4500, type: WidthType.DXA }, rows: [row(cell("b"))] }),
                 ]),
             );
@@ -686,7 +734,9 @@ describe("htmlToContent: tables", () => {
             ).toBe(
                 formatted([
                     new Table({ alignment: AlignmentType.CENTER, rows: [row(cell("a"))] }),
+                    separator(),
                     new Table({ alignment: AlignmentType.CENTER, rows: [row(cell("b"))] }),
+                    separator(),
                     new Table({ alignment: AlignmentType.RIGHT, rows: [row(cell("c"))] }),
                 ]),
             );
