@@ -1047,6 +1047,8 @@ const doc = new Document({
 | `brace`    | `"curly"`, `"square"`, `"round"`, `"rightArrow"`, `"leftArrow"`, `"leftRightArrow"` | `"curly"` | ⏞ ⏟, ⎴ ⎵, ⏜ ⏝, →, ← and ↔                                                           |
 | `label`    | `MathComponent[]`                                                                   |           | On the brace's other side, in a limit (`m:limUpp` or `m:limLow`), as Word writes it |
 
+?> `brace`'s arrows need docx 9.24.0, which isn't released yet.
+
 ### Boxes
 
 `MathBox` draws a box around math (`m:borderBox`), as LaTeX's `\boxed`, or lines struck through it, as `\cancel`:
