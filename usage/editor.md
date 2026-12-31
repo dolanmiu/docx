@@ -62,6 +62,8 @@ A paragraph has:
 | `headingLevel` | `number`            | Optional | For a heading, its level, from 1                                                                                                                        |
 | `list`         | `{ level: number }` | Optional | For a paragraph in a list, how deep it is, from 0                                                                                                       |
 
+Text under a [phonetic guide](usage/text.md#phonetic-guide-ruby) is in `text`, but the guide isn't.
+
 A table has `rows`, a row has `cells`, and a cell has `blocks`, its own paragraphs and tables. A cell across several columns has a `columnSpan`, and one merged down several rows a `verticalMerge`, as in a [`TableCell`](usage/tables.md).
 
 ## Addresses
@@ -101,7 +103,7 @@ If an edit can't be made, such as one for text that isn't there, `editDocument` 
 
 Every place that has the text is changed. To change only one of several in a paragraph, give more of the text around it.
 
-The text can be in several runs, as Word often splits it. The words that `find` and `replacement` both start and end with keep the formatting they have, and what is between them is formatted as the first of the text it replaces. Pictures, footnotes and bookmarks among the text stay.
+The text can be in several runs, as Word often splits it. The words that `find` and `replacement` both start and end with keep the formatting they have, and what is between them is formatted as the first of the text it replaces. Pictures, footnotes and bookmarks among the text stay. A phonetic guide goes when any of the text under it is replaced.
 
 This fills in the cell next to each label of a form:
 
@@ -143,6 +145,8 @@ It removes a paragraph, a table or a row. To replace one, remove it and insert s
 | `at`                         | Optional | The paragraph, table, row or cell the comment is on. It can be left out if there is a `find`, which is then looked for everywhere |
 | `find`                       | Optional | The text to put the comment on. Without it, the comment is on all of what is at `at`                                              |
 | `author`, `initials`, `date` | Optional | Who made it and when, as in [Comments](usage/comments.md)                                                                         |
+
+A comment on part of the text under a phonetic guide is put on all of it.
 
 ## What it doesn't do
 

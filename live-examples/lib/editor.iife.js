@@ -179,9 +179,37 @@ var docxEditor = (function(exports, docx) {
 				var _element$attributes;
 				return ["page", "column"].includes(String((_element$attributes = element.attributes) === null || _element$attributes === void 0 ? void 0 : _element$attributes["w:type"])) ? "" : "\n";
 			case "w:noBreakHyphen": return "‑";
+			case "w16se:symEx": {
+				var _element$attributes2;
+				const code = parseInt(String((_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2["w16se:char"]), 16);
+				return code > 0 && code <= 1114111 ? String.fromCodePoint(code) : "";
+			}
+			case "mc:AlternateContent": return childrenOf(childOf(element, "mc:Choice")).filter(({ name }) => name === "w16se:symEx").map(textOf).join("");
 			default: return "";
 		}
 	};
+	/** Which fields are open, the innermost last, and whether each is in its instruction rather than its result, after an element */
+	var trackField = (fields, element) => {
+		var _element$attributes3;
+		if (element.name !== "w:fldChar") return;
+		const type = (_element$attributes3 = element.attributes) === null || _element$attributes3 === void 0 ? void 0 : _element$attributes3["w:fldCharType"];
+		if (type === "begin") fields.push(true);
+		else {
+			fields.pop();
+			if (type === "separate") fields.push(false);
+		}
+	};
+	/** The runs of the text under a phonetic guide, with the elements from the base to each */
+	var baseRunsOf = (ruby) => childrenOf(ruby).filter(({ name }) => name === "w:rubyBase").flatMap((base) => runPathsIn([base]));
+	/**
+	* The text under a phonetic guide, read with the paragraph's own fields, as a field can start under a guide and end after
+	* it. The text has to be the same before the guide is taken off as after, or the cuts made from one would land in the
+	* wrong place in the other. The guide, which is in the `w:rt`, only says how to read the text
+	*/
+	var textOfBase = (ruby, fields) => baseRunsOf(ruby).flatMap((path) => childrenOf(path[path.length - 1])).map((element) => {
+		trackField(fields, element);
+		return fields.includes(true) ? "" : textOf(element);
+	}).join("");
 	/** The runs in a paragraph, or in what holds runs in it, with the elements from the paragraph to each */
 	var runPathsIn = (path) => childrenOf(path[path.length - 1]).flatMap((element) => {
 		if (element.name === "w:r") return [[...path, element]];
@@ -196,16 +224,8 @@ var docxEditor = (function(exports, docx) {
 		let start = 0;
 		return runPathsIn([paragraph]).flatMap((path) => childrenOf(path[path.length - 1]).flatMap((element) => {
 			if (element.name === "w:rPr") return [];
-			if (element.name === "w:fldChar") {
-				var _element$attributes2;
-				const type = (_element$attributes2 = element.attributes) === null || _element$attributes2 === void 0 ? void 0 : _element$attributes2["w:fldCharType"];
-				if (type === "begin") fields.push(true);
-				else {
-					fields.pop();
-					if (type === "separate") fields.push(false);
-				}
-			}
-			const text = fields.includes(true) ? "" : textOf(element);
+			trackField(fields, element);
+			const text = element.name === "w:ruby" ? textOfBase(element, fields) : fields.includes(true) ? "" : textOf(element);
 			const piece = {
 				path,
 				element,
@@ -255,10 +275,54 @@ var docxEditor = (function(exports, docx) {
 	};
 	var runOf = ({ path }) => path[path.length - 1];
 	/**
+	* Takes the phonetic guides off the text under them that `isCut` says something is done to, from where it starts to where
+	* it ends. The runs under a guide, which are formatted as they were, and whatever else is in the base, such as a footnote's
+	* reference, take the place of the run that had the guide. Without the guide, which says how to read all of its text,
+	* the text can be cut like any other. The base's own formatting is used, as the run with the guide only holds the guide.
+	*/
+	var unwrapRubies = (paragraph, isCut) => {
+		const guided = piecesOf(paragraph).filter(({ element, start, text }) => element.name === "w:ruby" && text !== "" && isCut(start, start + text.length));
+		const guidedIn = /* @__PURE__ */ new Map();
+		for (const piece of guided) {
+			var _guidedIn$get;
+			const pieces = (_guidedIn$get = guidedIn.get(runOf(piece))) !== null && _guidedIn$get !== void 0 ? _guidedIn$get : [];
+			pieces.push(piece);
+			guidedIn.set(runOf(piece), pieces);
+		}
+		const replacements = /* @__PURE__ */ new Map();
+		for (const [run, pieces] of guidedIn) {
+			var _replacements$get;
+			const content = childrenOf(run);
+			const properties = content.filter(({ name }) => name === "w:rPr");
+			const runWith = (elements) => elements.length > 0 ? [_objectSpread2(_objectSpread2({}, run), {}, { elements: [...properties, ...elements] })] : [];
+			const baseOf = (ruby) => childrenOf(ruby).filter(({ name }) => name === "w:rubyBase").flatMap(childrenOf).map((element) => element.name === "w:r" && !childrenOf(element).some(({ name }) => name === "w:rPr") ? _objectSpread2(_objectSpread2({}, element), {}, { elements: [...properties, ...childrenOf(element)] }) : element);
+			const unwrapped = new Set(pieces.map(({ element }) => element));
+			const parts = [];
+			let around = [];
+			for (const element of content) if (unwrapped.has(element)) {
+				parts.push(...runWith(around), ...baseOf(element));
+				around = [];
+			} else if (element.name !== "w:rPr") around.push(element);
+			parts.push(...runWith(around));
+			const holder = pieces[0].path[pieces[0].path.length - 2];
+			const inHolder = (_replacements$get = replacements.get(holder)) !== null && _replacements$get !== void 0 ? _replacements$get : /* @__PURE__ */ new Map();
+			replacements.set(holder, inHolder.set(run, parts));
+		}
+		for (const [holder, inHolder] of replacements) holder.elements = holder.elements.flatMap((child) => {
+			var _inHolder$get;
+			return (_inHolder$get = inHolder.get(child)) !== null && _inHolder$get !== void 0 ? _inHolder$get : [child];
+		});
+	};
+	/**
 	* Splits a paragraph's runs, in what holds them. Each piece of a run is formatted as the run was, and the run itself
 	* stays, as the first of them. What isn't text, such as a picture, is left on the other side of a cut from the character.
+	* Text that is cut under a phonetic guide loses the guide, which says how to read all of it.
 	*/
 	var splitRuns = (paragraph, { before, after }) => {
+		unwrapRubies(paragraph, (start, end) => {
+			for (let at = start + 1; at < end; at++) if (before.has(at) || after.has(at - 1)) return true;
+			return false;
+		});
 		const contentOfRuns = /* @__PURE__ */ new Map();
 		for (const { path, element, start, text } of piecesOf(paragraph)) {
 			var _contentOfRuns$get;
@@ -310,8 +374,8 @@ var docxEditor = (function(exports, docx) {
 		const begins = [];
 		const inFields = /* @__PURE__ */ new Set();
 		pieces.forEach(({ element }, index) => {
-			var _element$attributes3;
-			const type = element.name === "w:fldChar" ? (_element$attributes3 = element.attributes) === null || _element$attributes3 === void 0 ? void 0 : _element$attributes3["w:fldCharType"] : void 0;
+			var _element$attributes4;
+			const type = element.name === "w:fldChar" ? (_element$attributes4 = element.attributes) === null || _element$attributes4 === void 0 ? void 0 : _element$attributes4["w:fldCharType"] : void 0;
 			if (type === "begin") begins.push(index);
 			else if (type === "end") {
 				const begin = begins.pop();
@@ -434,6 +498,7 @@ var docxEditor = (function(exports, docx) {
 				start: range.start + difference.start,
 				end: range.start + difference.end
 			}));
+			unwrapRubies(paragraph, (from, to) => changed.some((range) => range.start < to && range.end > from));
 			for (const pieces of isolate(paragraph, changed)) {
 				put(pieces[0], "before");
 				pieces.forEach(({ path }) => path.forEach((element) => changedControls.add(element)));
@@ -456,7 +521,8 @@ var docxEditor = (function(exports, docx) {
 	};
 	/**
 	* Puts elements before and after stretches of a paragraph's text, such as the marks of the comments on them. Word only
-	* opens a plain text content control with text in it, so text in one has them before and after the whole control.
+	* opens a plain text content control with text in it, so text in one has them before and after the whole control. Text
+	* under a phonetic guide has them before and after all of the text under it, which keeps the guide.
 	*/
 	var surroundText = (paragraph, places) => {
 		const put = ({ path }, around) => {
@@ -464,7 +530,17 @@ var docxEditor = (function(exports, docx) {
 			const depth = control === -1 ? path.length - 1 : control;
 			replaceIn(path[depth - 1], path[depth], around(path[depth]));
 		};
-		const stretches = isolate(paragraph, places.map(({ range }) => range));
+		const guided = piecesOf(paragraph).filter(({ element }) => element.name === "w:ruby").map(({ start, text }) => ({
+			start,
+			end: start + text.length
+		}));
+		const stretches = isolate(paragraph, places.map(({ range }) => {
+			const around = guided.filter(({ start, end }) => start < range.end && end > range.start);
+			return {
+				start: Math.min(range.start, ...around.map(({ start }) => start)),
+				end: Math.max(range.end, ...around.map(({ end }) => end))
+			};
+		}));
 		places.forEach(({ before, after }, index) => {
 			const pieces = stretches[index];
 			put(pieces[0], (element) => [...before, element]);
