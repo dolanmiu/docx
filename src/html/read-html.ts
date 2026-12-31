@@ -53,6 +53,7 @@ import {
     borderStyleOf,
     computeStyle,
     isInlineBlock,
+    removesUnderline,
 } from "./css/computed-style";
 import { type CascadedStyle, compileUserAgentStyleSheet, createCascade } from "./css/css-cascade";
 import { isForPrint } from "./css/css-syntax";
@@ -744,7 +745,7 @@ const inlineOf = (
             ? style.verticalAlign
             : state.inline.script;
     // A link that its CSS takes the underline off isn't underlined, though the Hyperlink style underlines it
-    const removeUnderline = link ? /\bnone\b/i.test(cascaded.values.get("text-decoration-line")?.[0] ?? "") : state.inline.removeUnderline;
+    const removeUnderline = link ? removesUnderline(cascaded, state.style) : state.inline.removeUnderline;
     return {
         background: style.backgroundColor ?? state.inline.background,
         script,
