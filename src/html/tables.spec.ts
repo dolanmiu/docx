@@ -223,7 +223,8 @@ describe("htmlToContent: tables", () => {
         expect(grid('<table><tr><td colspan="x">a</td><td rowspan="-2">b</td><td colspan="0">c</td></tr></table>')).toEqual([
             ["a", "b", "c"],
         ]);
-        expect(grid('<table><col span="5000" width="1"><tr><td colspan="5000">a</td></tr></table>')[0]).toEqual(["a*1000"]);
+        // The cell after it keeps all of the columns that it spans, with no <col>, which has a limit of its own
+        expect(grid('<table><tr><td colspan="5000">a</td><td>b</td></tr></table>')).toEqual([["a*1000", "b"]]);
     });
 
     it("leaves out the columns after the last that a cell starts in, as Word opens no file with more than 63 cells in a row", () => {

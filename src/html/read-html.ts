@@ -1562,7 +1562,8 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     // after the last that a cell starts in are left out, unless a <col> gives them a width. Word doesn't open a file that has a
     // row with more than 63 cells, and the other rows would have an empty cell for each of them
     const allSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent)).slice(0, spanned);
-    const width = Math.max(lastStart, allSizes.findLastIndex(Boolean)) + 1;
+    // Node.js 16 has no findLastIndex
+    const width = allSizes.reduce((last, size, column) => (size ? Math.max(last, column) : last), lastStart) + 1;
     // The <col>s after the last column have none
     const givenSizes = allSizes.slice(0, width);
     const placedCells = cellsInGrid.map((cell) => ({ ...cell, columns: Math.min(cell.columns, width - cell.column) }));
