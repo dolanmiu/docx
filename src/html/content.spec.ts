@@ -284,6 +284,34 @@ describe("htmlToContent: links", () => {
         );
     });
 
+    it("takes it off for any text-decoration without an underline, as a browser does", () => {
+        const styled = (style: string): string => html(`<p><a href="https://a.com" style="${style}">a</a></p>`);
+        const none = styled("text-decoration: none");
+        for (const value of ["inherit", "initial", "unset", "INHERIT"]) {
+            expect(styled(`text-decoration: ${value}`)).toBe(none);
+        }
+        expect(styled("text-decoration-line: sideways; text-decoration-line: none")).toBe(none);
+        expect(styled("text-decoration: none; text-decoration-line: sideways")).toBe(none);
+        // Tailwind CSS's reset, which a class gives the underline back to
+        const reset = "a { text-decoration: inherit } .underline { text-decoration-line: underline }";
+        expect(html('<p><a href="https://a.com">a</a></p>', { stylesheet: reset })).toBe(none);
+        expect(html('<p><a href="https://a.com" class="underline">a</a></p>', { stylesheet: reset })).toContain('<w:u w:val="single"/>');
+
+        const struck = styled("text-decoration: line-through");
+        expect(struck).toContain("<w:strike/>");
+        expect(struck).toContain('<w:u w:val="none"/>');
+    });
+
+    it("keeps it on a link that CSS doesn't take it off", () => {
+        const plain = html('<p><a href="https://a.com">a</a></p>');
+        for (const value of ["revert", "revert-layer"]) {
+            expect(html(`<p><a href="https://a.com" style="text-decoration: ${value}">a</a></p>`)).toBe(plain);
+        }
+        expect(html('<p><a href="https://a.com" style="text-decoration-line: sideways">a</a></p>')).toBe(plain);
+        // One that inherits the underline of the element it is in
+        expect(html('<p><u><a href="https://a.com" style="display: inline-block; text-decoration: inherit">a</a></u></p>')).toBe(plain);
+    });
+
     it("takes it off the elements in the link too, but not off ones that have an underline of their own", () => {
         const inLink = (content: string): string => html(`<p><a href="https://a.com" style="text-decoration: none">${content}</a></p>`);
         const bold = inLink("<b>a</b>");
