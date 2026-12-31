@@ -153,7 +153,12 @@ describe("htmlToContent: tables", () => {
 
         it("writes those between two tables in the paragraph that keeps them apart, shown as a line a point high", () => {
             const apart = (space: number): string =>
-                formatted([table(), new Paragraph({ spacing: { before: space - 20, line: 20, lineRule: LineRuleType.EXACT } }), table()]);
+                formatted([
+                    table(),
+                    // With no space after it, which it would have from the document's styles
+                    new Paragraph({ spacing: { before: space - 20, after: 0, line: 20, lineRule: LineRuleType.EXACT } }),
+                    table(),
+                ]);
             expect(html(source("margin-bottom: 20pt") + source("margin-top: 10pt"))).toBe(apart(400));
             expect(html(source("") + source("margin-top: 10pt"))).toBe(apart(200));
             expect(html(`<div style="padding-bottom: 5pt">${source("margin-bottom: 20pt")}</div>${source("margin-top: 10pt")}`)).toBe(

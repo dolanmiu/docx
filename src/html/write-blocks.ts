@@ -21,13 +21,13 @@ export const withBreakBefore = (content: readonly Block[], kind: "page" | "colum
 /**
  * A paragraph that keeps two tables apart, as Word joins tables that are next to each other into one. Its mark is hidden,
  * as in the one Word puts there, so it takes no space. With space between the tables it is shown, as a line a point high
- * under the rest of that space.
+ * under the rest of that space, and with none after it, as it would have that of the document's styles.
  *
  * @param space - The space between the tables, in twips
  */
 const createTableSeparator = (space: number): Paragraph =>
     space > 0
-        ? new Paragraph({ spacing: { before: Math.max(space - 20, 0), line: 20, lineRule: LineRuleType.EXACT } })
+        ? new Paragraph({ spacing: { before: Math.max(space - 20, 0), after: 0, line: 20, lineRule: LineRuleType.EXACT } })
         : new Paragraph({ run: { vanish: true } });
 
 /**
