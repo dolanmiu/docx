@@ -697,6 +697,8 @@ describe("parseColor", () => {
             expect(hexOf("color-mix(in oklch, red, oklch(1 0 none))")).toBe("FFA191");
             expect(hexOf("color-mix(in oklch, oklch(1 0 0), red)")).toBe("FF9EA8");
             expect(hexOf("color-mix(in oklch, white, black)")).toBe("636363");
+            expect(hexOf("color-mix(in oklch, color-mix(in oklch, white, white), red)")).toBe("FFA191");
+            expect(hexOf("color-mix(in oklch, color-mix(in oklch, white, oklch(1 0 0)), red)")).toBe("FF9EA8");
         });
 
         it("mixes the hue of a colour that is nearly grey", () => {

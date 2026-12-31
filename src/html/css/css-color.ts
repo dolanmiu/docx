@@ -491,7 +491,7 @@ const readMixed = (text: string, depth: number): (WideColor & { readonly share?:
 };
 
 /** Mixes the two colours of a color-mix(): https://drafts.csswg.org/css-color-5/#color-mix-result */
-const parseMix = (texts: readonly string[], depth: number, space = "oklab"): CssColor | undefined => {
+const parseMix = (texts: readonly string[], depth: number, space = "oklab"): WideColor | undefined => {
     const [fromRgb, toRgb] = MIX_SPACES.get(space) ?? [];
     const [first, second, ...more] = texts.map((text) => readMixed(text, depth));
     if (!fromRgb || !toRgb || !first || !second || more.length > 0) {
@@ -512,7 +512,9 @@ const parseMix = (texts: readonly string[], depth: number, space = "oklab"): Css
     const end = z ?? start;
     const turn = end - start;
     const hue = start + (Math.abs(turn) > 180 ? turn - 360 * Math.sign(turn) : turn) * progress;
-    return colorOf(toRgb([mix(a, x), mix(b, y), space === "oklch" ? hue : mix(start, end)]), (alpha * Math.min(total, 100)) / 100);
+    const mixed = colorOf(toRgb([mix(a, x), mix(b, y), space === "oklch" ? hue : mix(start, end)]), (alpha * Math.min(total, 100)) / 100);
+    // A mix around this one can't tell the hue from a grey's channels
+    return space === "oklch" && (c ?? z) !== undefined ? { ...mixed, hue } : mixed;
 };
 
 /** Reads a colour in lower case, other than `currentcolor`, without clipping it to sRGB */
@@ -530,7 +532,7 @@ const readColor = (text: string, depth = 0): WideColor | undefined => {
  * Reads a CSS colour value, as CSS Color 4 writes it: hex such as `#f80` or `#ff880080`, `rgb()`, `rgba()`, `hsl()`,
  * `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()` in sRGB, linear sRGB, Display P3 or XYZ, the
  * 148 named colours, `transparent`, and `windowtext`, which is black, as Word's HTML has it for its automatic colour,
- * and CSS Color 5's `color-mix()` of two colours in sRGB, linear sRGB, Oklab or Oklch. Case and the whitespace around it
+ * and CSS Color 5's `color-mix()` of two colours in sRGB, Oklab or Oklch. Case and the whitespace around it
  * don't matter.
  *
  * Colours outside sRGB are clipped to it.
