@@ -57,9 +57,11 @@ export type HtmlOptions = {
     /**
      * The Word styles to give the elements that CSS selectors match, by the styles' ids, such as
      * `{ "p.lead": "Lead", "blockquote": "Quote", "code": "InlineCode", "table": "GridTable4" }`. A block is given a
-     * paragraph style, an inline element a character style, and a table a table style. When selectors that match an
-     * element give it different styles, the most specific selector's is used, as in CSS. The styles must be in the
-     * document, such as in its `styles` option or the template it patches.
+     * paragraph style, an inline element a character style, and a table a table style. The paragraph style of a block,
+     * other than a list or its items, is also given to the blocks in it that have none of their own, except headings,
+     * but not to those in a table or a note in it. When selectors that match an element give it different styles, the
+     * most specific selector's is used, as in CSS. The styles must be in the document, such as in its `styles` option
+     * or the template it patches.
      */
     readonly styleMap?: Readonly<Record<string, string>>;
     /**

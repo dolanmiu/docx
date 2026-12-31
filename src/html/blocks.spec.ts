@@ -9,6 +9,9 @@ import {
     LineRuleType,
     Paragraph,
     ShadingType,
+    Table,
+    TableCell,
+    TableRow,
     TextRun,
 } from "docx";
 import { formatted } from "tests/html";
@@ -964,6 +967,124 @@ describe("htmlToContent: blocks", () => {
 
         it("escapes quotes and backslashes in a style's id", () => {
             expect(html("<p>a</p>", { styleMap: { p: 'My "Style" \\ 2' } })).toBe(paragraphs(paragraph("a", { style: 'My "Style" \\ 2' })));
+        });
+
+        it("gives a block's paragraph style to the blocks in it", () => {
+            expect(html("<blockquote><p>a</p></blockquote>", { styleMap: { blockquote: "Quote" } })).toBe(
+                paragraphs(paragraph("a", { style: "Quote", indent: { left: 720, right: 720 } })),
+            );
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- selectors and addresses, as the options are given
+            expect(html('<div class="callout"><p>a</p>b<p>c</p></div>', { styleMap: { ".callout": "Callout" } })).toBe(
+                paragraphs(
+                    paragraph("a", { style: "Callout" }),
+                    paragraph("b", { style: "Callout" }),
+                    paragraph("c", { style: "Callout" }),
+                ),
+            );
+        });
+
+        it("gives a paragraph the nearest style, and the outer style again after it", () => {
+            expect(
+                html('<div class="outer"><p>a</p><div class="inner"><p>b</p></div><p class="own">c</p><p>d</p></div>', {
+                    // eslint-disable-next-line @typescript-eslint/naming-convention -- selectors and addresses, as the options are given
+                    styleMap: { ".outer": "Outer", ".inner": "Inner", "p.own": "Own" },
+                }),
+            ).toBe(
+                paragraphs(
+                    paragraph("a", { style: "Outer" }),
+                    paragraph("b", { style: "Inner" }),
+                    paragraph("c", { style: "Own" }),
+                    paragraph("d", { style: "Outer" }),
+                ),
+            );
+        });
+
+        it("keeps a heading's style in a styled block unless the heading has a style of its own", () => {
+            expect(
+                html("<blockquote><h2>a</h2><h3>b</h3><p>c</p></blockquote>", { styleMap: { blockquote: "Quote", h3: "Subtitle" } }),
+            ).toBe(
+                paragraphs(
+                    paragraph("a", { heading: HeadingLevel.HEADING_2, indent: { left: 720, right: 720 } }),
+                    paragraph("b", { style: "Subtitle", indent: { left: 720, right: 720 } }),
+                    paragraph("c", { style: "Quote", indent: { left: 720, right: 720 } }),
+                ),
+            );
+        });
+
+        it("doesn't give a styled block's paragraph style to a block in a heading in it", () => {
+            expect(html("<blockquote><h2><div>a</div></h2></blockquote>", { styleMap: { blockquote: "Quote" } })).toBe(
+                paragraphs(paragraph("a", { indent: { left: 720, right: 720 } })),
+            );
+        });
+
+        it("gives rules and block images the style of the block they are in, or their own", () => {
+            const image = '<svg style="display: block" width="10" height="10"></svg>';
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- selectors and addresses, as the options are given
+            const styleMap = { div: "Callout", ".own": "Own" };
+            const styles = (source: string): readonly string[] =>
+                [...html(source, { styleMap }).matchAll(/<w:p>(?:<w:pPr><w:pStyle w:val="(\w+)")?/g)].map(([, style]) => style);
+            expect(styles(`<div><hr><hr class="own"></div><hr><hr class="own">`)).toEqual(["Callout", "Own", undefined, "Own"]);
+            expect(styles(`<div>${image}${image.replace("<svg", '<svg class="own"')}</div>${image}`)).toEqual([
+                "Callout",
+                "Own",
+                undefined,
+            ]);
+        });
+
+        it("gives list items in a styled block its paragraph style", () => {
+            expect(
+                html("<blockquote><ul><li>a</li><li><p>b</p><p>c</p></li></ul></blockquote>", { styleMap: { blockquote: "Quote" } }),
+            ).toBe(
+                paragraphs(
+                    paragraph("a", {
+                        style: "Quote",
+                        numbering: { reference: "list", level: 0 },
+                        indent: { left: 1440, hanging: 360, right: 720 },
+                    }),
+                    paragraph("b", {
+                        style: "Quote",
+                        numbering: { reference: "list", level: 0 },
+                        indent: { left: 1440, hanging: 360, right: 720 },
+                    }),
+                    paragraph("c", { style: "Quote", indent: { left: 1440, right: 720 } }),
+                ),
+            );
+        });
+
+        it("gives the style of an item to its own text, rather than to the other paragraphs in it, which a list's style has bullets for", () => {
+            expect(html("<ul><li>a<p>b</p></li><li></li></ul>", { styleMap: { ul: "Bullets", li: "Bullet" } })).toBe(
+                paragraphs(
+                    paragraph("a", { style: "Bullet", numbering: { reference: "list", level: 0 } }),
+                    paragraph("b", { indent: { left: 720 } }),
+                    new Paragraph({ style: "Bullet", numbering: { reference: "list", level: 0 } }),
+                ),
+            );
+            expect(html('<div style="mso-list: l0 level1">a<p>b</p></div>', { styleMap: { div: "Bullet" } })).toBe(
+                paragraphs(
+                    paragraph("a", { style: "Bullet", numbering: { reference: "list", level: 0 } }),
+                    paragraph("b", { indent: { left: 720 } }),
+                ),
+            );
+        });
+
+        it("gives the body's paragraph style to the blocks in it", () => {
+            expect(html("a<p>b</p>", { styleMap: { body: "Body" } })).toBe(
+                paragraphs(paragraph("a", { style: "Body" }), paragraph("b", { style: "Body" })),
+            );
+        });
+
+        it("doesn't give a styled block's paragraph style to the cells of a table in it", () => {
+            expect(
+                html('<div class="callout"><table><tr><td><p>a</p></td></tr></table><p>b</p></div>', {
+                    // eslint-disable-next-line @typescript-eslint/naming-convention -- selectors and addresses, as the options are given
+                    styleMap: { ".callout": "Callout" },
+                }),
+            ).toBe(
+                formatted([
+                    new Table({ rows: [new TableRow({ children: [new TableCell({ children: [paragraph("a")] })] })] }),
+                    paragraph("b", { style: "Callout" }),
+                ]),
+            );
         });
     });
 
