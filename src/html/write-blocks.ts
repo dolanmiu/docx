@@ -1,6 +1,6 @@
 /**
  * Writes blocks as docx's paragraphs and tables, with their lists numbered, each page or column break in the block
- * after it, and their notes' references as footnotes' and endnotes' references.
+ * after it, a hidden paragraph between two tables, and their notes' references as footnotes' and endnotes' references.
  *
  * @module
  */
@@ -16,6 +16,12 @@ const withBreakBefore = (content: readonly Block[], kind: "page" | "column"): re
     ...content,
     ...(content.some((block) => block.type !== "block-break") ? [] : [{ type: "paragraph", format: {}, content: [] } as const]),
 ];
+
+/**
+ * A paragraph that keeps two tables apart, as Word joins tables that are next to each other into one. Its mark is hidden,
+ * as in the one Word puts there, so it takes no space.
+ */
+const createTableSeparator = (): Paragraph => new Paragraph({ run: { vanish: true } });
 
 /**
  * Writes blocks. A break that ends the blocks is left out, as it would start a page or column with nothing on it.
@@ -46,6 +52,10 @@ export const writeBlocks = (blocks: readonly Block[], idOf: () => number): reado
             );
         } else {
             const breakBefore = pending;
+            if (written[written.length - 1] instanceof Table) {
+                // eslint-disable-next-line functional/immutable-data
+                written.push(createTableSeparator());
+            }
             // eslint-disable-next-line functional/immutable-data
             written.push(
                 new Table({
