@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Formatter } from "@export/formatter";
+import type { IXmlableObject } from "@file/xml-components";
 
 import { Table, TableCell, TableRow } from "../../table";
 import { Paragraph } from "../paragraph";
@@ -106,11 +107,39 @@ describe("Comment", () => {
             expect(serialized).to.not.contain("w14:paraId");
         });
 
-        it("should not inject paraId when comment contains only an empty paragraph", () => {
-            const component = new Comment({ id: 0, children: [new Paragraph({})], date: new Date("1999-01-01T00:00:00.000Z") }, "00000001");
-            const tree = new Formatter().format(component);
-            const serialized = JSON.stringify(tree);
-            expect(serialized).to.not.contain("w14:paraId");
+        it.each([
+            {
+                shape: "attributes only",
+                content: { _attr: { "w:rsidR": "12345678" } },
+                expected: { _attr: { "w:rsidR": "12345678", "w14:paraId": "00000001", "w14:textId": "00000001" } },
+            },
+            {
+                shape: "attributes and children",
+                content: [{ _attr: { "w:rsidR": "12345678", "w14:paraId": "00000002" } }, { "w:r": {} }],
+                expected: [{ _attr: { "w:rsidR": "12345678", "w14:paraId": "00000001", "w14:textId": "00000001" } }, { "w:r": {} }],
+            },
+        ])("should merge paragraph IDs into existing attributes with $shape", ({ content, expected }) => {
+            const paragraph = { "w:p": content };
+            class ParagraphWithAttributes extends Paragraph {
+                public prepForXml(): IXmlableObject {
+                    return paragraph;
+                }
+            }
+
+            const component = new Comment(
+                { id: 0, children: [new ParagraphWithAttributes({})], date: new Date("1999-01-01T00:00:00.000Z") },
+                "00000001",
+            );
+
+            const original = structuredClone(paragraph);
+            const formatter = new Formatter();
+            const expectedComment = {
+                "w:comment": [{ _attr: { "w:id": 0, "w:author": "", "w:date": "1999-01-01T00:00:00.000Z" } }, { "w:p": expected }],
+            };
+
+            expect(formatter.format(component)).to.deep.equal(expectedComment);
+            expect(formatter.format(component)).to.deep.equal(expectedComment);
+            expect(paragraph).to.deep.equal(original);
         });
 
         it("should create by using default date", () => {
@@ -220,12 +249,97 @@ describe("Comments", () => {
             });
         });
 
-        it("should not have ThreadData when no parentId is used", () => {
+        it("should not have ThreadData when no comment is a reply or resolved", () => {
             const component = new Comments({
                 children: [{ id: 0, children: [new Paragraph("comment")], date: new Date("1999-01-01T00:00:00.000Z") }],
             });
             expect(component.ThreadData).to.be.undefined;
         });
+
+        it("should produce ThreadData for a lone resolved comment", () => {
+            const component = new Comments({
+                children: [{ id: 0, children: [new Paragraph("comment")], resolved: true }],
+            });
+
+            expect(component.ThreadData).to.deep.equal([{ paraId: "00000001", parentParaId: undefined, done: true }]);
+        });
+
+        it("should write paragraph IDs on the only paragraph of a resolved comment when it is empty", () => {
+            const component = new Comments({
+                children: [{ id: 0, children: [new Paragraph({})], resolved: true, date: new Date("1999-01-01T00:00:00.000Z") }],
+            });
+
+            expect(new Formatter().format(component)["w:comments"]).to.deep.include({
+                "w:comment": [
+                    { _attr: { "w:id": 0, "w:author": "", "w:date": "1999-01-01T00:00:00.000Z" } },
+                    { "w:p": { _attr: { "w14:paraId": "00000001", "w14:textId": "00000001" } } },
+                ],
+            });
+        });
+
+        it("should write paragraph IDs only on the trailing empty paragraph of a resolved comment", () => {
+            const component = new Comments({
+                children: [
+                    {
+                        id: 0,
+                        children: [new Paragraph("comment"), new Paragraph({})],
+                        resolved: true,
+                        date: new Date("1999-01-01T00:00:00.000Z"),
+                    },
+                ],
+            });
+
+            expect(new Formatter().format(component)["w:comments"]).to.deep.include({
+                "w:comment": [
+                    { _attr: { "w:id": 0, "w:author": "", "w:date": "1999-01-01T00:00:00.000Z" } },
+                    { "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "comment"] }] }] },
+                    { "w:p": { _attr: { "w14:paraId": "00000001", "w14:textId": "00000001" } } },
+                ],
+            });
+        });
+
+        it("should produce ThreadData for both comments when only one is resolved and neither is a reply", () => {
+            const component = new Comments({
+                children: [
+                    { id: 0, children: [new Paragraph("open")] },
+                    { id: 1, children: [new Paragraph("resolved")], resolved: true },
+                ],
+            });
+
+            expect(component.ThreadData).to.deep.equal([
+                { paraId: "00000001", parentParaId: undefined, done: undefined },
+                { paraId: "00000002", parentParaId: undefined, done: true },
+            ]);
+        });
+
+        it("should not have ThreadData or a paragraph ID for a lone comment with resolved set to false", () => {
+            const component = new Comments({
+                children: [{ id: 0, children: [new Paragraph("open")], resolved: false }],
+            });
+
+            expect(component.ThreadData).to.be.undefined;
+            expect(JSON.stringify(new Formatter().format(component))).to.not.contain("w14:paraId");
+        });
+
+        it.each([
+            { paragraphs: ["last"], expectedParaIds: ["00000001"] },
+            { paragraphs: ["first", "last"], expectedParaIds: [undefined, "00000001"] },
+        ])(
+            "should add a paragraph ID only to the last paragraph of a lone resolved comment with $paragraphs",
+            ({ paragraphs, expectedParaIds }) => {
+                const component = new Comments({
+                    children: [{ id: 0, children: paragraphs.map((text) => new Paragraph(text)), resolved: true }],
+                });
+                const tree = new Formatter().format(component);
+                const [, comment] = tree["w:comments"] as readonly Record<
+                    string,
+                    readonly { readonly "w:p"?: readonly { readonly _attr?: Record<string, string> }[] }[]
+                >[];
+                const [, ...commentParagraphs] = comment["w:comment"];
+
+                expect(commentParagraphs.map((paragraph) => paragraph["w:p"]?.[0]?._attr?.["w14:paraId"])).to.deep.equal(expectedParaIds);
+            },
+        );
 
         it("should produce ThreadData when parentId is used", () => {
             const component = new Comments({
@@ -361,6 +475,15 @@ describe("Comments", () => {
             const serialized = JSON.stringify(tree);
             expect(serialized).to.contain('"w14:paraId":"00000001"');
             expect(serialized).to.contain('"w14:textId":"00000001"');
+        });
+
+        it("should produce both ThreadData and CommentIdsData for a lone resolved comment with durableId", () => {
+            const component = new Comments({
+                children: [{ id: 0, children: [new Paragraph("comment")], durableId: "12AB34CD", resolved: true }],
+            });
+
+            expect(component.ThreadData).to.deep.equal([{ paraId: "00000001", parentParaId: undefined, done: true }]);
+            expect(component.CommentIdsData).to.deep.equal([{ paraId: "00000001", durableId: "12AB34CD" }]);
         });
     });
 });

@@ -247,7 +247,7 @@ export class File {
         this.numbering = new Numbering(options.numbering ? options.numbering : { config: [] }, options.externalNumbering);
 
         this.comments = new Comments(options.comments ?? { children: [] });
-        // Build commentsExtended.xml when comments use reply threading (parentId)
+        // Build commentsExtended.xml when any comment is a reply or resolved.
         if (this.comments.ThreadData) {
             this.commentsExtended = new CommentsExtended(this.comments.ThreadData);
         }
@@ -604,7 +604,7 @@ export class File {
         return this.comments;
     }
 
-    /** Extended comments part for reply threading. Undefined when no comment threads exist. */
+    /** Extended comments part for replies and resolved state. Undefined when no comment is a reply or resolved. */
     public get CommentsExtended(): CommentsExtended | undefined {
         return this.commentsExtended;
     }

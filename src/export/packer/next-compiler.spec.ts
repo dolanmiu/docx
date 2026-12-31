@@ -346,6 +346,59 @@ describe("Compiler", () => {
             expect(commentsExtendedText).to.contain("w15:paraIdParent");
         });
 
+        it("should package the resolved state of a lone comment", () => {
+            const file = new File({
+                sections: [],
+                comments: {
+                    children: [{ id: 0, children: [new Paragraph("comment")], resolved: true }],
+                },
+            });
+            const zipFile = compile(file);
+            expect(zipFile.has("word/commentsExtended.xml")).to.be.true;
+
+            const parser = new DOMParser();
+            const comments = parser.parseFromString(textOf(zipFile, "word/comments.xml")!, "text/xml");
+            const extended = parser.parseFromString(textOf(zipFile, "word/commentsExtended.xml")!, "text/xml");
+            const paragraph = comments.getElementsByTagName("w:p")[0];
+            const commentEx = extended.getElementsByTagName("w15:commentEx")[0];
+            expect(paragraph.getAttribute("w14:paraId")).to.equal("00000001");
+            expect(commentEx.getAttribute("w15:paraId")).to.equal(paragraph.getAttribute("w14:paraId"));
+            expect(commentEx.getAttribute("w15:done")).to.equal("1");
+
+            const relationships = parser.parseFromString(textOf(zipFile, "word/_rels/document.xml.rels")!, "text/xml");
+            const relationship = [...relationships.getElementsByTagName("Relationship")].find(
+                (entry) => entry.getAttribute("Target") === "commentsExtended.xml",
+            );
+            expect(relationship?.getAttribute("Type")).to.equal("http://schemas.microsoft.com/office/2011/relationships/commentsExtended");
+
+            const contentTypes = parser.parseFromString(textOf(zipFile, "[Content_Types].xml")!, "text/xml");
+            const override = [...contentTypes.getElementsByTagName("Override")].find(
+                (entry) => entry.getAttribute("PartName") === "/word/commentsExtended.xml",
+            );
+            expect(override?.getAttribute("ContentType")).to.equal(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml",
+            );
+        });
+
+        it("should link a resolved comment with an empty paragraph to its extended comment entry", () => {
+            const file = new File({
+                sections: [],
+                comments: {
+                    children: [{ id: 0, children: [new Paragraph({})], resolved: true }],
+                },
+            });
+            const zipFile = compile(file);
+            expect(zipFile.has("word/commentsExtended.xml")).to.be.true;
+
+            const parser = new DOMParser();
+            const comments = parser.parseFromString(textOf(zipFile, "word/comments.xml")!, "text/xml");
+            const extended = parser.parseFromString(textOf(zipFile, "word/commentsExtended.xml")!, "text/xml");
+            const paragraph = comments.getElementsByTagName("w:p")[0];
+            const commentEx = extended.getElementsByTagName("w15:commentEx")[0];
+            expect(paragraph.getAttribute("w14:paraId")).to.equal("00000001");
+            expect(commentEx.getAttribute("w15:paraId")).to.equal(paragraph.getAttribute("w14:paraId"));
+        });
+
         it("should not include commentsIds.xml when comments have no durableId", () => {
             const file = new File({
                 sections: [],

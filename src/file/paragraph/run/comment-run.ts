@@ -305,8 +305,8 @@ export class Comment extends XmlComponent {
 
     /**
      * Serializes this comment to XML, injecting w14:paraId and w14:textId into the last
-     * paragraph when threading is active. These attributes link the comment to its
-     * corresponding w15:commentEx entry in commentsExtended.xml.
+     * direct paragraph when a paragraph ID is assigned. The ID links the comment to its
+     * entries in commentsExtended.xml or commentsIds.xml.
      */
     public prepForXml(context: IContext): IXmlableObject | undefined {
         const result = super.prepForXml(context);
@@ -314,7 +314,6 @@ export class Comment extends XmlComponent {
             return result;
         }
 
-        // Inject w14:paraId into the last w:p element
         const commentChildren = result["w:comment"];
         if (!Array.isArray(commentChildren)) {
             return result;
@@ -323,11 +322,16 @@ export class Comment extends XmlComponent {
         for (let i = commentChildren.length - 1; i >= 0; i--) {
             const child = commentChildren[i];
             if (child && typeof child === "object" && "w:p" in child) {
-                const pChildren = child["w:p"];
-                if (Array.isArray(pChildren)) {
-                    // eslint-disable-next-line functional/immutable-data
-                    pChildren.unshift({ _attr: { "w14:paraId": this.paraId, "w14:textId": this.paraId } });
-                }
+                const paragraph = child["w:p"];
+                const children: readonly IXmlableObject[] = Array.isArray(paragraph) ? paragraph : [];
+                const leadingAttributes = children[0]?._attr;
+                const attributes = {
+                    _attr: { ...(leadingAttributes ?? paragraph._attr), "w14:paraId": this.paraId, "w14:textId": this.paraId },
+                };
+                const elements = leadingAttributes ? children.slice(1) : children;
+                // The comment's children array is fresh, but the paragraph can be reused.
+                // eslint-disable-next-line functional/immutable-data
+                commentChildren[i] = { ...child, "w:p": elements.length ? [attributes, ...elements] : attributes };
                 break;
             }
         }
@@ -367,8 +371,8 @@ export const commentIdToParaId = (id: number): string => (id + 1).toString(16).t
  * Represents the comments container in a WordprocessingML document.
  *
  * This is the root element for the comments.xml file that stores all
- * comment definitions in the document. When any comment uses `parentId`,
- * threading is activated and thread data is generated for commentsExtended.xml.
+ * comment definitions in the document. Thread data is generated for commentsExtended.xml
+ * when any comment uses `parentId` or has `resolved: true`.
  *
  * Reference: http://officeopenxml.com/WPrun.php
  *
@@ -451,10 +455,9 @@ export class Comments extends XmlComponent {
             }),
         );
 
-        // Generate paraIds for all comments when reply threading is active (parentId)
-        // or any comment carries a durableId. paraIds back both commentsExtended.xml
-        // (threading) and commentsIds.xml (durable ids).
-        const hasThreading = children.some((child) => child.parentId !== undefined);
+        // Generate paraIds for all comments when any comment is a reply, is resolved, or carries a durableId.
+        // paraIds link comments to commentsExtended.xml (replies and resolution) and commentsIds.xml (durable IDs).
+        const hasThreading = children.some((child) => child.parentId !== undefined || child.resolved === true);
         const hasDurableIds = children.some((child) => child.durableId !== undefined);
 
         if (hasThreading || hasDurableIds) {
@@ -491,7 +494,7 @@ export class Comments extends XmlComponent {
         return this.relationships;
     }
 
-    /** Thread data for commentsExtended.xml, or undefined when no comments use parentId. */
+    /** Thread data for commentsExtended.xml, or undefined when no comment is a reply or resolved. */
     public get ThreadData(): readonly ICommentThreadData[] | undefined {
         return this.threadData;
     }
