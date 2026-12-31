@@ -14313,28 +14313,31 @@ MAX: 9026 };
 	* });
 	* ```
 	*/
-	var createColumns = ({ space, count, separate, equalWidth, children }) => new BuilderElement({
-		name: "w:cols",
-		attributes: {
-			space: {
-				key: "w:space",
-				value: space === void 0 ? void 0 : twipsMeasureValue(space)
+	var createColumns = ({ space, count, separate, equalWidth, children }) => {
+		const columns = !equalWidth && (children === null || children === void 0 ? void 0 : children.length) ? children : void 0;
+		return new BuilderElement({
+			name: "w:cols",
+			attributes: {
+				space: {
+					key: "w:space",
+					value: space === void 0 ? void 0 : twipsMeasureValue(space)
+				},
+				count: {
+					key: "w:num",
+					value: count === void 0 ? columns === null || columns === void 0 ? void 0 : columns.length : decimalNumber(count)
+				},
+				separate: {
+					key: "w:sep",
+					value: separate
+				},
+				equalWidth: {
+					key: "w:equalWidth",
+					value: columns ? false : equalWidth
+				}
 			},
-			count: {
-				key: "w:num",
-				value: count === void 0 ? void 0 : decimalNumber(count)
-			},
-			separate: {
-				key: "w:sep",
-				value: separate
-			},
-			equalWidth: {
-				key: "w:equalWidth",
-				value: equalWidth
-			}
-		},
-		children: !equalWidth && children ? children : void 0
-	});
+			children: columns
+		});
+	};
 	// src/file/document/body/section-properties/properties/doc-grid.ts
 	/**
 	* Specifies the type of the current document grid, which defines the grid behavior.
@@ -15341,9 +15344,9 @@ MAX: 9026 };
 			return this.availableTextWidth;
 		}
 		static calculateAvailableTextWidth({ pageWidth, left, right, gutter, column }) {
-			var _column$count, _column$space;
+			var _column$count, _column$children$leng, _column$children, _column$space;
 			const textWidth = universalMeasureToTwips(pageWidth) - universalMeasureToTwips(left) - universalMeasureToTwips(right) - universalMeasureToTwips(gutter);
-			const columnCount = (_column$count = column === null || column === void 0 ? void 0 : column.count) !== null && _column$count !== void 0 ? _column$count : 1;
+			const columnCount = (_column$count = column === null || column === void 0 ? void 0 : column.count) !== null && _column$count !== void 0 ? _column$count : (column === null || column === void 0 ? void 0 : column.equalWidth) ? 1 : (_column$children$leng = column === null || column === void 0 || (_column$children = column.children) === null || _column$children === void 0 ? void 0 : _column$children.length) !== null && _column$children$leng !== void 0 ? _column$children$leng : 1;
 			if (columnCount <= 1) return textWidth;
 			return (textWidth - universalMeasureToTwips((_column$space = column === null || column === void 0 ? void 0 : column.space) !== null && _column$space !== void 0 ? _column$space : 720) * (columnCount - 1)) / columnCount;
 		}
