@@ -1047,7 +1047,7 @@ const doc = new Document({
 | `brace`    | `"curly"`, `"square"`, `"round"`, `"rightArrow"`, `"leftArrow"`, `"leftRightArrow"` | `"curly"` | ⏞ ⏟, ⎴ ⎵, ⏜ ⏝, →, ← and ↔                                                           |
 | `label`    | `MathComponent[]`                                                                   |           | On the brace's other side, in a limit (`m:limUpp` or `m:limLow`), as Word writes it |
 
-?> `brace`'s arrows need docx 9.24.0, which isn't released yet.
+?> `brace`'s arrows need docx 9.24.0.
 
 ### Boxes
 
