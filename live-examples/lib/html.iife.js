@@ -15589,7 +15589,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	// src/html/write-blocks.ts
 	/**
 	* Writes blocks as docx's paragraphs and tables, with their lists numbered, each page or column break in the block
-	* after it, and their notes' references as footnotes' and endnotes' references.
+	* after it, a hidden paragraph between two tables, and their notes' references as footnotes' and endnotes' references.
 	*
 	* @module
 	*/
@@ -15606,6 +15606,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			content: []
 		}]
 	];
+	/**
+	* A paragraph that keeps two tables apart, as Word joins tables that are next to each other into one. Its mark is hidden,
+	* as in the one Word puts there, so it takes no space.
+	*/
+	var createTableSeparator = () => new docx.Paragraph({ run: { vanish: true } });
 	/**
 	* Writes blocks. A break that ends the blocks is left out, as it would start a page or column with nothing on it.
 	*
@@ -15630,6 +15635,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				} } : {}), {}, { children: pending === "column" ? [new docx.ColumnBreak(), ...children] : children })));
 			} else {
 				const breakBefore = pending;
+				if (written[written.length - 1] instanceof docx.Table) written.push(createTableSeparator());
 				written.push(new docx.Table(_objectSpread2(_objectSpread2({}, block.options), {}, { rows: block.rows.map((row, rowIndex) => new docx.TableRow(_objectSpread2(_objectSpread2({}, row.options), {}, { children: row.cells.map((cell, cellIndex) => new docx.TableCell(_objectSpread2(_objectSpread2({}, cell.options), {}, { children: writeBlocks(rowIndex === 0 && cellIndex === 0 && breakBefore ? withBreakBefore(cell.content, breakBefore) : cell.content, idOf) }))) }))) })));
 			}
 			pending = void 0;
