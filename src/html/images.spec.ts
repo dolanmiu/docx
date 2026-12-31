@@ -348,6 +348,16 @@ describe("htmlToContent: images", () => {
             );
         });
 
+        it("writes the margins above and below an image that is a block, and not those of an inline one", () => {
+            const img = (style: string): string => `<img src="${pngDataUrl(10, 10)}" style="${style}">`;
+            const spaced = (before: number, after: number): string =>
+                formatted([new Paragraph({ spacing: { before, after }, children: [image(png(10, 10), 10, 10)] })]);
+            expect(html(img("display: block; margin: 20pt 0 10pt"))).toBe(spaced(400, 200));
+            // They join those of the block the image is in, as a browser's do
+            expect(html(`<figure style="margin: 15pt 0">${img("display: block; margin: 20pt 0 10pt")}</figure>`)).toBe(spaced(400, 300));
+            expect(html(img("margin: 20pt 0 10pt"))).toBe(inParagraph(image(png(10, 10), 10, 10)));
+        });
+
         describe("that is a block, on the side of the page a browser puts it on", () => {
             const paragraphOf = (source: string): string | undefined =>
                 /<w:p>(?:<w:pPr>((?:(?!<\/w:pPr>).)*)<\/w:pPr>)?<w:r>(?:(?!<\/w:r>).)*<w:drawing>/.exec(html(source))?.[1];

@@ -744,6 +744,28 @@ describe("htmlToContent: blocks", () => {
                 paragraphs(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "00FF00", space: 0 } } })),
             );
         });
+
+        it.each([
+            ["both margins", "margin: 20pt 0", { before: 400, after: 400, line: 20, lineRule: LineRuleType.EXACT }],
+            ["only a margin above it", "margin-top: 20pt", { before: 400, line: 20, lineRule: LineRuleType.EXACT }],
+            ["only a margin below it", "margin-bottom: 20pt", { after: 400 }],
+            ["margins of 0", "margin: 0 auto", { line: 20, lineRule: LineRuleType.EXACT }],
+            ["a negative margin", "margin: -20pt 0 20pt", { after: 400, line: 20, lineRule: LineRuleType.EXACT }],
+        ])(
+            "writes the margins of an <hr> above and below its line, without the height of an empty line above it: %s",
+            (_, css, spacing) => {
+                expect(html(`<p>a</p><hr style="${css}"><p>b</p>`)).toBe(
+                    paragraphs(paragraph("a"), new Paragraph({ thematicBreak: true, spacing }), paragraph("b")),
+                );
+            },
+        );
+
+        it("joins the margins of an <hr> with those of the block it is the first or last in", () => {
+            const rule = (before: number, after: number): string =>
+                paragraphs(new Paragraph({ thematicBreak: true, spacing: { before, after, line: 20, lineRule: LineRuleType.EXACT } }));
+            expect(html('<div style="margin: 10pt 0 30pt"><hr style="margin: 20pt 0"></div>')).toBe(rule(400, 600));
+            expect(html('<div style="margin: 10pt 0; padding: 5pt 0"><hr style="margin: 20pt 0"></div>')).toBe(rule(700, 700));
+        });
     });
 
     describe("page breaks", () => {
