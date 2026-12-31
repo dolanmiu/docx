@@ -31614,6 +31614,7 @@ MAX: 9026 };
 		"w:comment": "comment",
 		"w:sdtContent": "content control"
 	};
+	/** The block content shared by document bodies and table cells, excluding run-level elements. */
 	var BLOCK_CONTENT = /* @__PURE__ */ new Set([
 		"w:p",
 		"w:tbl",
@@ -32041,15 +32042,17 @@ MAX: 9026 };
 			const outerControlOfPlaceholderText = controlOfPlaceholderText(elementsAround);
 			switch (patch.type) {
 				case PatchType.DOCUMENT: {
-					var _children;
+					var _filter$slice$;
 					const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
+					const elements = parentElement.elements;
 					const elementIndex = getLastElementIndexFromPath(renderedParagraph.pathToParagraph);
-					const children = keepingSectionBreakOf(parentElement.elements[elementIndex], formatChildren(patch.children, context, renumberIds, parentElement.elements[elementIndex]));
-					const endParagraph = parentElement.name === "w:tc" && elementIndex === parentElement.elements.length - 1 && ((_children = children[children.length - 1]) === null || _children === void 0 ? void 0 : _children.name) !== "w:p" ? [{
+					const children = keepingSectionBreakOf(elements[elementIndex], formatChildren(patch.children, context, renumberIds, elements[elementIndex]));
+					const isBlock = (element) => BLOCK_CONTENT.has(element.name);
+					const endParagraph = parentElement.name === "w:tc" && !elements.slice(elementIndex + 1).some(isBlock) && ((_filter$slice$ = [...elements.slice(0, elementIndex), ...children].filter(isBlock).slice(-1)[0]) === null || _filter$slice$ === void 0 ? void 0 : _filter$slice$.name) !== "w:p" ? [{
 						type: "element",
 						name: "w:p"
 					}] : [];
-					parentElement.elements.splice(elementIndex, 1, ...children, ...endParagraph);
+					elements.splice(elementIndex, 1, ...children, ...endParagraph);
 					outerContentControls.forEach((contentControl) => fillContentControl(contentControl, children));
 					children.forEach((child) => insertedBlocks.add(child));
 					break;
