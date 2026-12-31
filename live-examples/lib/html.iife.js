@@ -14737,7 +14737,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	var numberLists = (blocks) => {
 		let open = [];
 		const assigned = blocks.filter((block) => block.type === "paragraph" && !!block.item).map((block) => {
-			const { depth, level, list } = block.item;
+			const { depth, level, list, outline } = block.item;
 			const current = open[depth];
 			let definition;
 			if (current && current.list === list) ({definition} = current);
@@ -14745,11 +14745,17 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				var _open;
 				const parent = (_open = open[depth - 1]) === null || _open === void 0 ? void 0 : _open.definition;
 				const levelOfParent = parent === null || parent === void 0 ? void 0 : parent.levels.get(depth);
-				definition = parent && !parent.used.has(depth) && (levelOfParent === void 0 || sameLevel(levelOfParent, level)) ? parent : {
+				const isInOutline = outline === null || outline === void 0 ? void 0 : outline.above.every((above, index) => {
+					var _open$index, _open$index2, _parent$levels$get;
+					return ((_open$index = open[index]) === null || _open$index === void 0 ? void 0 : _open$index.definition) === parent && ((_open$index2 = open[index]) === null || _open$index2 === void 0 ? void 0 : _open$index2.list) === above && (parent === null || parent === void 0 || (_parent$levels$get = parent.levels.get(index)) === null || _parent$levels$get === void 0 ? void 0 : _parent$levels$get.format) === docx.LevelFormat.DECIMAL;
+				});
+				const levelInParent = outline && isInOutline ? _objectSpread2(_objectSpread2({}, level), {}, { text: outline.text }) : level;
+				const isInParent = parent && !parent.used.has(depth) && (levelOfParent === void 0 || sameLevel(levelOfParent, levelInParent));
+				definition = isInParent ? parent : {
 					levels: /* @__PURE__ */ new Map(),
 					used: /* @__PURE__ */ new Set()
 				};
-				definition.levels.set(depth, level);
+				definition.levels.set(depth, isInParent ? levelInParent : level);
 			}
 			open = [
 				...open.slice(0, depth),
@@ -16470,43 +16476,91 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	};
 	/** Reads an item that isn't in a list, such as an `<li>` on its own, or a paragraph that Word's HTML puts in a list */
 	var readStrayItem = (element, style, state, conversion) => {
-		var _element$attribs$styl3, _elementsOf$find, _word$, _ref3;
+		var _element$attribs$styl3, _word$, _ref3;
 		const word = /mso-list:\s*(l\d+)\s+level(\d+)(?:\s+lfo(\d+)\b)?/i.exec((_element$attribs$styl3 = element.attribs.style) !== null && _element$attribs$styl3 !== void 0 ? _element$attribs$styl3 : "");
 		const depth = word ? Math.min(Number(word[2]) - 1, 8) : Math.min(state.flow.listDepth === void 0 ? 0 : state.flow.listDepth + 1, 8);
-		const marker = word ? textOf((_elementsOf$find = elementsOf(element).find((child) => {
-			var _child$attribs$style;
-			return /mso-list:\s*ignore/i.test((_child$attribs$style = child.attribs.style) !== null && _child$attribs$style !== void 0 ? _child$attribs$style : "");
-		})) !== null && _elementsOf$find !== void 0 ? _elementsOf$find : element).trim().split(/\s/)[0] : "";
 		const key = word ? `${word[1]} ${depth}` : void 0;
 		const instance = `${key} ${(_word$ = word === null || word === void 0 ? void 0 : word[3]) !== null && _word$ !== void 0 ? _word$ : ""}`;
 		const own = conversion.wordLists.get(instance);
 		const before = own !== null && own !== void 0 ? own : key === void 0 ? void 0 : conversion.wordLists.get(key);
-		const level = word ? wordListLevelOf(marker, depth, before === null || before === void 0 ? void 0 : before.level) : listLevelOf(style.listStyleType, depth, 1);
-		const list = (_ref3 = !own && level.start === 1 && /^[1ai][.)]?$/i.test(marker) ? void 0 : before) !== null && _ref3 !== void 0 ? _ref3 : {};
+		const above = word ? Array.from({ length: depth }, (_, index) => {
+			var _conversion$wordLists, _word$2;
+			return (_conversion$wordLists = conversion.wordLists.get(`${word[1]} ${index} ${(_word$2 = word[3]) !== null && _word$2 !== void 0 ? _word$2 : ""}`)) !== null && _conversion$wordLists !== void 0 ? _conversion$wordLists : conversion.wordLists.get(`${word[1]} ${index}`);
+		}) : [];
+		const { level, outline } = word ? wordListLevelOf(element, depth, above.map((outer) => outer === null || outer === void 0 ? void 0 : outer.level), before === null || before === void 0 ? void 0 : before.level) : {
+			level: listLevelOf(style.listStyleType, depth, 1),
+			outline: void 0
+		};
+		const list = (_ref3 = !own && level.start === 1 && level.format !== docx.LevelFormat.BULLET ? void 0 : before) !== null && _ref3 !== void 0 ? _ref3 : {};
 		list.level = level;
 		if (key !== void 0) conversion.wordLists.set(key, list).set(instance, list);
-		return readItem(element, style, _objectSpread2(_objectSpread2({}, state), {}, { flow: _objectSpread2(_objectSpread2({}, state.flow), {}, { listDepth: depth }) }), conversion, {
+		return readItem(element, style, _objectSpread2(_objectSpread2({}, state), {}, { flow: _objectSpread2(_objectSpread2({}, state.flow), {}, { listDepth: depth }) }), conversion, _objectSpread2({
 			depth,
 			level,
 			list
-		}, checkboxOf(element));
+		}, outline ? { outline: {
+			text: outline,
+			above
+		} } : {}), checkboxOf(element));
 	};
-	var ROMAN = /^[ivxlcdm]+[.)]?$/i;
+	var BULLET_FONT = /(?:^|;)\s*font-family:\s*["']?(?:symbol|wingdings|webdings|courier\s+new)/i;
+	var LONGEST_MARKER = 255;
+	var NUMBER_ALONE = /^(?:\d+|([a-z])\1*|[ivxlcdm]+)[.)]?$/i;
+	var NUMERAL = /^(.*?)(\d+)((?![a-z])\D*)$/i;
+	var LETTERS = new RegExp("^((?:.*[^\\p{L}\\p{N}])?)([a-z]|([a-z])\\3+|[ivxlcdm]+)([^\\p{L}\\p{N}]*)$", "iu");
 	/**
-	* The level of a list in Word's HTML, from the number or bullet of its item, such as `3.` or `iv)` or `•`, and the level of
-	* the item before it, if it has one, which tells a letter from a Roman numeral
+	* The `list-style-type` and value of an item's number: a numeral, a Roman numeral or a letter. The level of the item before
+	* it, if it has one, tells a letter from a Roman numeral
 	*/
-	var wordListLevelOf = (marker, depth, before) => {
+	var numberOf = (numeral, before) => {
 		var _before$format$endsWi;
-		const numeral = /^(\d+)[.)]?$/.exec(marker);
-		if (numeral) return listLevelOf("decimal", depth, Number(numeral[1]));
-		const letters = /^(([a-z])\2*)[.)]?$/i.exec(marker);
-		const position = letters ? 26 * (letters[1].length - 1) + letters[2].toLowerCase().charCodeAt(0) - 96 : 0;
+		if (/^\d/.test(numeral)) return [/^0\d/.test(numeral) ? "decimal-leading-zero" : "decimal", Number(numeral)];
+		const letterCase = numeral === numeral.toLowerCase() ? "lower" : "upper";
+		const isRepeated = /^([a-z])\1*$/i.test(numeral);
+		const position = 26 * (numeral.length - 1) + numeral.toLowerCase().charCodeAt(0) - 96;
 		const followsLetter = ((_before$format$endsWi = before === null || before === void 0 ? void 0 : before.format.endsWith("Letter")) !== null && _before$format$endsWi !== void 0 ? _before$format$endsWi : false) && position - 1 === (before === null || before === void 0 ? void 0 : before.start);
-		const isLetter = letters !== null && !(before === null || before === void 0 ? void 0 : before.format.endsWith("Roman")) && (followsLetter || /^[a-hj-z][.)]?$/i.test(marker));
-		if (ROMAN.test(marker) && !isLetter) return listLevelOf(marker === marker.toLowerCase() ? "lower-roman" : "upper-roman", depth, romanValue(marker.replace(/[.)]$/, "")));
-		if (letters) return listLevelOf(letters[1] === letters[1].toLowerCase() ? "lower-alpha" : "upper-alpha", depth, position);
-		return listLevelOf("disc", depth, 1);
+		const isLetter = isRepeated && !(before === null || before === void 0 ? void 0 : before.format.endsWith("Roman")) && (followsLetter || /^[a-hj-z]$/i.test(numeral));
+		return /^[ivxlcdm]+$/i.test(numeral) && !isLetter ? [`${letterCase}-roman`, romanValue(numeral)] : [`${letterCase}-alpha`, position];
+	};
+	/**
+	* The level of a list in Word's HTML, from the number or bullet of its item, such as `3.`, `iv)`, `1.2`, `Article 1` or `•`,
+	* the levels above it, and the level of the item before it, if it has one. When the item's number has those of all the levels
+	* above in it, `outline` is the level's text with theirs in it, as in `%1.%2`
+	*/
+	var wordListLevelOf = (item, depth, above, before) => {
+		var _textBefore$match;
+		const ignored = descendantsOf(item).find((element) => {
+			var _element$attribs$styl4;
+			return /mso-list:\s*ignore/i.test((_element$attribs$styl4 = element.attribs.style) !== null && _element$attribs$styl4 !== void 0 ? _element$attribs$styl4 : "");
+		});
+		const marker = ignored ? textOf(ignored).trim().replace(/\s+/g, " ") : textOf(item).trim().split(/\s/)[0];
+		const canBeNumber = !(marker.length === 1 && [ignored, ignored === null || ignored === void 0 ? void 0 : ignored.parent].some((node) => {
+			var _node$attribs$style;
+			return node && isElement(node) && BULLET_FONT.test((_node$attribs$style = node.attribs.style) !== null && _node$attribs$style !== void 0 ? _node$attribs$style : "");
+		})) && marker.length <= LONGEST_MARKER && (ignored !== void 0 || NUMBER_ALONE.test(marker));
+		const numeral = canBeNumber ? NUMERAL.exec(marker) : null;
+		const letters = canBeNumber ? LETTERS.exec(marker) : null;
+		const parts = letters && (depth > 0 || !numeral) ? [
+			letters[0],
+			letters[1],
+			letters[2],
+			letters[4]
+		] : numeral;
+		if (!parts) return { level: listLevelOf("disc", depth, 1) };
+		const [, textBefore, ownNumber, textAfter] = parts;
+		const [type, start] = numberOf(ownNumber, before);
+		const levelText = (prefix) => `${prefix}%${depth + 1}${textAfter}`;
+		const level = _objectSpread2(_objectSpread2({}, listLevelOf(type, depth, start)), {}, { text: levelText(textBefore) });
+		const numbers = (_textBefore$match = textBefore.match(/\d+/g)) !== null && _textBefore$match !== void 0 ? _textBefore$match : [];
+		const isOutline = depth > 0 && numbers.length === depth && numbers.every((digits, index) => {
+			var _above$index;
+			return digits === String((_above$index = above[index]) === null || _above$index === void 0 ? void 0 : _above$index.start);
+		});
+		const around = textBefore.split(/\d+/);
+		return isOutline ? {
+			level,
+			outline: levelText(around.reduce((text, next, index) => `${text}%${index}${next}`))
+		} : { level };
 	};
 	var romanValue = (roman) => {
 		const values = {
