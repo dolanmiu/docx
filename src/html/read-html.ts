@@ -918,7 +918,7 @@ const placed = (
     if (!isBlockDisplay(style.display) || style.float) {
         return [content];
     }
-    const blockStyle = { ...state.style, textAlign: sideOf(style) ?? align, textIndent: undefined };
+    const blockStyle = { ...state.style, wordStyle: style.wordStyle, textAlign: sideOf(style) ?? align, textIndent: undefined };
     const format = paragraphFormatOf(blockStyle, state.flow, listIndentOf(state.flow));
     return withBreaks(style, [{ type: "paragraph", format, content: [content] }]);
 };
@@ -973,7 +973,7 @@ const inputOf = (element: Element, state: State): readonly Content[] => {
 
 /** A horizontal rule: a paragraph with a line under it, of its CSS colour and thickness, or Word's own */
 const horizontalRuleOf = (style: ComputedStyle, state: State): ParagraphFormat => {
-    const format = paragraphFormatOf(state.style, state.flow, listIndentOf(state.flow));
+    const format = paragraphFormatOf({ ...state.style, wordStyle: style.wordStyle }, state.flow, listIndentOf(state.flow));
     const side = style.border.top ?? style.border.bottom;
     const color = side?.color ?? style.backgroundColor;
     if (!side && !style.backgroundColor) {
@@ -1015,23 +1015,25 @@ const readBlock = (
     // Padding inside a border is the space between it and the text, rather than an indent
     const inset = (side: "left" | "right"): number =>
         box ? points(style.margin[side]) + (padding && !style.border[side] ? style.padding[side] : 0) : 0;
+    const heading =
+        HEADINGS[element.name] ?? (element.attribs.role === "heading" ? HEADINGS[`h${element.attribs["aria-level"] ?? "2"}`] : undefined);
+    const isList = element.name === "li" || readChildren !== readNodes;
     const flow: Flow = {
         ...state.flow,
         indentLeft: state.flow.indentLeft + inset("left"),
         indentRight: state.flow.indentRight + inset("right"),
         background: box ? (style.backgroundColor ?? state.flow.background) : state.flow.background,
         borders: borders ?? state.flow.borders,
+        // The style of a list or an item isn't for all of the paragraphs in it, as a style such as List Bullet has a bullet
+        wordStyle: style.wordStyle ? (isList ? undefined : style.wordStyle) : heading ? undefined : state.flow.wordStyle,
     };
     // A link and a tracked change go on into the blocks in them, as does the link's character style
     const { link, revision, characterStyle, removeUnderline } = state.inline;
     const inner = stateIn(style, state, { link, revision, ...(link ? { characterStyle, removeUnderline } : {}) }, flow);
     const contents = readChildren(element.children, inner, conversion);
-
-    const heading =
-        HEADINGS[element.name] ?? (element.attribs.role === "heading" ? HEADINGS[`h${element.attribs["aria-level"] ?? "2"}`] : undefined);
     const format: ParagraphFormat = {
         ...paragraphFormatOf(style, flow, listIndentOf(flow)),
-        ...(style.wordStyle ? { style: style.wordStyle } : heading ? { heading } : {}),
+        ...(heading && !style.wordStyle ? { heading } : {}),
     };
     let { blocks, bookmarks } = withoutBookmarks(toBlocks(contents, format));
     if (blocks.length === 0 && PARAGRAPHS.has(element.name)) {
@@ -1768,7 +1770,7 @@ export const readHtml = (html: string, options: HtmlOptions): readonly Block[] =
     if (bodyStyle.display === "none") {
         return [];
     }
-    const state = stateIn(bodyStyle, rootState, {});
+    const state = stateIn(bodyStyle, rootState, {}, { ...rootState.flow, wordStyle: bodyStyle.wordStyle });
     const blocks = toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0));
     // Bookmarks are left out when the document has no paragraph for them to go in
     return withoutBookmarks(withBookmark(body, blocks, conversion)).blocks;
