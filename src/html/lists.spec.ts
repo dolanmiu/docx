@@ -424,7 +424,7 @@ describe("htmlToContent: lists", () => {
             expect(levels[0][0]).toEqual({ format: "decimal", text: "%1.", start: 1 });
             expect(levels[0][1]).toEqual({ format: "lowerLetter", text: "%2.", start: 1 });
             expect(levels[1][0].format).toBe("bullet");
-            expect(levels[2][0]).toEqual({ format: "lowerRoman", text: "%1.", start: 4 });
+            expect(levels[2][0]).toEqual({ format: "lowerRoman", text: "%1)", start: 4 });
             expect(levels[3][0]).toEqual({ format: "upperLetter", text: "%1.", start: 3 });
             expect(levels[5][0].format).toBe("bullet");
         });
@@ -580,6 +580,189 @@ describe("htmlToContent: lists", () => {
                 firstLevels: [{ format: "decimal", text: "%1.", start: 1 }],
             });
         });
+
+        // Word's own HTML of a list item: its number is in an element in the one that has the number's font
+        const savedItem = (list: number, level: number, marker: string, text: string, font = "", instance = 1): string =>
+            `<p class=MsoListParagraph style='mso-list:l${list} level${level} lfo${instance}'><![if !supportLists]><span style='${font}'><span\nstyle='mso-list:Ignore'>${marker}<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;\n</span></span></span><![endif]>${text}</p>`;
+
+        it("keeps the numbers of the levels above in a Word list's numbers, such as 1.2.1", async () => {
+            const { paragraphs, levels } = await lists(
+                [
+                    savedItem(0, 1, "1.", "a"),
+                    savedItem(0, 2, "1.1.", "b"),
+                    savedItem(0, 2, "1.2.", "c"),
+                    savedItem(0, 3, "1.2.1.", "d"),
+                    savedItem(0, 1, "2.", "e"),
+                    savedItem(0, 2, "2.1.", "f"),
+                ].join(""),
+            );
+            expect(paragraphs.map(({ list, level }) => [list, level])).toEqual([
+                [0, 0],
+                [0, 1],
+                [0, 1],
+                [0, 2],
+                [0, 0],
+                [0, 1],
+            ]);
+            expect(levels[0].slice(0, 3)).toEqual([
+                { format: "decimal", text: "%1.", start: 1 },
+                { format: "decimal", text: "%1.%2.", start: 1 },
+                { format: "decimal", text: "%1.%2.%3.", start: 1 },
+            ]);
+        });
+
+        it("writes the numbers above as they are when the list has no level to take them from", async () => {
+            const { paragraphs, levels } = await lists(
+                [
+                    savedItem(0, 2, "2.3", "no level above"),
+                    savedItem(1, 1, "Article I.", "Roman, which Word writes as 1 below"),
+                    savedItem(1, 2, "Section 1.01", "b"),
+                    savedItem(2, 1, "1.", "c"),
+                    savedItem(3, 2, "·", "a bullet of another list", "font-family:Symbol"),
+                    savedItem(2, 2, "1.1", "d"),
+                ].join(""),
+            );
+            expect(paragraphs.map(({ list, level }) => [list, level])).toEqual([
+                [0, 1],
+                [1, 0],
+                [1, 1],
+                [2, 0],
+                [2, 1],
+                [3, 1],
+            ]);
+            expect(levels[0][1]).toEqual({ format: "decimal", text: "2.%2", start: 3 });
+            expect(levels[1][0]).toEqual({ format: "upperRoman", text: "Article %1.", start: 1 });
+            expect(levels[1][1]).toEqual({ format: "decimalZero", text: "Section 1.%2", start: 1 });
+            expect(levels[3][1]).toEqual({ format: "decimal", text: "1.%2", start: 1 });
+        });
+
+        it.each([
+            ["1)", "decimal", "%1)", 1],
+            ["(b)", "lowerLetter", "(%1)", 2],
+            ["(iv)", "lowerRoman", "(%1)", 4],
+            ["Art.\n3º", "decimal", "Art. %1º", 3],
+            ["§ 2º", "decimal", "§ %1º", 2],
+            ["II -", "upperRoman", "%1 -", 2],
+        ])("keeps what is around the number of a Word list's item, as in %s", async (marker, format, text, start) => {
+            const { levels } = await lists(savedItem(0, 1, marker, "a"));
+            expect(levels[0][0]).toEqual({ format, text, start });
+        });
+
+        it("reads a letter alone as a number when it isn't in a bullet's font, in an element with no style", async () => {
+            const { levels } = await lists("<p style='mso-list:l0 level1 lfo1'><b><span style='mso-list:Ignore'>C</span></b>a</p>");
+            expect(levels[0][0]).toEqual({ format: "upperLetter", text: "%1", start: 3 });
+        });
+
+        it.each([
+            ["·", "font-family:Symbol"],
+            ["o", 'font-family:"Courier\nNew";mso-fareast-font-family:"Courier New"'],
+            ["§", "font-family:Wingdings"],
+            ["v", "mso-ansi-language:EN-US;font-family:\nWingdings"],
+            ["1st", ""],
+            [`${"1".repeat(255)}.`, ""],
+        ])("writes a bullet for a Word list's item with %s and %s", async (marker, font) => {
+            const { levels } = await lists(savedItem(0, 1, marker, "a", font));
+            expect(levels[0][0]).toEqual({ format: "bullet", text: "•", start: 1 });
+        });
+
+        it("starts a Word list again at 1 when its numbers have more than a number and its instance changes", async () => {
+            const { paragraphs, levels } = await lists(
+                [
+                    savedItem(0, 1, "(a)", "a"),
+                    savedItem(0, 1, "(b)", "b"),
+                    savedItem(0, 1, "(a)", "c", "", 2),
+                    savedItem(0, 1, "(b)", "d", "", 2),
+                ].join(""),
+            );
+            expect(paragraphs.map(({ list }) => list)).toEqual([0, 0, 1, 1]);
+            expect(levels.map(([level]) => level)).toEqual([
+                { format: "lowerLetter", text: "(%1)", start: 1 },
+                { format: "lowerLetter", text: "(%1)", start: 1 },
+            ]);
+        });
+
+        it("takes the numbers above from the item's own instance of a Word list", async () => {
+            const { levels } = await lists(
+                [savedItem(0, 1, "3.", "a"), savedItem(0, 1, "1.", "b", "", 2), savedItem(0, 2, "3.1.", "c")].join(""),
+            );
+            expect(levels.map((list) => list[1].text)).toContain("3.%2.");
+        });
+
+        it("keeps the numbers of the levels above in a Word list without an instance", async () => {
+            const { levels } = await lists(
+                [
+                    "<p style='mso-list:l0 level1'><span style='mso-list:Ignore'>1.</span>a</p>",
+                    "<p style='mso-list:l0 level2'><span style='mso-list:Ignore'>1.1.</span>b</p>",
+                ].join(""),
+            );
+            expect(levels[0][1]).toEqual({ format: "decimal", text: "%1.%2.", start: 1 });
+        });
+
+        it("keeps (aa) after (z) in a Word list", async () => {
+            const { paragraphs, levels } = await lists([savedItem(0, 1, "(z)", "a"), savedItem(0, 1, "(aa)", "b")].join(""));
+            expect(paragraphs.map(({ list }) => list)).toEqual([0, 0]);
+            expect(levels[0][0]).toEqual({ format: "lowerLetter", text: "(%1)", start: 26 });
+        });
+
+        it("keeps a number as it is when it isn't that of the level above, as in Section 2026.1", async () => {
+            const { levels } = await lists(
+                [
+                    savedItem(0, 1, "1.", "a"),
+                    savedItem(0, 2, "Section 2026.1", "b"),
+                    savedItem(0, 2, "Section 2026.2", "c"),
+                    savedItem(1, 1, "1.", "d"),
+                    savedItem(1, 2, "3.1", "e"),
+                ].join(""),
+            );
+            expect(levels.map((list) => list[1])).toEqual([
+                { format: "decimal", text: "Section 2026.%2", start: 1 },
+                { format: "decimal", text: "3.%2", start: 1 },
+            ]);
+        });
+
+        it("keeps the numbers of the levels above in a Word list's letters, such as 1.b) and 1.1(b)", async () => {
+            const { paragraphs, levels } = await lists(
+                [
+                    savedItem(0, 1, "1.", "a"),
+                    savedItem(0, 2, "1.a)", "b"),
+                    savedItem(0, 2, "1.b)", "c"),
+                    savedItem(0, 1, "2.", "d"),
+                    savedItem(0, 2, "2.a)", "e"),
+                    savedItem(1, 1, "1.", "f"),
+                    savedItem(1, 2, "1.1", "g"),
+                    savedItem(1, 3, "1.1(a)", "h"),
+                    savedItem(1, 3, "1.1(b)", "i"),
+                ].join(""),
+            );
+            expect(paragraphs.map(({ list }) => list)).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1]);
+            expect(levels[0][1]).toEqual({ format: "lowerLetter", text: "%1.%2)", start: 1 });
+            expect(levels[1][2]).toEqual({ format: "lowerLetter", text: "%1.%2(%3)", start: 1 });
+        });
+
+        it("reads the numeral before a letter as the number of an item that has no level above", async () => {
+            const { levels } = await lists(savedItem(0, 1, "Art. 2.o", "a"));
+            expect(levels[0][0]).toEqual({ format: "decimal", text: "Art. %1.o", start: 2 });
+        });
+
+        it.each([
+            ["3. c", "decimal", "%1.", 3],
+            ["b) b", "lowerLetter", "%1)", 2],
+            ["iv. d", "lowerRoman", "%1.", 4],
+        ])(
+            "takes the first word of a Word list's item for its number when it is only that, as in %s",
+            async (text, format, level, start) => {
+                const { levels } = await lists(`<p style='mso-list:l0 level1 lfo1'>${text}</p>`);
+                expect(levels[0][0]).toEqual({ format, text: level, start });
+            },
+        );
+
+        it.each(["COVID-19 cases", "COVID19 cases", "Q4 results", "Windows11", "1.5 litres", "10% off"])(
+            "doesn't take the text of a Word list's item for its number, as in %s",
+            async (text) => {
+                const { levels } = await lists(`<p style='mso-list:l0 level1 lfo1'>${text}</p>`);
+                expect(levels[0][0].format).toBe("bullet");
+            },
+        );
     });
 
     describe("listLevelOf", () => {

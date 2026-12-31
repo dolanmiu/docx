@@ -116,7 +116,7 @@ export const numberLists = (blocks: readonly Block[]): ListNumbering => {
         (block): block is ParagraphBlock & { readonly item: ListItem } => block.type === "paragraph" && !!block.item,
     );
     const assigned = items.map((block) => {
-        const { depth, level, list } = block.item;
+        const { depth, level, list, outline } = block.item;
         const current = open[depth];
         let definition: Definition;
         if (current && current.list === list) {
@@ -125,12 +125,19 @@ export const numberLists = (blocks: readonly Block[]): ListNumbering => {
             // A list in an item of another is a level of its definition, if the level is free for it
             const parent = open[depth - 1]?.definition;
             const levelOfParent = parent?.levels.get(depth);
-            definition =
-                parent && !parent.used.has(depth) && (levelOfParent === undefined || sameLevel(levelOfParent, level))
-                    ? parent
-                    : { levels: new Map(), used: new Set() };
+            // The numbers above can be the levels' own if those are of the same Word list, and are digits, as they are written
+            const isInOutline = outline?.above.every(
+                (above, index) =>
+                    open[index]?.definition === parent &&
+                    open[index]?.list === above &&
+                    parent?.levels.get(index)?.format === LevelFormat.DECIMAL,
+            );
+            const levelInParent = outline && isInOutline ? { ...level, text: outline.text } : level;
+            const isInParent =
+                parent && !parent.used.has(depth) && (levelOfParent === undefined || sameLevel(levelOfParent, levelInParent));
+            definition = isInParent ? parent : { levels: new Map(), used: new Set() };
             // eslint-disable-next-line functional/immutable-data
-            definition.levels.set(depth, level);
+            definition.levels.set(depth, isInParent ? levelInParent : level);
         }
         open = [
             ...open.slice(0, depth),

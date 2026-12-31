@@ -77,6 +77,11 @@ export type ListItem = {
     readonly depth: number;
     readonly level: ListLevel;
     /**
+     * The level's text with the numbers of the levels above in it, such as `%1.%2.` for a level whose text is `1.%2.`, and
+     * the lists that have to be at those levels for it to be right, from the first
+     */
+    readonly outline?: { readonly text: string; readonly above: readonly (object | undefined)[] };
+    /**
      * The list the item is in: items of one list are numbered on from each other, and a list starts its numbering
      * again. An object for each list, compared by identity
      */
