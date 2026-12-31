@@ -13102,20 +13102,22 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		};
 	};
 	/**
-	* The formatting of a paragraph of a block: its alignment, its indents from the blocks it is in, its first line's
-	* indent, its line spacing, background, borders and direction.
+	* The formatting of a paragraph of a block: its Word style, its alignment, its indents from the blocks it is in, its
+	* first line's indent, its line spacing, background, borders and direction.
 	*
 	* @param style - The block's style
 	* @param flow - What the paragraph gets from the blocks it is in, the block's own included
 	* @param listIndent - The indent of a list's text at the paragraph's depth, in twips
 	*/
 	var paragraphFormatOf = (style, flow, listIndent) => {
+		var _style$wordStyle;
 		const { start, end } = indentsOf(flow, style.direction === "rtl");
 		const left = twips(start) + listIndent;
 		const right = twips(end);
 		const textIndent = style.textIndent === void 0 ? 0 : twips(style.textIndent);
 		const indent = _objectSpread2(_objectSpread2(_objectSpread2({}, left !== 0 ? { left } : {}), right !== 0 ? { right } : {}), textIndent > 0 ? { firstLine: textIndent } : textIndent < 0 ? { hanging: -textIndent } : {});
 		const format = {
+			style: (_style$wordStyle = style.wordStyle) !== null && _style$wordStyle !== void 0 ? _style$wordStyle : flow.wordStyle,
 			alignment: style.textAlign && ALIGNMENTS[style.textAlign],
 			indent: Object.keys(indent).length > 0 ? indent : void 0,
 			spacing: style.lineHeight && lineSpacingOf(style.lineHeight),
@@ -15149,6 +15151,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		return withBreaks(style, [{
 			type: "paragraph",
 			format: paragraphFormatOf(_objectSpread2(_objectSpread2({}, state.style), {}, {
+				wordStyle: style.wordStyle,
 				textAlign: (_sideOf = sideOf(style)) !== null && _sideOf !== void 0 ? _sideOf : align,
 				textIndent: void 0
 			}), state.flow, listIndentOf(state.flow)),
@@ -15191,7 +15194,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	/** A horizontal rule: a paragraph with a line under it, of its CSS colour and thickness, or Word's own */
 	var horizontalRuleOf = (style, state) => {
 		var _style$border$top, _side$color, _side$width, _side$style;
-		const format = paragraphFormatOf(state.style, state.flow, listIndentOf(state.flow));
+		const format = paragraphFormatOf(_objectSpread2(_objectSpread2({}, state.style), {}, { wordStyle: style.wordStyle }), state.flow, listIndentOf(state.flow));
 		const side = (_style$border$top = style.border.top) !== null && _style$border$top !== void 0 ? _style$border$top : style.border.bottom;
 		const color = (_side$color = side === null || side === void 0 ? void 0 : side.color) !== null && _side$color !== void 0 ? _side$color : style.backgroundColor;
 		if (!side && !style.backgroundColor) return _objectSpread2(_objectSpread2({}, format), {}, { thematicBreak: true });
@@ -15217,14 +15220,17 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* @param readChildren - Reads the block's content, which a list reads as its items
 	*/
 	var readBlock = (element, style, state, conversion, { box = true, readChildren = readNodes, padding = true } = {}) => {
-		var _style$backgroundColo2, _HEADINGS$element$nam, _element$attribs$aria;
+		var _HEADINGS$element$nam, _element$attribs$aria, _style$backgroundColo2;
 		const borders = box ? paragraphBordersOf(style) : void 0;
 		const inset = (side) => box ? points(style.margin[side]) + (padding && !style.border[side] ? style.padding[side] : 0) : 0;
+		const heading = (_HEADINGS$element$nam = HEADINGS[element.name]) !== null && _HEADINGS$element$nam !== void 0 ? _HEADINGS$element$nam : element.attribs.role === "heading" ? HEADINGS[`h${(_element$attribs$aria = element.attribs["aria-level"]) !== null && _element$attribs$aria !== void 0 ? _element$attribs$aria : "2"}`] : void 0;
+		const isList = element.name === "li" || readChildren !== readNodes;
 		const flow = _objectSpread2(_objectSpread2({}, state.flow), {}, {
 			indentLeft: state.flow.indentLeft + inset("left"),
 			indentRight: state.flow.indentRight + inset("right"),
 			background: box ? (_style$backgroundColo2 = style.backgroundColor) !== null && _style$backgroundColo2 !== void 0 ? _style$backgroundColo2 : state.flow.background : state.flow.background,
-			borders: borders !== null && borders !== void 0 ? borders : state.flow.borders
+			borders: borders !== null && borders !== void 0 ? borders : state.flow.borders,
+			wordStyle: style.wordStyle ? isList ? void 0 : style.wordStyle : heading ? void 0 : state.flow.wordStyle
 		});
 		const { link, revision, characterStyle, removeUnderline } = state.inline;
 		const inner = stateIn(style, state, _objectSpread2({
@@ -15235,8 +15241,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			removeUnderline
 		} : {}), flow);
 		const contents = readChildren(element.children, inner, conversion);
-		const heading = (_HEADINGS$element$nam = HEADINGS[element.name]) !== null && _HEADINGS$element$nam !== void 0 ? _HEADINGS$element$nam : element.attribs.role === "heading" ? HEADINGS[`h${(_element$attribs$aria = element.attribs["aria-level"]) !== null && _element$attribs$aria !== void 0 ? _element$attribs$aria : "2"}`] : void 0;
-		const format = _objectSpread2(_objectSpread2({}, paragraphFormatOf(style, flow, listIndentOf(flow))), style.wordStyle ? { style: style.wordStyle } : heading ? { heading } : {});
+		const format = _objectSpread2(_objectSpread2({}, paragraphFormatOf(style, flow, listIndentOf(flow))), heading && !style.wordStyle ? { heading } : {});
 		let { blocks, bookmarks } = withoutBookmarks(toBlocks(contents, format));
 		if (blocks.length === 0 && PARAGRAPHS.has(element.name)) {
 			blocks = [{
@@ -15799,7 +15804,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		};
 		const bodyStyle = computeStyle(cascade(body, rootState.style.customProperties), rootState.style, body.attribs.lang);
 		if (bodyStyle.display === "none") return [];
-		const state = stateIn(bodyStyle, rootState, {});
+		const state = stateIn(bodyStyle, rootState, {}, _objectSpread2(_objectSpread2({}, rootState.flow), {}, { wordStyle: bodyStyle.wordStyle }));
 		return withoutBookmarks(withBookmark(body, toBlocks(readNodes(body.children, state, conversion), paragraphFormatOf(bodyStyle, state.flow, 0)), conversion)).blocks;
 	};
 	// src/html/html-to-content.ts
