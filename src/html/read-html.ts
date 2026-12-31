@@ -1028,8 +1028,18 @@ const readBlock = (
     if (box) {
         const before = twips(Math.max(points(style.margin.top) + (style.border.top ? 0 : style.padding.top), 0));
         const after = twips(Math.max(points(style.margin.bottom) + (style.border.bottom ? 0 : style.padding.bottom), 0));
-        blocks = spacedAt(blocks, "before", before);
-        blocks = spacedAt(blocks, "after", after);
+        // A margin of 0 takes off the space that the Word style of the block's own paragraphs has. The blocks in it have margins
+        // of their own, or their style's space when the HTML gives them none
+        const isOwn = (edge: "before" | "after"): boolean => {
+            const index = edgeOf(blocks, edge);
+            return index !== -1 && blocks[index].type === "paragraph" && blocks[index].format === format;
+        };
+        const noSpace = {
+            before: before === 0 && style.margin.top === 0 && isOwn("before"),
+            after: after === 0 && style.margin.bottom === 0 && isOwn("after"),
+        };
+        blocks = spacedAt(blocks, "before", before, noSpace.before);
+        blocks = spacedAt(blocks, "after", after, noSpace.after);
     }
     if (style.breakInside === "avoid") {
         blocks = blocks.map((block, index) =>
@@ -1046,14 +1056,17 @@ const readBlock = (
     ];
 };
 
-/** Blocks with space added before the first paragraph, or after the last, when it is one */
-const spacedAt = (blocks: readonly Block[], edge: "before" | "after", space: number): readonly Block[] => {
-    const index =
-        edge === "before"
-            ? blocks.findIndex((candidate) => candidate.type !== "block-break")
-            : blocks.map((candidate) => candidate.type !== "block-break").lastIndexOf(true);
+/** The index of the first or last paragraph or table of blocks, or -1 if there is none */
+const edgeOf = (blocks: readonly Block[], edge: "before" | "after"): number =>
+    edge === "before"
+        ? blocks.findIndex((candidate) => candidate.type !== "block-break")
+        : blocks.map((candidate) => candidate.type !== "block-break").lastIndexOf(true);
+
+/** Blocks with space added before the first paragraph, or after the last, when it is one. No space is only written if `always` */
+const spacedAt = (blocks: readonly Block[], edge: "before" | "after", space: number, always: boolean): readonly Block[] => {
+    const index = edgeOf(blocks, edge);
     const block = blocks[index] as Block | undefined;
-    if (space === 0 || block?.type !== "paragraph") {
+    if ((space === 0 && !always) || block?.type !== "paragraph") {
         return blocks;
     }
     const spacing = { ...block.format.spacing, [edge]: (block.format.spacing?.[edge] ?? 0) + space };

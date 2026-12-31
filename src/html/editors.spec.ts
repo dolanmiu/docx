@@ -227,7 +227,7 @@ describe("htmlToContent: editors' HTML", () => {
 
     it("writes Google Docs' line spacing of 1.15, its fonts, and no bold from its <b> around everything", () => {
         const written = formatted(htmlToContent(fixture("googleDocs")));
-        expect(written).toContain('<w:spacing w:line="276" w:lineRule="auto"/>');
+        expect(written).toContain('<w:spacing w:after="0" w:before="0" w:line="276" w:lineRule="auto"/>');
         expect(written).toContain('<w:rFonts w:ascii="Arial" w:cs="Arial" w:eastAsia="Arial" w:hAnsi="Arial"/>');
         expect(written.match(/<w:b\/>/g)).toHaveLength(3);
     });
@@ -254,7 +254,9 @@ describe("htmlToContent: editors' HTML", () => {
 
     it("writes Word's heading and paragraph styles from its style sheet", () => {
         const written = formatted(htmlToContent(fixture("word")));
-        expect(written).toMatch(/<w:pStyle w:val="Heading1"\/><w:spacing w:before="240" w:line="257" w:lineRule="auto"\/><\/w:pPr>/);
+        expect(written).toMatch(
+            /<w:pStyle w:val="Heading1"\/><w:spacing w:after="0" w:before="240" w:line="257" w:lineRule="auto"\/><\/w:pPr>/,
+        );
         expect(written).toContain(
             '<w:rFonts w:ascii="Calibri Light" w:cs="Calibri Light" w:eastAsia="Calibri Light" w:hAnsi="Calibri Light"/><w:color w:val="2F5496"/><w:sz w:val="32"/>',
         );
