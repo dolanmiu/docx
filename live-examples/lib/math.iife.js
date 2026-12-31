@@ -216,6 +216,18 @@ var docxMath = (function(exports, docx) {
 		round: {
 			above: "⏜",
 			below: "⏝"
+		},
+		rightArrow: {
+			above: "→",
+			below: "→"
+		},
+		leftArrow: {
+			above: "←",
+			below: "←"
+		},
+		leftRightArrow: {
+			above: "↔",
+			below: "↔"
 		}
 	};
 	/**
@@ -1648,12 +1660,14 @@ var docxMath = (function(exports, docx) {
 		det: "det",
 		gcd: "gcd",
 		inf: "inf",
+		injlim: "inj lim",
 		lim: "lim",
 		liminf: "lim inf",
 		limsup: "lim sup",
 		max: "max",
 		min: "min",
 		Pr: "Pr",
+		projlim: "proj lim",
 		sup: "sup"
 	};
 	/** Large operators, by their command's name */
@@ -1727,6 +1741,12 @@ var docxMath = (function(exports, docx) {
 			brace: "round",
 			position: "below"
 		}
+	};
+	/** Arrows under math, as long as it, by their command's name */
+	var UNDER_ARROWS = {
+		underrightarrow: "rightArrow",
+		underleftarrow: "leftArrow",
+		underleftrightarrow: "leftRightArrow"
 	};
 	/** Arrows that stretch to fit text above and below them, by their command's name */
 	var EXTENSIBLE_ARROWS = {
@@ -2603,6 +2623,14 @@ var docxMath = (function(exports, docx) {
 					})
 				};
 			}
+			if (hasEntry(UNDER_ARROWS, name)) return {
+				kind: "built",
+				component: new MathBrace({
+					brace: UNDER_ARROWS[name],
+					position: "below",
+					children: readMath(font, what)
+				})
+			};
 			if (hasEntry(EXTENSIBLE_ARROWS, name)) {
 				const below = readOptionalArgument(font, what);
 				const above = orSpace(readMath(font, what));
@@ -2704,8 +2732,41 @@ var docxMath = (function(exports, docx) {
 						})
 					};
 				}
-				case "operatorname": {
-					const below = readStar();
+				case "varlimsup":
+				case "varliminf":
+				case "varinjlim":
+				case "varprojlim": {
+					const children = [new docx.MathRun({
+						text: "lim",
+						style: "plain"
+					})];
+					return functionAtom([{
+						kind: "built",
+						component: {
+							varlimsup: () => new MathBar({
+								position: "above",
+								children
+							}),
+							varliminf: () => new MathBar({
+								position: "below",
+								children
+							}),
+							varinjlim: () => new MathBrace({
+								brace: "rightArrow",
+								position: "below",
+								children
+							}),
+							varprojlim: () => new MathBrace({
+								brace: "leftArrow",
+								position: "below",
+								children
+							})
+						}[name]()
+					}], true);
+				}
+				case "operatorname":
+				case "operatornamewithlimits": {
+					const below = name === "operatornamewithlimits" || readStar();
 					const wasInOperatorName = isInOperatorName;
 					isInOperatorName = true;
 					const operatorName = readArgument({ style: "plain" }, what);

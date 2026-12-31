@@ -321,9 +321,11 @@ export declare type MathBraceOptions = {
  *
  * - `"curly"`: ⏞ and ⏟, as LaTeX's `\overbrace` and `\underbrace`;
  * - `"square"`: ⎴ and ⎵, as `\overbracket` and `\underbracket`;
- * - `"round"`: ⏜ and ⏝, as `\overparen` and `\underparen`.
+ * - `"round"`: ⏜ and ⏝, as `\overparen` and `\underparen`;
+ * - `"rightArrow"`, `"leftArrow"` and `"leftRightArrow"`: →, ← and ↔, as `\underrightarrow`, `\underleftarrow` and
+ *   `\underleftrightarrow`.
  */
-export declare type MathBraceShape = "curly" | "square" | "round";
+export declare type MathBraceShape = "curly" | "square" | "round" | "rightArrow" | "leftArrow" | "leftRightArrow";
 
 /**
  * Brackets of any characters around math (`m:d`), such as |x|, ‖v‖, ⟨a|b⟩ or a brace on one side only. They grow
