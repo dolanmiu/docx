@@ -306,6 +306,17 @@ describe("htmlToContent: images", () => {
             );
         });
 
+        it("writes the page breaks of an image that is a block, and not of an inline one, as CSS has them", () => {
+            const img = (style: string): string => `<p>a</p><img src="${pngDataUrl(10, 10)}" style="${style}"><p>b</p>`;
+            const [a, b] = ["a", "b"].map((value) => new Paragraph({ children: [new TextRun({ children: [value] })] }));
+            expect(html(img("display: block; page-break-before: always"))).toBe(
+                formatted([a, new Paragraph({ pageBreakBefore: true, children: [image(png(10, 10), 10, 10)] }), b]),
+            );
+            expect(html(img("page-break-before: always"))).toBe(
+                formatted([a, new Paragraph({ children: [image(png(10, 10), 10, 10)] }), b]),
+            );
+        });
+
         it("writes an image that is a block in a paragraph of its own, centred by its auto margins", () => {
             const data = png(10, 10);
             expect(html(`<p>a<img src="${pngDataUrl(10, 10)}" style="display: block; margin: 0 auto">b</p>`)).toBe(

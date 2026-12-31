@@ -30,6 +30,7 @@ import { latexToMath } from "docx/math";
 import {
     type Block,
     type BookmarkInline,
+    type BreakBlock,
     type CellBlock,
     type Content,
     type EmptyBlock,
@@ -65,6 +66,7 @@ import { DEEPEST_LEVEL, HANGING, LIST_INDENT, listLevelOf } from "./lists";
 import { editorLatexOf, isMathRendering, mathOf } from "./math";
 import { type Notes, notesOf } from "./notes";
 import type { HtmlOptions, HtmlWarning } from "./options";
+import { withBreakBefore } from "./write-blocks";
 import { sameFormat } from "./write-inline";
 
 /** How deep in elements content is read with its formatting. Deeper content's text is kept, as a browser stops nesting too */
@@ -465,8 +467,8 @@ const readElement = (element: Element, parentState: State, conversion: Conversio
         ...(element.name === "table" && computed.blockAlign ? { textAlign: undefined, blockAlign: undefined } : {}),
     };
     if (style.hidden && isHiddenWhole(element)) {
-        // It keeps its place, so one that is a block, such as an <hr>, still ends the line
-        return style.display === "none" ? [] : endingLine([], style, parentState);
+        // It keeps its place, so one that is a block, such as an <hr>, still ends the line, or the page
+        return style.display === "none" ? [] : endingLine(isBlockDisplay(style.display) ? withBreaks(style, []) : [], style, parentState);
     }
     const scriptType = element.name === "script" ? (element.attribs.type ?? "") : "";
     if (/^math\/tex\b/i.test(scriptType)) {
@@ -540,7 +542,7 @@ const readShown = (
             return selected ? [textItem(textOf(selected), stateIn(style, parentState, parentState.inline))] : [];
         }
         case "hr":
-            return [{ type: "paragraph", format: horizontalRuleOf(style, parentState), content: [] }];
+            return withBreaks(style, [{ type: "paragraph", format: horizontalRuleOf(style, parentState), content: [] }]);
         case "table":
             return endingLine(readTable(element, style, parentState, conversion), style, parentState);
         case "q": {
@@ -603,6 +605,16 @@ const endingLine = (content: readonly Content[], style: ComputedStyle, parentSta
     content.some(isBlock) || !isBlockDisplay(style.display) || isBeside(style, parentState)
         ? content
         : [{ type: "empty-block" }, ...content];
+
+/** The content of a block, a rule or a table with the page or column breaks its CSS puts before and after it */
+const withBreaks = <T extends Content>(
+    { breakBefore, breakAfter }: Pick<ComputedStyle, "breakBefore" | "breakAfter">,
+    content: readonly T[],
+): readonly (T | BreakBlock)[] => [
+    ...(breakBefore ? [{ type: "block-break", kind: breakBefore } as const] : []),
+    ...content,
+    ...(breakAfter ? [{ type: "block-break", kind: breakAfter } as const] : []),
+];
 
 /** An element's bookmark, when a link in the HTML goes to it */
 const bookmarkOf = (element: Element, conversion: Conversion): readonly BookmarkInline[] => {
@@ -906,7 +918,8 @@ const placed = (
         return [content];
     }
     const blockStyle = { ...state.style, textAlign: sideOf(style) ?? align, textIndent: undefined };
-    return [{ type: "paragraph", format: paragraphFormatOf(blockStyle, state.flow, listIndentOf(state.flow)), content: [content] }];
+    const format = paragraphFormatOf(blockStyle, state.flow, listIndentOf(state.flow));
+    return withBreaks(style, [{ type: "paragraph", format, content: [content] }]);
 };
 
 /** Math, as a Word equation, or its text, with a warning, if it can't be read */
@@ -1038,12 +1051,7 @@ const readBlock = (
                 : block,
         );
     }
-    return [
-        ...(style.breakBefore ? [{ type: "block-break", kind: style.breakBefore } as const] : []),
-        ...blocks,
-        ...(style.breakAfter ? [{ type: "block-break", kind: style.breakAfter } as const] : []),
-        ...bookmarks,
-    ];
+    return [...withBreaks(style, blocks), ...bookmarks];
 };
 
 /** Blocks with space added before the first paragraph, or after the last, when it is one */
@@ -1278,6 +1286,10 @@ const hasBorders = (cascaded: CascadedStyle): boolean =>
 const sideOf = ({ float, margin: { left, right } }: ComputedStyle): "left" | "center" | "right" | undefined =>
     float ?? (left === "auto" ? (right === "auto" ? "center" : "right") : right === "auto" ? "left" : undefined);
 
+/** The break where two are, which is a page break if either is */
+const pageOr = (a: ComputedStyle["breakBefore"], b: ComputedStyle["breakBefore"]): ComputedStyle["breakBefore"] =>
+    a === "page" || b === "page" ? "page" : (a ?? b);
+
 /** Whether a table is in the `<figure class="table">` that CKEditor 5 writes around each one */
 const isInTableFigure = ({ parent }: Element): boolean =>
     parent !== null && isElement(parent) && parent.name === "figure" && hasClass(parent, "table");
@@ -1502,6 +1514,18 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         };
     };
 
+    /** The break between a row and the one before it, from either of them, or from a row group that starts or ends there */
+    const breakBeforeRow = (rowNumber: number): ComputedStyle["breakBefore"] => {
+        const previous = rowStates[rowNumber - 1] as (typeof rowStates)[number] | undefined;
+        const next = rowStates[rowNumber] as (typeof rowStates)[number] | undefined;
+        return [
+            previous?.state.style.breakAfter,
+            previous?.group.last === rowNumber - 1 ? previous.group.style.breakAfter : undefined,
+            next?.group.first === rowNumber ? next.group.style.breakBefore : undefined,
+            next?.state.style.breakBefore,
+        ].reduce(pageOr);
+    };
+
     const rows: readonly RowBlock[] = rowStates.map(({ state: rowState, header }, rowNumber) => {
         const own = placedCells.filter((cell) => cell.row === rowNumber);
         const free = Array.from({ length: width }, (_, column) => column).filter((column) => !taken.has(`${rowNumber} ${column}`));
@@ -1515,7 +1539,13 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                 ...(rowState.style.breakInside === "avoid" ? { cantSplit: true } : {}),
             },
             cells: [
-                ...own.map(cellBlockOf),
+                ...own.map((cell, index) => {
+                    const block = cellBlockOf(cell);
+                    // Word starts a page with the row of a paragraph that breaks the page before it
+                    return index === 0 && rowNumber > 0 && breakBeforeRow(rowNumber) === "page"
+                        ? { ...block, content: withBreakBefore(block.content, "page") }
+                        : block;
+                }),
                 ...free.map((column): CellBlock => {
                     // An empty cell where the row has none, with the row's borders
                     const place = { row: rowNumber, column, rows: 1, columns: 1 };
@@ -1563,12 +1593,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         },
         rows,
     };
-    return [
-        ...(style.breakBefore ? [{ type: "block-break", kind: style.breakBefore } as const] : []),
-        ...(isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]),
-        ...(style.breakAfter ? [{ type: "block-break", kind: style.breakAfter } as const] : []),
-        ...bookmarks,
-    ];
+    // Breaks before the first row and after the last are the table's: https://www.w3.org/TR/css-break-3/#break-propagation
+    const breaks = {
+        breakBefore: pageOr(style.breakBefore, breakBeforeRow(0)),
+        breakAfter: pageOr(style.breakAfter, breakBeforeRow(rowStates.length)),
+    };
+    return [...withBreaks(breaks, isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]), ...bookmarks];
 };
 
 /** Reads a cell's blocks, with its own bookmarks at their start, and then those that have no paragraph to go in */

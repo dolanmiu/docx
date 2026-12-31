@@ -10,8 +10,8 @@ import type { Block, Inline, WrittenInline } from "./content";
 import { numberLists } from "./lists";
 import { writeInline } from "./write-inline";
 
-/** A table's first cell with the break before the table, as Word moves the table with it. An empty cell gets a paragraph for it */
-const withBreakBefore = (content: readonly Block[], kind: "page" | "column"): readonly Block[] => [
+/** A cell's content with the break before its table or row, as Word moves them with it. An empty cell gets a paragraph for it */
+export const withBreakBefore = (content: readonly Block[], kind: "page" | "column"): readonly Block[] => [
     { type: "block-break", kind },
     ...content,
     ...(content.some((block) => block.type !== "block-break") ? [] : [{ type: "paragraph", format: {}, content: [] } as const]),

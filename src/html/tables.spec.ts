@@ -1138,6 +1138,35 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it("puts a page break before a row in its first cell, from it, the row before it or their row groups", () => {
+            const broken = new TableCell({ children: [new Paragraph({ pageBreakBefore: true, children: [text("b")] })] });
+            const expected = formatted([new Table({ rows: [row(cell("a")), row(broken)] })]);
+            const [before, after] = ['style="page-break-before: always"', 'style="break-after: page"'];
+            expect(html(`<table><tr><td>a</td></tr><tr ${before}><td>b</td></tr></table>`)).toBe(expected);
+            expect(html(`<table><tr ${after}><td>a</td></tr><tr><td>b</td></tr></table>`)).toBe(expected);
+            expect(html(`<table><tbody><tr><td>a</td></tr></tbody><tbody ${before}><tr><td>b</td></tr></tbody></table>`)).toBe(expected);
+            expect(html(`<table><tbody ${after}><tr><td>a</td></tr></tbody><tbody><tr><td>b</td></tr></tbody></table>`)).toBe(expected);
+        });
+
+        it("puts a page break before a row whose first cell is empty, or is one that a cell above spans", () => {
+            const emptyBroken = new TableCell({ children: [new Paragraph({ pageBreakBefore: true })] });
+            expect(html('<table><tr><td>a</td><td>b</td></tr><tr style="break-before: page"><td></td><td>c</td></tr></table>')).toBe(
+                formatted([new Table({ rows: [row(cell("a"), cell("b")), row(emptyBroken, cell("c"))] })]),
+            );
+            expect(
+                html('<table><tr><td rowspan="2">a</td><td>b</td></tr><tr style="break-before: page"><td>c</td></tr></table>'),
+            ).toContain('<w:vMerge w:val="continue"/></w:tcPr><w:p/></w:tc><w:tc><w:p><w:pPr><w:pageBreakBefore/></w:pPr>');
+        });
+
+        it("writes breaks before the first row, and after the last, as the table's", () => {
+            expect(html('<p>a</p><table><tr style="break-before: page; break-after: page"><td>b</td></tr></table><p>c</p>')).toBe(
+                html('<p>a</p><table style="break-before: page; break-after: page"><tr><td>b</td></tr></table><p>c</p>'),
+            );
+            expect(html('<p>a</p><table style="break-before: column"><tr style="break-before: page"><td>b</td></tr></table>')).toBe(
+                html('<p>a</p><table style="break-before: page"><tr><td>b</td></tr></table>'),
+            );
+        });
+
         it("keeps a page or column break before a table when its first cell is empty", () => {
             const page = html('<p>a</p><div style="break-before: page"><table><tr><td></td><td>b</td></tr></table></div>');
             expect(page).toBe(

@@ -681,6 +681,22 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("writes the page breaks of an <hr>, also of one that visibility hides", () => {
+            const rule = new Paragraph({ thematicBreak: true });
+            expect(html('<p>a</p><hr style="page-break-after: always"><p>b</p>')).toBe(
+                paragraphs(paragraph("a"), rule, paragraph("b", { pageBreakBefore: true })),
+            );
+            expect(html('<p>a</p><hr style="page-break-before: always"><p>b</p>')).toBe(
+                paragraphs(paragraph("a"), new Paragraph({ thematicBreak: true, pageBreakBefore: true }), paragraph("b")),
+            );
+            expect(html('<p>a</p><hr style="page-break-after: always; visibility: hidden"><p>b</p>')).toBe(
+                paragraphs(paragraph("a"), paragraph("b", { pageBreakBefore: true })),
+            );
+            expect(html('<p>a</p><hr style="page-break-after: always; display: none"><p>b</p>')).toBe(
+                paragraphs(paragraph("a"), paragraph("b")),
+            );
+        });
+
         it("writes one page break for breaks after a block and before the next", () => {
             expect(html('<p style="break-after: page">a</p><p style="break-before: page">b</p>')).toBe(
                 paragraphs(paragraph("a"), paragraph("b", { pageBreakBefore: true })),
