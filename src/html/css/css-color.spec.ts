@@ -623,10 +623,134 @@ describe("parseColor", () => {
         });
     });
 
+    describe("color-mix()", () => {
+        it.each([
+            ["in srgb, red, blue", "800080"],
+            ["in oklab, red, blue", "8C53A2"],
+            ["in oklch, red, blue", "BA00C2"],
+            ["red, blue", "8C53A2"],
+        ])("mixes %s half and half, as browsers do, in Oklab when it names no colour space", (mix, hex) => {
+            expect(hexOf(`color-mix(${mix})`)).toBe(hex);
+        });
+
+        it.each(["srgb", "oklab", "oklch"])("fades a colour that it mixes with transparent in %s", (space) => {
+            expect(channelsOf(`color-mix(in ${space}, #1d4ed8 40%, transparent)`)).toEqual([29, 78, 216, 0.4]);
+            expect(channelsOf(`color-mix(in ${space}, transparent, #1d4ed8)`)).toEqual([29, 78, 216, 0.5]);
+        });
+
+        it("mixes nothing of transparent in, even when all it is mixed of is transparent", () => {
+            expect(channelsOf("color-mix(in srgb, color-mix(in srgb, transparent, transparent), #1d4ed8)")).toEqual([29, 78, 216, 0.5]);
+        });
+
+        it("weighs the colours by their alphas too, as CSS Color 5's example does", () => {
+            expect(channelsOf("color-mix(in srgb, rgb(100% 0% 0% / 0.7) 25%, rgb(0% 100% 0% / 0.2))")).toEqual([
+                137.3077, 117.6923, 0, 0.325,
+            ]);
+        });
+
+        it.each([
+            ["red 25%, blue", [63.75, 0, 191.25, 1]],
+            ["red, blue 75%", [63.75, 0, 191.25, 1]],
+            ["25% red, 75% blue", [63.75, 0, 191.25, 1]],
+            ["red calc(5% * 5), blue", [63.75, 0, 191.25, 1]],
+            ["red 100%, blue", [255, 0, 0, 1]],
+            ["red 0%, blue", [0, 0, 255, 1]],
+            ["red 50%, blue 100%", [85, 0, 170, 1]],
+            ["rgb(255 0 0 / 0.5) 100%, rgb(0 0 255 / 0.5) 100%", [127.5, 0, 127.5, 0.5]],
+            ["red 20%, blue 60%", [63.75, 0, 191.25, 0.8]],
+            ["red 0%, blue 0%", [127.5, 0, 127.5, 0]],
+        ])("mixes %s by their percentages, with an alpha for what they lack of 100%", (colors, channels) => {
+            expect(channelsOf(`color-mix(in srgb, ${colors})`)).toEqual(channels);
+        });
+
+        it.each([
+            "COLOR-MIX(IN SRGB, RED 25%, BLUE)",
+            "\ncolor-mix(\n\tin  srgb ,\n\tred\t25% ,\n\tblue\n) ",
+            "color-mix(in srgb,rgb(255 0 0)25%,#00f)",
+            "color-mix(in srgb,25%red,rgb(0,0,255))",
+        ])("reads %j, in any case and with any whitespace", (value) => {
+            expect(channelsOf(value)).toEqual([63.75, 0, 191.25, 1]);
+        });
+
+        it.each([
+            [20, 60, 30],
+            [350, 30, 0],
+            [30, 350, 20],
+            [30, 210, 75],
+            [210, 30, 165],
+            [750, 40, 32.5],
+            [-390, 150, 285],
+        ])("mixes a hue of %d and a quarter of %d the shorter way around, to %d", (hue, other, mixed) => {
+            expect(channelsOf(`color-mix(in oklch, oklch(0.6 0.1 ${hue}), oklch(0.6 0.1 ${other}) 25%)`)).toEqual(
+                channelsOf(`oklch(0.6 0.1 ${mixed})`),
+            );
+        });
+
+        it("mixes hues by their percentages alone, whatever the alphas", () => {
+            expect(channelsOf("color-mix(in oklch, oklch(0.6 0.1 20 / 50%) 25%, oklch(0.6 0.1 60) 50%)")).toEqual(
+                channelsOf(`oklch(0.6 0.1 ${20 + (40 * 2) / 3} / 62.5%)`),
+            );
+        });
+
+        it("gives a grey the other colour's hue, unless oklch() gives it one", () => {
+            expect(hexOf("color-mix(in oklch, rgb(255 255 255), red)")).toBe("FFA191");
+            expect(hexOf("color-mix(in oklch, red, oklch(1 0 none))")).toBe("FFA191");
+            expect(hexOf("color-mix(in oklch, oklch(1 0 0), red)")).toBe("FF9EA8");
+            expect(hexOf("color-mix(in oklch, white, black)")).toBe("636363");
+        });
+
+        it("mixes the hue of a colour that is nearly grey", () => {
+            expect(channelsOf("color-mix(in oklch, oklab(0.6 0.001 0), oklab(0.6 0 0.101))")).toEqual(channelsOf("oklch(0.6 0.051 45)"));
+        });
+
+        it("clips a colour outside sRGB to it once it's mixed, but rgb()'s channels before", () => {
+            expect(parseColor("color-mix(in srgb, color(srgb 2 0 0), black)")).toEqual(rgba(255, 0, 0));
+            expect(parseColor("color-mix(in srgb, rgb(300 -100 0), white)")).toEqual(rgba(255, 127.5, 127.5));
+        });
+
+        it("mixes currentcolor as the colour given for it, or as black", () => {
+            expect(parseColor("color-mix(in srgb, currentColor, color-mix(in srgb, CURRENTCOLOR, white))", "FF0000")).toEqual(
+                rgba(255, 63.75, 63.75),
+            );
+            expect(parseColor("color-mix(in srgb, currentcolor, white)")).toEqual(rgba(127.5, 127.5, 127.5));
+        });
+
+        it("reads up to 32 of them in each other, so a long chain can't run out of stack", () => {
+            const nested = (count: number): string => `${"color-mix(in srgb, red, ".repeat(count)}blue${")".repeat(count)}`;
+            expect(parseColor(nested(2))).toEqual(rgba(191.25, 0, 63.75));
+            expect(hexOf(nested(32))).toBe("FF0000");
+            expect(parseColor(nested(33))).toBeUndefined();
+            expect(parseColor(nested(10000))).toBeUndefined();
+        });
+
+        it.each([
+            "",
+            "in srgb",
+            "in srgb, red",
+            "in srgb, red, lime, blue",
+            "in srgb, red, ",
+            "in srgb red, blue",
+            "srgb, red, blue",
+            "in hsl, red, blue",
+            "in oklch longer hue, red, blue",
+            "in srgb, red, inherit",
+            "in srgb, red, currentcolor80",
+            "in srgb, red lime, blue",
+            "in srgb, red 0, blue",
+            "in srgb, red, blue 5px",
+            "in srgb, red -1%, blue",
+            "in srgb, red, blue 101%",
+            "in srgb, red 25% 25%, blue",
+            "in srgb, 25%, blue",
+        ])("doesn't read %j, which has the wrong arguments", (mix) => {
+            expect(parseColor(`color-mix(${mix})`)).toBeUndefined();
+        });
+    });
+
     describe("values that aren't colours", () => {
         it.each([
             "var(--accent)",
-            "color-mix(in srgb, red, blue)",
+            "color-mix(in hsl, red, blue)",
             "calc(1)",
             "foo(1 2 3)",
             "device-cmyk(0 0 0 1)",
@@ -656,7 +780,7 @@ describe("parseColor", () => {
             },
         );
 
-        it.each(["rgb (255 0 0)", "not a colour", "123", "()", "rgb", "-", "#"])("doesn't read %j", (value) => {
+        it.each(["rgb (255 0 0)", "not a colour", "123", "()", "rgb", "-", "#", "color-mix(red, blue) x"])("doesn't read %j", (value) => {
             expect(parseColor(value)).toBeUndefined();
         });
     });
