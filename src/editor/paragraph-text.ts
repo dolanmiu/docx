@@ -63,12 +63,7 @@ const textOf = (element: XmlElement): string => {
             return "\u2011";
         case "w:ruby":
             // The text under a phonetic guide. The guide, which is in the `w:rt`, only says how to read it
-            return childrenOf(element)
-                .filter(({ name }) => name === "w:rubyBase")
-                .flatMap((base) => runPathsIn([base]))
-                .flatMap((path) => childrenOf(path[path.length - 1]))
-                .map(textOf)
-                .join("");
+            return textOfBase(element);
         case "w16se:symEx": {
             // How Word writes some emoji and symbols, by the character's code in hexadecimal
             const code = parseInt(String(element.attributes?.["w16se:char"]), 16);
@@ -83,6 +78,46 @@ const textOf = (element: XmlElement): string => {
         default:
             return "";
     }
+};
+
+/** Which fields are open, the innermost last, and whether each is in its instruction rather than its result, after an element */
+const trackField = (fields: boolean[], element: XmlElement): void => {
+    if (element.name !== "w:fldChar") {
+        return;
+    }
+    const type = element.attributes?.["w:fldCharType"];
+    if (type === "begin") {
+        // eslint-disable-next-line functional/immutable-data
+        fields.push(true);
+    } else {
+        // eslint-disable-next-line functional/immutable-data
+        fields.pop();
+        if (type === "separate") {
+            // eslint-disable-next-line functional/immutable-data
+            fields.push(false);
+        }
+    }
+};
+
+/** The runs of the text under a phonetic guide, with the elements from the base to each */
+const baseRunsOf = (ruby: XmlElement): readonly (readonly XmlElement[])[] =>
+    childrenOf(ruby)
+        .filter(({ name }) => name === "w:rubyBase")
+        .flatMap((base) => runPathsIn([base]));
+
+/**
+ * The text under a phonetic guide. Its fields are read as a paragraph's are, with their own state: only the result of a
+ * field is text. A field that starts or ends outside the base isn't followed, which a base doesn't have in practice
+ */
+const textOfBase = (ruby: XmlElement): string => {
+    const fields: boolean[] = [];
+    return baseRunsOf(ruby)
+        .flatMap((path) => childrenOf(path[path.length - 1]))
+        .map((element) => {
+            trackField(fields, element);
+            return fields.includes(true) ? "" : textOf(element);
+        })
+        .join("");
 };
 
 /** The runs in a paragraph, or in what holds runs in it, with the elements from the paragraph to each */
@@ -107,20 +142,7 @@ const piecesOf = (paragraph: XmlElement): readonly Piece[] => {
             if (element.name === "w:rPr") {
                 return [];
             }
-            if (element.name === "w:fldChar") {
-                const type = element.attributes?.["w:fldCharType"];
-                if (type === "begin") {
-                    // eslint-disable-next-line functional/immutable-data
-                    fields.push(true);
-                } else {
-                    // eslint-disable-next-line functional/immutable-data
-                    fields.pop();
-                    if (type === "separate") {
-                        // eslint-disable-next-line functional/immutable-data
-                        fields.push(false);
-                    }
-                }
-            }
+            trackField(fields, element);
             const text = fields.includes(true) ? "" : textOf(element);
             const piece = { path, element, start, text };
             start += text.length;
@@ -178,11 +200,57 @@ type Cuts = { readonly before: ReadonlySet<number>; readonly after: ReadonlySet<
 const runOf = ({ path }: Piece): XmlElement => path[path.length - 1];
 
 /**
+ * Takes the phonetic guides off the text under them that `isCut` says something is done to, from where it starts to where
+ * it ends. The runs under a guide, which are formatted as they were, and whatever else is in the base, such as a footnote's
+ * reference, take the place of the run that had the guide. Without the guide, which says how to read all of its text,
+ * the text can be cut like any other. The base's own formatting is used, as the run with the guide only holds the guide.
+ */
+const unwrapRubies = (paragraph: XmlElement, isCut: (start: number, end: number) => boolean): void => {
+    // One at a time, as a run can have several and the paragraph's pieces are those of before it changed
+    for (;;) {
+        const piece = piecesOf(paragraph).find(
+            ({ element, start, text }) => element.name === "w:ruby" && text !== "" && isCut(start, start + text.length),
+        );
+        if (!piece) {
+            return;
+        }
+        const run = runOf(piece);
+        const content = childrenOf(run);
+        const properties = content.filter(({ name }) => name === "w:rPr");
+        const at = content.indexOf(piece.element);
+        const runWith = (elements: readonly XmlElement[]): readonly XmlElement[] =>
+            elements.length > 0 ? [{ ...run, elements: [...properties, ...elements] }] : [];
+        const base = childrenOf(piece.element)
+            .filter(({ name }) => name === "w:rubyBase")
+            .flatMap(childrenOf)
+            .map((element) =>
+                element.name === "w:r" && !childrenOf(element).some(({ name }) => name === "w:rPr")
+                    ? { ...element, elements: [...properties, ...childrenOf(element)] }
+                    : element,
+            );
+        const others = (elements: readonly XmlElement[]): readonly XmlElement[] => elements.filter(({ name }) => name !== "w:rPr");
+        replaceIn(piece.path[piece.path.length - 2], run, [
+            ...runWith(others(content.slice(0, at))),
+            ...base,
+            ...runWith(others(content.slice(at + 1))),
+        ]);
+    }
+};
+
+/**
  * Splits a paragraph's runs, in what holds them. Each piece of a run is formatted as the run was, and the run itself
  * stays, as the first of them. What isn't text, such as a picture, is left on the other side of a cut from the character.
  * Text that is cut under a phonetic guide loses the guide, which says how to read all of it.
  */
 const splitRuns = (paragraph: XmlElement, { before, after }: Cuts): void => {
+    unwrapRubies(paragraph, (start, end) => {
+        for (let at = start + 1; at < end; at++) {
+            if (before.has(at) || after.has(at - 1)) {
+                return true;
+            }
+        }
+        return false;
+    });
     const contentOfRuns = new Map<Piece["path"], XmlElement[][]>();
     for (const { path, element, start, text } of piecesOf(paragraph)) {
         const parts = contentOfRuns.get(path) ?? [[]];
@@ -387,6 +455,8 @@ export const replaceText = (
 
     if (difference.start < difference.end) {
         const changed = ranges.map((range) => ({ start: range.start + difference.start, end: range.start + difference.end }));
+        // Text that is replaced goes with its guide, but what isn't text in its base, such as a footnote's reference, stays
+        unwrapRubies(paragraph, (from, to) => changed.some((range) => range.start < to && range.end > from));
         for (const pieces of isolate(paragraph, changed)) {
             put(pieces[0], "before");
             // eslint-disable-next-line functional/immutable-data

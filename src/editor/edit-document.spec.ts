@@ -209,6 +209,33 @@ describe("editDocument", () => {
             expect(await edited(body, replace("東京", "京都"))).toBe(paragraph(run("京都", BOLD) + run("都", BOLD)));
         });
 
+        const under = (base: string): string =>
+            `<w:r><w:ruby><w:rubyPr/><w:rt>${run("とう")}</w:rt><w:rubyBase>${base}</w:rubyBase></w:ruby></w:r>`;
+
+        // Probes from review of the change that added the phonetic guide: a break in the text under a guide, a footnote in
+        // it, and runs under it that are formatted differently
+        it("should keep the breaks, tabs, footnote references and formatting of the runs under a guide that part of is replaced", async () => {
+            const broken = under(`<w:r><w:t>東</w:t><w:br/><w:t>京</w:t></w:r>`);
+            const tabbed = under(`<w:r><w:t>東</w:t><w:tab/><w:t>京</w:t></w:r>`);
+            const footnote = `<w:r><w:footnoteReference w:id="2"/></w:r>`;
+            const formatted = under(run("東京", BOLD) + run("都", "<w:i/>"));
+
+            expect(await edited(paragraph(broken), replace("東", "西"))).toBe(paragraph(`${run("西")}<w:r><w:br/><w:t>京</w:t></w:r>`));
+            expect(await edited(paragraph(tabbed), replace("東", "西"))).toBe(paragraph(`${run("西")}<w:r><w:tab/><w:t>京</w:t></w:r>`));
+            expect(await edited(paragraph(under(run("東京") + footnote)), replace("東京", "西"))).toBe(paragraph(run("西") + footnote));
+            expect(await edited(paragraph(formatted), replace("東京", "西"))).toBe(paragraph(run("西", BOLD) + run("都", "<w:i/>")));
+        });
+
+        it("should find only the result of a field under a guide, as it does in other runs", async () => {
+            const nested = field(`<w:r><w:instrText>IF </w:instrText></w:r>${field("MERGEFIELD", run("yes"))}`, run("東京"));
+
+            // The text of the field that is in the instruction of another one isn't text, so there is no "yes" to find
+            await expect(edit(paragraph(under(nested)), replace("yes", "no"))).rejects.toThrow();
+            expect(await edited(paragraph(under(nested)), replace("東京", "西"))).toBe(
+                await edited(paragraph(nested), replace("東京", "西")),
+            );
+        });
+
         it("should find, replace and remove emoji that Word writes by their code, with their text for older versions", async () => {
             const body = paragraph(run("Fine ") + emoji("👍") + emoji("😀"));
 
