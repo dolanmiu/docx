@@ -17,6 +17,7 @@ import {
     HeadingLevel,
     HeightRule,
     type IBorderOptions,
+    LevelFormat,
     Math as MathElement,
     type ParagraphChild,
     RubyRun,
@@ -1227,19 +1228,16 @@ const readStrayItem = (element: Element, style: ComputedStyle, state: State, con
         : Math.min(state.flow.listDepth === undefined ? 0 : state.flow.listDepth + 1, DEEPEST_LEVEL);
     // Word's HTML has each item's number or bullet in the paragraph, in an element that is left out, from which the
     // list's kind and start are read
-    const marker = word
-        ? textOf(elementsOf(element).find((child) => /mso-list:\s*ignore/i.test(child.attribs.style ?? "")) ?? element)
-              .trim()
-              .split(/\s/)[0]
-        : "";
     const key = word ? `${word[1]} ${depth}` : undefined;
     // A list that is numbered from the start again is another instance (`lfo`) of the same list. An instance that goes on
     // from the one before it is read as one list with it
     const instance = `${key} ${word?.[3] ?? ""}`;
     const own = conversion.wordLists.get(instance);
     const before = own ?? (key === undefined ? undefined : conversion.wordLists.get(key));
-    const level = word ? wordListLevelOf(marker, depth, before?.level) : listLevelOf(style.listStyleType, depth, 1);
-    const restarts = !own && level.start === 1 && /^[1ai][.)]?$/i.test(marker);
+    const { level, outline } = word
+        ? wordListLevelOf(element, depth, before?.level)
+        : { level: listLevelOf(style.listStyleType, depth, 1), outline: undefined };
+    const restarts = !own && level.start === 1 && level.format !== LevelFormat.BULLET;
     const list = (restarts ? undefined : before) ?? {};
     // eslint-disable-next-line functional/immutable-data
     list.level = level;
@@ -1252,36 +1250,89 @@ const readStrayItem = (element: Element, style: ComputedStyle, state: State, con
         style,
         { ...state, flow: { ...state.flow, listDepth: depth } },
         conversion,
-        { depth, level, list },
+        {
+            depth,
+            level,
+            list,
+            ...(word && outline
+                ? {
+                      outline: {
+                          text: outline,
+                          above: Array.from(
+                              { length: depth },
+                              (_, above) =>
+                                  conversion.wordLists.get(`${word[1]} ${above} ${word[3] ?? ""}`) ??
+                                  conversion.wordLists.get(`${word[1]} ${above}`),
+                          ),
+                      },
+                  }
+                : {}),
+        },
         checkboxOf(element),
     );
 };
 
-const ROMAN = /^[ivxlcdm]+[.)]?$/i;
+// The fonts Word's bullets are in, some of which are letters in the HTML, such as the o of its second level
+const BULLET_FONT = /(?:^|;)\s*font-family:\s*["']?(?:symbol|wingdings|webdings|courier\s+new)/i;
+// More than the text of any list item's number
+const LONGEST_MARKER = 255;
+// A list item's last number, with what is before it, such as the 1. of 1.2 or Article, and after it, such as a bracket
+const NUMERAL = /^(.*?)(\d+)((?![a-z])\D*)$/i;
+// A letter, a letter repeated, as Word has aa after z, or a Roman numeral, that isn't in a word
+const LETTERS = /^((?:.*[^\p{L}\p{N}])?)([a-z]|([a-z])\3+|[ivxlcdm]+)([^\p{L}\p{N}]*)$/iu;
 
 /**
- * The level of a list in Word's HTML, from the number or bullet of its item, such as `3.` or `iv)` or `•`, and the level of
- * the item before it, if it has one, which tells a letter from a Roman numeral
+ * The `list-style-type` and value of an item's number: a numeral, a Roman numeral or a letter. The level of the item before
+ * it, if it has one, tells a letter from a Roman numeral
  */
-const wordListLevelOf = (marker: string, depth: number, before?: ListItem["level"]): ListItem["level"] => {
-    const numeral = /^(\d+)[.)]?$/.exec(marker);
-    if (numeral) {
-        return listLevelOf("decimal", depth, Number(numeral[1]));
+const numberOf = (numeral: string, before?: ListItem["level"]): readonly [string, number] => {
+    if (/^\d/.test(numeral)) {
+        return [/^0\d/.test(numeral) ? "decimal-leading-zero" : "decimal", Number(numeral)];
     }
+    const letterCase = numeral === numeral.toLowerCase() ? "lower" : "upper";
     // Word has aa after z, and then bb
-    const letters = /^(([a-z])\2*)[.)]?$/i.exec(marker);
-    const position = letters ? 26 * (letters[1].length - 1) + letters[2].toLowerCase().charCodeAt(0) - 96 : 0;
+    const isRepeated = /^([a-z])\1*$/i.test(numeral);
+    const position = 26 * (numeral.length - 1) + numeral.toLowerCase().charCodeAt(0) - 96;
     // A letter on its own is a letter, as a list of letters is more usual than one of Roman numerals from 50, but i is 1, and
     // more letters are a Roman numeral. In a list that has had items, they are what the item before has, if they follow it
     const followsLetter = (before?.format.endsWith("Letter") ?? false) && position - 1 === before?.start;
-    const isLetter = letters !== null && !before?.format.endsWith("Roman") && (followsLetter || /^[a-hj-z][.)]?$/i.test(marker));
-    if (ROMAN.test(marker) && !isLetter) {
-        return listLevelOf(marker === marker.toLowerCase() ? "lower-roman" : "upper-roman", depth, romanValue(marker.replace(/[.)]$/, "")));
+    const isLetter = isRepeated && !before?.format.endsWith("Roman") && (followsLetter || /^[a-hj-z]$/i.test(numeral));
+    return /^[ivxlcdm]+$/i.test(numeral) && !isLetter ? [`${letterCase}-roman`, romanValue(numeral)] : [`${letterCase}-alpha`, position];
+};
+
+/**
+ * The level of a list in Word's HTML, from the number or bullet of its item, such as `3.`, `iv)`, `1.2`, `Article 1` or `•`,
+ * and the level of the item before it, if it has one. When the item's number has one for each level above, `outline` is the
+ * level's text with theirs in it, as in `%1.%2`
+ */
+const wordListLevelOf = (
+    item: Element,
+    depth: number,
+    before?: ListItem["level"],
+): { readonly level: ListItem["level"]; readonly outline?: string } => {
+    const ignored = descendantsOf(item).find((element) => /mso-list:\s*ignore/i.test(element.attribs.style ?? ""));
+    const marker = ignored ? textOf(ignored).trim().replace(/\s+/g, " ") : textOf(item).trim().split(/\s/)[0];
+    const isBullet =
+        marker.length === 1 &&
+        [ignored, ignored?.parent].some((node) => node && isElement(node) && BULLET_FONT.test(node.attribs.style ?? ""));
+    // Without an element for the number, the item's first word is only its number if it is nothing else, unlike COVID-19. Text
+    // too long to be a number isn't searched for one, which would be slow
+    const canBeNumber = !isBullet && marker.length <= LONGEST_MARKER && (ignored !== undefined || /^[a-z\d]+[.)]?$/i.test(marker));
+    const numeral = canBeNumber ? NUMERAL.exec(marker) : null;
+    const letters = canBeNumber && !numeral ? LETTERS.exec(marker) : null;
+    const parts = numeral ?? (letters && [letters[0], letters[1], letters[2], letters[4]]);
+    if (!parts) {
+        return { level: listLevelOf("disc", depth, 1) };
     }
-    if (letters) {
-        return listLevelOf(letters[1] === letters[1].toLowerCase() ? "lower-alpha" : "upper-alpha", depth, position);
-    }
-    return listLevelOf("disc", depth, 1);
+    const [, textBefore, ownNumber, textAfter] = parts;
+    const [type, start] = numberOf(ownNumber, before);
+    const levelText = (above: string): string => `${above}%${depth + 1}${textAfter}`;
+    const level = { ...listLevelOf(type, depth, start), text: levelText(textBefore) };
+    // Each number before it is that of a level above, in order, so 1.2. before the last number of 1.2.3 is %1.%2.
+    const around = textBefore.split(/\d+/);
+    return depth > 0 && around.length === depth + 1
+        ? { level, outline: levelText(around.reduce((text, next, index) => `${text}%${index}${next}`)) }
+        : { level };
 };
 
 const romanValue = (roman: string): number => {
