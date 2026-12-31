@@ -231,6 +231,8 @@ export class Table extends FileChild {
      * cell every time the table is serialized).
      */
     private resolvedColumnWidths: readonly number[];
+    /** Factor by which `columnWidths` are scaled up when the table is wider than their sum. */
+    private columnWidthScale = 1;
 
     public constructor({
         rows: givenRows,
@@ -346,13 +348,14 @@ export class Table extends FileChild {
     }
 
     /**
-     * Width in twips, according to the grid, of a cell in one of this table's rows.
+     * Width in twips, according to the grid, of a cell in one of this table's rows. For a cell without a `width` of its
+     * own, `columnWidths` narrower than the table are scaled up, as they are for the cells' widths.
      *
      * Used by nested tables to resolve their own widths against the cell they sit in.
      *
      * @param row - A row of this table
      * @param cell - A cell of that row
-     * @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
+     * @returns The width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
      */
     public getCellWidth(row: TableRow, cell: TableCell): number | undefined {
         const cells = this.cellsAround(row, cell);
@@ -362,8 +365,15 @@ export class Table extends FileChild {
         }
 
         const start = cells.slice(0, cellIndex).reduce((column, previous) => column + (previous.options.columnSpan || 1), 0);
-        const columns = this.resolvedColumnWidths.slice(start, start + (cell.options.columnSpan || 1));
-        return columns.length === 0 ? undefined : columns.reduce((sum, columnWidth) => sum + columnWidth, 0);
+        const span = cell.options.columnSpan || 1;
+        const columns = this.resolvedColumnWidths.slice(start, start + span);
+        if (columns.length === 0) {
+            return undefined;
+        }
+
+        const width = columns.reduce((sum, columnWidth) => sum + columnWidth, 0);
+        // As in setColumnWidths, only the columns of cells without a width of their own that fit on the grid are scaled
+        return cell.options.width === undefined && columns.length === span ? width * this.columnWidthScale : width;
     }
 
     /** The cells of the row at the place in this table where it's being written, or the first place where it has the given cell. */
@@ -422,6 +432,8 @@ export class Table extends FileChild {
         const total = columnWidths.reduce((sum, columnWidth) => sum + columnWidth, 0);
         const tableWidth = total > 0 ? (resolvePreferredWidth(this.width, availableWidth) ?? 0) : 0;
         const scale = total > 0 && tableWidth > total ? tableWidth / total : 1;
+        // eslint-disable-next-line functional/immutable-data
+        this.columnWidthScale = scale;
         for (const row of this.rows) {
             if (row instanceof RowInTable) {
                 row.setColumnWidths(columnWidths, scale, saved);
