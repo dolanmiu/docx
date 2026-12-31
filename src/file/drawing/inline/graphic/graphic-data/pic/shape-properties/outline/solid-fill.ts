@@ -17,7 +17,7 @@ import { type SchemeColor, createSchemeColor } from "./scheme-color";
 export type RgbColorOptions = {
     /** RGB color type */
     readonly type: "rgb";
-    /** Hex color value (e.g., "FF0000" for red) */
+    /** A 6-digit hex color such as `"FF0000"` or `"#FF0000"` */
     readonly value: string;
 };
 

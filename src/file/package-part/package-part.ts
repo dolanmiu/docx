@@ -167,6 +167,9 @@ export class PackageParts {
     // The paths under word/ that are taken: the package's own, and those given out by takePath. They are in lower case, as
     // part names that differ only in case are the same
     private readonly taken: Set<string>;
+    // The number of the last path takePath gave out for each folder, name and extension, in lower case. All the lower
+    // numbers are taken, and stay so, so the next search starts after it
+    private readonly lastIndexes = new Map<string, number>();
     // The folders of the parts whose XML is being written, by the relationships the XML is formatted with
     private readonly folders = new WeakMap<Relationships, string>();
 
@@ -212,13 +215,16 @@ export class PackageParts {
      * @returns The path under word/, such as "media/image1.png"
      */
     public takePath(folder: string, name: string, extension: string): string {
-        let index = 1;
+        const key = `${folder}/${name}.${extension}`.toLowerCase();
+        let index = (this.lastIndexes.get(key) ?? 0) + 1;
         while (this.taken.has(`${folder}/${name}${index}.${extension}`.toLowerCase())) {
             index++;
         }
         const path = `${folder}/${name}${index}.${extension}`;
         // eslint-disable-next-line functional/immutable-data
         this.taken.add(path.toLowerCase());
+        // eslint-disable-next-line functional/immutable-data
+        this.lastIndexes.set(key, index);
         return path;
     }
 
