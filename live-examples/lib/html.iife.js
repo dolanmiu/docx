@@ -9394,6 +9394,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			bottom: 0,
 			left: 0
 		},
+		hasSidePadding: false,
 		borderColor: {
 			top: "currentcolor",
 			right: "currentcolor",
@@ -9528,7 +9529,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* @param language - Its `lang` attribute, if it has one
 	*/
 	var computeStyle = (cascaded, parent, language) => {
-		var _own3, _own4, _own5, _own6, _own7, _own8, _own9, _cascaded$values$get2;
+		var _own3, _own4, _paddingOf, _paddingOf2, _own5, _cascaded$values$get2;
 		const inheritedFrom = (property, read, inherited, initial) => valueOf(cascaded, property, read, {
 			inherited,
 			initial,
@@ -9583,6 +9584,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 			};
 		};
 		const lengthWithAuto = (property, inherited) => own(property, (value) => value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, rootFontSize), inherited);
+		const paddingOf = (side) => own(`padding-${side}`, (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding[side]);
+		const paddingLeft = paddingOf("left");
+		const paddingRight = paddingOf("right");
 		const size = (property, cssProperty, keywords) => {
 			const value = own(cssProperty, sizeOf$1(baseFontSize, rootFontSize, keywords), parent[property]);
 			return value === "none" ? void 0 : value;
@@ -9693,11 +9697,12 @@ var docxHtml = (function(exports, docx, docx_math) {
 				left: lengthWithAuto("margin-left", parent.margin.left)
 			},
 			padding: {
-				top: (_own5 = own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.top)) !== null && _own5 !== void 0 ? _own5 : 0,
-				right: (_own6 = own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.right)) !== null && _own6 !== void 0 ? _own6 : 0,
-				bottom: (_own7 = own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom)) !== null && _own7 !== void 0 ? _own7 : 0,
-				left: (_own8 = own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left)) !== null && _own8 !== void 0 ? _own8 : 0
+				top: (_paddingOf = paddingOf("top")) !== null && _paddingOf !== void 0 ? _paddingOf : 0,
+				right: paddingRight !== null && paddingRight !== void 0 ? paddingRight : 0,
+				bottom: (_paddingOf2 = paddingOf("bottom")) !== null && _paddingOf2 !== void 0 ? _paddingOf2 : 0,
+				left: paddingLeft !== null && paddingLeft !== void 0 ? paddingLeft : 0
 			},
+			hasSidePadding: paddingRight !== void 0 || paddingLeft !== void 0,
 			borderColor,
 			border: {
 				top: borderOf("top"),
@@ -9717,7 +9722,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			position: position === "absolute" || position === "fixed" ? position : void 0,
 			breakBefore: breakBefore === "auto" ? void 0 : breakBefore,
 			breakAfter: breakAfter === "auto" ? void 0 : breakAfter,
-			breakInside: ((_own9 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own9 === void 0 ? void 0 : _own9.startsWith("avoid")) ? "avoid" : void 0,
+			breakInside: ((_own5 = own("break-inside", keywordOf("avoid", "avoid-page", "auto", "avoid-column"), parent.breakInside)) === null || _own5 === void 0 ? void 0 : _own5.startsWith("avoid")) ? "avoid" : void 0,
 			tableLayout: own("table-layout", keywordOf("fixed", "auto"), parent.tableLayout) === "fixed" ? "fixed" : void 0,
 			wordStyle: (_cascaded$values$get2 = cascaded.values.get("-docx-word-style")) === null || _cascaded$values$get2 === void 0 ? void 0 : _cascaded$values$get2.map(unquote)[0]
 		});
@@ -15491,7 +15496,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					type: docx.ShadingType.CLEAR,
 					fill: background,
 					color: "auto"
-				} } : {}), verticalAlign ? { verticalAlign: VERTICAL_ALIGNMENTS[verticalAlign] } : {}), cellWidth ? { width: widthOf(cellWidth) } : {}), SIDES.some((side) => padding[side] > 0) ? { margins: {
+				} } : {}), verticalAlign ? { verticalAlign: VERTICAL_ALIGNMENTS[verticalAlign] } : {}), cellWidth ? { width: widthOf(cellWidth) } : {}), cellStyle.hasSidePadding || SIDES.some((side) => padding[side] > 0) ? { margins: {
 					top: twips(padding.top),
 					right: twips(padding.right),
 					bottom: twips(padding.bottom),
