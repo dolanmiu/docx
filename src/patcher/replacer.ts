@@ -14,7 +14,7 @@ import { type IPatch, PatchType, type SectionsPatch } from "./from-docx";
 import { findRunElementPathWithToken, splitRunElement } from "./paragraph-split-inject";
 import { replaceTokenInParagraphElement } from "./paragraph-token-replacer";
 import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode } from "./run-renderer";
-import { assertSectionsCanStartIn, keepingSectionBreakOf, patchSections } from "./sections";
+import { BLOCK_CONTENT, assertSectionsCanStartIn, keepingSectionBreakOf, patchSections } from "./sections";
 import { type ParagraphTexts, findLocationOfText, forgetTextsOnPath } from "./traverser";
 import { toJson } from "./util";
 
@@ -109,17 +109,23 @@ export const replacer = ({
         switch (patch.type) {
             case PatchType.DOCUMENT: {
                 const parentElement = goToParentElementFromPath(json, renderedParagraph.pathToParagraph);
+                const elements = parentElement.elements!;
                 const elementIndex = getLastElementIndexFromPath(renderedParagraph.pathToParagraph);
                 // The section the paragraph ends, if it does, ends with the patch's content instead
                 const children = keepingSectionBreakOf(
-                    parentElement.elements![elementIndex],
-                    formatChildren(patch.children, context, renumberIds, parentElement.elements![elementIndex]),
+                    elements[elementIndex],
+                    formatChildren(patch.children, context, renumberIds, elements[elementIndex]),
                 );
-                // A cell must end with a paragraph. Word finds a cell that ends with a table, or is empty, unreadable
-                const endsCell = parentElement.name === "w:tc" && elementIndex === parentElement.elements!.length - 1;
-                const endParagraph = endsCell && children[children.length - 1]?.name !== "w:p" ? [{ type: "element", name: "w:p" }] : [];
+                // A cell must end with a paragraph. Word finds a cell that ends with a table, or is empty, unreadable. Whitespace
+                // and range marks, which can be after the paragraph, aren't its content
+                const isBlock = (element: Element): boolean => BLOCK_CONTENT.has(element.name);
+                const needsClosingParagraph =
+                    parentElement.name === "w:tc" &&
+                    !elements.slice(elementIndex + 1).some(isBlock) &&
+                    [...elements.slice(0, elementIndex), ...children].filter(isBlock).slice(-1)[0]?.name !== "w:p";
+                const endParagraph = needsClosingParagraph ? [{ type: "element", name: "w:p" }] : [];
                 // eslint-disable-next-line functional/immutable-data
-                parentElement.elements!.splice(elementIndex, 1, ...children, ...endParagraph);
+                elements.splice(elementIndex, 1, ...children, ...endParagraph);
                 outerContentControls.forEach((contentControl) => fillContentControl(contentControl, children));
                 children.forEach((child) => insertedBlocks.add(child));
                 break;
