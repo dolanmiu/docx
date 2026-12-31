@@ -1021,6 +1021,7 @@ const readBlock = (
         indentRight: state.flow.indentRight + inset("right"),
         background: box ? (style.backgroundColor ?? state.flow.background) : state.flow.background,
         borders: borders ?? state.flow.borders,
+        wordStyle: box ? (style.wordStyle ?? state.flow.wordStyle) : state.flow.wordStyle,
     };
     // A link and a tracked change go on into the blocks in them, as does the link's character style
     const { link, revision, characterStyle, removeUnderline } = state.inline;
@@ -1031,7 +1032,7 @@ const readBlock = (
         HEADINGS[element.name] ?? (element.attribs.role === "heading" ? HEADINGS[`h${element.attribs["aria-level"] ?? "2"}`] : undefined);
     const format: ParagraphFormat = {
         ...paragraphFormatOf(style, flow, listIndentOf(flow)),
-        ...(style.wordStyle ? { style: style.wordStyle } : heading ? { heading } : {}),
+        ...(flow.wordStyle ? { style: flow.wordStyle } : heading ? { heading } : {}),
     };
     let { blocks, bookmarks } = withoutBookmarks(toBlocks(contents, format));
     if (blocks.length === 0 && PARAGRAPHS.has(element.name)) {

@@ -962,6 +962,19 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("gives the style to the paragraphs inside a block with a matching selector", () => {
+            expect(
+                html("<blockquote>a</blockquote><blockquote><p>b</p></blockquote>", {
+                    styleMap: { blockquote: "Quote" },
+                }),
+            ).toBe(
+                paragraphs(
+                    paragraph("a", { style: "Quote", indent: { left: 720, right: 720 } }),
+                    paragraph("b", { style: "Quote", indent: { left: 720, right: 720 } }),
+                ),
+            );
+        });
+
         it("escapes quotes and backslashes in a style's id", () => {
             expect(html("<p>a</p>", { styleMap: { p: 'My "Style" \\ 2' } })).toBe(paragraphs(paragraph("a", { style: 'My "Style" \\ 2' })));
         });

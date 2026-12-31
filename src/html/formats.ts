@@ -126,6 +126,8 @@ export type Flow = {
     readonly borders?: ParagraphFormat["border"];
     /** How deep in lists it is, when it is in a list's item, which it is indented to the text of */
     readonly listDepth?: number;
+    /** The Word style of the block it is in, which the blocks in it take when they have none of their own */
+    readonly wordStyle?: string;
 };
 
 /**
