@@ -11469,6 +11469,7 @@ declare class PackageParts {
     private readonly contentTypes;
     private readonly paths;
     private readonly taken;
+    private readonly lastIndexes;
     private readonly folders;
     /**
      * @param contentTypes - Where each part's content type is added

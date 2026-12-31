@@ -21434,6 +21434,7 @@ MAX: 9026 };
 			_defineProperty(this, "contentTypes", void 0);
 			_defineProperty(this, "paths", /* @__PURE__ */ new Map());
 			_defineProperty(this, "taken", void 0);
+			_defineProperty(this, "lastIndexes", /* @__PURE__ */ new Map());
 			_defineProperty(this, "folders", /* @__PURE__ */ new WeakMap());
 			this.contentTypes = contentTypes;
 			this.taken = new Set([...existingPaths].map((path) => path.toLowerCase()));
@@ -21463,10 +21464,13 @@ MAX: 9026 };
 		* @returns The path under word/, such as "media/image1.png"
 		*/
 		takePath(folder, name, extension) {
-			let index = 1;
+			var _this$lastIndexes$get;
+			const key = `${folder}/${name}.${extension}`.toLowerCase();
+			let index = ((_this$lastIndexes$get = this.lastIndexes.get(key)) !== null && _this$lastIndexes$get !== void 0 ? _this$lastIndexes$get : 0) + 1;
 			while (this.taken.has(`${folder}/${name}${index}.${extension}`.toLowerCase())) index++;
 			const path = `${folder}/${name}${index}.${extension}`;
 			this.taken.add(path.toLowerCase());
+			this.lastIndexes.set(key, index);
 			return path;
 		}
 		/**
