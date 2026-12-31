@@ -251,11 +251,11 @@ const fontStyleOf = (value: string): "italic" | "oblique" | "normal" | undefined
 
 /**
  * A colour's hex digits, blended over white when it is partly transparent, "transparent" when it is all transparent,
- * and the text's colour for `currentcolor`, or the fallback when the HTML gives the text no colour
+ * and the text's colour for `currentcolor`, or what's given instead for that keyword on its own
  */
-const colorOf = (value: string, currentColor: string | undefined, fallback?: string): string | undefined => {
-    const color = parseColor(value);
-    return color === "currentcolor" ? (currentColor ?? fallback) : color && (toHex(color) ?? "transparent");
+const colorOf = (value: string, currentColor: string | undefined, keyword = currentColor): string | undefined => {
+    const color = parseColor(value, currentColor);
+    return color === "currentcolor" ? keyword : color && (toHex(color) ?? "transparent");
 };
 
 /** The first family of a `font-family` that Word can have, or a font for its generic family */
@@ -361,7 +361,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     const smallCaps = inheritedFrom("font-variant-caps", keywordOf("small-caps", "all-small-caps", "normal"), undefined, "normal");
 
     const borderColorOf = (side: Side): string =>
-        own(`border-${side}-color`, (value) => colorOf(value, "currentcolor"), parent.borderColor[side]) ?? "currentcolor";
+        own(`border-${side}-color`, (value) => colorOf(value, currentColor, "currentcolor"), parent.borderColor[side]) ?? "currentcolor";
     const borderColor = {
         top: borderColorOf("top"),
         right: borderColorOf("right"),
@@ -501,7 +501,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         },
         parent.blockAlign,
     );
-    const backgroundColor = own("background-color", (value) => colorOf(value, currentColor, "000000"), parent.backgroundColor);
+    const backgroundColor = own("background-color", (value) => colorOf(value, currentColor ?? "000000"), parent.backgroundColor);
 
     return {
         color: currentColor,

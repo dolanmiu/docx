@@ -427,6 +427,25 @@ describe("htmlToContent: text", () => {
     });
 
     describe("CSS of text", () => {
+        it("writes a color-mix() blended over white, as Tailwind's colours with an opacity have", () => {
+            const css = `
+                :root { --color-red-500: oklch(63.7% 0.237 25.331) }
+                .text-red-500\\/50 { color: color-mix(in srgb, oklch(63.7% 0.237 25.331) 50%, transparent) }
+                @supports (color: color-mix(in lab, red, red)) {
+                    .bg-red-500\\/50 { background-color: color-mix(in oklab, var(--color-red-500) 50%, transparent) }
+                    .border-red-500\\/50 { border: 1px solid; border-color: color-mix(in oklab,var(--color-red-500)50%,transparent) }
+                }`;
+            expect(
+                html(
+                    `<style>${css}</style><p class="bg-red-500/50 border-red-500/50">a <b class="bg-red-500/50 text-red-500/50">b</b></p>`,
+                ),
+            ).toBe(
+                html(
+                    '<p style="background-color: #fd959b; border: 1px solid #fd959b">a <b style="background-color: #fd959b; color: #fd959b">b</b></p>',
+                ),
+            );
+        });
+
         it("writes color in any of CSS's forms", () => {
             for (const color of ["#c00", "#cc0000", "rgb(204, 0, 0)", "rgb(204 0 0)", "rgba(204,0,0,1)", "hsl(0, 100%, 40%)"]) {
                 expect(html(`<p><span style="color: ${color}">x</span></p>`)).toBe(paragraphs(paragraph(text("x", { color: "CC0000" }))));

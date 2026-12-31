@@ -4,12 +4,17 @@
  * @module
  */
 // cspell:ignore oklab oklch
+import { listOf, parseLength, wordsOf } from "./css-values";
 
 /** A colour: its red, green and blue from 0 to 255 (not rounded), and its alpha from 0 to 1 */
 export type CssColor = { readonly red: number; readonly green: number; readonly blue: number; readonly alpha: number };
 
+/** A colour as color-mix() takes it: not clipped to sRGB, and with the hue that oklch() gives it */
+type WideColor = CssColor & { readonly hue?: number };
+
 type Vector = readonly [number, number, number];
 type Matrix = readonly [Vector, Vector, Vector];
+type Channels = readonly [number, number, number?];
 
 /** The units a value can be given in, each with what one of it is worth, or for `%`, what 100% is worth */
 type Units = ReadonlyMap<string, number>;
@@ -223,6 +228,10 @@ const VALUE = /^([+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?)(%|deg|rad|grad|turn|)$/;
 // A function's arguments can't have brackets of their own, as calc() and var() are left out
 const FUNCTION_CALL = /^([a-z-]+)\(([^()]*)\)$/;
 const HEX_DIGITS = /^(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/;
+// color-mix()'s colour space, if it names one, and its colours
+const COLOR_MIX = /^color-mix\((?:\s*in\s+([a-z-]+)\s*,)?([^]*)\)$/;
+// How many color-mix()es can be in each other, so a long chain of them can't run out of stack
+const DEEPEST_MIX = 32;
 
 const numberOrPercentage = (hundredPercent: number): Units =>
     new Map([
@@ -253,6 +262,14 @@ const dot = ([a, b, c]: Vector, [x, y, z]: Vector): number => a * x + b * y + c 
 const multiply = ([first, second, third]: Matrix, vector: Vector): Vector => [dot(first, vector), dot(second, vector), dot(third, vector)];
 
 const each = ([a, b, c]: Vector, change: (value: number) => number): Vector => [change(a), change(b), change(c)];
+
+const cross = ([a, b, c]: Vector, [x, y, z]: Vector): Vector => [b * z - c * y, c * x - a * z, a * y - b * x];
+
+/** Undoes `multiply`, by Cramer's rule */
+const divide = ([first, second, third]: Matrix, [x, y, z]: Vector): Vector => {
+    const [a, b, c]: Matrix = [cross(second, third), cross(third, first), cross(first, second)];
+    return each([0, 1, 2], (index) => (a[index] * x + b[index] * y + c[index] * z) / dot(first, a));
+};
 
 // sRGB's transfer function, from its channels to linear light and back, extended to negative values as CSS Color 4 does
 const toLinear = (value: number): number => {
@@ -312,6 +329,20 @@ const fromPolar = (chroma: number, hue: number): readonly [number, number] => {
     return [length * Math.cos(angle), length * Math.sin(angle)];
 };
 
+const toLinearRgb = ({ red, green, blue }: CssColor): Vector => each([red, green, blue], (value) => toLinear(value / 255));
+
+const toOklab = (color: CssColor): Vector =>
+    divide(OKLAB_TO_LMS, each(divide(LMS_TO_XYZ, divide(XYZ_TO_LINEAR_SRGB, toLinearRgb(color))), Math.cbrt));
+
+/** A colour's lightness, chroma and, if it has one, hue, from 0 to 360 */
+const toOklch = (color: WideColor): Channels => {
+    const [lightness, a, b] = toOklab(color);
+    const chroma = Math.hypot(a, b);
+    // With no more chroma than this, CSS Color 4 takes a colour as a grey, which has no hue unless oklch() gives it one
+    const hue = color.hue ?? (chroma > 0.000004 ? (Math.atan2(b, a) * 180) / Math.PI : undefined);
+    return [lightness, chroma, hue && ((hue % 360) + 360) % 360];
+};
+
 /** Reads a value, such as `50%` or `0.5turn`, in the units it can be given in. `none` is 0, but not in the legacy syntax */
 const readValue = (text: string, units: Units, legacy: boolean): number | undefined => {
     if (text === "none") {
@@ -352,8 +383,9 @@ const colorFunction =
         return channels && toRgb(channels);
     };
 
+// Channels outside 0 to 255 are clamped as they are read, before any color-mix(), as CSS Color 4 says
 const RGB = colorFunction(
-    ([red, green, blue]) => [red, green, blue],
+    ([red, green, blue]) => each([red, green, blue], (value) => clamp(value, 255)),
     [BYTE, BYTE, BYTE],
     [
         [ONLY_NUMBER, ONLY_NUMBER, ONLY_NUMBER],
@@ -404,14 +436,14 @@ const COLOR_SPACES: ReadonlyMap<string, ColorFunction> = new Map([
     ["xyz-d50", colorFunction(([x, y, z]) => fromXyzD50([x, y, z]), [ONE, ONE, ONE])],
 ]);
 
-// Colours outside sRGB, such as the most vivid in display-p3 or oklch(), are clipped to it channel by channel, rather
-// than gamut mapped as CSS Color 4 suggests. It's simpler, and the same for every colour sRGB has
-const colorOf = ([red, green, blue]: Vector, alpha: number): CssColor => ({
-    red: clamp(red, 255),
-    green: clamp(green, 255),
-    blue: clamp(blue, 255),
-    alpha: clamp(alpha, 1),
-});
+// The colour spaces color-mix() mixes in, each with how a colour is turned into its channels, and those into sRGB's
+const MIX_SPACES: ReadonlyMap<string, readonly [(color: WideColor) => Channels, (channels: Vector) => Vector]> = new Map([
+    ["srgb", [({ red, green, blue }) => [red, green, blue], (rgb) => rgb]],
+    ["oklab", [toOklab, (channels) => fromOklab(...channels)]],
+    ["oklch", [toOklch, ([lightness, chroma, hue]) => fromOklab(lightness, ...fromPolar(chroma, hue))]],
+]);
+
+const colorOf = ([red, green, blue]: Vector, alpha: number): CssColor => ({ red, green, blue, alpha: clamp(alpha, 1) });
 
 const parseHex = (digits: string): CssColor | undefined => {
     if (!HEX_DIGITS.test(digits)) {
@@ -434,7 +466,7 @@ const argumentsOf = (body: string): FunctionArguments | undefined => {
     return more.length === 0 ? { channels: channels.trim().split(/\s+/), alpha: alpha?.trim(), legacy: false } : undefined;
 };
 
-const parseFunction = (name: string, body: string): CssColor | undefined => {
+const parseFunction = (name: string, body: string): WideColor | undefined => {
     const parsed = argumentsOf(body);
     if (parsed === undefined) {
         return undefined;
@@ -444,38 +476,86 @@ const parseFunction = (name: string, body: string): CssColor | undefined => {
     const [space, ...spaceChannels] = channels;
     const rgb = name === "color" ? COLOR_SPACES.get(space)?.(spaceChannels, legacy) : FUNCTIONS.get(name)?.(channels, legacy);
     const opacity = readValue(alpha, ONE, legacy);
-    return rgb && opacity !== undefined ? colorOf(rgb, opacity) : undefined;
+    // A grey's channels don't tell its hue. `none` is no hue, so it's left unread, as in the legacy syntax
+    const hue = name === "oklch" ? readValue(channels[2], HUE, true) : undefined;
+    return rgb && opacity !== undefined ? { ...colorOf(rgb, opacity), hue } : undefined;
+};
+
+/** Reads one of the colours of a color-mix(), with its percentage, which can be before or after it */
+const readMixed = (text: string, depth: number): (WideColor & { readonly share?: number }) | undefined => {
+    // Minified CSS may have no space between them
+    const words = wordsOf(text.replace(/[)%](?=\S)/g, "$& "));
+    const [color] = words.map((word) => readColor(word, depth)).filter((read) => read !== undefined);
+    const [share] = words.map(parseLength).filter((length) => length?.unit === "%" && length.value >= 0 && length.value <= 100);
+    return color && words.length === (share ? 2 : 1) ? { ...color, share: share?.value } : undefined;
+};
+
+/** Mixes the two colours of a color-mix(): https://drafts.csswg.org/css-color-5/#color-mix-result */
+const parseMix = (texts: readonly string[], depth: number, space = "oklab"): WideColor | undefined => {
+    const [fromRgb, toRgb] = MIX_SPACES.get(space) ?? [];
+    const [first, second, ...more] = texts.map((text) => readMixed(text, depth));
+    if (!fromRgb || !toRgb || !first || !second || more.length > 0) {
+        return undefined;
+    }
+    const share = first.share ?? 100 - (second.share ?? 50);
+    const otherShare = second.share ?? 100 - share;
+    const total = share + otherShare;
+    const progress = total > 0 ? otherShare / total : 0.5;
+    const weight = (1 - progress) * first.alpha;
+    const otherWeight = progress * second.alpha;
+    const alpha = weight + otherWeight;
+    const mix = (value: number, other: number): number => (value * weight + other * otherWeight) / (alpha || 1);
+    const [a, b, c] = fromRgb(first);
+    const [x, y, z] = fromRgb(second);
+    // A grey takes the other's hue. Hues are mixed the shorter way around, whatever the alphas
+    const start = c ?? z ?? 0;
+    const end = z ?? start;
+    const turn = end - start;
+    const hue = start + (Math.abs(turn) > 180 ? turn - 360 * Math.sign(turn) : turn) * progress;
+    const mixed = colorOf(toRgb([mix(a, x), mix(b, y), space === "oklch" ? hue : mix(start, end)]), (alpha * Math.min(total, 100)) / 100);
+    // A mix around this one can't tell the hue from a grey's channels
+    return space === "oklch" && (c ?? z) !== undefined ? { ...mixed, hue } : mixed;
+};
+
+/** Reads a colour in lower case, other than `currentcolor`, without clipping it to sRGB */
+const readColor = (text: string, depth = 0): WideColor | undefined => {
+    const hex = text.startsWith("#") ? text.slice(1) : NAMED_COLORS.get(text);
+    if (hex !== undefined) {
+        return parseHex(hex);
+    }
+    const mix = depth < DEEPEST_MIX && COLOR_MIX.exec(text);
+    const call = FUNCTION_CALL.exec(text);
+    return mix ? parseMix(listOf(mix[2]), depth + 1, mix[1]) : call ? parseFunction(call[1], call[2]) : undefined;
 };
 
 /**
  * Reads a CSS colour value, as CSS Color 4 writes it: hex such as `#f80` or `#ff880080`, `rgb()`, `rgba()`, `hsl()`,
  * `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()` in sRGB, linear sRGB, Display P3 or XYZ, the
- * 148 named colours, `transparent`, and `windowtext`, which is black, as Word's HTML has it for its automatic colour.
- * Case and the whitespace around it don't matter.
+ * 148 named colours, `transparent`, and `windowtext`, which is black, as Word's HTML has it for its automatic colour,
+ * and CSS Color 5's `color-mix()` of two colours in sRGB, Oklab or Oklch. Case and the whitespace around it
+ * don't matter.
  *
  * Colours outside sRGB are clipped to it.
  *
  * @param value - The value, such as `"rgb(255 128 0 / 50%)"`
+ * @param currentColor - What `currentcolor` is in a `color-mix()`, as hex digits. Black, unless given
  * @returns The colour, `"currentcolor"` for the `currentcolor` keyword in any case, or undefined for anything it
- * doesn't read as a colour, including `inherit`, `initial`, `unset`, `var(...)`, `color-mix(...)` and the other system
- * colours
+ * doesn't read as a colour, including `inherit`, `initial`, `unset`, `var(...)` and the other system colours
  *
  * @example
  * ```typescript
  * parseColor("hsl(30 100% 50%)"); // { red: 255, green: 127.5, blue: 0, alpha: 1 }
  * ```
  */
-export const parseColor = (value: string): CssColor | "currentcolor" | undefined => {
+export const parseColor = (value: string, currentColor = "000000"): CssColor | "currentcolor" | undefined => {
     const text = value.trim().toLowerCase();
     if (text === "currentcolor") {
         return "currentcolor";
     }
-    const hex = text.startsWith("#") ? text.slice(1) : NAMED_COLORS.get(text);
-    if (hex !== undefined) {
-        return parseHex(hex);
-    }
-    const call = FUNCTION_CALL.exec(text);
-    return call ? parseFunction(call[1], call[2]) : undefined;
+    const color = readColor(text.replace(/\bcurrentcolor\b/g, `#${currentColor}`.toLowerCase()));
+    // Colours outside sRGB, such as the most vivid in display-p3 or oklch(), are clipped to it channel by channel, rather
+    // than gamut mapped as CSS Color 4 suggests. It's simpler, and the same for every colour sRGB has
+    return color && { red: clamp(color.red, 255), green: clamp(color.green, 255), blue: clamp(color.blue, 255), alpha: color.alpha };
 };
 
 /**
