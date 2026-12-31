@@ -207,7 +207,14 @@ const unwrapRubies = (paragraph: XmlElement, isCut: (start: number, end: number)
     const guided = piecesOf(paragraph).filter(
         ({ element, start, text }) => element.name === "w:ruby" && text !== "" && isCut(start, start + text.length),
     );
-    const guidedIn = Map.groupBy(guided, runOf);
+    const guidedIn = new Map<XmlElement, Piece[]>();
+    for (const piece of guided) {
+        const pieces = guidedIn.get(runOf(piece)) ?? [];
+        /* eslint-disable functional/immutable-data */
+        pieces.push(piece);
+        guidedIn.set(runOf(piece), pieces);
+        /* eslint-enable functional/immutable-data */
+    }
     const replacements = new Map<XmlElement, Map<XmlElement, readonly XmlElement[]>>();
     for (const [run, pieces] of guidedIn) {
         const content = childrenOf(run);
