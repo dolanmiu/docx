@@ -1141,8 +1141,8 @@ declare class Comment_2 extends XmlComponent {
     constructor({ id, initials, author, date, children }: ICommentOptions, paraId?: string);
     /**
      * Serializes this comment to XML, injecting w14:paraId and w14:textId into the last
-     * paragraph when threading is active. These attributes link the comment to its
-     * corresponding w15:commentEx entry in commentsExtended.xml.
+     * direct paragraph when a paragraph ID is assigned. The ID links the comment to its
+     * entries in commentsExtended.xml or commentsIds.xml.
      */
     prepForXml(context: IContext): IXmlableObject | undefined;
 }
@@ -1243,8 +1243,8 @@ export declare class CommentReference extends XmlComponent {
  * Represents the comments container in a WordprocessingML document.
  *
  * This is the root element for the comments.xml file that stores all
- * comment definitions in the document. When any comment uses `parentId`,
- * threading is activated and thread data is generated for commentsExtended.xml.
+ * comment definitions in the document. Thread data is generated for commentsExtended.xml
+ * when any comment uses `parentId` or has `resolved: true`.
  *
  * Reference: http://officeopenxml.com/WPrun.php
  *
@@ -1284,7 +1284,7 @@ export declare class Comments extends XmlComponent {
     private readonly isEmpty;
     constructor({ children }: ICommentsOptions);
     get Relationships(): Relationships;
-    /** Thread data for commentsExtended.xml, or undefined when no comments use parentId. */
+    /** Thread data for commentsExtended.xml, or undefined when no comment is a reply or resolved. */
     get ThreadData(): readonly ICommentThreadData[] | undefined;
     /** Comment id data for commentsIds.xml, or undefined when no comments carry a durableId. */
     get CommentIdsData(): readonly ICommentIdData[] | undefined;
@@ -4269,7 +4269,7 @@ declare class File_2 {
     get Endnotes(): EndnotesWrapper;
     get Settings(): Settings;
     get Comments(): Comments;
-    /** Extended comments part for reply threading. Undefined when no comment threads exist. */
+    /** Extended comments part for replies and resolved state. Undefined when no comment is a reply or resolved. */
     get CommentsExtended(): CommentsExtended | undefined;
     /** Durable comment id part. Undefined when no comment carries a durableId. */
     get CommentsIds(): CommentsIds | undefined;

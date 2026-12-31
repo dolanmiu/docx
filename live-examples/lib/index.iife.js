@@ -9550,8 +9550,8 @@ EXTERNAL: "External" };
 		}
 		/**
 		* Serializes this comment to XML, injecting w14:paraId and w14:textId into the last
-		* paragraph when threading is active. These attributes link the comment to its
-		* corresponding w15:commentEx entry in commentsExtended.xml.
+		* direct paragraph when a paragraph ID is assigned. The ID links the comment to its
+		* entries in commentsExtended.xml or commentsIds.xml.
 		*/
 		prepForXml(context) {
 			const result = super.prepForXml(context);
@@ -9561,11 +9561,16 @@ EXTERNAL: "External" };
 			for (let i = commentChildren.length - 1; i >= 0; i--) {
 				const child = commentChildren[i];
 				if (child && typeof child === "object" && "w:p" in child) {
-					const pChildren = child["w:p"];
-					if (Array.isArray(pChildren)) pChildren.unshift({ _attr: {
+					var _children$;
+					const paragraph = child["w:p"];
+					const children = Array.isArray(paragraph) ? paragraph : [];
+					const leadingAttributes = (_children$ = children[0]) === null || _children$ === void 0 ? void 0 : _children$._attr;
+					const attributes = { _attr: _objectSpread2(_objectSpread2({}, leadingAttributes !== null && leadingAttributes !== void 0 ? leadingAttributes : paragraph._attr), {}, {
 						"w14:paraId": this.paraId,
 						"w14:textId": this.paraId
-					} });
+					}) };
+					const elements = leadingAttributes ? children.slice(1) : children;
+					commentChildren[i] = _objectSpread2(_objectSpread2({}, child), {}, { "w:p": elements.length ? [attributes, ...elements] : attributes });
 					break;
 				}
 			}
@@ -9580,8 +9585,8 @@ EXTERNAL: "External" };
 	* Represents the comments container in a WordprocessingML document.
 	*
 	* This is the root element for the comments.xml file that stores all
-	* comment definitions in the document. When any comment uses `parentId`,
-	* threading is activated and thread data is generated for commentsExtended.xml.
+	* comment definitions in the document. Thread data is generated for commentsExtended.xml
+	* when any comment uses `parentId` or has `resolved: true`.
 	*
 	* Reference: http://officeopenxml.com/WPrun.php
 	*
@@ -9657,7 +9662,7 @@ EXTERNAL: "External" };
 				"xmlns:wps": "http://schemas.microsoft.com/office/word/2010/wordprocessingShape",
 				"mc:Ignorable": "w14 w15 wp14"
 			}));
-			const hasThreading = children.some((child) => child.parentId !== void 0);
+			const hasThreading = children.some((child) => child.parentId !== void 0 || child.resolved === true);
 			const hasDurableIds = children.some((child) => child.durableId !== void 0);
 			if (hasThreading || hasDurableIds) {
 				const idToParaId = new Map(children.map((child) => [child.id, commentIdToParaId(child.id)]));
@@ -9680,7 +9685,7 @@ EXTERNAL: "External" };
 		get Relationships() {
 			return this.relationships;
 		}
-		/** Thread data for commentsExtended.xml, or undefined when no comments use parentId. */
+		/** Thread data for commentsExtended.xml, or undefined when no comment is a reply or resolved. */
 		get ThreadData() {
 			return this.threadData;
 		}
@@ -25590,7 +25595,7 @@ MAX: 9026 };
 		get Comments() {
 			return this.comments;
 		}
-		/** Extended comments part for reply threading. Undefined when no comment threads exist. */
+		/** Extended comments part for replies and resolved state. Undefined when no comment is a reply or resolved. */
 		get CommentsExtended() {
 			return this.commentsExtended;
 		}
