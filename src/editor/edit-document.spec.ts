@@ -236,6 +236,42 @@ describe("editDocument", () => {
             );
         });
 
+        // From review of the change: a run can have text and several guides in it, which are all taken off from one reading
+        it("should keep the text around the guides in a run that has several, in order, when text under them is replaced", async () => {
+            const several = `<w:r><w:rPr>${BOLD}</w:rPr><w:t>は</w:t><w:ruby><w:rubyPr/><w:rt>${run("とう")}</w:rt><w:rubyBase>${run("東京")}</w:rubyBase></w:ruby><w:t>の</w:t><w:ruby><w:rubyPr/><w:rt>${run("えき")}</w:rt><w:rubyBase>${run("駅")}</w:rubyBase></w:ruby><w:t>前</w:t></w:r>`;
+
+            expect(await edited(paragraph(several), replace("京の駅", "X"))).toBe(
+                paragraph(
+                    `<w:r><w:rPr>${BOLD}</w:rPr><w:t>は</w:t></w:r>${run("東", BOLD)}${run("X", BOLD)}<w:r><w:rPr>${BOLD}</w:rPr><w:t>前</w:t></w:r>`,
+                ),
+            );
+        });
+
+        // From review of the change: words added inside the text under a guide, whose guide then says how to read less of it
+        it("should take a phonetic guide off text that words are added in the middle of", async () => {
+            expect(await edited(paragraph(ruby("東京", "とうきょう")), replace("東", "東 X"))).toBe(
+                paragraph(run("東") + run(" X") + run("京")),
+            );
+        });
+
+        // From review of the change: a field that starts under a guide and ends after it, with a field in its instruction
+        it("should replace only the text it found when a field starts under a guide and ends after it", async () => {
+            const starting = `<w:r><w:ruby><w:rubyPr/><w:rt>${run("とう")}</w:rt><w:rubyBase>${run("東") + fieldMark("begin")}</w:rubyBase></w:ruby></w:r>`;
+            const body = paragraph(starting + field("IF", run("yes")) + fieldMark("separate") + run("TAIL") + fieldMark("end"));
+
+            // The result of the field in the instruction isn't text, whether the guide is there or not
+            await expect(edit(body, replace("東yes", "西"))).rejects.toThrow();
+            expect(await edited(body, replace("東", "西"))).toBe(
+                paragraph(
+                    run("西") + fieldMark("begin") + field("IF", run("yes")) + fieldMark("separate") + run("TAIL") + fieldMark("end"),
+                ),
+            );
+            // The field in the instruction goes with the text, as it isn't shown, and its result is the field's own
+            expect(await edited(body, replace("東TAIL", "西"))).toBe(
+                paragraph(run("西") + fieldMark("begin") + fieldMark("separate") + fieldMark("end")),
+            );
+        });
+
         it("should find, replace and remove emoji that Word writes by their code, with their text for older versions", async () => {
             const body = paragraph(run("Fine ") + emoji("👍") + emoji("😀"));
 

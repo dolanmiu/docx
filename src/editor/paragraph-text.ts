@@ -61,9 +61,6 @@ const textOf = (element: XmlElement): string => {
             return ["page", "column"].includes(String(element.attributes?.["w:type"])) ? "" : "\n";
         case "w:noBreakHyphen":
             return "\u2011";
-        case "w:ruby":
-            // The text under a phonetic guide. The guide, which is in the `w:rt`, only says how to read it
-            return textOfBase(element);
         case "w16se:symEx": {
             // How Word writes some emoji and symbols, by the character's code in hexadecimal
             const code = parseInt(String(element.attributes?.["w16se:char"]), 16);
@@ -106,19 +103,18 @@ const baseRunsOf = (ruby: XmlElement): readonly (readonly XmlElement[])[] =>
         .flatMap((base) => runPathsIn([base]));
 
 /**
- * The text under a phonetic guide. Its fields are read as a paragraph's are, with their own state: only the result of a
- * field is text. A field that starts or ends outside the base isn't followed, which a base doesn't have in practice
+ * The text under a phonetic guide, read with the paragraph's own fields, as a field can start under a guide and end after
+ * it. The text has to be the same before the guide is taken off as after, or the cuts made from one would land in the
+ * wrong place in the other. The guide, which is in the `w:rt`, only says how to read the text
  */
-const textOfBase = (ruby: XmlElement): string => {
-    const fields: boolean[] = [];
-    return baseRunsOf(ruby)
+const textOfBase = (ruby: XmlElement, fields: boolean[]): string =>
+    baseRunsOf(ruby)
         .flatMap((path) => childrenOf(path[path.length - 1]))
         .map((element) => {
             trackField(fields, element);
             return fields.includes(true) ? "" : textOf(element);
         })
         .join("");
-};
 
 /** The runs in a paragraph, or in what holds runs in it, with the elements from the paragraph to each */
 const runPathsIn = (path: readonly XmlElement[]): readonly (readonly XmlElement[])[] =>
@@ -143,7 +139,8 @@ const piecesOf = (paragraph: XmlElement): readonly Piece[] => {
                 return [];
             }
             trackField(fields, element);
-            const text = fields.includes(true) ? "" : textOf(element);
+            // The fields of a guide's base go on in the paragraph, so a field in one is read as it is once the guide is off
+            const text = element.name === "w:ruby" ? textOfBase(element, fields) : fields.includes(true) ? "" : textOf(element);
             const piece = { path, element, start, text };
             start += text.length;
             return [piece];
@@ -206,34 +203,48 @@ const runOf = ({ path }: Piece): XmlElement => path[path.length - 1];
  * the text can be cut like any other. The base's own formatting is used, as the run with the guide only holds the guide.
  */
 const unwrapRubies = (paragraph: XmlElement, isCut: (start: number, end: number) => boolean): void => {
-    // One at a time, as a run can have several and the paragraph's pieces are those of before it changed
-    for (;;) {
-        const piece = piecesOf(paragraph).find(
-            ({ element, start, text }) => element.name === "w:ruby" && text !== "" && isCut(start, start + text.length),
-        );
-        if (!piece) {
-            return;
-        }
-        const run = runOf(piece);
+    // All at once, from one reading of the paragraph: reading it again for each guide takes longer the more it has
+    const guided = piecesOf(paragraph).filter(
+        ({ element, start, text }) => element.name === "w:ruby" && text !== "" && isCut(start, start + text.length),
+    );
+    const guidedIn = Map.groupBy(guided, runOf);
+    const replacements = new Map<XmlElement, Map<XmlElement, readonly XmlElement[]>>();
+    for (const [run, pieces] of guidedIn) {
         const content = childrenOf(run);
         const properties = content.filter(({ name }) => name === "w:rPr");
-        const at = content.indexOf(piece.element);
         const runWith = (elements: readonly XmlElement[]): readonly XmlElement[] =>
             elements.length > 0 ? [{ ...run, elements: [...properties, ...elements] }] : [];
-        const base = childrenOf(piece.element)
-            .filter(({ name }) => name === "w:rubyBase")
-            .flatMap(childrenOf)
-            .map((element) =>
-                element.name === "w:r" && !childrenOf(element).some(({ name }) => name === "w:rPr")
-                    ? { ...element, elements: [...properties, ...childrenOf(element)] }
-                    : element,
-            );
-        const others = (elements: readonly XmlElement[]): readonly XmlElement[] => elements.filter(({ name }) => name !== "w:rPr");
-        replaceIn(piece.path[piece.path.length - 2], run, [
-            ...runWith(others(content.slice(0, at))),
-            ...base,
-            ...runWith(others(content.slice(at + 1))),
-        ]);
+        const baseOf = (ruby: XmlElement): readonly XmlElement[] =>
+            childrenOf(ruby)
+                .filter(({ name }) => name === "w:rubyBase")
+                .flatMap(childrenOf)
+                .map((element) =>
+                    element.name === "w:r" && !childrenOf(element).some(({ name }) => name === "w:rPr")
+                        ? { ...element, elements: [...properties, ...childrenOf(element)] }
+                        : element,
+                );
+        const unwrapped = new Set(pieces.map(({ element }) => element));
+        // What is in the run around the guides, in order, which is a run of its own between two of them
+        /* eslint-disable functional/immutable-data */
+        const parts: XmlElement[] = [];
+        let around: XmlElement[] = [];
+        for (const element of content) {
+            if (unwrapped.has(element)) {
+                parts.push(...runWith(around), ...baseOf(element));
+                around = [];
+            } else if (element.name !== "w:rPr") {
+                around.push(element);
+            }
+        }
+        parts.push(...runWith(around));
+        const holder = pieces[0].path[pieces[0].path.length - 2];
+        const inHolder = replacements.get(holder) ?? new Map<XmlElement, readonly XmlElement[]>();
+        replacements.set(holder, inHolder.set(run, parts));
+        /* eslint-enable functional/immutable-data */
+    }
+    for (const [holder, inHolder] of replacements) {
+        // eslint-disable-next-line functional/immutable-data
+        holder.elements = holder.elements!.flatMap((child) => inHolder.get(child) ?? [child]);
     }
 };
 
