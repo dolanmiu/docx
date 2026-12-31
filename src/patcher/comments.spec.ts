@@ -1,7 +1,17 @@
 /* eslint-disable @typescript-eslint/naming-convention -- The keys of objects here are paths of parts in a package */
 import { describe, expect, it } from "vitest";
 
-import { Bookmark, ExternalHyperlink, HeadingLevel, ImageRun, Paragraph, TextRun } from "@file/paragraph";
+import {
+    Bookmark,
+    CommentRangeEnd,
+    CommentRangeStart,
+    CommentReference,
+    ExternalHyperlink,
+    HeadingLevel,
+    ImageRun,
+    Paragraph,
+    TextRun,
+} from "@file/paragraph";
 
 import { EmbeddedFileRun } from "../embedded-files/embedded-file-run";
 import { textOf, unzip, zip } from "../tests/zip";
@@ -48,6 +58,28 @@ const end = (id: number): string => `<w:commentRangeEnd w:id="${id}"/><w:r><w:co
 const text = (value: string): string => `<w:t xml:space="preserve">${value}</w:t>`;
 
 describe("patchDocument's comments", () => {
+    it("should write a paragraph patch's comment reference in its own run", async () => {
+        const read = await patchWith(
+            templateWith({
+                body: "<w:p><w:r><w:t>Before {{value}} after</w:t></w:r></w:p>",
+                comments: '<w:comment w:id="0"><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:comment>',
+            }),
+            {
+                patches: {
+                    value: {
+                        type: PatchType.PARAGRAPH,
+                        children: [new CommentRangeStart(0), new TextRun("a"), new CommentRangeEnd(0), new CommentReference(0)],
+                    },
+                },
+            },
+        );
+
+        expect(bodyOf(read)).to.equal(
+            `<w:p><w:r>${text("Before ")}</w:r><w:commentRangeStart w:id="0"/><w:r>${text("a")}</w:r>` +
+                `<w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r><w:r>${text(" after")}</w:r></w:p>`,
+        );
+    });
+
     it("should put a comment on text in a document without comments, adding a part for them, its relationship and its content type", async () => {
         const read = await patchWith(templateWith({ body: `<w:p><w:r><w:t>Deliver within 30 days of the order.</w:t></w:r></w:p>` }), {
             comments: [

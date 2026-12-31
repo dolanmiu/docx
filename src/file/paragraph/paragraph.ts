@@ -25,9 +25,10 @@ import type {
     MovedToTextRun,
 } from "../track-revision";
 import type { ColumnBreak, PageBreak } from "./formatting/break";
-import { Bookmark, ConcreteHyperlink, type ExternalHyperlink, type InternalHyperlink } from "./links";
+import { type Bookmark, ConcreteHyperlink, type ExternalHyperlink, type InternalHyperlink } from "./links";
 import { externalHyperlinkTarget } from "./links/external-hyperlink-target";
 import type { Math } from "./math";
+import { paragraphChildComponents } from "./paragraph-children";
 import { type IParagraphPropertiesOptions, ParagraphProperties } from "./properties";
 import {
     type ImageRun,
@@ -158,12 +159,7 @@ export class Paragraph extends FileChild {
         }
 
         if (options.children) {
-            for (const child of options.children) {
-                if (child instanceof Bookmark) {
-                    this.root.push(...child.writtenAs);
-                    continue;
-                }
-
+            for (const child of paragraphChildComponents(options.children)) {
                 this.root.push(child);
             }
         }
