@@ -1119,6 +1119,9 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 }
                 return fail("\\not needs a symbol after it, such as \\not= or \\not\\in", start);
             }
+            case "Bbbk":
+                // amssymb's double-struck k, as \mathbb{k}
+                return text("k", FONT_COMMANDS.mathbb(font));
             case "bmod":
             case "mod":
                 return {
