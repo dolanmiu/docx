@@ -14197,6 +14197,8 @@ export declare class Table extends FileChild {
      * cell every time the table is serialized).
      */
     private resolvedColumnWidths;
+    /** Factor by which `columnWidths` are scaled up when the table is wider than their sum. */
+    private columnWidthScale;
     constructor({ rows: givenRows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, revision, }: ITableOptions);
     /**
      * Widths of the grid columns in twips, as they will be written to `w:tblGrid`.
@@ -14208,13 +14210,14 @@ export declare class Table extends FileChild {
      */
     get ColumnWidths(): readonly number[];
     /**
-     * Width in twips, according to the grid, of a cell in one of this table's rows.
+     * Width in twips, according to the grid, of a cell in one of this table's rows. For a cell without a `width` of its
+     * own, `columnWidths` narrower than the table are scaled up, as they are for the cells' widths.
      *
      * Used by nested tables to resolve their own widths against the cell they sit in.
      *
      * @param row - A row of this table
      * @param cell - A cell of that row
-     * @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
+     * @returns The width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
      */
     getCellWidth(row: TableRow, cell: TableCell): number | undefined;
     /** The cells of the row at the place in this table where it's being written, or the first place where it has the given cell. */

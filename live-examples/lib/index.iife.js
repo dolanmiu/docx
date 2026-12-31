@@ -17955,6 +17955,12 @@ MAX: 9026 };
 				"resolvedColumnWidths",
 				void 0
 			);
+			_defineProperty(
+				this,
+				/** Factor by which `columnWidths` are scaled up when the table is wider than their sum. */
+				"columnWidthScale",
+				1
+			);
 			const usedOnce = /* @__PURE__ */ new Set();
 			const usedAgain = /* @__PURE__ */ new Set();
 			for (const row of givenRows) (usedOnce.has(row) ? usedAgain : usedOnce).add(row);
@@ -18024,21 +18030,25 @@ MAX: 9026 };
 			return this.resolvedColumnWidths;
 		}
 		/**
-		* Width in twips, according to the grid, of a cell in one of this table's rows.
+		* Width in twips, according to the grid, of a cell in one of this table's rows. For a cell without a `width` of its
+		* own, `columnWidths` narrower than the table are scaled up, as they are for the cells' widths.
 		*
 		* Used by nested tables to resolve their own widths against the cell they sit in.
 		*
 		* @param row - A row of this table
 		* @param cell - A cell of that row
-		* @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
+		* @returns The width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
 		*/
 		getCellWidth(row, cell) {
 			const cells = this.cellsAround(row, cell);
 			const cellIndex = cells.indexOf(cell);
 			if (cellIndex === -1) return;
 			const start = cells.slice(0, cellIndex).reduce((column, previous) => column + (previous.options.columnSpan || 1), 0);
-			const columns = this.resolvedColumnWidths.slice(start, start + (cell.options.columnSpan || 1));
-			return columns.length === 0 ? void 0 : columns.reduce((sum, columnWidth) => sum + columnWidth, 0);
+			const span = cell.options.columnSpan || 1;
+			const columns = this.resolvedColumnWidths.slice(start, start + span);
+			if (columns.length === 0) return;
+			const width = columns.reduce((sum, columnWidth) => sum + columnWidth, 0);
+			return cell.options.width === void 0 && columns.length === span ? width * this.columnWidthScale : width;
 		}
 		/** The cells of the row at the place in this table where it's being written, or the first place where it has the given cell. */
 		cellsAround(row, cell) {
@@ -18088,6 +18098,7 @@ MAX: 9026 };
 			const total = columnWidths.reduce((sum, columnWidth) => sum + columnWidth, 0);
 			const tableWidth = total > 0 ? (_resolvePreferredWidt = resolvePreferredWidth(this.width, availableWidth)) !== null && _resolvePreferredWidt !== void 0 ? _resolvePreferredWidt : 0 : 0;
 			const scale = total > 0 && tableWidth > total ? tableWidth / total : 1;
+			this.columnWidthScale = scale;
 			for (const row of this.rows) if (row instanceof RowInTable) row.setColumnWidths(columnWidths, scale, saved);
 			else setColumnWidths(row.cells, columnWidths, scale, saved);
 		}
