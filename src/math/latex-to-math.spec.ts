@@ -741,6 +741,27 @@ describe("latexToMath", () => {
             expect(read("\\mathbb{\\mathrm{R}} \\mathbf{\\mathnormal{x}}")).toBe(written(plain("R"), run("x")));
         });
 
+        it.each(["boldsymbol", "bm", "pmb"])("keeps capital Greek letters upright in \\%s, as LaTeX draws them", (command) => {
+            const bold = (text: string): MathRun => run(text, { style: "bold" });
+            const boldItalic = (text: string): MathRun => run(text, { style: "boldItalic" });
+            expect(read(`\\${command}{\\Sigma}`)).toBe(written(bold("Σ")));
+            expect(read(`\\${command}\\Sigma x`)).toBe(written(bold("Σ"), run("x")));
+            expect(read(`\\${command}{x\\Sigma\\sigma}`)).toBe(written(boldItalic("x"), bold("Σ"), boldItalic("σ")));
+            expect(read(`\\${command}{\\hat{\\Theta}_1}`)).toBe(
+                written(
+                    new MathSubScript({
+                        children: [new MathAccent({ accent: "hat", children: [bold("Θ")] })],
+                        subScript: [boldItalic("1")],
+                    }),
+                ),
+            );
+        });
+
+        it("writes capital Greek letters in bold italic where the LaTeX asks for italic ones", () => {
+            expect(read("\\boldsymbol{\\varSigma}")).toBe(written(run("Σ", { style: "boldItalic" })));
+            expect(read("\\boldsymbol{\\mathit{\\Sigma}}")).toBe(written(run("Σ", { style: "italic" })));
+        });
+
         it("changes the font for the rest of a group with \\bf and its like", () => {
             expect(read("{a \\bf b} c")).toBe(written(run("a"), run("b", { style: "bold" }), run("c")));
             expect(read("\\rm a \\it b \\sf c \\tt d \\cal e")).toBe(
