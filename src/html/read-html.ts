@@ -1058,7 +1058,9 @@ const readBlock = (
             after: after === 0 && style.margin.bottom === 0 && isOwn("after"),
         };
         // The block's margin joins that of the first or last block in it, as in a browser, when nothing is between them
-        const { height, minHeight, containsMargins } = style;
+        const { height, minHeight } = style;
+        // Margins stay in a <fieldset> whatever its display
+        const containsMargins = style.containsMargins || element.name === "fieldset";
         const hasHeight = [height, minHeight].some((size) => size && "points" in size && size.points > 0);
         const joins = {
             before: !containsMargins && !style.border.top && style.padding.top === 0,

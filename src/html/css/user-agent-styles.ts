@@ -18,10 +18,9 @@
 export const USER_AGENT_STYLES = `
 html, body, address, blockquote, center, dialog, div, figure, figcaption, footer, form, header, hr, legend, listing,
 main, p, plaintext, pre, search, xmp, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section, dir, dd, dl, dt,
-menu, ol, ul, details, summary, optgroup {
+menu, ol, ul, details, summary, fieldset, optgroup {
     display: block;
 }
-fieldset { display: flow-root; }
 li { display: list-item; }
 button, meter, progress { display: inline-block; }
 table { display: table; }

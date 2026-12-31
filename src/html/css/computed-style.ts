@@ -95,6 +95,9 @@ export type ComputedStyle = {
      * than join its own: https://www.w3.org/TR/CSS2/box.html#collapsing-margins
      */
     readonly containsMargins: boolean;
+    /** Its `overflow-x` and `overflow-y`, and its columns, as the elements in it can inherit them */
+    readonly overflow: { readonly x: string; readonly y: string };
+    readonly columns: Readonly<Record<string, string | undefined>>;
     readonly margin: {
         readonly top?: number | "auto";
         readonly right?: number | "auto";
@@ -161,6 +164,8 @@ export const ROOT_STYLE: ComputedStyle = {
     customProperties: new Map(),
     display: "block",
     containsMargins: false,
+    overflow: { x: "visible", y: "visible" },
+    columns: {},
     margin: {},
     padding: { top: 0, right: 0, bottom: 0, left: 0 },
     hasSidePadding: false,
@@ -380,7 +385,8 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         bottom: borderColorOf("bottom"),
         left: borderColorOf("left"),
     };
-    const borderOf = (side: Side): BorderSide | undefined => {
+    /** A border's style and width, whatever its colour */
+    const borderLineOf = (side: Side): Omit<BorderSide, "color"> | undefined => {
         const style = own(`border-${side}-style`, borderStyleOf, parent.border[side]?.style);
         if (style === undefined || style === "none" || style === "hidden") {
             return undefined;
@@ -391,10 +397,14 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
                 (value) => BORDER_WIDTHS[value.trim().toLowerCase()] ?? pointsOf(value, baseFontSize, rootFontSize),
                 parent.border[side]?.width,
             ) ?? BORDER_WIDTHS.medium;
+        return width <= 0 ? undefined : { style, width };
+    };
+    const borderOf = (side: Side): BorderSide | undefined => {
+        const line = borderLineOf(side);
         const sideColor = borderColor[side];
-        return width <= 0 || sideColor === "transparent"
+        return line === undefined || sideColor === "transparent"
             ? undefined
-            : { style, width, color: sideColor === "currentcolor" ? (currentColor ?? "000000") : sideColor };
+            : { ...line, color: sideColor === "currentcolor" ? (currentColor ?? "000000") : sideColor };
     };
 
     const lengthWithAuto = (property: string, inherited: number | "auto" | undefined): number | "auto" | undefined =>
@@ -456,21 +466,21 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
     // https://www.w3.org/TR/css-display-3/#blockify
     const isInline = display === "inline" && isInFlow;
     const blockDirection = isInline || display === "contents" ? parent.blockDirection : direction;
-    const scrolls = (axis: "x" | "y"): boolean => {
-        const overflow = own(`overflow-${axis}`, keywordOf("visible", "clip", "hidden", "auto", "scroll"), undefined) ?? "visible";
-        return overflow !== "visible" && overflow !== "clip";
-    };
+    const overflowOf = (axis: "x" | "y"): string =>
+        own<string>(`overflow-${axis}`, keywordOf("visible", "clip", "hidden", "auto", "scroll"), parent.overflow[axis]) ?? "visible";
+    const overflow = { x: overflowOf("x"), y: overflowOf("y") };
+    const scrolls = [overflow.x, overflow.y].some((value) => value !== "visible" && value !== "clip");
     // A transparent border isn't in `border`, but margins don't join across it
-    const hasTransparentBorder = (["top", "bottom"] as const).some(
-        (side) =>
-            borderColor[side] === "transparent" &&
-            !["none", "hidden"].includes(own(`border-${side}-style`, borderStyleOf, undefined) ?? "none"),
-    );
+    const hasTransparentBorder = (["top", "bottom"] as const).some((side) => borderColor[side] === "transparent" && borderLineOf(side));
     // A number of columns or a width for them, rather than `auto`
-    const hasColumns = ["columns", "column-count", "column-width"].some((property) =>
-        /\d/.test(own(property, (value) => value, undefined) ?? ""),
+    const columns = Object.fromEntries(
+        ["columns", "column-count", "column-width"].map((property) => [
+            property,
+            own<string | undefined>(property, (value) => value, parent.columns[property]),
+        ]),
     );
-    const containsMargins = !isInFlow || !JOINS_MARGINS.has(display) || scrolls("x") || scrolls("y") || hasTransparentBorder || hasColumns;
+    const hasColumns = Object.values(columns).some((value) => /\d/.test(value ?? ""));
+    const containsMargins = !isInFlow || !JOINS_MARGINS.has(display) || scrolls || hasTransparentBorder || hasColumns;
     const verticalAlign = own(
         "vertical-align",
         (value): ComputedStyle["verticalAlign"] | "baseline" | undefined => {
@@ -594,6 +604,8 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         ...(itemContainer ? { itemContainer } : {}),
         ...(blockDirection ? { blockDirection } : {}),
         containsMargins,
+        overflow,
+        columns,
         margin: {
             top: lengthWithAuto("margin-top", parent.margin.top),
             right: lengthWithAuto("margin-right", parent.margin.right),

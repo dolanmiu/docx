@@ -421,8 +421,11 @@ describe("htmlToContent: blocks", () => {
             ["a positioned block", "position: absolute", 600, 600],
             ["a transparent border", "border: 1px solid transparent", 600, 600],
             ["a border's colour without a border", "border-color: transparent", 400, 400],
+            ["a transparent border without a width", "border: 0 solid transparent", 400, 400],
             ["a height, which the last margin is in", "height: 100pt", 400, 600],
             ["a minimum height", "min-height: 100pt", 400, 600],
+            ["a height of 0", "height: 0", 400, 400],
+            ["a height that depends on what is in it", "height: auto", 400, 400],
             ["no minimum height", "min-height: 0", 400, 400],
             ["a block that doesn't scroll", "overflow: visible", 400, 400],
             ["a block that is clipped", "overflow: clip", 400, 400],
@@ -435,11 +438,23 @@ describe("htmlToContent: blocks", () => {
         it.each([
             ["a border", '<div style="border: 1px solid"><p style="margin: 10pt 0">a</p></div>'],
             ["a <fieldset>", '<fieldset><p style="margin: 10pt 0">a</p></fieldset>'],
+            ["a <fieldset> with a display", '<fieldset style="display: block"><p style="margin: 10pt 0">a</p></fieldset>'],
             ["an inline block", '<span style="display: inline-block"><p style="margin: 10pt 0">a</p></span>'],
             ["a floating paragraph", '<p style="float: left; margin: 10pt 0">a</p>'],
             ["a positioned paragraph", '<p style="position: absolute; margin: 10pt 0">a</p>'],
         ])("keeps a margin apart from that of a block further out: %s", (_, content) => {
             expect(html(`<div style="margin: 20pt 0">${content}</div>`)).toContain('<w:spacing w:after="600" w:before="600"/>');
+        });
+
+        it.each([
+            ["overflow", "hidden"],
+            ["columns", "2"],
+        ])("keeps margins apart in a block that inherits its %s", (property, value) => {
+            const inherits = `<div style="${property}: inherit; margin: 20pt 0"><p style="margin: 10pt 0">a</p></div>`;
+            expect(html(`<div style="${property}: ${value}">${inherits}</div>`)).toBe(
+                paragraphs(paragraph("a", { spacing: { before: 600, after: 600 } })),
+            );
+            expect(html(`<div>${inherits}</div>`)).toBe(paragraphs(paragraph("a", { spacing: { before: 400, after: 400 } })));
         });
 
         it("writes a multiple of line-height as Word's line spacing, of a browser's normal line height of 1.2", () => {
