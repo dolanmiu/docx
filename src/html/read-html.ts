@@ -1485,7 +1485,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                 ...(background ? { shading: { type: ShadingType.CLEAR, fill: background, color: "auto" } } : {}),
                 ...(verticalAlign ? { verticalAlign: VERTICAL_ALIGNMENTS[verticalAlign as keyof typeof VERTICAL_ALIGNMENTS] } : {}),
                 ...(cellWidth ? { width: widthOf(cellWidth) } : {}),
-                ...(SIDES.some((side) => padding[side] > 0)
+                ...(cellStyle.hasSidePadding || SIDES.some((side) => padding[side] > 0)
                     ? {
                           // Unlike the borders, Word keeps these on their sides of the page in a right-to-left table
                           margins: {
