@@ -641,6 +641,25 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it.each([
+            ["cellpadding", '<table cellpadding="0"><tr><td>a</td></tr></table>'],
+            ["padding", '<table><tr><td style="padding: 0">a</td></tr></table>'],
+            ["padding-left", '<table><tr><td style="padding-left: 0">a</td></tr></table>'],
+            ["padding-inline", '<table dir="ltr"><tr><td style="padding-inline: 0px">a</td></tr></table>'],
+            ["a style sheet's reset", "<style>* { margin: 0; padding: 0 }</style><table><tr><td>a</td></tr></table>"],
+        ])("writes no margins for a padding of 0 from %s, rather than leaving the cell Word's own", (_, source) => {
+            expect(html(source)).toBe(
+                formatted([new Table({ rows: [row(cell("a", { margins: { top: 0, right: 0, bottom: 0, left: 0 } }))] })]),
+            );
+        });
+
+        it.each(["", "padding: -1px", "padding: x", "padding-top: 0", "padding-bottom: 0"])(
+            "leaves a cell Word's margins when its left and right padding aren't given: %j",
+            (css) => {
+                expect(html(`<table><tr><td style="${css}">a</td></tr></table>`)).toBe(formatted([new Table({ rows: [row(cell("a"))] })]));
+            },
+        );
+
         // Word keeps the left margin of a cell on the left of the page in a right-to-left table, where it swaps its borders
         it("writes the left and right padding of a right-to-left table's cells on those sides of the page", () => {
             const table = (css: string): string => html(`<table dir="rtl"><tr><td style="${css}">a</td></tr></table>`);

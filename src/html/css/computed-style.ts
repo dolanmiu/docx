@@ -97,6 +97,8 @@ export type ComputedStyle = {
         readonly left?: number | "auto";
     };
     readonly padding: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
+    /** Whether it is given a left or right padding, even of 0, as a table's cells have Word's own margins there without one */
+    readonly hasSidePadding: boolean;
     readonly border: {
         readonly top?: BorderSide;
         readonly right?: BorderSide;
@@ -155,6 +157,7 @@ export const ROOT_STYLE: ComputedStyle = {
     display: "block",
     margin: {},
     padding: { top: 0, right: 0, bottom: 0, left: 0 },
+    hasSidePadding: false,
     borderColor: { top: "currentcolor", right: "currentcolor", bottom: "currentcolor", left: "currentcolor" },
     border: {},
 };
@@ -387,6 +390,10 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
 
     const lengthWithAuto = (property: string, inherited: number | "auto" | undefined): number | "auto" | undefined =>
         own(property, (value) => (value.trim().toLowerCase() === "auto" ? "auto" : pointsOf(value, baseFontSize, rootFontSize)), inherited);
+    const paddingOf = (side: Side): number | undefined =>
+        own(`padding-${side}`, (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding[side]);
+    const paddingLeft = paddingOf("left");
+    const paddingRight = paddingOf("right");
     const size = (property: keyof ComputedStyle & string, cssProperty: string, keywords: readonly string[]): Size | undefined => {
         const value = own(cssProperty, sizeOf(baseFontSize, rootFontSize, keywords), parent[property] as Size | undefined);
         return value === "none" ? undefined : value;
@@ -573,11 +580,12 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             left: lengthWithAuto("margin-left", parent.margin.left),
         },
         padding: {
-            top: own("padding-top", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.top) ?? 0,
-            right: own("padding-right", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.right) ?? 0,
-            bottom: own("padding-bottom", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.bottom) ?? 0,
-            left: own("padding-left", (value) => nonNegative(pointsOf(value, baseFontSize, rootFontSize)), parent.padding.left) ?? 0,
+            top: paddingOf("top") ?? 0,
+            right: paddingRight ?? 0,
+            bottom: paddingOf("bottom") ?? 0,
+            left: paddingLeft ?? 0,
         },
+        hasSidePadding: paddingRight !== undefined || paddingLeft !== undefined,
         borderColor,
         border: { top: borderOf("top"), right: borderOf("right"), bottom: borderOf("bottom"), left: borderOf("left") },
         backgroundColor: backgroundColor === "transparent" ? undefined : backgroundColor,
