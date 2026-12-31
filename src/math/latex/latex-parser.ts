@@ -917,7 +917,11 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             return text(name, { ...font, literal: true });
         }
         if (hasEntry(UPRIGHT_GREEK, name)) {
-            return text(UPRIGHT_GREEK[name], isPlainFont(font) ? { style: "plain" } : font);
+            if (isPlainFont(font)) {
+                return text(UPRIGHT_GREEK[name], { style: "plain" });
+            }
+            // \boldsymbol makes a symbol bold as it is drawn, so these stay upright, unlike the letters it writes in bold italic
+            return text(UPRIGHT_GREEK[name], font.style === "boldItalic" ? { ...font, style: "bold" } : font);
         }
         if (hasEntry(ITALIC_GREEK, name)) {
             return text(ITALIC_GREEK[name], isPlainFont(font) ? { style: "italic" } : font);
