@@ -86,6 +86,13 @@ describe("Level", () => {
         expect(tree["w:lvl"].find((child: object) => "w:rPr" in child)).to.deep.equal({ "w:rPr": [{ "w:b": {} }, { "w:bCs": {} }] });
     });
 
+    it("writes the custom format of LevelFormat.CUSTOM", () => {
+        const level = new Level({ level: 0, format: LevelFormat.CUSTOM, customFormat: "0001, 0002, 0003, ...", text: "[%1]" });
+        expect(new Formatter().format(level)["w:lvl"]).toContainEqual({
+            "w:numFmt": { _attr: { "w:val": "custom", "w:format": "0001, 0002, 0003, ..." } },
+        });
+    });
+
     describe("alignment", () => {
         const levelAlignment = (alignment: (typeof AlignmentType)[keyof typeof AlignmentType]): unknown =>
             new Formatter().format(new Level({ level: 0, alignment }))["w:lvl"].find((child: object) => "w:lvlJc" in child);
