@@ -21,7 +21,7 @@ import { wholeNumber } from "@util/values";
 export const LineRuleType = {
     /** Line spacing is at least the specified value */
     AT_LEAST: "atLeast",
-    /** Writes `exactly`, which isn't a value the schema allows, so Word ignores it. Use {@link LineRuleType.EXACT} for an exact line height. */
+    /** The same as {@link LineRuleType.EXACT}. Written as `exact`, as the schema has no `exactly` */
     EXACTLY: "exactly",
     /** Line spacing is exactly the specified value */
     EXACT: "exact",
@@ -97,7 +97,8 @@ export const createSpacing = ({ after, before, line, lineRule, beforeAutoSpacing
             after: { key: "w:after", value: wholeNumber(after) },
             before: { key: "w:before", value: wholeNumber(before) },
             line: { key: "w:line", value: wholeNumber(line) },
-            lineRule: { key: "w:lineRule", value: lineRule },
+            // ST_LineSpacingRule has no "exactly", and Word ignores it
+            lineRule: { key: "w:lineRule", value: lineRule === LineRuleType.EXACTLY ? LineRuleType.EXACT : lineRule },
             beforeAutoSpacing: { key: "w:beforeAutospacing", value: beforeAutoSpacing },
             afterAutoSpacing: { key: "w:afterAutospacing", value: afterAutoSpacing },
         },
