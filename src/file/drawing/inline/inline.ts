@@ -4,7 +4,7 @@ import { BuilderElement, type XmlComponent } from "@file/xml-components";
 
 import { DocProperties, type DocPropertiesOptions } from "./../doc-properties/doc-properties";
 import type { DrawingLinkOptions } from "./../doc-properties/non-visual-drawing-properties";
-import { type EffectExtentAttributes, createEffectExtent } from "./../effect-extent/effect-extent";
+import { type EffectExtentAttributes, createDrawingEffectExtent } from "./../effect-extent/effect-extent";
 import { createExtent } from "./../extent/extent";
 import { createGraphicFrameProperties } from "./../graphic-frame/graphic-frame-properties";
 import type { ImageLocksOptions } from "./../image-locks";
@@ -75,17 +75,7 @@ export const createInline = ({
         },
         children: [
             createExtent({ x: transform.emus.x, y: transform.emus.y }),
-            createEffectExtent(
-                effectExtent ??
-                    (outline
-                        ? {
-                              top: (outline.width ?? 9525) * 2,
-                              right: (outline.width ?? 9525) * 2,
-                              bottom: (outline.width ?? 9525) * 2,
-                              left: (outline.width ?? 9525) * 2,
-                          }
-                        : { top: 0, right: 0, bottom: 0, left: 0 }),
-            ),
+            createDrawingEffectExtent(effectExtent, outline),
             new DocProperties(docProperties, { link, decorative }),
             createGraphicFrameProperties(mediaData.type === "graphic" ? { aspectRatio: mediaData.lockAspectRatio } : locks),
             new Graphic({ mediaData, transform, outline, solidFill, crop, locks }),
