@@ -1630,6 +1630,40 @@ var docxMath = (function(exports, docx) {
 		["negmedspace", ""],
 		["negthickspace", ""]
 	]);
+	/** The spaces that a width such as `\kern`'s is written as, by their width in em. LaTeX's own are 3, 4, 5, 9 and 18mu */
+	var SPACES_BY_WIDTH = [
+		[0, ""],
+		[3 / 18, " "],
+		[4 / 18, " "],
+		[5 / 18, " "],
+		[.5, " "],
+		[1, " "]
+	];
+	/** LaTeX's units in em, in its usual 10pt font */
+	var UNITS = {
+		em: 1,
+		ex: .43,
+		mu: 1 / 18,
+		pt: .1,
+		bp: .1,
+		pc: 1.2,
+		mm: .285,
+		cm: 2.85,
+		in: 7.23
+	};
+	/** A width, such as `1em`, and how much it can stretch and shrink, such as `plus 2pt`, which is nothing to Word */
+	var WIDTH = /^([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*(em|ex|mu|pt|bp|pc|mm|cm|in)(?:\s*(?:plus|minus)\s*[-+]?[\d.]+\s*(?:em|ex|mu|pt|bp|pc|mm|cm|in|fil{1,3}))*/;
+	/** The space closest to a width, up to a quad: none for a negative one, which Word has no way to write, and a quad for one it can't read */
+	var spaceOfWidth = (width) => {
+		var _WIDTH$exec;
+		const [, amount, unit] = (_WIDTH$exec = WIDTH.exec(width)) !== null && _WIDTH$exec !== void 0 ? _WIDTH$exec : [
+			void 0,
+			"1",
+			"em"
+		];
+		const em = Number(amount) * UNITS[unit];
+		return SPACES_BY_WIDTH.reduce((closest, space) => Math.abs(space[0] - em) < Math.abs(closest[0] - em) ? space : closest)[1];
+	};
 	/** Functions, which LaTeX writes upright with a thin space after them */
 	var FUNCTIONS = {
 		arccos: "arccos",
@@ -2071,6 +2105,16 @@ var docxMath = (function(exports, docx) {
 			}
 			return fail(`${what}'s argument has no closing }`, start);
 		};
+		/** Reads a width that isn't in braces, such as `\kern`'s `1em`. MathJax and KaTeX read it in braces too */
+		const readWidth = (what) => {
+			skipSpace();
+			const start = index;
+			const isInBraces = source[index] === "{";
+			const width = WIDTH.exec(isInBraces ? readRawGroup(what) : source.slice(index, to));
+			if (!width) return fail(`${what} needs a width, such as 1em`, start);
+			if (!isInBraces) index += width[0].length;
+			return width[0];
+		};
 		/** Reads what is between square brackets as it is, such as `\smash[t]`'s option, if there are any */
 		const readRawOption = () => {
 			skipSpace();
@@ -2153,6 +2197,8 @@ var docxMath = (function(exports, docx) {
 			font,
 			role
 		});
+		/** A space, or nothing for a negative one, which is written as "" */
+		const spaceAtom = (space, font) => space === "" ? void 0 : text(space, font);
 		const isPlainFont = (font) => font.style === void 0 && font.script === void 0 && !font.normalText;
 		/** Says what is wrong with a token that ends a list where it can't */
 		const unexpected = (token) => {
@@ -2598,8 +2644,8 @@ var docxMath = (function(exports, docx) {
 			if (hasEntry(ITALIC_GREEK, name)) return text(ITALIC_GREEK[name], isPlainFont(font) ? { style: "italic" } : font);
 			const symbol = SYMBOLS.get(name === "dots" && isBeforeOperator() ? "dotsb" : name);
 			if (symbol !== void 0) return text(symbol.text, font, symbol.role);
-			const width = SPACES.get(name);
-			if (width !== void 0) return width === "" ? void 0 : text(width, font);
+			const space = SPACES.get(name);
+			if (space !== void 0) return spaceAtom(space, font);
 			if (hasEntry(FUNCTIONS, name)) return functionAtom([text(FUNCTIONS[name], { style: "plain" })], false);
 			if (hasEntry(FUNCTIONS_WITH_LIMITS, name)) return functionAtom([text(FUNCTIONS_WITH_LIMITS[name], { style: "plain" })], true);
 			if (hasEntry(LARGE_OPERATOR_COMMANDS, name)) return {
@@ -2922,9 +2968,13 @@ var docxMath = (function(exports, docx) {
 					};
 				}
 				case "hspace":
+				case "mspace":
 					readStar();
-					readRawGroup(what);
-					return text(" ", font);
+					return spaceAtom(spaceOfWidth(readRawGroup(what)), font);
+				case "kern":
+				case "mkern":
+				case "hskip":
+				case "mskip": return spaceAtom(spaceOfWidth(readWidth(what)), font);
 				case "substack": {
 					skipSpace();
 					if (source[index] !== "{") return fail("\\substack needs an argument in braces");
