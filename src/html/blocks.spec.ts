@@ -633,6 +633,19 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("works out a min(), max() or clamp() of different units from the paragraph's font size", () => {
+            const same = (style: string, points: string): void => {
+                const inParagraph = (value: string): string => html(`<p style="font-size: 10pt; ${value}">a</p>`);
+                expect(inParagraph(style), style).toBe(inParagraph(points));
+                expect(inParagraph(style), style).not.toBe(inParagraph(""));
+            };
+            same("margin-left: max(1em, 12pt)", "margin-left: 12pt");
+            same("padding: min(2em, 30pt) clamp(5pt, 3em, 2rem)", "padding: 20pt 24pt");
+            same("text-indent: calc(2em + 4pt)", "text-indent: 24pt");
+            same("line-height: max(150%, 12pt)", "line-height: 15pt");
+            same("border-left: max(1pt, 0.3em) solid red", "border-left: 3pt solid red");
+        });
+
         it("takes a border's negative calc() width as zero, and leaves out a border with a negative width", () => {
             const red = { style: BorderStyle.SINGLE, size: 12, color: "FF0000", space: 0 };
             const quote = (width: string): string => html(`<p style="border-left: 2px solid red; border-left: ${width} solid blue">a</p>`);

@@ -486,7 +486,9 @@ const readMixed = (text: string, depth: number): (WideColor & { readonly share?:
     // Minified CSS may have no space between them
     const words = wordsOf(text.replace(/[)%](?=\S)/g, "$& "));
     const [color] = words.map((word) => readColor(word, depth)).filter((read) => read !== undefined);
-    const [share] = words.map(parseLength).filter((length) => length?.unit === "%" && length.value >= 0 && length.value <= 100);
+    const [share] = words
+        .map((word) => parseLength(word))
+        .filter((length) => length?.unit === "%" && length.value >= 0 && length.value <= 100);
     return color && words.length === (share ? 2 : 1) ? { ...color, share: share?.value } : undefined;
 };
 
