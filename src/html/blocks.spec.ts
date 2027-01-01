@@ -505,6 +505,18 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it.each(["float: left", "position: absolute"])("adds nothing after an <hr> with %s", (css) => {
+            expect(html(`<hr style="${css}; margin: 10pt 0"><p style="margin-top: 5pt; padding-top: 10pt">b</p>`)).toBe(
+                paragraphs(
+                    new Paragraph({
+                        thematicBreak: true,
+                        spacing: { before: 200, after: 200, line: 20, lineRule: LineRuleType.EXACT },
+                    }),
+                    paragraph("b", { spacing: { before: 300 } }),
+                ),
+            );
+        });
+
         it.each([
             ["overflow", "hidden"],
             ["columns", "2"],

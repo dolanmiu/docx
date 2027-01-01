@@ -628,10 +628,11 @@ const withBreaks = <T extends Content>(
 ];
 
 /** A rule, a block image, or a table and its caption, with the space of its margins above and below it */
-const withMargins = <T extends Content>({ margin }: ComputedStyle, ...blocks: readonly T[]): readonly (T | Block)[] => {
+const withMargins = <T extends Content>({ margin, float, position }: ComputedStyle, ...blocks: readonly T[]): readonly (T | Block)[] => {
     const [before, after] = [margin.top, margin.bottom].map((side) => twips(Math.max(points(side), 0)));
     const above = spacedAt(blocks, "before", { space: before, margin: before, joins: false, always: false });
-    return spacedAt(above, "after", { space: after, margin: after, joins: false, always: false });
+    const isOutOfFlow = float !== undefined || position !== undefined;
+    return spacedAt(above, "after", { space: after, margin: after, joins: false, always: false, isOutOfFlow });
 };
 
 /** An element's bookmark, when a link in the HTML goes to it */

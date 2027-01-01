@@ -168,6 +168,14 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it("adds nothing after the caption below a table that is positioned", () => {
+            const caption = paragraph("d", { alignment: AlignmentType.CENTER, spacing: { after: 200 } });
+            const positioned = source("caption-side: bottom; position: absolute", '<caption style="margin-bottom: 10pt">d</caption>');
+            expect(html(`${positioned}<p style="margin-top: 10pt">b</p>`)).toBe(
+                formatted([table(), caption, paragraph("b", { spacing: { before: 200 } })]),
+            );
+        });
+
         it("writes those between two tables in the paragraph that keeps them apart, shown as a line a point high", () => {
             const apart = (space: number): string =>
                 formatted([
