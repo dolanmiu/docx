@@ -165,15 +165,18 @@ export class Heading6Style extends HeadingStyle {
 }
 
 /**
- * Represents the Strong paragraph style.
+ * Represents the Strong character style.
  *
- * Used for emphasizing important paragraphs with bold formatting.
+ * Used for emphasizing important text with bold formatting. Word reserves the name for a character style.
  */
-export class StrongStyle extends HeadingStyle {
-    public constructor(options: IBaseParagraphStyleOptions) {
+export class StrongStyle extends StyleForCharacter {
+    public constructor(options: IBaseCharacterStyleOptions) {
         super({
             id: "Strong",
             name: "Strong",
+            basedOn: "DefaultParagraphFont",
+            uiPriority: 22,
+            quickFormat: true,
             ...options,
         });
     }

@@ -54,7 +54,7 @@ import type { IStylesOptions } from "./styles";
  * @property heading4 - Heading 4 paragraph style options
  * @property heading5 - Heading 5 paragraph style options
  * @property heading6 - Heading 6 paragraph style options
- * @property strong - Strong paragraph style options
+ * @property strong - Strong character style options
  * @property listParagraph - List paragraph style options
  * @property caption - Caption paragraph style options
  * @property bibliography - Bibliography paragraph style options
@@ -81,8 +81,8 @@ export type IDefaultStylesOptions = {
     readonly heading5?: IBaseParagraphStyleOptions;
     /** Heading 6 paragraph style options */
     readonly heading6?: IBaseParagraphStyleOptions;
-    /** Strong paragraph style options */
-    readonly strong?: IBaseParagraphStyleOptions;
+    /** Strong character style options */
+    readonly strong?: IBaseCharacterStyleOptions;
     /** List paragraph style options */
     readonly listParagraph?: IBaseParagraphStyleOptions;
     /**

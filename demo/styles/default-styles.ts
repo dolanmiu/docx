@@ -201,9 +201,9 @@ const doc = new Document({
                     ],
                 }),
                 new Paragraph({
-                    style: "Strong",
                     children: [
                         new TextRun({
+                            style: "Strong",
                             text: "Strong Style",
                         }),
                         new TextRun({
