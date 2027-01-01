@@ -36,7 +36,7 @@ export const EmphasisMarkType = {
     NONE: "none",
     /** Dot emphasis mark */
     DOT: "dot",
-    /** Comma emphasis mark, above the text */
+    /** Comma emphasis mark, above the text. Word draws a circle in Korean and Traditional Chinese */
     COMMA: "comma",
     /** Circle emphasis mark, above the text */
     CIRCLE: "circle",
