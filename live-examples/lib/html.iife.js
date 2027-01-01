@@ -8474,6 +8474,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* `@layer` blocks. Other at-rules, such as `@import`, `@font-face` and `@page`, are left out, as are rules whose
 	* selectors are empty and the HTML comment marks a style sheet in a `<style>` can have.
 	*
+	* A rule with nested rules gives one for each part of its own declarations: those before, between and after them.
+	*
 	* Where a layer is named first decides its importance, even without rules in it, so each `@layer` also gives a rule
 	* without selectors for each of its layers.
 	*/
@@ -8507,9 +8509,23 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const paths = splitTopLevel(names, ",").map((path) => splitTopLevel(trimUnescaped(path), "."));
 		return paths.flat().every(isLayerName) && !(hasBlock && paths.length > 1) ? paths.map((path) => [...parent, ...path]) : [];
 	};
-	var rulesOf = (css, layer) => {
+	var DEEPEST_BLOCK = 32;
+	/** The rules of a style sheet, or of the block of an at-rule or of a rule. The block of a rule has its own declarations */
+	var rulesOf = (css, layer, rule, depth = 0) => {
+		if (depth > DEEPEST_BLOCK) return [];
 		const rules = [];
+		const addRules = (added) => {
+			for (const each of added) rules.push(each);
+		};
 		let index = 0;
+		let declarationsStart = 0;
+		const addDeclarations = (end) => {
+			const declarations = rule ? parseDeclarations(css.slice(declarationsStart, end)) : [];
+			if (rule && declarations.length > 0) addRules([_objectSpread2(_objectSpread2({}, rule), {}, {
+				layer,
+				declarations
+			})]);
+		};
 		while (index < css.length) {
 			const blockStart = indexOfTopLevel(css, index, "{;");
 			const prelude = trimUnescaped(css.slice(index, blockStart).split("<!--").join(" ").split("-->").join(" "));
@@ -8521,26 +8537,30 @@ var docxHtml = (function(exports, docx, docx_math) {
 				selectors: "",
 				declarations: []
 			});
-			if (css[blockStart] !== "{") {
-				index = blockStart + 1;
+			if (css[blockStart] !== "{" || rule && /^--[^\s:]*\s*:/.test(prelude)) {
+				index = indexOfTopLevel(css, blockStart, ";") + 1;
 				continue;
 			}
 			const blockEnd = indexOfTopLevel(css, blockStart + 1, "}");
 			const block = css.slice(blockStart + 1, blockEnd);
+			addDeclarations(index);
 			index = blockEnd + 1;
+			declarationsStart = index;
 			if (atRule) {
 				const [, name, condition] = atRule;
 				const isUsed = isLayer ? layers.length > 0 : name.toLowerCase() !== "media" || isForPrint(condition);
 				if (GROUPING_RULES.has(name.toLowerCase()) && isUsed) {
 					var _layers$;
-					for (const rule of rulesOf(block, (_layers$ = layers[0]) !== null && _layers$ !== void 0 ? _layers$ : layer)) rules.push(rule);
+					addRules(rulesOf(block, (_layers$ = layers[0]) !== null && _layers$ !== void 0 ? _layers$ : layer, rule, depth + 1));
 				}
-			} else if (prelude !== "") rules.push({
+			} else if (prelude !== "") addRules(rulesOf(block, layer, {
 				layer,
 				selectors: prelude,
-				declarations: parseDeclarations(block)
-			});
+				declarations: [],
+				parent: rule
+			}, depth + 1));
 		}
+		addDeclarations(css.length);
 		return rules;
 	};
 	// src/html/css/css-values.ts
@@ -13521,13 +13541,33 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var ID = 1e6;
 	var CLASS = 1e3;
 	var TYPE = 1;
-	/** A selector's specificity, as one number: its ids, then its classes, attributes and pseudo-classes, then its types */
-	var specificityOf = (selector) => selector.reduce((total, token) => {
+	var NESTING = "-docx-nesting";
+	var NESTING_SELECTOR = /\\[^]|"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|&/g;
+	/**
+	* A nested rule's selector, with its `&`s read. One that starts with a combinator, or has no `&`, has one before it:
+	* https://www.w3.org/TR/css-nesting-1/#syntax
+	*/
+	var readNesting = (selector) => {
+		const read = selector.replace(NESTING_SELECTOR, (text) => text === "&" ? `:${NESTING}` : text);
+		return read === selector || /^\s*[>+~]/.test(read) ? `:${NESTING} ${read}` : read;
+	};
+	/** The selectors in the list of an `:nth-child(2n + 1 of .a, .b)`, which css-what gives as text, so it's read as css-select does */
+	var nthListOf = ({ name, data }) => {
+		const list = name === "nth-child" || name === "nth-last-child" ? new RegExp("^.+?\\s+of\\s+(.+)$", "is").exec(String(data)) : null;
+		return list ? parse$1(list[1]) : [];
+	};
+	/**
+	* A selector's specificity, as one number: its ids, then its classes, attributes and pseudo-classes, then its types.
+	* `nesting` is that of an `&`
+	*/
+	var specificityOf = (selector, nesting = 0) => selector.reduce((total, token) => {
 		switch (token.type) {
 			case "attribute": return total + (token.name === "id" && token.action === "equals" ? ID : CLASS);
 			case "pseudo":
 				if (token.name === "where") return total;
-				return total + (Array.isArray(token.data) ? Math.max(...token.data.map(specificityOf)) : CLASS);
+				if (token.name === NESTING) return total + nesting;
+				if (Array.isArray(token.data)) return total + Math.max(...token.data.map((data) => specificityOf(data, nesting)));
+				return total + CLASS + Math.max(0, ...nthListOf(token).map((data) => specificityOf(data, nesting)));
 			case "tag": return total + TYPE;
 			default: return total;
 		}
@@ -13547,29 +13587,71 @@ var docxHtml = (function(exports, docx, docx_math) {
 			return layer.index;
 		});
 	};
+	/** A rule's selectors, each with its specificity. Those that can't be read, or match no element, such as `::before`, are left out */
+	var selectorsOf = ({ selectors, parent }, nesting) => splitTopLevel(selectors, ",").flatMap((text) => {
+		try {
+			return parse$1(parent && text.trim() !== "" ? readNesting(text) : text).filter((selector) => !selector.some((token) => token.type === "pseudo-element")).map((selector) => ({
+				selector,
+				specificity: specificityOf(selector, nesting === null || nesting === void 0 ? void 0 : nesting.specificity)
+			}));
+		} catch (_unused) {
+			return [];
+		}
+	});
+	/** What tells whether a selector matches an element. It is undefined for one that css-select can't match */
+	var matcherOf = (selector, nesting) => {
+		try {
+			return compile([selector], {
+				xmlMode: false,
+				pseudos: nesting && { [NESTING]: nesting.matches }
+			});
+		} catch (_unused2) {
+			return;
+		}
+	};
+	/** What an `&` in the rules nested in a rule stands for, which is worked out once, and once for each element */
+	var nestingOf = (rule, nestings) => {
+		const known = nestings.get(rule);
+		if (known) return known;
+		const outer = rule.parent && nestingOf(rule.parent, nestings);
+		const selectors = selectorsOf(rule, outer);
+		const matchers = selectors.flatMap(({ selector }) => {
+			var _matcherOf;
+			return (_matcherOf = matcherOf(selector, outer)) !== null && _matcherOf !== void 0 ? _matcherOf : [];
+		});
+		const matched = /* @__PURE__ */ new WeakMap();
+		const nesting = {
+			matches: (element) => {
+				var _matched$get;
+				const isMatched = (_matched$get = matched.get(element)) !== null && _matched$get !== void 0 ? _matched$get : matchers.some((matches) => matches(element));
+				if (outer) matched.set(element, isMatched);
+				return isMatched;
+			},
+			specificity: selectors.reduce((most, { specificity }) => Math.max(most, specificity), 0)
+		};
+		nestings.set(rule, nesting);
+		return nesting;
+	};
 	/** Compiles the style rules of style sheets, in order, each selector of a rule on its own, as each has a specificity */
 	var compileRules = (styleSheets, firstOrder) => {
 		let order = firstOrder;
 		const layers = /* @__PURE__ */ new Map();
-		return styleSheets.flatMap(({ css, origin }) => parseStyleSheet(css).flatMap(({ layer: path, selectors, declarations }) => {
+		const nestings = /* @__PURE__ */ new Map();
+		return styleSheets.flatMap(({ css, origin }) => parseStyleSheet(css).flatMap((rule) => {
 			order++;
-			const layer = rankOf(path, layers);
+			const layer = rankOf(rule.layer, layers);
 			const ruleOrder = order;
-			return splitTopLevel(selectors, ",").flatMap((text) => {
-				try {
-					const [selector] = parse$1(text);
-					if (selector.some((token) => token.type === "pseudo-element")) return [];
-					return [{
-						matches: compile([selector], { xmlMode: false }),
-						origin,
-						layer,
-						specificity: specificityOf(selector),
-						order: ruleOrder,
-						declarations
-					}];
-				} catch (_unused) {
-					return [];
-				}
+			const nesting = rule.parent && nestingOf(rule.parent, nestings);
+			return selectorsOf(rule, nesting).flatMap(({ selector, specificity }) => {
+				const matches = matcherOf(selector, nesting);
+				return matches ? [{
+					matches,
+					origin,
+					layer,
+					specificity,
+					order: ruleOrder,
+					declarations: rule.declarations
+				}] : [];
 			});
 		}));
 	};
