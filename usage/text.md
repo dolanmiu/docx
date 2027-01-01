@@ -134,8 +134,18 @@ const doc = new Document({
 
 ### Emphasis Mark
 
+`emphasisMark` puts a mark at each character of the text, as Chinese, Japanese and Korean do for emphasis. `emphasisMark: {}` adds a dot. For another mark, set its `type`:
+
+| `type`                       | Mark                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `EmphasisMarkType.DOT`       | A dot, over or under the text depending on its language. The default              |
+| `EmphasisMarkType.COMMA`     | A comma (、) over the text. Word draws a circle in Korean and Traditional Chinese |
+| `EmphasisMarkType.CIRCLE`    | A circle over the text                                                            |
+| `EmphasisMarkType.UNDER_DOT` | A dot under the text                                                              |
+| `EmphasisMarkType.NONE`      | No mark, for text whose style gives it one                                        |
+
 ```ts live
-import { Document, Paragraph, TextRun } from "docx";
+import { Document, EmphasisMarkType, Paragraph, TextRun } from "docx";
 
 const doc = new Document({
     sections: [
@@ -147,6 +157,10 @@ const doc = new Document({
                             text: "and then emphasis mark",
                             emphasisMark: {},
                         }),
+                        new TextRun({
+                            text: "傍点",
+                            emphasisMark: { type: EmphasisMarkType.COMMA },
+                        }),
                     ],
                 }),
             ],
@@ -154,6 +168,8 @@ const doc = new Document({
     ],
 });
 ```
+
+?> `NONE`, `COMMA`, `CIRCLE` and `UNDER_DOT` need docx 9.25.0, which isn't released yet.
 
 ### Phonetic Guide (Ruby)
 

@@ -3225,9 +3225,18 @@ var docx = (function(exports) {
 	*
 	* @publicApi
 	*/
-	var EmphasisMarkType = { 
-	/** Dot emphasis mark */
-DOT: "dot" };
+	var EmphasisMarkType = {
+		/** No emphasis mark, for text whose style gives it one */
+		NONE: "none",
+		/** Dot emphasis mark */
+		DOT: "dot",
+		/** Comma emphasis mark, above the text. Word draws a circle in Korean and Traditional Chinese */
+		COMMA: "comma",
+		/** Circle emphasis mark, above the text */
+		CIRCLE: "circle",
+		/** Dot emphasis mark, below the text */
+		UNDER_DOT: "underDot"
+	};
 	/**
 	* Creates an emphasis mark element for a WordprocessingML document.
 	*

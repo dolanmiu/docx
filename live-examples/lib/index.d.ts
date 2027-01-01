@@ -3883,8 +3883,16 @@ export declare type EmbeddedPackageFile = {
  * @publicApi
  */
 export declare const EmphasisMarkType: {
+    /** No emphasis mark, for text whose style gives it one */
+    readonly NONE: "none";
     /** Dot emphasis mark */
     readonly DOT: "dot";
+    /** Comma emphasis mark, above the text. Word draws a circle in Korean and Traditional Chinese */
+    readonly COMMA: "comma";
+    /** Circle emphasis mark, above the text */
+    readonly CIRCLE: "circle";
+    /** Dot emphasis mark, below the text */
+    readonly UNDER_DOT: "underDot";
 };
 
 /**
