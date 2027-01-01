@@ -391,19 +391,51 @@ const writeIn = (formats: Readonly<Record<string, Format>>, value: number, name:
  */
 export const formatNumber = (value: number, name = "decimal"): string | undefined => writeIn(FORMATS, value, name);
 
+/** Decimal numbers with zeros in front, up to a number of digits */
+const padded =
+    (length: number): Writer =>
+    (value) =>
+        String(value).padStart(length, "0");
+
+const GREEK_HUNDREDS = ["", ..."ρστυφχψωϡ"];
+const GREEK_TENS = ["", ..."ικλμνξοπϟ"];
+const GREEK_ONES = ["", "α", "β", "γ", "δ", "ε", "στ", "ζ", "η", "θ"];
+
+/** Greek numerals up to 999, in which 6 is written with two letters */
+const greekNumerals = (value: number): string =>
+    GREEK_HUNDREDS[Math.floor(value / 100)] + GREEK_TENS[Math.floor(value / 10) % 10] + GREEK_ONES[value % 10];
+
+/**
+ * The custom formats Word has been seen to write list numbers in (`w:numFmt` of `custom`), by their first numbers
+ * (`w:format`), as Word gives them (`scripts/layout-probes/word-custom-numbers.ts`). Word writes Greek numerals
+ * past 999 with a comma in front, and from 10000 starts over, which aren't written here
+ */
+const CUSTOM_FORMATS: Readonly<Record<string, Format>> = Object.fromEntries<Format>([
+    ["01, 02, 03, ...", FORMATS.decimalZero],
+    ["001, 002, 003, ...", format(padded(3))],
+    ["0001, 0002, 0003, ...", format(padded(4))],
+    ["00001, 00002, 00003, ...", format(padded(5))],
+    ["α, β, γ, ...", format(greekNumerals, 1, 999)],
+    ["Α, Β, Γ, ...", format((value) => greekNumerals(value).toUpperCase(), 1, 999)],
+]);
+
 /**
  * The formats Word has been seen to write list numbers in, past those of notes too: Thai and Hindi words, from 1 to 5
- * (`scripts/layout-probes/stops2/word-stops-numbers.ts` NF6)
+ * (`scripts/layout-probes/stops2/word-stops-numbers.ts` NF6), and custom formats
  */
 const LIST_FORMATS: Readonly<Record<string, Format>> = {
     ...FORMATS,
+    ...CUSTOM_FORMATS,
     // cspell:disable-next-line
     thaiCounting: format(listed(["หนึ่ง", "สอง", "สาม", "สี่", "ห้า"]), 1, 5),
     // cspell:disable-next-line
     hindiCounting: format(listed(["एक", "दो", "तीन", "चार", "पाँच"]), 1, 5),
 };
 
-/** A list's number in one of Word's number formats, as {@link formatNumber}, in those Word has been seen to write lists in too */
+/**
+ * A list's number in one of Word's number formats, as {@link formatNumber}, in those Word has been seen to write lists in
+ * too, such as `"0007"` for 7 in the custom format `"0001, 0002, 0003, ..."`
+ */
 export const formatListNumber = (value: number, name = "decimal"): string | undefined => writeIn(LIST_FORMATS, value, name);
 
 /**

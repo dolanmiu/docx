@@ -117,13 +117,18 @@ describe("listNumbersOf", () => {
         });
     });
 
-    it("leaves out a number it doesn't write as Word does, such as one in a custom format", () => {
-        const numbers = numbersOf({
-            numbering: { config: [{ reference: "custom", levels: [{ ...LEVELS[0], format: LevelFormat.CUSTOM, text: "%1" }] }] },
-            sections: [{ children: [numbered("custom", "custom")] }],
-        });
+    it("writes a number in a custom format, and leaves out one in a format it doesn't write as Word does", () => {
+        const customNumbersOf = (customFormat: string): Record<string, BookmarkListNumber> =>
+            numbersOf({
+                numbering: {
+                    config: [{ reference: "custom", levels: [{ ...LEVELS[0], format: LevelFormat.CUSTOM, customFormat, text: "[%1]" }] }],
+                },
+                sections: [{ children: [numbered("custom", "custom")] }],
+            });
 
-        expect(numbers).to.deep.equal({});
+        expect(customNumbersOf("0001, 0002, 0003, ...").custom.text).to.equal("[0001]");
+        // The Turkish alphabet
+        expect(customNumbersOf("a, ç, ĝ, ...")).to.deep.equal({});
     });
 
     it("gives no numbers for a body written without a document, whose lists it can't read", () => {

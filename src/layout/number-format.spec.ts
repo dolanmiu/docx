@@ -1,7 +1,15 @@
 // cspell:disable
 import { describe, expect, it } from "vitest";
 
-import { formatFieldNumber, formatNumber, formatPageNumber, isFieldNumberFormat, isFieldPicture, writeFieldNumber } from "./number-format";
+import {
+    formatFieldNumber,
+    formatListNumber,
+    formatNumber,
+    formatPageNumber,
+    isFieldNumberFormat,
+    isFieldPicture,
+    writeFieldNumber,
+} from "./number-format";
 
 // What Word wrote, in PDFs it saved of scripts/layout-probes/word-page-number-formats.ts and word-page-number-formats2.ts
 describe("formatNumber", () => {
@@ -229,6 +237,25 @@ describe("formatNumber", () => {
         expect(formatNumber(-1, "decimalZero")).to.equal(undefined);
         expect(formatNumber(1.5)).to.equal(undefined);
         expect(formatNumber(40000, "decimalFullWidth")).to.equal(undefined);
+    });
+});
+
+describe("formatListNumber", () => {
+    it("should write custom formats as Word does (word-custom-numbers.docx)", () => {
+        const each = (first: string, values: readonly number[]): readonly (string | undefined)[] =>
+            values.map((value) => formatListNumber(value, first));
+        expect(each("01, 02, 03, ...", [0, 1, 10, 100])).to.deep.equal(["00", "01", "10", "100"]);
+        expect(each("001, 002, 003, ...", [0, 1, 99, 100, 1000])).to.deep.equal(["000", "001", "099", "100", "1000"]);
+        expect(each("0001, 0002, 0003, ...", [0, 1, 10, 999, 12345])).to.deep.equal(["0000", "0001", "0010", "0999", "12345"]);
+        expect(each("00001, 00002, 00003, ...", [1, 9999, 12345, 32767])).to.deep.equal(["00001", "09999", "12345", "32767"]);
+        expect(each("α, β, γ, ...", [1, 6, 16, 90, 666, 999])).to.deep.equal(["α", "στ", "ιστ", "ϟ", "χξστ", "ϡϟθ"]);
+        expect(each("Α, Β, Γ, ...", [1, 6, 16, 90, 666, 999])).to.deep.equal(["Α", "ΣΤ", "ΙΣΤ", "Ϟ", "ΧΞΣΤ", "ϠϞΘ"]);
+    });
+
+    it("should leave out Greek numerals past 999, and custom formats it doesn't know", () => {
+        expect(formatListNumber(0, "α, β, γ, ...")).to.equal(undefined);
+        expect(formatListNumber(1000, "α, β, γ, ...")).to.equal(undefined);
+        expect(formatListNumber(1, "a, ç, ĝ, ...")).to.equal(undefined);
     });
 });
 

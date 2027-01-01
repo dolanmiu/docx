@@ -2841,6 +2841,34 @@ describe("readDocument", () => {
                 return first.type === "text" ? first.text : "";
             });
 
+        it("should write numbers in a custom format, also where Word saves it as a choice (word-custom-numbers.docx)", () => {
+            const numberIn = (...format: readonly object[]): ParagraphBlock =>
+                paragraphOf(
+                    readLists(
+                        [abstractNum(0, lvl(0, value("w:start", 7), ...format, value("w:lvlText", "[%1]"))), num(1, 0)],
+                        [listItem(1, 0, "item")],
+                    ),
+                );
+            const textIn = (...format: readonly object[]): unknown => numberIn(...format).items[0];
+            const custom = (first?: string): object => ({
+                "w:numFmt": { _attr: { "w:val": "custom", ...(first === undefined ? {} : { "w:format": first }) } },
+            });
+            const choice = {
+                "mc:AlternateContent": [
+                    { "mc:Choice": [{ _attr: { Requires: "w14" } }, custom("0001, 0002, 0003, ...")] },
+                    { "mc:Fallback": [value("w:numFmt", "decimal")] },
+                ],
+            };
+            expect(textIn(custom("0001, 0002, 0003, ..."))).to.include({ type: "text", text: "[0007]" });
+            expect(textIn(choice)).to.include({ type: "text", text: "[0007]" });
+            // One that doesn't say which is decimal, as is a level with no format
+            expect(textIn(custom())).to.include({ type: "text", text: "[7]" });
+            expect(textIn()).to.include({ type: "text", text: "[7]" });
+            for (const first of ["a, ç, ĝ, ...", ""]) {
+                expect(numberIn(custom(first)).unsupported).to.equal("a list number in a format not yet written");
+            }
+        });
+
         it("should note how a number is aligned at the start of its line, as Word lines it up (word-watertight-text.docx TX21)", () => {
             const aligned = (jc?: string): ParagraphBlock =>
                 paragraphOf(
