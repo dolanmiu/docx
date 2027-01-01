@@ -848,13 +848,69 @@ describe("CSS", () => {
             expect(substituteVariables("var(--a", lookUp)).toBe("1");
         });
 
+        it.each([
+            ["var(--a)0", "1px 0"],
+            ["var(--a)var(--b)var(--a)", "1px 2 1px"],
+            ["var(--a)url(a.png)", "1px url(a.png)"],
+            ["url(a.png)var(--a)", "url(a.png) 1px"],
+            ['12px/var(--b)"Open Sans"', '12px/2 "Open Sans"'],
+            ["rgb(var(--b),var(--b) var(--b)/var(--b))", "rgb(2,2 2/2)"],
+            ["calc(-1*var(--a))", "calc(-1* 1px)"],
+            ["var(--b)px", "2 px"],
+            ["var(--a)-1px", "1px -1px"],
+            ["var(--a)+.5px", "1px +.5px"],
+            ["calc(var(--a) - var(--a))", "calc(1px - 1px)"],
+        ])("keeps what replaces the var()s of %s apart from what is next to it", (value, substituted) => {
+            expect(substituteVariables(value, (name) => (name === "--a" ? "1px" : "2"))).toBe(substituted);
+        });
+
+        it.each(["-var(--a)", "my-var(--a)", "#var(--a)", "0var(--a)", "\\;var(--a)", '"var(--a)"', '"var(--a)', "'\\'var(--a)'"])(
+            "leaves %s as it is, as it has no var()",
+            (value) => {
+                expect(substituteVariables(value, () => "1px")).toBe(value);
+            },
+        );
+
+        it.each(["VAR(--a)", "\\var(--a)", "\\76 ar(--a)", "v\\61r(--a)"])(
+            "replaces %s, as an escape in a name stands for a letter",
+            (value) => {
+                expect(substituteVariables(value, () => "1px")).toBe("1px");
+            },
+        );
+
+        it.each([
+            "+var(--a)",
+            "calc(1px +var(--a))",
+            "calc(var(--a)+ 1px)",
+            "calc(var(--a)- 1px)",
+            "calc(var(--a)-(1px))",
+            "calc(1px+var(--a))",
+        ])("leaves out %s, as a sign that isn't a number's needs spaces around it", (value) => {
+            expect(substituteVariables(value, () => "1px")).toBeUndefined();
+        });
+
+        it("doesn't read an escaped quote as the start of a string, which a var() after it would be in", () => {
+            const lookUp = (name: string): string | undefined => (name === "--a" ? "1px" : undefined);
+            expect(substituteVariables('A\\" var(--a) ""', lookUp)).toBe('A\\" 1px ""');
+            expect(substituteVariables('A\\" var(--missing) ""', lookUp)).toBeUndefined();
+            expect(substituteVariables("A\\' var(--missing) ''", lookUp)).toBeUndefined();
+        });
+
+        it("reads a long value quickly, whatever quotes it has", () => {
+            for (const quote of ['"', "'", '\\"', "\\'", "\\"]) {
+                expect(substituteVariables(quote.repeat(30_000), () => undefined)).toBe(quote.repeat(30_000));
+                expect(substituteVariables(quote.repeat(1_000_000), () => undefined)).toBeUndefined();
+            }
+            expect(substituteVariables(`url("data:image/png;base64,${"A".repeat(20_000_000)}")`, () => undefined)).toBeUndefined();
+        });
+
         it("doesn't replace the var()s in what it puts in a value, as custom properties' values have theirs replaced", () => {
             expect(substituteVariables("var(--a) var(--b)", (name) => (name === "--a" ? "var(--b)" : "2"))).toBe("var(--b) 2");
         });
 
         it("replaces many var()s, and fallbacks in each other, without running out of stack, and leaves out ones too deep", () => {
             const lookUp = (name: string): string | undefined => (name === "--a" ? "1" : undefined);
-            expect(substituteVariables(Array.from({ length: 50_000 }, () => "var(--a)").join(""), lookUp)).toBe("1".repeat(50_000));
+            expect(substituteVariables("var(--a)".repeat(30_000), lookUp)).toBe("1 ".repeat(30_000).trim());
             const nested = (depth: number): string => `${"var(--x, ".repeat(depth)}1${")".repeat(depth)}`;
             expect(substituteVariables(nested(32), lookUp)).toBe("1");
             expect(substituteVariables(nested(33), lookUp)).toBeUndefined();
@@ -863,8 +919,8 @@ describe("CSS", () => {
 
         it("leaves out a value longer than browsers allow, as one that refers to custom properties many times would be", () => {
             const lookUp = (): string => "x".repeat(1_000);
-            expect(substituteVariables(Array.from({ length: 65 }, () => "var(--a)").join(""), lookUp)).toHaveLength(65_000);
-            expect(substituteVariables(Array.from({ length: 66 }, () => "var(--a)").join(""), lookUp)).toBeUndefined();
+            expect(substituteVariables(Array.from({ length: 65 }, () => "var(--a)").join(","), lookUp)).toHaveLength(65_064);
+            expect(substituteVariables(Array.from({ length: 66 }, () => "var(--a)").join(","), lookUp)).toBeUndefined();
             expect(substituteVariables(`var(--a)${"y".repeat(65_000)}`, lookUp)).toBeUndefined();
         });
 
