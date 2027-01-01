@@ -666,6 +666,40 @@ export const SPACES: ReadonlyMap<string, string> = new Map([
     ["negthickspace", ""],
 ]);
 
+/** The spaces that a width such as `\kern`'s is written as, by their width in em. LaTeX's own are 3, 4, 5, 9 and 18mu */
+const SPACES_BY_WIDTH: readonly (readonly [number, string])[] = [
+    [0, ""],
+    [3 / 18, "\u2009"],
+    [4 / 18, "\u2005"],
+    [5 / 18, "\u2004"],
+    [9 / 18, "\u2002"],
+    [1, QUAD],
+];
+
+/** LaTeX's units in em, in its usual 10pt font */
+const UNITS: Readonly<Record<string, number>> = {
+    em: 1,
+    ex: 0.43,
+    mu: 1 / 18,
+    pt: 0.1,
+    bp: 0.1,
+    pc: 1.2,
+    mm: 0.285,
+    cm: 2.85,
+    in: 7.23,
+};
+
+/** A width, such as `1em`, and how much it can stretch and shrink, such as `plus 2pt`, which is nothing to Word */
+export const WIDTH =
+    /^([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*(em|ex|mu|pt|bp|pc|mm|cm|in)(?:\s*(?:plus|minus)\s*[-+]?[\d.]+\s*(?:em|ex|mu|pt|bp|pc|mm|cm|in|fil{1,3}))*/;
+
+/** The space closest to a width, up to a quad: none for a negative one, which Word has no way to write, and a quad for one it can't read */
+export const spaceOfWidth = (width: string): string => {
+    const [, amount, unit] = WIDTH.exec(width) ?? [undefined, "1", "em"];
+    const em = Number(amount) * UNITS[unit];
+    return SPACES_BY_WIDTH.reduce((closest, space) => (Math.abs(space[0] - em) < Math.abs(closest[0] - em) ? space : closest))[1];
+};
+
 /** Functions, which LaTeX writes upright with a thin space after them */
 export const FUNCTIONS: Readonly<Record<string, string>> = {
     arccos: "arccos",
