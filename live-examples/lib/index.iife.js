@@ -7345,6 +7345,17 @@ EXTERNAL: "External" };
 			}
 		}
 	});
+	/** Creates the effect extent of an inline or floating drawing: the one it is given, or else room for its outline. */
+	var createDrawingEffectExtent = (effectExtent, outline) => {
+		var _outline$width;
+		const reach = outline ? ((_outline$width = outline.width) !== null && _outline$width !== void 0 ? _outline$width : 9525) * 2 : 0;
+		return createEffectExtent(effectExtent !== null && effectExtent !== void 0 ? effectExtent : {
+			top: reach,
+			right: reach,
+			bottom: reach,
+			left: reach
+		});
+	};
 	// src/file/drawing/extent/extent.ts
 	/**
 	* Extent (size) for DrawingML objects.
@@ -7583,7 +7594,6 @@ EXTERNAL: "External" };
 	*/
 	var Anchor = class extends XmlComponent {
 		constructor({ mediaData, transform, drawingOptions }) {
-			var _drawingOptions$effec;
 			super("wp:anchor");
 			const floating = _objectSpread2({
 				allowOverlap: true,
@@ -7612,12 +7622,7 @@ EXTERNAL: "External" };
 				x: transform.emus.x,
 				y: transform.emus.y
 			}));
-			this.root.push(createEffectExtent((_drawingOptions$effec = drawingOptions.effectExtent) !== null && _drawingOptions$effec !== void 0 ? _drawingOptions$effec : {
-				top: 0,
-				right: 0,
-				bottom: 0,
-				left: 0
-			}));
+			this.root.push(createDrawingEffectExtent(drawingOptions.effectExtent, drawingOptions.outline));
 			if (drawingOptions.floating !== void 0 && drawingOptions.floating.wrap !== void 0) switch (drawingOptions.floating.wrap.type) {
 				case TextWrappingType.SQUARE:
 					this.root.push(createWrapSquare(drawingOptions.floating.wrap, drawingOptions.floating.margins));
@@ -7651,60 +7656,47 @@ EXTERNAL: "External" };
 		}
 	};
 	// src/file/drawing/inline/inline.ts
-	var createInline = ({ mediaData, transform, docProperties, outline, solidFill, crop, effectExtent, locks, link, decorative }) => {
-		var _outline$width, _outline$width2, _outline$width3, _outline$width4;
-		return new BuilderElement({
-			name: "wp:inline",
-			attributes: {
-				distanceTop: {
-					key: "distT",
-					value: 0
-				},
-				distanceBottom: {
-					key: "distB",
-					value: 0
-				},
-				distanceLeft: {
-					key: "distL",
-					value: 0
-				},
-				distanceRight: {
-					key: "distR",
-					value: 0
-				}
+	var createInline = ({ mediaData, transform, docProperties, outline, solidFill, crop, effectExtent, locks, link, decorative }) => new BuilderElement({
+		name: "wp:inline",
+		attributes: {
+			distanceTop: {
+				key: "distT",
+				value: 0
 			},
-			children: [
-				createExtent({
-					x: transform.emus.x,
-					y: transform.emus.y
-				}),
-				createEffectExtent(effectExtent !== null && effectExtent !== void 0 ? effectExtent : outline ? {
-					top: ((_outline$width = outline.width) !== null && _outline$width !== void 0 ? _outline$width : 9525) * 2,
-					right: ((_outline$width2 = outline.width) !== null && _outline$width2 !== void 0 ? _outline$width2 : 9525) * 2,
-					bottom: ((_outline$width3 = outline.width) !== null && _outline$width3 !== void 0 ? _outline$width3 : 9525) * 2,
-					left: ((_outline$width4 = outline.width) !== null && _outline$width4 !== void 0 ? _outline$width4 : 9525) * 2
-				} : {
-					top: 0,
-					right: 0,
-					bottom: 0,
-					left: 0
-				}),
-				new DocProperties(docProperties, {
-					link,
-					decorative
-				}),
-				createGraphicFrameProperties(mediaData.type === "graphic" ? { aspectRatio: mediaData.lockAspectRatio } : locks),
-				new Graphic({
-					mediaData,
-					transform,
-					outline,
-					solidFill,
-					crop,
-					locks
-				})
-			]
-		});
-	};
+			distanceBottom: {
+				key: "distB",
+				value: 0
+			},
+			distanceLeft: {
+				key: "distL",
+				value: 0
+			},
+			distanceRight: {
+				key: "distR",
+				value: 0
+			}
+		},
+		children: [
+			createExtent({
+				x: transform.emus.x,
+				y: transform.emus.y
+			}),
+			createDrawingEffectExtent(effectExtent, outline),
+			new DocProperties(docProperties, {
+				link,
+				decorative
+			}),
+			createGraphicFrameProperties(mediaData.type === "graphic" ? { aspectRatio: mediaData.lockAspectRatio } : locks),
+			new Graphic({
+				mediaData,
+				transform,
+				outline,
+				solidFill,
+				crop,
+				locks
+			})
+		]
+	});
 	// src/file/drawing/drawing.ts
 	/**
 	* Represents a drawing element in a WordprocessingML document.
