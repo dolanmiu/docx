@@ -14356,7 +14356,7 @@ MAX: 9026 };
 			},
 			charSpace: {
 				key: "w:charSpace",
-				value: charSpace ? decimalNumber(charSpace) : void 0
+				value: charSpace || charSpace === 0 ? decimalNumber(charSpace) : void 0
 			}
 		}
 	});
