@@ -898,6 +898,14 @@ describe("latexToMath", () => {
             ).toBe(written(run("abc")));
         });
 
+        it.each(["tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge"])(
+            "leaves out the font size \\%s, in math and in text",
+            (size) => {
+                expect(read(`\\${size} a {\\${size} b} \\${size}{c}`)).toBe(written(run("abc")));
+                expect(read(`\\text{\\${size} a {\\${size} b}}`)).toBe(read("\\text{a b}"));
+            },
+        );
+
         it("writes \\hspace as a wide space", () => {
             expect(read("a\\hspace{1em}b\\hspace*{2cm}c")).toBe(written(run("a\u2003b\u2003c")));
         });

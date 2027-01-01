@@ -3,7 +3,7 @@
  *
  * @module
  */
-// cspell:ignore alignedat brack emph eqnarray flalign hdashline hline mathbb mathbf mathfrak mathrm mathsf mathtt multline nolimits notag operatornamewithlimits textbf textmd textrm textsf textsl texttt varinjlim varliminf varlimsup varprojlim
+// cspell:ignore alignedat brack emph eqnarray flalign footnotesize hdashline hline mathbb mathbf mathfrak mathrm mathsf mathtt multline nolimits normalsize notag operatornamewithlimits scriptsize textbf textmd textrm textsf textsl texttt varinjlim varliminf varlimsup varprojlim
 import { type MathComponent, MathFraction, type MathFractionType, MathLimitLower, MathLimitUpper, MathRadical, MathRun } from "docx";
 
 import { MathAccent } from "../math-accent";
@@ -115,8 +115,23 @@ const OPERATOR_ROLES: ReadonlySet<SymbolRole | undefined> = new Set(["binary", "
 /** The other commands that `\dots` is centered before, which aren't symbols, besides large operators and arrows that stretch */
 const OPERATOR_COMMANDS: ReadonlySet<string> = new Set(["not", "mathbin", "mathrel", "stackrel"]);
 
+/** LaTeX's font sizes, which are for text and for math */
+const SIZES: ReadonlySet<string> = new Set([
+    "tiny",
+    "scriptsize",
+    "footnotesize",
+    "small",
+    "normalsize",
+    "large",
+    "Large",
+    "LARGE",
+    "huge",
+    "Huge",
+]);
+
 /** Commands that are nothing to Word: sizes, spacing it works out itself, and labels */
 const IGNORED: ReadonlySet<string> = new Set([
+    ...SIZES,
     "displaystyle",
     "textstyle",
     "scriptstyle",
@@ -763,7 +778,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                     written += "\\";
                 } else if (name === "ldots" || name === "dots" || name === "textellipsis") {
                     written += "…";
-                } else {
+                } else if (!SIZES.has(name)) {
                     fail(`unknown command \\${name} in text`, token.start);
                 }
             } else if (/\s/.test(character)) {
