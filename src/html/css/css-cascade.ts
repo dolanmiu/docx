@@ -16,6 +16,7 @@ import { expandShorthand } from "./css-shorthands";
 import {
     type Declaration,
     type LayerPath,
+    type StyleRule,
     indexOfTopLevel,
     parseDeclarations,
     parseStyleSheet,
@@ -78,8 +79,25 @@ const ID = 1_000_000;
 const CLASS = 1_000;
 const TYPE = 1;
 
-/** A selector's specificity, as one number: its ids, then its classes, attributes and pseudo-classes, then its types */
-const specificityOf = (selector: readonly Selector[]): number =>
+// The pseudo-class an `&` is read as, which matches the elements of the rule that its rule is nested in
+const NESTING = "-docx-nesting";
+// An escape, a string or an `&`
+const NESTING_SELECTOR = /\\[^]|"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|&/g;
+
+/**
+ * A nested rule's selector, with its `&`s read. One that starts with a combinator, or has no `&`, has one before it:
+ * https://www.w3.org/TR/css-nesting-1/#syntax
+ */
+const readNesting = (selector: string): string => {
+    const read = selector.replace(NESTING_SELECTOR, (text) => (text === "&" ? `:${NESTING}` : text));
+    return read === selector || /^\s*[>+~]/.test(read) ? `:${NESTING} ${read}` : read;
+};
+
+/**
+ * A selector's specificity, as one number: its ids, then its classes, attributes and pseudo-classes, then its types.
+ * `nesting` is that of an `&`
+ */
+const specificityOf = (selector: readonly Selector[], nesting: number = 0): number =>
     selector.reduce((total, token) => {
         switch (token.type) {
             case "attribute":
@@ -89,7 +107,10 @@ const specificityOf = (selector: readonly Selector[]): number =>
                 if (token.name === "where") {
                     return total;
                 }
-                return total + (Array.isArray(token.data) ? Math.max(...token.data.map(specificityOf)) : CLASS);
+                if (token.name === NESTING) {
+                    return total + nesting;
+                }
+                return total + (Array.isArray(token.data) ? Math.max(...token.data.map((data) => specificityOf(data, nesting))) : CLASS);
             case "tag":
                 return total + TYPE;
             default:
@@ -113,6 +134,59 @@ const rankOf = (path: LayerPath, outermost: Layers): LayerRank => {
     });
 };
 
+/** What an `&` stands for: the elements that a rule matches, with the specificity of its most specific selector */
+type Nesting = Pick<CompiledRule, "matches" | "specificity">;
+
+/** A rule's selectors, each with its specificity. Those that can't be read, or match no element, such as `::before`, are left out */
+const selectorsOf = (
+    { selectors, parent }: StyleRule,
+    nesting?: Nesting,
+): readonly { readonly selector: Selector[]; readonly specificity: number }[] =>
+    splitTopLevel(selectors, ",").flatMap((text) => {
+        try {
+            return parseSelectors(parent && text.trim() !== "" ? readNesting(text) : text)
+                .filter((selector) => !selector.some((token) => token.type === "pseudo-element"))
+                .map((selector) => ({ selector, specificity: specificityOf(selector, nesting?.specificity) }));
+        } catch {
+            return [];
+        }
+    });
+
+/** What tells whether a selector matches an element. It is undefined for one that css-select can't match */
+const matcherOf = (selector: Selector[], nesting?: Nesting): CompiledRule["matches"] | undefined => {
+    try {
+        return compile<Element, Element>([selector], { xmlMode: false, pseudos: nesting && { [NESTING]: nesting.matches } });
+    } catch {
+        return undefined;
+    }
+};
+
+/** What an `&` in the rules nested in a rule stands for, which is worked out once, and once for each element */
+const nestingOf = (rule: StyleRule, nestings: Map<StyleRule, Nesting>): Nesting => {
+    const known = nestings.get(rule);
+    if (known) {
+        return known;
+    }
+    const outer = rule.parent && nestingOf(rule.parent, nestings);
+    const selectors = selectorsOf(rule, outer);
+    const matchers = selectors.flatMap(({ selector }) => matcherOf(selector, outer) ?? []);
+    const matched = new WeakMap<Element, boolean>();
+    const nesting = {
+        matches: (element: Element): boolean => {
+            const isMatched = matched.get(element) ?? matchers.some((matches) => matches(element));
+            // Without it, each & would ask the rules that its rule is in again. One in no other rule has none to ask
+            if (outer) {
+                matched.set(element, isMatched);
+            }
+            return isMatched;
+        },
+        specificity: selectors.reduce((most, { specificity }) => Math.max(most, specificity), 0),
+    };
+    // eslint-disable-next-line functional/immutable-data
+    nestings.set(rule, nesting);
+    return nesting;
+};
+
 /** Compiles the style rules of style sheets, in order, each selector of a rule on its own, as each has a specificity */
 const compileRules = (
     styleSheets: readonly { readonly css: string; readonly origin: OriginRank }[],
@@ -120,22 +194,16 @@ const compileRules = (
 ): readonly CompiledRule[] => {
     let order = firstOrder;
     const layers: Layers = new Map();
+    const nestings = new Map<StyleRule, Nesting>();
     return styleSheets.flatMap(({ css, origin }) =>
-        parseStyleSheet(css).flatMap(({ layer: path, selectors, declarations }) => {
+        parseStyleSheet(css).flatMap((rule) => {
             order++;
-            const layer = rankOf(path, layers);
+            const layer = rankOf(rule.layer, layers);
             const ruleOrder = order;
-            return splitTopLevel(selectors, ",").flatMap((text): readonly CompiledRule[] => {
-                try {
-                    const [selector] = parseSelectors(text);
-                    if (selector.some((token) => token.type === "pseudo-element")) {
-                        return [];
-                    }
-                    const matches = compile<Element, Element>([selector], { xmlMode: false });
-                    return [{ matches, origin, layer, specificity: specificityOf(selector), order: ruleOrder, declarations }];
-                } catch {
-                    return [];
-                }
+            const nesting = rule.parent && nestingOf(rule.parent, nestings);
+            return selectorsOf(rule, nesting).flatMap(({ selector, specificity }): readonly CompiledRule[] => {
+                const matches = matcherOf(selector, nesting);
+                return matches ? [{ matches, origin, layer, specificity, order: ruleOrder, declarations: rule.declarations }] : [];
             });
         }),
     );
