@@ -255,6 +255,26 @@ describe("latexToMath", () => {
             expect(read("{a \\brack b}")).toBe(written(new MathBrackets({ open: "[", close: "]", children: [noBar] })));
         });
 
+        it("writes \\genfrac as a fraction with its delimiters, and with no bar if its thickness is 0", () => {
+            const noBar = new MathFraction({ numerator: [run("a")], denominator: [run("b")], type: "noBar" });
+            expect(read("\\genfrac{}{}{}{}{a}{b}")).toBe(written(fraction));
+            expect(read("\\genfrac{}{}{1pt}{0}{a}{b}")).toBe(written(fraction));
+            expect(read("\\genfrac{}{}{0pt}{1}{a}{b}")).toBe(written(noBar));
+            expect(read("\\genfrac{[}{]}{0pt}{}{a}{b}")).toBe(written(new MathBrackets({ open: "[", close: "]", children: [noBar] })));
+            expect(read("\\genfrac\\{\\}{0pt}{}ab")).toBe(written(new MathBrackets({ open: "{", close: "}", children: [noBar] })));
+            expect(read("\\genfrac{\\langle}{.}{}{}{a}{b}")).toBe(
+                written(new MathBrackets({ open: "⟨", close: "", children: [fraction] })),
+            );
+        });
+
+        it("throws for a \\genfrac whose delimiters can't be read", () => {
+            expect(() => latexToMath("\\genfrac{x}{)}{}{}{a}{b}")).toThrow(`\\genfrac can't take "x", which isn't a delimiter`);
+            expect(() => latexToMath("\\genfrac{(x}{)}{}{}{a}{b}")).toThrow(
+                "\\genfrac needs one delimiter in these braces, such as {(}, or none, at character 9",
+            );
+            expect(() => latexToMath("\\genfrac")).toThrow("\\genfrac needs a delimiter after it");
+        });
+
         it("throws for two fractions written between numerator and denominator in one group", () => {
             expect(() => latexToMath("{a \\over b \\over c}")).toThrow(
                 "\\over follows \\over in the same group. Put one of them in braces",
