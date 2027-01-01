@@ -68,6 +68,18 @@ describe("CSS", () => {
             ]);
         });
 
+        it.each(["\n", "\r\n", "\r", "\f"])("reads %j as a new line, which a string goes on after when it is escaped", (newLine) => {
+            expect(parseDeclarations(`font: 12px "Open\\${newLine} Sans"; color: red`)).toEqual([
+                { property: "font", value: '12px "Open\\\n Sans"', important: false },
+                { property: "color", value: "red", important: false },
+            ]);
+            // One that ends a character's code is part of its escape
+            expect(parseDeclarations(`font: 12px "Open\\20${newLine}Sans"; color: red`)).toEqual([
+                { property: "font", value: '12px "Open\\20\nSans"', important: false },
+                { property: "color", value: "red", important: false },
+            ]);
+        });
+
         it("reads a style sheet's rules, with a block that isn't closed at its end", () => {
             expect(parseStyleSheet("a { color: red } b { color: blue")).toEqual([
                 { layer: [], selectors: "a", declarations: [{ property: "color", value: "red", important: false }] },
@@ -176,6 +188,46 @@ describe("CSS", () => {
         it("splits a value into its words and its list's items", () => {
             expect(wordsOf(" 1px  solid rgb(0, 0, 0) ")).toEqual(["1px", "solid", "rgb(0, 0, 0)"]);
             expect(listOf("'a, b', c ,d")).toEqual(["'a, b'", "c", "d"]);
+        });
+
+        it.each([
+            ["0-15px", ["0", "-15px"]],
+            ["0 0-.5em", ["0", "0", "-.5em"]],
+            ["1px+2px.5px", ["1px", "+2px", ".5px"]],
+            ["5%auto", ["5%", "auto"]],
+            ["5%0", ["5%", "0"]],
+            ["solid#ccc", ["solid", "#ccc"]],
+            ["url(a.png)#fff", ["url(a.png)", "#fff"]],
+            ["calc(1px + (2px*2))3px", ["calc(1px + (2px*2))", "3px"]],
+            ["rgb(0 0 0/50%)url(a.png)no-repeat", ["rgb(0 0 0/50%)", "url(a.png)", "no-repeat"]],
+            ["'- 'inside", ["'- '", "inside"]],
+            ["url(icon]red ) blue", ["url(icon]red )", "blue"]],
+            ['700 12px/1.5"Open Sans",sans-serif', ["700", "12px/1.5", '"Open Sans",sans-serif']],
+            ['12px"A\\20\nB" , serif', ["12px", '"A\\20\nB"', ",", "serif"]],
+        ])("splits %s where a word ends without a space, as in minified CSS", (value, words) => {
+            expect(wordsOf(value)).toEqual(words);
+        });
+
+        it.each([
+            "1px-2px",
+            "1e-3px",
+            "-.5e+2em",
+            "--main-color",
+            "Segoe\\ UI",
+            "\\5B8B\\4F53",
+            "\\41 rial",
+            "宋体",
+            "12px/150%",
+            "Arial,sans-serif",
+            "a(b (c) d)",
+        ])("keeps %s as one word", (value) => {
+            expect(wordsOf(value)).toEqual([value]);
+        });
+
+        it("reads a value with a large image in it", () => {
+            const image = `data:image/png;base64,${"A".repeat(20_000_000)}`;
+            expect(wordsOf(`url("${image}")red`)).toHaveLength(2);
+            expect(wordsOf(`url(${image})red`)).toHaveLength(2);
         });
 
         it("reads numbers", () => {

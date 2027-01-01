@@ -463,7 +463,7 @@ const argumentsOf = (body: string): FunctionArguments | undefined => {
         return parts.length <= 4 ? { channels: parts.slice(0, 3), alpha: parts[3], legacy: true } : undefined;
     }
     const [channels, alpha, ...more] = body.split("/");
-    return more.length === 0 ? { channels: channels.trim().split(/\s+/), alpha: alpha?.trim(), legacy: false } : undefined;
+    return more.length === 0 ? { channels: wordsOf(channels), alpha: alpha?.trim(), legacy: false } : undefined;
 };
 
 const parseFunction = (name: string, body: string): WideColor | undefined => {
@@ -483,8 +483,7 @@ const parseFunction = (name: string, body: string): WideColor | undefined => {
 
 /** Reads one of the colours of a color-mix(), with its percentage, which can be before or after it */
 const readMixed = (text: string, depth: number): (WideColor & { readonly share?: number }) | undefined => {
-    // Minified CSS may have no space between them
-    const words = wordsOf(text.replace(/[)%](?=\S)/g, "$& "));
+    const words = wordsOf(text);
     const [color] = words.map((word) => readColor(word, depth)).filter((read) => read !== undefined);
     const [share] = words
         .map((word) => parseLength(word))

@@ -646,6 +646,21 @@ describe("htmlToContent: blocks", () => {
             same("border-left: max(1pt, 0.3em) solid red", "border-left: 3pt solid red");
         });
 
+        it("reads minified CSS, which has no space where CSS needs none", () => {
+            const css = `margin:0-15px 1em;font:700 12px/1.5"Open Sans",serif;border-left:2px solid#ccc;background:url(a.png)#eee`;
+            expect(html(`<p style='${css}'>a</p>`)).toBe(
+                paragraphs(
+                    new Paragraph({
+                        spacing: { before: 0, after: 180, line: 300, lineRule: LineRuleType.AUTO },
+                        indent: { left: -225, right: -225 },
+                        border: { left: { style: BorderStyle.SINGLE, size: 12, color: "CCCCCC", space: 0 } },
+                        shading: { type: ShadingType.CLEAR, color: "auto", fill: "EEEEEE" },
+                        children: [text("a", { bold: true, font: "Open Sans", size: 18 })],
+                    }),
+                ),
+            );
+        });
+
         it("takes a border's negative calc() width as zero, and leaves out a border with a negative width", () => {
             const red = { style: BorderStyle.SINGLE, size: 12, color: "FF0000", space: 0 };
             const quote = (width: string): string => html(`<p style="border-left: 2px solid red; border-left: ${width} solid blue">a</p>`);

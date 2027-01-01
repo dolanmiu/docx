@@ -4,7 +4,7 @@
  * @module
  */
 import { withoutInvalidCharacters } from "../dom";
-import { CSS_WIDE_KEYWORD, readAllEscapes, splitTopLevel } from "./css-syntax";
+import { CLOSING_BRACKETS, CSS_WIDE_KEYWORD, readAllEscapes, splitTopLevel } from "./css-syntax";
 
 /**
  * A length, as it is written: in points, for the absolute units, or relative to the font size, the root's font size
@@ -50,8 +50,45 @@ const DEEPEST_CALC = 100;
 
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 
-/** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
-export const wordsOf = (value: string): readonly string[] => splitTopLevel(value.trim(), " \t\n\r\f").filter((word) => word !== "");
+// An escape: a character's code in hex, with a space that ends it, or a character
+const ESCAPE = String.raw`\\(?:[0-9a-f]{1,6}[ \t\n]?|[^])`;
+const NAME = String.raw`(?:[\w\u0080-\uffff-]+|${ESCAPE})+`;
+// CSS's tokens: spaces, and what can be a word of its own, which is a string, a number with its unit or `%`, a name, or a
+// name after a `#`. Anything else is one character: https://www.w3.org/TR/css-syntax-3/#tokenization
+const TOKENS = new RegExp(
+    String.raw`([ \t\r\n\f]+)|("(?:[^"\\\n]+|${ESCAPE})*"?|'(?:[^'\\\n]+|${ESCAPE})*'?|[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:%|(?!-?\.?\d)${NAME})?|#?${NAME})|[^]`,
+    "gi",
+);
+
+/**
+ * The words of a value, such as `1px`, `solid` and `rgb(0, 0, 0)`, split at the spaces that aren't in brackets or strings.
+ *
+ * They are also split where CSS needs no space, as minified CSS has none there: `0-15px`, `5%auto`, `12px"Open Sans"` and
+ * `url(a.png)#fff` are two words each. What a slash or a comma is between is one, such as `12px/1.5`.
+ */
+export const wordsOf = (value: string): readonly string[] => {
+    // What closes each of the brackets the next token is in, the innermost last, and whether a word can have ended before it
+    const closing: string[] = [];
+    let isAfterWord = false;
+    return value
+        .replace(TOKENS, (text: string, space: string | undefined, word: string | undefined) => {
+            const isSplit = closing.length === 0 && (space !== undefined || (word !== undefined && isAfterWord));
+            const closer = CLOSING_BRACKETS.get(text);
+            // A closing bracket of another kind is skipped over, such as one in the address of a url()
+            const isEnd = text === closing[closing.length - 1];
+            if (closer !== undefined) {
+                // eslint-disable-next-line functional/immutable-data
+                closing.push(closer);
+            } else if (isEnd) {
+                // eslint-disable-next-line functional/immutable-data
+                closing.pop();
+            }
+            isAfterWord = word !== undefined || isEnd;
+            return isSplit ? `\u0000${word ?? ""}` : text;
+        })
+        .split("\u0000")
+        .filter((word) => word !== "");
+};
 
 /** The values of a list, such as the fonts of `font-family`, split at the commas that aren't in brackets or strings */
 export const listOf = (value: string): readonly string[] => splitTopLevel(value, ",").map((item) => item.trim());

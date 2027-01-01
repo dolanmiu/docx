@@ -32,7 +32,7 @@ export type StyleRule = {
 };
 
 /** The closing bracket of each opening one */
-const OPENING: ReadonlyMap<string, string> = new Map([
+export const CLOSING_BRACKETS: ReadonlyMap<string, string> = new Map([
     ["(", ")"],
     ["[", "]"],
     ["{", "}"],
@@ -40,9 +40,11 @@ const OPENING: ReadonlyMap<string, string> = new Map([
 
 /**
  * The CSS without its comments, each of which is a space, as it separates what is on either side of it. A comment
- * that isn't closed runs to the end. Comments in strings are part of the strings.
+ * that isn't closed runs to the end. Comments in strings are part of the strings. Each of its new lines is a `\n`, as CSS
+ * reads them: https://www.w3.org/TR/css-syntax-3/#input-preprocessing
  */
-export const withoutComments = (css: string): string => {
+export const withoutComments = (written: string): string => {
+    const css = written.replace(/\r\n?|\f/g, "\n");
     let result = "";
     let index = 0;
     while (index < css.length) {
@@ -63,12 +65,15 @@ export const withoutComments = (css: string): string => {
     return result;
 };
 
+// A character's code in an escape, with the space or the new line that ends it
+const ESCAPED_CODE = /^[\da-f]{1,6}[ \t\n]?/i;
+
 /** The index after the string that starts at `start`, after its closing quote, or at the end of a line it doesn't close */
 const endOfString = (css: string, start: number): number => {
     const quote = css[start];
     let index = start + 1;
     while (index < css.length && css[index] !== quote && css[index] !== "\n") {
-        index += css[index] === "\\" ? 2 : 1;
+        index += css[index] === "\\" ? 1 + (ESCAPED_CODE.exec(css.slice(index + 1, index + 8))?.[0].length ?? 1) : 1;
     }
     return Math.min(index + 1, css.length);
 };
@@ -92,7 +97,7 @@ export const indexOfTopLevel = (css: string, start: number, characters: string):
             index = endOfString(css, index);
             continue;
         }
-        const closer = OPENING.get(character);
+        const closer = CLOSING_BRACKETS.get(character);
         if (closing.length === 0 && characters.includes(character)) {
             return index;
         }

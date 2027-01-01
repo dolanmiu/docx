@@ -248,6 +248,18 @@ describe("parseColor", () => {
             expect(parseColor("  rgb(255 128 0 / 0.5)  ")).toEqual(rgba(255, 128, 0, 0.5));
         });
 
+        it.each([
+            ["rgb(100%0 0)", "rgb(100% 0 0)"],
+            ["rgb(10%20%30%/50%)", "rgb(10% 20% 30% / 50%)"],
+            ["hsl(120-10% 50%)", "hsl(120 -10% 50%)"],
+            ["lab(50%40 59.5)", "lab(50% 40 59.5)"],
+            ["oklch(60%.15 50)", "oklch(60% 0.15 50)"],
+            ["color(srgb 100%0 0)", "color(srgb 100% 0 0)"],
+        ])("reads %s as %s, as minified CSS has no space where it needs none", (minified, value) => {
+            expect(parseColor(minified)).toEqual(parseColor(value));
+            expect(parseColor(minified)).toBeDefined();
+        });
+
         it.each(["rgb()", "rgb(255)", "rgb(255 0)", "rgb(255 0 0 0)", "rgb(255, 0)", "rgb(255, 0, 0, 0.5, 1)", "rgba(1, 2, 3, 4, 5, 6)"])(
             "doesn't read %s, which has the wrong number of arguments",
             (value) => {
