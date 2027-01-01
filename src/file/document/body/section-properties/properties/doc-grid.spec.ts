@@ -13,6 +13,20 @@ describe("createDocumentGrid", () => {
             expect(tree["w:docGrid"]).to.deep.equal({ _attr: { "w:linePitch": 360 } });
         });
 
+        it("should write zero charSpace", () => {
+            const docGrid = createDocumentGrid({ linePitch: 360, charSpace: 0 });
+            const tree = new Formatter().format(docGrid);
+
+            expect(tree["w:docGrid"]).to.deep.equal({ _attr: { "w:linePitch": 360, "w:charSpace": 0 } });
+        });
+
+        it("should omit NaN charSpace", () => {
+            const docGrid = createDocumentGrid({ linePitch: 360, charSpace: NaN });
+            const tree = new Formatter().format(docGrid);
+
+            expect(tree["w:docGrid"]).to.deep.equal({ _attr: { "w:linePitch": 360 } });
+        });
+
         it("should create documentGrid with specified linePitch and type", () => {
             const docGrid = createDocumentGrid({ linePitch: 360, type: DocumentGridType.LINES });
             const tree = new Formatter().format(docGrid);

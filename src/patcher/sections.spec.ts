@@ -310,6 +310,71 @@ describe("sections", () => {
             );
         });
 
+        describe("document grid character spacing", () => {
+            const gridSection = (charSpace: string, linePitch = 360): string =>
+                `<w:sectPr><w:docGrid w:type="linesAndChars" w:linePitch="${linePitch}" w:charSpace="${charSpace}"/></w:sectPr>`;
+            const template = gridSection("4096");
+
+            it("should override the template with zero and keep the grid type and line pitch", async () => {
+                const body = await patchBody(`${paragraph("{{body}}")}${template}`, {
+                    body: {
+                        type: PatchType.SECTIONS,
+                        sections: [{ properties: { grid: { charSpace: 0 } }, children: [new Paragraph("Patched")] }],
+                    },
+                });
+
+                expect(sectionsOf(body)).to.deep.equal([
+                    { texts: ["Patched"], properties: gridSection("0") },
+                    { texts: [], properties: template },
+                ]);
+            });
+
+            it("should update line pitch and preserve malformed template charSpace", async () => {
+                const malformed = gridSection("invalid");
+                const body = await patchBody(`${paragraph("{{body}}")}${malformed}`, {
+                    body: {
+                        type: PatchType.SECTIONS,
+                        sections: [{ properties: { grid: { linePitch: 480 } }, children: [new Paragraph("Patched")] }],
+                    },
+                });
+
+                expect(sectionsOf(body)).to.deep.equal([
+                    { texts: ["Patched"], properties: gridSection("invalid", 480) },
+                    { texts: [], properties: malformed },
+                ]);
+            });
+
+            it.each([
+                { placement: "separate template paragraphs", chained: false, secondCharSpace: "4096" },
+                { placement: "a placeholder inserted by the first patch", chained: true, secondCharSpace: "0" },
+            ])("should inherit charSpace for the second patch at $placement", async ({ chained, secondCharSpace }) => {
+                const body = await patchBody(
+                    `${paragraph("{{first}}")}${chained ? "" : paragraph("{{second}}")}${paragraph("After")}${template}`,
+                    {
+                        first: {
+                            type: PatchType.SECTIONS,
+                            sections: [
+                                {
+                                    properties: { grid: { charSpace: 0 } },
+                                    children: chained ? [new Paragraph("First"), new Paragraph("{{second}}")] : [new Paragraph("First")],
+                                },
+                            ],
+                        },
+                        second: {
+                            type: PatchType.SECTIONS,
+                            sections: [{ properties: { grid: { linePitch: 480 } }, children: [new Paragraph("Second")] }],
+                        },
+                    },
+                );
+
+                expect(sectionsOf(body)).to.deep.equal([
+                    { texts: ["First"], properties: gridSection("0") },
+                    { texts: ["Second"], properties: gridSection(secondCharSpace, 480) },
+                    { texts: ["After"], properties: template },
+                ]);
+            });
+        });
+
         it("should keep what a section's properties leave out of each element of the template's that they change", async () => {
             const template =
                 '<w:sectPr><w:footnotePr><w:pos w:val="beneathText"/><w:numStart w:val="3"/></w:footnotePr>' +
