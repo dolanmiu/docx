@@ -75,6 +75,7 @@ import type { PictureSizes } from "./imported-documents";
 import {
     type FieldCapitals,
     type FieldFormat,
+    customFormatNameOf,
     formatListNumber,
     formatNumber,
     formatPageNumber,
@@ -1479,10 +1480,10 @@ const textIn = (element: unknown): string =>
         .trim();
 
 /**
- * An element of a drawing, or the one Word 2010 and later read in its place, in Word's choice of what is written for
- * which versions (`mc:AlternateContent`)
+ * An element, such as one of a drawing, or the one Word 2010 and later read in its place, in Word's choice of what is
+ * written for which versions (`mc:AlternateContent`)
  */
-const drawingPart = (children: readonly XmlObject[], name: string): unknown => {
+const elementOrChoice = (children: readonly XmlObject[], name: string): unknown => {
     const alternate = find(children, "mc:AlternateContent");
     const choice = find(childrenOf(alternate), "mc:Choice");
     return find(children, name) ?? find(childrenOf(choice), name);
@@ -1496,7 +1497,7 @@ const drawingPart = (children: readonly XmlObject[], name: string): unknown => {
 const readPosition = (element: unknown, share: string): DrawingPosition => {
     const children = childrenOf(element);
     const from = String(attributesOf(element).relativeFrom ?? "");
-    const percentage = numberOf(textIn(drawingPart(children, share)));
+    const percentage = numberOf(textIn(elementOrChoice(children, share)));
     if (percentage !== undefined) {
         return { from, share: percentage / THOUSANDTHS_OF_A_PERCENT };
     }
@@ -1547,8 +1548,8 @@ const readFloating = (element: unknown): FloatingDrawing | string => {
         width: points(extent.cx),
         height: points(extent.cy),
         ...withoutUndefined({
-            relativeWidth: readRelativeSize(drawingPart(children, "wp14:sizeRelH"), "wp14:pctWidth"),
-            relativeHeight: readRelativeSize(drawingPart(children, "wp14:sizeRelV"), "wp14:pctHeight"),
+            relativeWidth: readRelativeSize(elementOrChoice(children, "wp14:sizeRelH"), "wp14:pctWidth"),
+            relativeHeight: readRelativeSize(elementOrChoice(children, "wp14:sizeRelV"), "wp14:pctHeight"),
         }),
         effects: { top: points(effect.t), bottom: points(effect.b), left: points(effect.l), right: points(effect.r) },
         distances: { top: distance("distT"), bottom: distance("distB"), left: distance("distL"), right: distance("distR") },
@@ -5223,6 +5224,15 @@ const NUMBER_ALIGNMENTS: Readonly<Record<string, NumberingLevel["alignment"]>> =
 };
 
 /**
+ * The format of a level's numbers (`w:numFmt`), with a custom one named by its first numbers (`w:format`). Word saves a
+ * custom one in a choice, with `decimal` for versions that don't know it (`word-custom-numbers.docx` Z4)
+ */
+const readNumberFormat = (children: readonly XmlObject[]): string => {
+    const { "w:val": name, "w:format": custom } = attributesOf(elementOrChoice(children, "w:numFmt"));
+    return name === "custom" ? customFormatNameOf(custom as string | undefined) : (stringOf(name) ?? "decimal");
+};
+
+/**
  * Reads a level of a list (`w:lvl`), in a definition or in a list's override of it. Word leaves out a level whose number
  * is aligned both, as a paragraph's text can be: its paragraphs have no number, nor the level's indents
  * (`stops2/word-stops-list-definitions.docx` LI11). Bullets that are pictures (`w:lvlPicBulletId`) Word draws nothing
@@ -5253,7 +5263,7 @@ const readLevel = (element: unknown, styles: TextStyles): { readonly index: numb
         index: numberOf(attributesOf(element)["w:ilvl"]) ?? 0,
         level: {
             ...withoutUndefined({ style: valueOf(children, "w:pStyle") }),
-            format: valueOf(children, "w:numFmt") ?? "decimal",
+            format: readNumberFormat(children),
             text: stringOf(attributesOf(find(children, "w:lvlText"))["w:val"]) ?? "",
             suffix,
             // A level that doesn't give its first number starts at 0
