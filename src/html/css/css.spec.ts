@@ -672,6 +672,11 @@ describe("CSS", () => {
             ["font", "12px 1.5 Arial"],
             ["font", "12px Arial,"],
             ["font", '12px "Open Sans" Arial'],
+            ["font", "12px 23"],
+            ["font", "oblique calc(12px) 12px Arial"],
+            ["font", "oblique bold calc(5deg) 12px Arial"],
+            ["font", "5deg oblique 12px Arial"],
+            ["font", "12px oblique 5deg"],
         ])("leaves out %s: %s, as a browser does", (property, value) => {
             expect(expandShorthand(property, value)).toBeUndefined();
         });
@@ -691,6 +696,10 @@ describe("CSS", () => {
             ["background", "rgb(from red r g b) center/cover", ["rgb(from red r g b)"]],
             ["text-decoration", "wavy Overline 1vw underline GrayText", ["Overline underline", "wavy", "GrayText"]],
             ["font", "Bolder italic larger/2em serif", ["italic", "normal", "bolder", "larger", "2em", "serif"]],
+            ["font", "12px \\31 23, A\\20 4", ["normal", "normal", "normal", "12px", "normal", "\\31 23, A\\20 4"]],
+            ["font", "OBLIQUE CALC(5deg + 5deg) bold 12px a", ["oblique", "normal", "bold", "12px", "normal", "a"]],
+            ["font", "oblique calc(atan(1)) calc(1em + 2px) a", ["oblique", "normal", "normal", "calc(1em + 2px)", "normal", "a"]],
+            ["font", "oblique calc(1em + 2px) a", ["oblique", "normal", "normal", "calc(1em + 2px)", "normal", "a"]],
             [
                 "font",
                 "normal semi-condensed oblique 10deg 550 small-caps 0/normal Source\\ Sans_3 Pro, 'A B', -apple-system, 宋体",

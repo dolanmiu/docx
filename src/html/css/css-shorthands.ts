@@ -6,7 +6,7 @@
  * @module
  */
 import { parseColor } from "./css-color";
-import { splitTopLevel } from "./css-syntax";
+import { ESCAPE, splitTopLevel } from "./css-syntax";
 import { type RelativeTo, isCssWideKeyword, isMathFunction, listOf, parseLength, parseNumber, wordsOf } from "./css-values";
 
 /** A property and its value */
@@ -154,10 +154,10 @@ const FONT_STYLES: ReadonlySet<string> = new Set(["italic", "oblique", "normal"]
 const FONT_VARIANTS: ReadonlySet<string> = new Set(["small-caps"]);
 const FONT_WEIGHTS: ReadonlySet<string> = new Set(["bold", "bolder", "lighter"]);
 const FONT_STRETCH = /^(?:(?:ultra|extra|semi)-)?(?:condensed|expanded)$/;
-// The angle that can come after `oblique`
-const FONT_ANGLE = /^[+-]?[\d.]+(?:e[+-]?\d+)?(?:deg|grad|rad|turn)$/;
+const ANGLE = /^[+-]?[\d.]+(?:e[+-]?\d+)?(?:deg|grad|rad|turn)$/i;
+const ANGLE_IN_FUNCTION = /\d(?:deg|g?rad|turn)\b|\ba(?:cos|sin|tan2?)\(/i;
 // A name in a font's family, which doesn't start with a digit
-const FONT_NAME = /^-*(?:[a-z_\u0080-\uffff]|\\[^])(?:[\w\u0080-\uffff-]|\\[^])*$/i;
+const FONT_NAME = /^-*[a-z_\u0080-\uffff][\w\u0080-\uffff-]*$/i;
 const FONT_SIZES: ReadonlySet<string> = new Set([
     "xx-small",
     "x-small",
@@ -177,9 +177,13 @@ const isFontWeight = (word: string): boolean => {
     return FONT_WEIGHTS.has(word) || (weight >= 1 && weight <= 1000);
 };
 
+/** Whether a word is an angle: a number of one of its units, or a function of angles, such as `calc(5deg + 5deg)` */
+const isAngle = (word: string): boolean => ANGLE.test(word) || (LENGTH_PERCENTAGE.test(word) && ANGLE_IN_FUNCTION.test(word));
+
 /** Whether a value is a font's family: a string, or one or more names */
 const isFontFamily = (value: string): boolean => {
-    const words = wordsOf(value);
+    // An escape is a letter of its name, with the space that can end it, as in `\31 23`, which is `123`
+    const words = wordsOf(value.replace(ESCAPE, "x"));
     const isString = words.length === 1 && /^["']/.test(value);
     return isString || (words.length > 0 && !isCssWideKeyword(value) && words.every((word) => FONT_NAME.test(word)));
 };
@@ -200,27 +204,30 @@ const font = (value: string): readonly PropertyValue[] | undefined => {
             .map((part) => part.trim())
             .join("/"),
     );
-    const sizeIndex = words.findIndex((word) => {
+    // An `oblique` can have an angle after it, which is a word of its own, and can be a function, as a size can
+    const isObliqueAngle = (word: string, index: number): boolean =>
+        index > 0 && words[index - 1].toLowerCase() === "oblique" && isAngle(word);
+    const sizeIndex = words.findIndex((word, index) => {
         const [fontSize] = splitTopLevel(word, "/");
         // A number, such as `calc(300 + 400)`, is a weight, except 0
-        return FONT_SIZES.has(fontSize.toLowerCase()) || (LENGTH_PERCENTAGE.test(fontSize) && !parseNumber(fontSize));
+        return (
+            FONT_SIZES.has(fontSize.toLowerCase()) ||
+            (LENGTH_PERCENTAGE.test(fontSize) && !parseNumber(fontSize) && !isObliqueAngle(word, index))
+        );
     });
     if (sizeIndex === -1 || sizeIndex === words.length - 1) {
         return undefined;
     }
-    const before = words.slice(0, sizeIndex).map((word) => word.toLowerCase());
+    const before = words
+        .slice(0, sizeIndex)
+        .filter((word, index) => !isObliqueAngle(word, index))
+        .map((word) => word.toLowerCase());
     const [size, lineHeight = "normal"] = splitTopLevel(words[sizeIndex], "/");
     const family = words.slice(sizeIndex + 1).join(" ");
-    // Each of the four can also be `normal`, and the angle of an `oblique` is a word of its own
+    // Each of the four can also be `normal`
     const parts = oneOfEach(
         before.filter((word) => word !== "normal"),
-        [
-            (word) => FONT_STYLES.has(word),
-            (word) => FONT_VARIANTS.has(word),
-            isFontWeight,
-            (word) => FONT_STRETCH.test(word),
-            (word) => FONT_ANGLE.test(word),
-        ],
+        [(word) => FONT_STYLES.has(word), (word) => FONT_VARIANTS.has(word), isFontWeight, (word) => FONT_STRETCH.test(word)],
     );
     if (!parts || parseFloat(size) < 0 || !isLineHeight(lineHeight) || !listOf(family).every(isFontFamily)) {
         return undefined;

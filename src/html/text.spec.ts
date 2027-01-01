@@ -567,6 +567,12 @@ describe("htmlToContent: text", () => {
             },
         );
 
+        it("writes the font shorthand with the angle of an oblique as a calc(), and with an escape in a font's name", () => {
+            expect(html('<p style="font: oblique calc(5deg + 5deg) 12px \\31 23">a</p>')).toBe(
+                paragraphs(paragraph(text("a", { italics: true, size: 18, font: "123" }))),
+            );
+        });
+
         it.each(["oblique 0deg", "oblique -0turn"])("writes font-style: %s as upright", (value) => {
             expect(html(`<p><span style="font-style: ${value}">a</span></p>`)).toBe(paragraphs(paragraph(text("a"))));
         });
