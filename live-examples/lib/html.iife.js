@@ -8279,16 +8279,18 @@ var docxHtml = (function(exports, docx, docx_math) {
 	};
 	// src/html/css/css-syntax.ts
 	/** The closing bracket of each opening one */
-	var OPENING = /* @__PURE__ */ new Map([
+	var CLOSING_BRACKETS = /* @__PURE__ */ new Map([
 		["(", ")"],
 		["[", "]"],
 		["{", "}"]
 	]);
 	/**
 	* The CSS without its comments, each of which is a space, as it separates what is on either side of it. A comment
-	* that isn't closed runs to the end. Comments in strings are part of the strings.
+	* that isn't closed runs to the end. Comments in strings are part of the strings. Each of its new lines is a `\n`, as CSS
+	* reads them: https://www.w3.org/TR/css-syntax-3/#input-preprocessing
 	*/
-	var withoutComments = (css) => {
+	var withoutComments = (written) => {
+		const css = written.replace(/\r\n?|\f/g, "\n");
 		let result = "";
 		let index = 0;
 		while (index < css.length) {
@@ -8308,11 +8310,15 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}
 		return result;
 	};
+	var ESCAPED_CODE = /^[\da-f]{1,6}[ \t\n]?/i;
 	/** The index after the string that starts at `start`, after its closing quote, or at the end of a line it doesn't close */
 	var endOfString = (css, start) => {
 		const quote = css[start];
 		let index = start + 1;
-		while (index < css.length && css[index] !== quote && css[index] !== "\n") index += css[index] === "\\" ? 2 : 1;
+		while (index < css.length && css[index] !== quote && css[index] !== "\n") {
+			var _ESCAPED_CODE$exec$0$, _ESCAPED_CODE$exec;
+			index += css[index] === "\\" ? 1 + ((_ESCAPED_CODE$exec$0$ = (_ESCAPED_CODE$exec = ESCAPED_CODE.exec(css.slice(index + 1, index + 8))) === null || _ESCAPED_CODE$exec === void 0 ? void 0 : _ESCAPED_CODE$exec[0].length) !== null && _ESCAPED_CODE$exec$0$ !== void 0 ? _ESCAPED_CODE$exec$0$ : 1) : 1;
+		}
 		return Math.min(index + 1, css.length);
 	};
 	/**
@@ -8333,7 +8339,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				index = endOfString(css, index);
 				continue;
 			}
-			const closer = OPENING.get(character);
+			const closer = CLOSING_BRACKETS.get(character);
 			if (closing.length === 0 && characters.includes(character)) return index;
 			if (closer !== void 0) closing.push(closer);
 			else if (character === closing[closing.length - 1]) closing.pop();
@@ -8407,12 +8413,12 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var parseStyleSheet = (css) => rulesOf(withoutComments(css), []);
 	/** CSS's keywords that every property takes, and that can't be names */
 	var CSS_WIDE_KEYWORD = /^(?:inherit|initial|unset|revert|revert-layer)$/i;
-	var ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([^]))/gi;
+	var ESCAPE$1 = /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([^]))/gi;
 	/**
 	* Text with its CSS escapes read, such as `\5B8B\4F53` for the font 宋体 and `Segoe\ UI`. The code of no character is
 	* U+FFFD: https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point
 	*/
-	var readAllEscapes = (text) => text.replace(ESCAPE, (_, hex, newLine, character) => {
+	var readAllEscapes = (text) => text.replace(ESCAPE$1, (_, hex, newLine, character) => {
 		if (hex === void 0) return newLine === void 0 ? character : "";
 		const code = Number.parseInt(hex, 16);
 		return code === 0 || code > 1114111 || code >= 55296 && code <= 57343 ? "�" : String.fromCodePoint(code);
@@ -8522,8 +8528,28 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var isMathFunction = (value) => MATH_FUNCTION.test(value.trim().toLowerCase());
 	var DEEPEST_CALC = 100;
 	var NUMBER$1 = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
-	/** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
-	var wordsOf = (value) => splitTopLevel(value.trim(), " 	\n\r\f").filter((word) => word !== "");
+	var ESCAPE = String.raw`\\(?:[0-9a-f]{1,6}[ \t\n]?|[^])`;
+	var NAME = String.raw`(?:[\w\u0080-\uffff-]+|${ESCAPE})+`;
+	var TOKENS = new RegExp(String.raw`([ \t\r\n\f]+)|("(?:[^"\\\n]+|${ESCAPE})*"?|'(?:[^'\\\n]+|${ESCAPE})*'?|[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:%|(?!-?\.?\d)${NAME})?|#?${NAME})|[^]`, "gi");
+	/**
+	* The words of a value, such as `1px`, `solid` and `rgb(0, 0, 0)`, split at the spaces that aren't in brackets or strings.
+	*
+	* They are also split where CSS needs no space, as minified CSS has none there: `0-15px`, `5%auto`, `12px"Open Sans"` and
+	* `url(a.png)#fff` are two words each. What a slash or a comma is between is one, such as `12px/1.5`.
+	*/
+	var wordsOf = (value) => {
+		const closing = [];
+		let isAfterWord = false;
+		return value.replace(TOKENS, (text, space, word) => {
+			const isSplit = closing.length === 0 && (space !== void 0 || word !== void 0 && isAfterWord);
+			const closer = CLOSING_BRACKETS.get(text);
+			const isEnd = text === closing[closing.length - 1];
+			if (closer !== void 0) closing.push(closer);
+			else if (isEnd) closing.pop();
+			isAfterWord = word !== void 0 || isEnd;
+			return isSplit ? `\u0000${word !== null && word !== void 0 ? word : ""}` : text;
+		}).split("\0").filter((word) => word !== "");
+	};
 	/** The values of a list, such as the fonts of `font-family`, split at the commas that aren't in brackets or strings */
 	var listOf = (value) => splitTopLevel(value, ",").map((item) => item.trim());
 	/**
@@ -9248,7 +9274,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}
 		const [channels, alpha, ...more] = body.split("/");
 		return more.length === 0 ? {
-			channels: channels.trim().split(/\s+/),
+			channels: wordsOf(channels),
 			alpha: alpha === null || alpha === void 0 ? void 0 : alpha.trim(),
 			legacy: false
 		} : void 0;
@@ -9266,7 +9292,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	};
 	/** Reads one of the colours of a color-mix(), with its percentage, which can be before or after it */
 	var readMixed = (text, depth) => {
-		const words = wordsOf(text.replace(/[)%](?=\S)/g, "$& "));
+		const words = wordsOf(text);
 		const [color] = words.map((word) => readColor(word, depth)).filter((read) => read !== void 0);
 		const [share] = words.map((word) => parseLength(word)).filter((length) => (length === null || length === void 0 ? void 0 : length.unit) === "%" && length.value >= 0 && length.value <= 100);
 		return color && words.length === (share ? 2 : 1) ? _objectSpread2(_objectSpread2({}, color), {}, { share: share === null || share === void 0 ? void 0 : share.value }) : void 0;
