@@ -14781,7 +14781,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		["hiragana", docx.LevelFormat.AIUEO_FULL_WIDTH],
 		["katakana-iroha", docx.LevelFormat.IROHA_FULL_WIDTH],
 		["hiragana-iroha", docx.LevelFormat.IROHA_FULL_WIDTH],
-		["korean-hangul-formal", docx.LevelFormat.GANADA],
+		["korean-hangul-formal", docx.LevelFormat.KOREAN_COUNTING],
 		["hangul", docx.LevelFormat.GANADA],
 		["hangul-consonant", docx.LevelFormat.CHOSUNG],
 		["cjk-earthly-branch", docx.LevelFormat.IDEOGRAPH_ZODIAC],
