@@ -6,6 +6,7 @@ import {
     ColumnBreak,
     HeightRule,
     type IBorderOptions,
+    LineRuleType,
     Paragraph,
     ShadingType,
     Table,
@@ -93,6 +94,106 @@ describe("htmlToContent: tables", () => {
             expect(html("<table><tr><td>a</td></tr></table><table><caption>c</caption><tr><td>b</td></tr></table>")).not.toContain(
                 "w:vanish",
             );
+        });
+    });
+
+    describe("the margins above and below it, which Word's tables have no space for", () => {
+        const table = (): Table => new Table({ rows: [row(cell("c"))] });
+        const paragraph = (value: string, options: ConstructorParameters<typeof Paragraph>[0] & object = {}): Paragraph =>
+            new Paragraph({ ...options, children: [text(value)] });
+        const source = (style: string, caption = ""): string => `<table style="${style}">${caption}<tr><td>c</td></tr></table>`;
+
+        it.each([
+            ["both", "margin: 20pt 0 10pt", { spacing: { after: 400 } }, { spacing: { before: 200 } }],
+            ["one above it", "margin-top: 20pt", { spacing: { after: 400 } }, {}],
+            ["one below it", "margin-bottom: 10pt", {}, { spacing: { before: 200 } }],
+            ["margins of 0", "margin: 0", {}, {}],
+            ["negative margins", "margin: -20pt 0", {}, {}],
+        ])("writes them as the space after the paragraph before it and before the one after it: %s", (_, style, above, below) => {
+            expect(html(`<p>a</p>${source(style)}<p>b</p>`)).toBe(formatted([paragraph("a", above), table(), paragraph("b", below)]));
+        });
+
+        it("joins them with the margins of those paragraphs, so the larger of the two is written", () => {
+            const between = (margin: string): string =>
+                html(`<p style="margin-bottom: ${margin}">a</p>${source("margin: 20pt 0")}<p style="margin-top: ${margin}">b</p>`);
+            const written = (space: number): string =>
+                formatted([paragraph("a", { spacing: { after: space } }), table(), paragraph("b", { spacing: { before: space } })]);
+            expect(between("30pt")).toBe(written(600));
+            expect(between("5pt")).toBe(written(400));
+        });
+
+        it("joins them with the margins of the block it is the first or last in, and adds that block's padding", () => {
+            const between = (block: string): string => html(`<p>a</p><div style="${block}">${source("margin: 20pt 0")}</div><p>b</p>`);
+            const written = (space: number): string =>
+                formatted([paragraph("a", { spacing: { after: space } }), table(), paragraph("b", { spacing: { before: space } })]);
+            expect(between("margin: 30pt 0")).toBe(written(600));
+            expect(between("margin: 10pt 0")).toBe(written(400));
+            expect(between("margin: 10pt 0; padding: 5pt 0")).toBe(written(700));
+            // Padding keeps a paragraph's margin and the table apart, so both are written
+            expect(html(`<p style="margin-bottom: 12pt">a</p><div style="padding-top: 24pt">${source("")}</div>`)).toBe(
+                formatted([paragraph("a", { spacing: { after: 720 } }), table()]),
+            );
+        });
+
+        it("writes them around the table and its caption", () => {
+            const caption = (options: ConstructorParameters<typeof Paragraph>[0] & object): Paragraph =>
+                paragraph("d", { alignment: AlignmentType.CENTER, ...options });
+            expect(html(`<p>a</p>${source("margin: 20pt 0 10pt", "<caption>d</caption>")}<p>b</p>`)).toBe(
+                formatted([
+                    paragraph("a"),
+                    caption({ keepNext: true, spacing: { before: 400 } }),
+                    table(),
+                    paragraph("b", { spacing: { before: 200 } }),
+                ]),
+            );
+            expect(html(`<p>a</p>${source("margin: 20pt 0 10pt; caption-side: bottom", "<caption>d</caption>")}<p>b</p>`)).toBe(
+                formatted([paragraph("a", { spacing: { after: 400 } }), table(), caption({ spacing: { after: 200 } }), paragraph("b")]),
+            );
+        });
+
+        it("writes those between two tables in the paragraph that keeps them apart, shown as a line a point high", () => {
+            const apart = (space: number): string =>
+                formatted([
+                    table(),
+                    // With no space after it, which it would have from the document's styles
+                    new Paragraph({ spacing: { before: space - 20, after: 0, line: 20, lineRule: LineRuleType.EXACT } }),
+                    table(),
+                ]);
+            expect(html(source("margin-bottom: 20pt") + source("margin-top: 10pt"))).toBe(apart(400));
+            expect(html(source("") + source("margin-top: 10pt"))).toBe(apart(200));
+            expect(html(`<div style="padding-bottom: 5pt">${source("margin-bottom: 20pt")}</div>${source("margin-top: 10pt")}`)).toBe(
+                apart(700),
+            );
+        });
+
+        it.each([
+            ["a list item", "<ul><li>", "</li></ul>"],
+            ["a blockquote", "<blockquote>", "</blockquote>"],
+            ["a table cell", "<table><tr><td>", "</td></tr></table>"],
+        ])("writes them in %s", (_, open, close) => {
+            const spacings = html(`${open}<p>a</p>${source("margin: 20pt 0 10pt")}<p>b</p>${close}`).match(/<w:spacing [^>]*>/g);
+            expect(spacings).toEqual(['<w:spacing w:after="400"/>', '<w:spacing w:before="200"/>']);
+        });
+
+        it("joins them with the margins in the same inline block, and not with those outside it", () => {
+            const block = `${source("margin: 20pt 0")}<p style="margin: 30pt 0">a</p>${source("margin: 20pt 0")}`;
+            expect(html(`<div style="margin: 40pt 0"><span style="display: inline-block">${block}</span></div><p>b</p>`)).toBe(
+                formatted([
+                    table(),
+                    paragraph("a", { spacing: { before: 600, after: 600 } }),
+                    table(),
+                    paragraph("b", { spacing: { before: 1200 } }),
+                ]),
+            );
+        });
+
+        it("leaves out those with no paragraph to go in: at the start, at the end and at a page break", () => {
+            expect(html(source("margin: 20pt 0"))).toBe(formatted([table()]));
+            const broken = (margin: string): string =>
+                html(`<p>a</p>${source(`${margin}break-before: page; break-after: page`)}<p>b</p>${source(`${margin}break-before: page`)}`);
+            expect(broken("margin: 20pt 0; ")).toBe(broken(""));
+            const tables = (margin: string): string => html(source(margin) + source(`${margin}break-before: page`));
+            expect(tables("margin: 20pt 0; ")).toBe(tables(""));
         });
     });
 

@@ -118,6 +118,10 @@ export type TableBlock = {
     readonly type: "table";
     readonly options: Omit<ITableOptions, "rows">;
     readonly rows: readonly RowBlock[];
+    /** The space above and below it, in twips, which goes in the paragraphs next to it, as a table has none in Word */
+    readonly spacing?: { readonly before?: number; readonly after?: number };
+    /** How much of that space is margins, which join those of the blocks next to it and of a block it is the first or last in */
+    readonly margin?: { readonly before?: number; readonly after?: number };
 };
 
 /** A break between blocks, such as a page break from `break-before: page`, which goes in the block after it */

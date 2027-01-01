@@ -601,12 +601,13 @@ const readInline = (
 ): readonly Content[] => {
     const contents = element.children.map((child) => readNode(child, inner, conversion));
     const content = (element.name === "ruby" ? rubyOf(element, contents) : undefined) ?? contents.flat();
-    return isBeside(style, parentState)
-        ? content
-              .filter(({ type }) => type !== "empty-block")
-              // Margins in an inline block stay in it
-              .map((item) => (item.type === "paragraph" ? { ...item, margin: undefined } : item))
-        : content;
+    if (!isBeside(style, parentState)) {
+        return content;
+    }
+    // Margins in an inline block stay in it, so those at its start and end join none outside it
+    const inside = { space: 0, margin: 0, joins: false, always: false };
+    const shown = content.filter(({ type }) => type !== "empty-block");
+    return spacedAt(spacedAt(shown, "before", inside), "after", inside);
 };
 
 /** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
@@ -625,10 +626,10 @@ const withBreaks = <T extends Content>(
     ...(breakAfter ? [{ type: "block-break", kind: breakAfter } as const] : []),
 ];
 
-/** The paragraph of a rule or a block image, with the space of its margins above and below it */
-const withMargins = ({ margin }: ComputedStyle, paragraph: ParagraphBlock): readonly Block[] => {
+/** A rule, a block image, or a table and its caption, with the space of its margins above and below it */
+const withMargins = <T extends Content>({ margin }: ComputedStyle, ...blocks: readonly T[]): readonly (T | Block)[] => {
     const [before, after] = [margin.top, margin.bottom].map((side) => twips(Math.max(points(side), 0)));
-    const above = spacedAt([paragraph], "before", { space: before, margin: before, joins: false, always: false });
+    const above = spacedAt(blocks, "before", { space: before, margin: before, joins: false, always: false });
     return spacedAt(above, "after", { space: after, margin: after, joins: false, always: false });
 };
 
@@ -1098,22 +1099,23 @@ const readBlock = (
     return [...withBreaks(style, blocks), ...bookmarks];
 };
 
-/** The index of the first or last paragraph or table of blocks, or -1 if there is none */
-const edgeOf = (blocks: readonly Block[], edge: "before" | "after"): number =>
-    edge === "before"
-        ? blocks.findIndex((candidate) => candidate.type !== "block-break")
-        : blocks.map((candidate) => candidate.type !== "block-break").lastIndexOf(true);
+/** The index of the first or last paragraph or table of content, or -1 if there is none */
+const edgeOf = (content: readonly Content[], edge: "before" | "after"): number => {
+    const blocks = content.map(({ type }) => type === "paragraph" || type === "table");
+    return edge === "before" ? blocks.indexOf(true) : blocks.lastIndexOf(true);
+};
 
 /**
- * Blocks with the space of the block they are in added before the first paragraph, or after the last, when it is one.
+ * Blocks with the space of the block they are in added before the first paragraph or table, or after the last. A table
+ * keeps its space for the paragraph next to it, as it has none of its own in Word.
  *
  * @param space - The space, with the block's margin and padding
  * @param margin - How much of it is a margin that can join those of the blocks around the block
  * @param joins - Whether the space joins the paragraph's margin, so the larger of the two is written, rather than both
  * @param always - Whether no space is written too
  */
-const spacedAt = (
-    blocks: readonly Block[],
+const spacedAt = <T extends Content>(
+    blocks: readonly T[],
     edge: "before" | "after",
     {
         space,
@@ -1121,17 +1123,18 @@ const spacedAt = (
         joins,
         always,
     }: { readonly space: number; readonly margin: number; readonly joins: boolean; readonly always: boolean },
-): readonly Block[] => {
+): readonly (T | Block)[] => {
     const index = edgeOf(blocks, edge);
-    const block = blocks[index] as Block | undefined;
-    if (block?.type !== "paragraph") {
+    const block = blocks[index] as ParagraphBlock | TableBlock | undefined;
+    if (block === undefined) {
         return blocks;
     }
     const joined = joins ? (block.margin?.[edge] ?? 0) : 0;
-    const spacing = { ...block.format.spacing, [edge]: (block.format.spacing?.[edge] ?? 0) + Math.max(space - joined, 0) };
-    const spaced: ParagraphBlock = {
+    const own = block.type === "paragraph" ? block.format.spacing : block.spacing;
+    const spacing = { ...own, [edge]: (own?.[edge] ?? 0) + Math.max(space - joined, 0) };
+    const spaced: Block = {
         ...block,
-        ...(space > 0 || always ? { format: { ...block.format, spacing } } : {}),
+        ...(space > 0 || always ? (block.type === "paragraph" ? { format: { ...block.format, spacing } } : { spacing }) : {}),
         margin: { ...block.margin, [edge]: Math.max(joined, margin) },
     };
     return [...blocks.slice(0, index), spaced, ...blocks.slice(index + 1)];
@@ -1740,7 +1743,9 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         breakBefore: pageOr(style.breakBefore, breakBeforeRow(0)),
         breakAfter: startsPage ? "page" : pageOr(style.breakAfter, breakBeforeRow(rowStates.length)),
     };
-    return [...withBreaks(breaks, isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]), ...bookmarks];
+    // The table's margins are around it and its caption
+    const blocks = withMargins(style, ...(isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]));
+    return [...withBreaks(breaks, blocks), ...bookmarks];
 };
 
 /** Reads a cell's blocks, with its own bookmarks at their start, and then those that have no paragraph to go in */
