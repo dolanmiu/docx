@@ -676,27 +676,39 @@ const SPACES_BY_WIDTH: readonly (readonly [number, string])[] = [
     [1, QUAD],
 ];
 
-/** LaTeX's units in em, in its usual 10pt font */
-const UNITS: Readonly<Record<string, number>> = {
-    em: 1,
-    ex: 0.43,
-    mu: 1 / 18,
-    pt: 0.1,
-    bp: 0.1,
-    pc: 1.2,
-    mm: 0.285,
-    cm: 2.85,
-    in: 7.23,
-};
+/** LaTeX's units, and the lengths it has names for that formulas are spaced with, in em, in its usual 10pt font */
+const UNITS: ReadonlyMap<string, number> = new Map([
+    ["em", 1],
+    ["ex", 0.43],
+    ["mu", 1 / 18],
+    ["pt", 0.1],
+    ["bp", 0.1],
+    ["pc", 1.2],
+    ["mm", 0.285],
+    ["cm", 2.85],
+    ["in", 7.23],
+    ["\\nulldelimiterspace", 0.12],
+    ["\\thinmuskip", 3 / 18],
+    ["\\medmuskip", 4 / 18],
+    ["\\thickmuskip", 5 / 18],
+    ["\\arraycolsep", 0.5],
+    ["\\parindent", 1.5],
+]);
 
-/** A width, such as `1em`, and how much it can stretch and shrink, such as `plus 2pt`, which is nothing to Word */
+/**
+ * A width, such as `1em` or `-\thinmuskip`, and how much it can stretch and shrink, such as `plus 2pt`, which is nothing to
+ * Word. Only a length with a name can be without a number
+ */
 export const WIDTH =
-    /^([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*(em|ex|mu|pt|bp|pc|mm|cm|in)(?:\s*(?:plus|minus)\s*[-+]?[\d.]+\s*(?:em|ex|mu|pt|bp|pc|mm|cm|in|fil{1,3}))*/;
+    /^([-+]?(?:\d+(?:\.\d*)?|\.\d+|(?=\s*\\)))\s*(em|ex|mu|pt|bp|pc|mm|cm|in|\\(?:nulldelimiterspace|(?:thin|med|thick)muskip|arraycolsep|parindent)(?![A-Za-z]))(?:\s*(?:plus|minus)\s*[-+]?[\d.]+\s*(?:em|ex|mu|pt|bp|pc|mm|cm|in|fil{1,3}))*/;
 
-/** The space closest to a width, up to a quad: none for a negative one, which Word has no way to write, and a quad for one it can't read */
+/**
+ * The space closest to a width, up to a quad: none for a negative one, which Word has no way to write, and a quad for
+ * another one it can't read, such as `0.5\textwidth`
+ */
 export const spaceOfWidth = (width: string): string => {
-    const [, amount, unit] = WIDTH.exec(width) ?? [undefined, "1", "em"];
-    const em = Number(amount) * UNITS[unit];
+    const [, amount, unit] = WIDTH.exec(width) ?? [undefined, width.startsWith("-") ? "-" : "", "em"];
+    const em = Number(/\d/.test(amount) ? amount : `${amount}1`) * UNITS.get(unit)!;
     return SPACES_BY_WIDTH.reduce((closest, space) => (Math.abs(space[0] - em) < Math.abs(closest[0] - em) ? space : closest))[1];
 };
 

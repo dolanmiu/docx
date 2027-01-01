@@ -922,20 +922,42 @@ describe("latexToMath", () => {
             ["\\hskip 2cm", "\u2003"],
             ["\\hspace{2pt}", "\u2005"],
             ["\\hspace{\\parindent}", "\u2003"],
+            ["\\hspace{0.5\\textwidth}", "\u2003"],
+            ["\\hspace{\\arraycolsep}", "\u2002"],
+            ["\\kern\\nulldelimiterspace ", "\u2009"],
+            ["\\mskip\\thinmuskip ", "\u2009"],
+            ["\\mskip 1\\medmuskip ", "\u2005"],
+            ["\\mkern+\\thickmuskip ", "\u2004"],
+            ["\\hskip 2\\arraycolsep ", "\u2003"],
         ])("writes %s as the closest space to its width", (latex, width) => {
             expect(read(`a${latex}b`)).toBe(written(run(`a${width}b`)));
         });
 
-        it.each(["\\mkern-3mu ", "\\kern-.1em", "\\mspace{-9mu}", "\\hspace{-1em}", "\\hskip0pt"])(
-            "leaves out %s, which has no width to add",
+        it.each([
+            "\\mkern-3mu ",
+            "\\kern-.1em",
+            "\\mspace{-9mu}",
+            "\\hspace{-1em}",
+            "\\hskip0pt",
+            "\\mskip-\\thinmuskip ",
+            "\\kern -2\\nulldelimiterspace ",
+            "\\hspace{-\\arraycolsep}",
+            "\\hspace{-0.5\\textwidth}",
+        ])("leaves out %s, which has no width to add", (latex) => {
+            expect(read(`a${latex}b`)).toBe(written(run("ab")));
+        });
+
+        it("reads a slanted fraction that takes away the space of its empty bracket with \\kern-\\nulldelimiterspace", () => {
+            const fraction = (end: string): string => read(`1 \\mathord{\\left/ {\\vphantom {1 2}} \\right. ${end}} 2`);
+            expect(fraction("\\kern-\\nulldelimiterspace")).toBe(fraction(""));
+        });
+
+        it.each(["a\\kern b", "a\\kern{}b", "a\\kern em", "a\\kern\\alpha", "a\\kern-\\thinmuskips"])(
+            "throws for a \\kern without a width, as in %s",
             (latex) => {
-                expect(read(`a${latex}b`)).toBe(written(run("ab")));
+                expect(() => latexToMath(latex)).toThrow("latexToMath: \\kern needs a width, such as 1em, at character");
             },
         );
-
-        it.each(["a\\kern b", "a\\kern{}b"])("throws for a \\kern without a width, as in %s", (latex) => {
-            expect(() => latexToMath(latex)).toThrow("latexToMath: \\kern needs a width, such as 1em, at character");
-        });
     });
 
     describe("environments", () => {
