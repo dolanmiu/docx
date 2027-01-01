@@ -47,7 +47,7 @@ const NUMBERS: ReadonlyMap<string, Format> = new Map([
     ["cjk-ideographic", LevelFormat.TAIWANESE_COUNTING],
     ["trad-chinese-informal", LevelFormat.TAIWANESE_COUNTING],
     ["trad-chinese-formal", LevelFormat.IDEOGRAPH_LEGAL_TRADITIONAL],
-    ["simp-chinese-informal", LevelFormat.CHINESE_COUNTING],
+    ["simp-chinese-informal", LevelFormat.CHINESE_COUNTING_THOUSAND],
     ["simp-chinese-formal", LevelFormat.CHINESE_LEGAL_SIMPLIFIED],
     ["japanese-informal", LevelFormat.JAPANESE_COUNTING],
     ["japanese-formal", LevelFormat.JAPANESE_LEGAL],

@@ -248,7 +248,7 @@ describe("htmlToContent: lists", () => {
             ["cjk-earthly-branch", "ideographZodiac", "%1."],
             ["cjk-heavenly-stem", "ideographTraditional", "%1."],
             ["trad-chinese-formal", "ideographLegalTraditional", "%1."],
-            ["simp-chinese-informal", "chineseCounting", "%1."],
+            ["simp-chinese-informal", "chineseCountingThousand", "%1."],
             ["simp-chinese-formal", "chineseLegalSimplified", "%1."],
             ["devanagari", "hindiNumbers", "%1."],
             ["hebrew", "hebrew1", "%1."],
