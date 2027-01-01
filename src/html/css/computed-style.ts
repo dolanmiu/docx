@@ -301,8 +301,11 @@ const colorOf = (value: string, currentColor: string | undefined, keyword = curr
 /** The first family of a `font-family` that Word can have, or a font for its generic family */
 const fontFamilyOf = (value: string): string | undefined => {
     for (const family of listOf(value)) {
-        const name = unquote(family);
-        const generic = /^["']/.test(family.trim()) ? "" : name.toLowerCase();
+        const isString = /^["']/.test(family);
+        const text = unquote(family);
+        // The words of a name without quotes have one space between them: https://www.w3.org/TR/css-fonts-4/#family-name-syntax
+        const name = isString ? text : text.replace(/[ \t\r\n\f]+/g, " ");
+        const generic = isString ? "" : name.toLowerCase();
         if (GENERIC_FAMILIES.has(generic)) {
             const font = GENERIC_FAMILIES.get(generic);
             if (font) {
