@@ -46,6 +46,9 @@ const NUMBERS: ReadonlyMap<string, Format> = new Map([
     ["cjk-decimal", LevelFormat.IDEOGRAPH__DIGITAL],
     ["cjk-ideographic", LevelFormat.TAIWANESE_COUNTING],
     ["trad-chinese-informal", LevelFormat.TAIWANESE_COUNTING],
+    ["trad-chinese-formal", LevelFormat.IDEOGRAPH_LEGAL_TRADITIONAL],
+    ["simp-chinese-informal", LevelFormat.CHINESE_COUNTING_THOUSAND],
+    ["simp-chinese-formal", LevelFormat.CHINESE_LEGAL_SIMPLIFIED],
     ["japanese-informal", LevelFormat.JAPANESE_COUNTING],
     ["japanese-formal", LevelFormat.JAPANESE_LEGAL],
     ["katakana", LevelFormat.AIUEO_FULL_WIDTH],
@@ -57,6 +60,9 @@ const NUMBERS: ReadonlyMap<string, Format> = new Map([
     ["hangul-consonant", LevelFormat.CHOSUNG],
     ["cjk-earthly-branch", LevelFormat.IDEOGRAPH_ZODIAC],
     ["cjk-heavenly-stem", LevelFormat.IDEOGRAPH_TRADITIONAL],
+    ["devanagari", LevelFormat.HINDI_NUMBERS],
+    ["hebrew", LevelFormat.HEBREW1],
+    ["thai", LevelFormat.THAI_NUMBERS],
 ]);
 
 // The bullets of a list in a list, and of one in that, and so on, as a browser has them
