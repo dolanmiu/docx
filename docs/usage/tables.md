@@ -1012,7 +1012,7 @@ const doc = new Document({
 
 ### Table Look (Conditional Formatting)
 
-Control which conditional formatting from a table style is applied. Table styles can define special formatting for the first row, first column, etc. Use `tableLook` to toggle these formatting options.
+Control which conditional formatting from a table style is applied. Table styles can define [special formatting for the first row, first column, etc.](usage/styling-with-js.md#header-rows-and-banded-rows) Use `tableLook` to toggle these formatting options.
 
 ```ts live
 import { Document, Paragraph, Table, TableCell, TableRow } from "docx";

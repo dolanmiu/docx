@@ -173,5 +173,75 @@ describe("StyleForTable", () => {
                 "w:style": { _attr: { "w:type": "table", "w:styleId": "TableGrid" } },
             });
         });
+
+        it("should write the borders around a part of the table and the lines inside it", () => {
+            const style = new StyleForTable({
+                id: "Lined",
+                conditionalFormats: {
+                    firstRow: {
+                        cell: {
+                            borders: {
+                                insideVertical: { style: BorderStyle.NIL },
+                                insideHorizontal: { style: BorderStyle.NIL },
+                                bottom: { style: BorderStyle.DOUBLE },
+                            },
+                        },
+                    },
+                },
+            });
+            expect(new Formatter().format(style)["w:style"][1]).to.deep.equal({
+                "w:tblStylePr": [
+                    { _attr: { "w:type": "firstRow" } },
+                    {
+                        "w:tcPr": [
+                            {
+                                "w:tcBorders": [
+                                    { "w:bottom": { _attr: { "w:val": "double" } } },
+                                    { "w:insideH": { _attr: { "w:val": "nil" } } },
+                                    { "w:insideV": { _attr: { "w:val": "nil" } } },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            });
+        });
+
+        it("should write the formatting of parts of the table after the table's", () => {
+            const style = new StyleForTable({
+                id: "Banded",
+                table: { alignment: AlignmentType.CENTER },
+                conditionalFormats: {
+                    firstRow: { paragraph: { keepNext: true }, run: { bold: true }, cell: { shading: { fill: "1F4E79" } } },
+                    evenRows: { cell: { verticalAlign: "center" } },
+                    evenColumns: { run: { bold: true } },
+                },
+            });
+            const bold = { "w:rPr": [{ "w:b": {} }, { "w:bCs": {} }] };
+            expect(new Formatter().format(style)["w:style"].slice(1)).to.deep.equal([
+                {
+                    "w:tblPr": [
+                        { "w:tblStyleRowBandSize": { _attr: { "w:val": 1 } } },
+                        { "w:tblStyleColBandSize": { _attr: { "w:val": 1 } } },
+                        { "w:jc": { _attr: { "w:val": "center" } } },
+                    ],
+                },
+                {
+                    "w:tblStylePr": [
+                        { _attr: { "w:type": "firstRow" } },
+                        { "w:pPr": [{ "w:keepNext": {} }] },
+                        bold,
+                        { "w:tcPr": [{ "w:shd": { _attr: { "w:val": "clear", "w:fill": "1F4E79" } } }] },
+                    ],
+                },
+                {
+                    "w:tblStylePr": [
+                        { _attr: { "w:type": "band2Horz" } },
+                        { "w:tcPr": [{ "w:vAlign": { _attr: { "w:val": "center" } } }] },
+                    ],
+                },
+                { "w:tblStylePr": [{ _attr: { "w:type": "band2Vert" } }, bold] },
+            ]);
+        });
     });
 });

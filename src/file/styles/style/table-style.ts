@@ -10,11 +10,13 @@
 import { type AlignmentType, type IParagraphStylePropertiesOptions, ParagraphProperties, createAlignment } from "@file/paragraph";
 import { type IRunStylePropertiesOptions, RunProperties } from "@file/paragraph/run/properties";
 import { type IShadingAttributesProperties, createShading } from "@file/shading";
+import type { ITableStyleCellBorders } from "@file/table/table-cell/table-cell-components";
+import { type ITableCellPropertiesOptionsBase, TableCellProperties } from "@file/table/table-cell/table-cell-properties";
 import { type ITableCellSpacingProperties, createTableCellSpacing } from "@file/table/table-cell-spacing";
 import { type ITableBordersOptions, TableBorders } from "@file/table/table-properties/table-borders";
 import { type ITableCellMarginOptions, createTableCellMargin } from "@file/table/table-properties/table-cell-margin";
 import { type ITableWidthProperties, createTableWidthElement } from "@file/table/table-width";
-import { IgnoreIfEmptyXmlComponent } from "@file/xml-components";
+import { IgnoreIfEmptyXmlComponent, NextAttributeComponent, NumberValueElement, XmlComponent } from "@file/xml-components";
 
 import { type IStyleOptions, Style } from "./style";
 
@@ -46,6 +48,34 @@ export type ITableStylePropertiesOptions = {
     readonly margins?: ITableCellMarginOptions;
 };
 
+/** The part of a table each conditional format is for, named as Word's "Apply formatting to" list has them (`ST_TblStyleOverrideType`) */
+const CONDITIONS = {
+    firstRow: "firstRow",
+    lastRow: "lastRow",
+    firstColumn: "firstCol",
+    lastColumn: "lastCol",
+    oddRows: "band1Horz",
+    evenRows: "band2Horz",
+    oddColumns: "band1Vert",
+    evenColumns: "band2Vert",
+    topLeftCell: "nwCell",
+    topRightCell: "neCell",
+    bottomLeftCell: "swCell",
+    bottomRightCell: "seCell",
+} as const;
+
+/** The formatting that a table style gives one part of a table, over the formatting it gives the whole table */
+export type ITableStyleConditionalFormatOptions = {
+    /** Paragraph properties of the paragraphs in the part */
+    readonly paragraph?: IParagraphStylePropertiesOptions;
+    /** Run properties of the text in the part */
+    readonly run?: IRunStylePropertiesOptions;
+    /** Formatting of the part's cells */
+    readonly cell?: Pick<ITableCellPropertiesOptionsBase, "margins" | "shading" | "verticalAlign"> & {
+        readonly borders?: ITableStyleCellBorders;
+    };
+};
+
 /**
  * Options for creating a table style.
  *
@@ -53,6 +83,7 @@ export type ITableStylePropertiesOptions = {
  * @property paragraph - Paragraph properties of the paragraphs in the table
  * @property run - Run properties of the text in the table
  * @property table - Formatting of the table, such as its borders and cell margins
+ * @property conditionalFormats - Formatting of parts of the table, such as its first row or every other row
  */
 export type ITableStyleOptions = {
     /** Unique identifier for the table style, which a `Table` gives as its `style` */
@@ -63,6 +94,8 @@ export type ITableStyleOptions = {
     readonly run?: IRunStylePropertiesOptions;
     /** Formatting of the table, such as its borders and cell margins */
     readonly table?: ITableStylePropertiesOptions;
+    /** Formatting of parts of the table, such as its first row or every other row, which a `Table`'s `tableLook` turns on */
+    readonly conditionalFormats?: Readonly<Partial<Record<keyof typeof CONDITIONS, ITableStyleConditionalFormatOptions>>>;
 } & Omit<IStyleOptions, "next" | "link">;
 
 /**
@@ -70,8 +103,20 @@ export type ITableStyleOptions = {
  * in a style.
  */
 class TableStyleProperties extends IgnoreIfEmptyXmlComponent {
-    public constructor({ alignment, cellSpacing, indent, borders, shading, margins }: ITableStylePropertiesOptions) {
+    public constructor(
+        { alignment, cellSpacing, indent, borders, shading, margins }: ITableStylePropertiesOptions,
+        { oddRows, evenRows, oddColumns, evenColumns }: NonNullable<ITableStyleOptions["conditionalFormats"]>,
+    ) {
         super("w:tblPr");
+
+        // Word only bands the rows and columns of a style that says how many are in a band
+        if (oddRows || evenRows) {
+            this.root.push(new NumberValueElement("w:tblStyleRowBandSize", 1));
+        }
+
+        if (oddColumns || evenColumns) {
+            this.root.push(new NumberValueElement("w:tblStyleColBandSize", 1));
+        }
 
         if (alignment) {
             this.root.push(createAlignment(alignment));
@@ -104,6 +149,35 @@ class TableStyleProperties extends IgnoreIfEmptyXmlComponent {
 }
 
 /**
+ * The formatting of one part of a table in a table style.
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:complexType name="CT_TblStylePr">
+ *   <xsd:sequence>
+ *     <xsd:element name="pPr" type="CT_PPrGeneral" minOccurs="0"/>
+ *     <xsd:element name="rPr" type="CT_RPr" minOccurs="0"/>
+ *     <xsd:element name="tblPr" type="CT_TblPrBase" minOccurs="0"/>
+ *     <xsd:element name="trPr" type="CT_TrPr" minOccurs="0" maxOccurs="1"/>
+ *     <xsd:element name="tcPr" type="CT_TcPr" minOccurs="0" maxOccurs="1"/>
+ *   </xsd:sequence>
+ *   <xsd:attribute name="type" type="ST_TblStyleOverrideType" use="required"/>
+ * </xsd:complexType>
+ * ```
+ */
+class TableStyleConditionalFormat extends XmlComponent {
+    public constructor(condition: keyof typeof CONDITIONS, { paragraph, run, cell = {} }: ITableStyleConditionalFormatOptions) {
+        super("w:tblStylePr");
+        this.root.push(
+            new NextAttributeComponent({ type: { key: "w:type", value: CONDITIONS[condition] } }),
+            new ParagraphProperties(paragraph, { implicitListParagraphStyle: false, inListOrder: false }),
+            new RunProperties(run),
+            new TableCellProperties(cell),
+        );
+    }
+}
+
+/**
  * Represents a table style in a WordprocessingML document.
  *
  * Table styles format whole tables: their borders, shading, cell margins and the text in them. A `Table` takes one by
@@ -120,6 +194,7 @@ class TableStyleProperties extends IgnoreIfEmptyXmlComponent {
  *     <xsd:element name="pPr" type="CT_PPrGeneral" minOccurs="0" maxOccurs="1"/>
  *     <xsd:element name="rPr" type="CT_RPr" minOccurs="0" maxOccurs="1"/>
  *     <xsd:element name="tblPr" type="CT_TblPrBase" minOccurs="0" maxOccurs="1"/>
+ *     <xsd:element name="tblStylePr" type="CT_TblStylePr" minOccurs="0" maxOccurs="unbounded"/>
  *   </xsd:sequence>
  *   <xsd:attribute name="type" type="ST_StyleType" use="optional"/>
  *   <xsd:attribute name="styleId" type="s:ST_String" use="optional"/>
@@ -141,12 +216,19 @@ class TableStyleProperties extends IgnoreIfEmptyXmlComponent {
  * ```
  */
 export class StyleForTable extends Style {
-    public constructor({ paragraph, run, table, ...options }: ITableStyleOptions) {
+    public constructor({ paragraph, run, table, conditionalFormats = {}, ...options }: ITableStyleOptions) {
         super({ type: "table", styleId: options.id }, options);
 
         // A style definition inherits through `basedOn`, so it must never carry the implicit `ListParagraph` reference.
         this.root.push(new ParagraphProperties(paragraph, { implicitListParagraphStyle: false, inListOrder: false }));
         this.root.push(new RunProperties(run));
-        this.root.push(new TableStyleProperties(table ?? {}));
+        this.root.push(new TableStyleProperties(table ?? {}, conditionalFormats));
+
+        for (const condition of Object.keys(CONDITIONS) as (keyof typeof CONDITIONS)[]) {
+            const format = conditionalFormats[condition];
+            if (format) {
+                this.root.push(new TableStyleConditionalFormat(condition, format));
+            }
+        }
     }
 }

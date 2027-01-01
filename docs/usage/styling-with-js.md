@@ -270,18 +270,64 @@ const doc = new Document({
 
 A table style takes the options of other styles, such as `name`, `basedOn` and `uiPriority`, and:
 
-| Property  | Type                                                                                        | Notes                                                                                                                                                                                                        |
-| --------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| id        | `string`                                                                                    | Required. The id tables give as their `style`                                                                                                                                                                |
-| paragraph | The options of [paragraph styles](#declarative-styles-similar-to-external-css)' `paragraph` | Optional. The formatting of the paragraphs in the table                                                                                                                                                      |
-| run       | The options of paragraph styles' `run`                                                      | Optional. The formatting of the text in the table                                                                                                                                                            |
-| table     | `{ alignment, borders, cellSpacing, indent, margins, shading }`                             | Optional. The formatting of the table: the options of a [table](usage/tables.md) with these names, and the shading behind its cells. Word doesn't allow a table's other options, such as `width`, in a style |
+| Property           | Type                                                                                        | Notes                                                                                                                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| id                 | `string`                                                                                    | Required. The id tables give as their `style`                                                                                                                                                                |
+| paragraph          | The options of [paragraph styles](#declarative-styles-similar-to-external-css)' `paragraph` | Optional. The formatting of the paragraphs in the table                                                                                                                                                      |
+| run                | The options of paragraph styles' `run`                                                      | Optional. The formatting of the text in the table                                                                                                                                                            |
+| table              | `{ alignment, borders, cellSpacing, indent, margins, shading }`                             | Optional. The formatting of the table: the options of a [table](usage/tables.md) with these names, and the shading behind its cells. Word doesn't allow a table's other options, such as `width`, in a style |
+| conditionalFormats | `{ firstRow, oddRows, ... }`                                                                | Optional. The formatting of parts of the table. See [Header rows and banded rows](#header-rows-and-banded-rows)                                                                                              |
 
 Base a table style on `TableNormal`, Normal Table, to keep the cell margins Word gives the tables it makes: 0.075 inches on the left and right. A style that isn't based on it gives cells no margins in Word, unless it gives `margins` itself.
 
 A style without `borders`, or with `borders` that give no side, has the borders of the style it is based on, as Shaded Grid has Table Grid's. Once `borders` gives a side, only the sides given are written, and Word takes them in place of all the borders of the style it is based on, so a side that isn't given has none. To change one side, give every side the tables should have, and to take them all away, give `TableBorders.NONE`.
 
 Word keeps the cell margins of its own Normal Table, the style of tables without a `style`, whatever margins a document gives it. To give every table other margins in Word, give them a style of your own.
+
+#### Header rows and banded rows
+
+`conditionalFormats` gives parts of a table their own formatting, such as a dark header row and shading behind every other row, as **Apply formatting to** does in Word's Modify Style dialog. Word keeps it right as rows are added, moved and sorted, which shading set on each cell can't.
+
+```ts live
+import { Document, Paragraph, Table, TableCell, TableRow } from "docx";
+
+const row = (...texts: string[]) => new TableRow({ children: texts.map((text) => new TableCell({ children: [new Paragraph(text)] })) });
+
+const doc = new Document({
+    styles: {
+        tableStyles: [
+            {
+                id: "Banded",
+                name: "Banded",
+                basedOn: "TableNormal",
+                conditionalFormats: {
+                    firstRow: { run: { bold: true, color: "FFFFFF" }, cell: { shading: { fill: "1F4E79" } } },
+                    evenRows: { cell: { shading: { fill: "D9E2F3" } } },
+                },
+            },
+        ],
+    },
+    sections: [
+        {
+            children: [
+                new Table({
+                    style: "Banded",
+                    tableLook: { firstRow: true },
+                    rows: [row("Fruit", "Price"), row("Apple", "£1.00"), row("Pear", "£1.20"), row("Plum", "£0.80")],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+The preview on this page leaves out the formatting of parts, so download the document to see it in Word.
+
+The parts are `firstRow`, `lastRow`, `firstColumn`, `lastColumn`, `oddRows`, `evenRows`, `oddColumns`, `evenColumns`, `topLeftCell`, `topRightCell`, `bottomLeftCell` and `bottomRightCell`. Each takes `paragraph` and `run`, as the style does, and `cell`: `{ borders, margins, shading, verticalAlign }`. Its `borders` are those around the part, and `insideHorizontal` and `insideVertical` are the lines between its cells. A header row isn't counted in the odd and even rows.
+
+A table's [`tableLook`](usage/tables.md#table-look-conditional-formatting) says which parts have their formatting: the first and last rows and columns it turns on, and the odd and even rows and columns unless it turns them off. In a table without a `tableLook`, Word formats the first row, the first column, and the odd and even rows.
+
+?> `conditionalFormats` needs docx 9.25.0, which isn't released yet.
 
 ## Advanced formatting
 
