@@ -2,7 +2,9 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { Formatter } from "@export/formatter";
 import * as convenienceFunctions from "@util/convenience-functions";
+import { Document, ImageRun, Packer, Paragraph } from "docx";
 import { Utility } from "tests/utility";
+import { textOf, unzip } from "tests/zip";
 
 import type { IDrawingOptions } from "../drawing";
 import { TextWrappingType } from "../text-wrap";
@@ -384,6 +386,72 @@ describe("Anchor", () => {
 
             assert.include(anchorAttributes, {
                 relativeHeight: 122,
+            });
+        });
+
+        describe("effect extent", () => {
+            const floating = { verticalPosition: { offset: 0 }, horizontalPosition: { offset: 0 } };
+            const outline = { type: "solidFill", solidFillType: "rgb", value: "000000" } as const;
+            const effectExtentOf = (options: IDrawingOptions): unknown =>
+                new Formatter().format(createAnchor({ floating, ...options }))["wp:anchor"][5]["wp:effectExtent"]._attr;
+
+            it("should use twice the outline width on each side", () => {
+                expect(effectExtentOf({ outline: { ...outline, width: 12700 } })).to.deep.equal({
+                    t: 25400,
+                    r: 25400,
+                    b: 25400,
+                    l: 25400,
+                });
+            });
+
+            it("should use twice the default outline width when no width is given", () => {
+                expect(effectExtentOf({ outline })).to.deep.equal({ t: 19050, r: 19050, b: 19050, l: 19050 });
+            });
+
+            it("should use an explicit effect extent even with an outline", () => {
+                expect(effectExtentOf({ outline, effectExtent: { top: 0, right: 200, bottom: 300, left: 400 } })).to.deep.equal({
+                    t: 0,
+                    r: 200,
+                    b: 300,
+                    l: 400,
+                });
+            });
+
+            it("should write zero effect extent without an outline", () => {
+                expect(effectExtentOf({})).to.deep.equal({ t: 0, r: 0, b: 0, l: 0 });
+            });
+
+            it("should write the outline's effect extent for a floating ImageRun", async () => {
+                const image = {
+                    type: "png",
+                    data: Buffer.from(
+                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=",
+                        "base64",
+                    ),
+                    transformation: { width: 100, height: 100 },
+                    outline: { ...outline, width: 12700 },
+                } as const;
+                const document = new Document({
+                    sections: [
+                        {
+                            children: [
+                                new Paragraph({
+                                    children: [
+                                        new ImageRun(image),
+                                        new ImageRun({ ...image, floating: { ...floating, wrap: { type: TextWrappingType.SQUARE } } }),
+                                    ],
+                                }),
+                            ],
+                        },
+                    ],
+                });
+                const xml = textOf(unzip(await Packer.toBuffer(document)), "word/document.xml");
+                const inlineXml = xml?.match(/<wp:inline\b.*?<\/wp:inline>/s)?.[0];
+                const anchorXml = xml?.match(/<wp:anchor\b.*?<\/wp:anchor>/s)?.[0];
+                const extent = '<wp:effectExtent t="25400" r="25400" b="25400" l="25400"/>';
+
+                expect(inlineXml?.match(/<wp:effectExtent\b[^>]*\/>/)?.[0]).to.equal(extent);
+                expect(anchorXml?.match(/<wp:effectExtent\b[^>]*\/>/)?.[0]).to.equal(extent);
             });
         });
 

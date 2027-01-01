@@ -15,7 +15,7 @@ import {
     createWrapTopAndBottom,
 } from "../text-wrap";
 import { DocProperties } from "./../doc-properties/doc-properties";
-import { createEffectExtent } from "./../effect-extent/effect-extent";
+import { createDrawingEffectExtent } from "./../effect-extent/effect-extent";
 import { createExtent } from "./../extent/extent";
 import { createGraphicFrameProperties } from "./../graphic-frame/graphic-frame-properties";
 import { AnchorAttributes } from "./anchor-attributes";
@@ -135,7 +135,7 @@ export class Anchor extends XmlComponent {
         this.root.push(createHorizontalPosition(floating.horizontalPosition));
         this.root.push(createVerticalPosition(floating.verticalPosition));
         this.root.push(createExtent({ x: transform.emus.x, y: transform.emus.y }));
-        this.root.push(createEffectExtent(drawingOptions.effectExtent ?? { top: 0, right: 0, bottom: 0, left: 0 }));
+        this.root.push(createDrawingEffectExtent(drawingOptions.effectExtent, drawingOptions.outline));
 
         if (drawingOptions.floating !== undefined && drawingOptions.floating.wrap !== undefined) {
             switch (drawingOptions.floating.wrap.type) {
