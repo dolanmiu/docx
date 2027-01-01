@@ -68,6 +68,13 @@ describe("CSS", () => {
             ]);
         });
 
+        it.each(["\n", "\r\n", "\r", "\f"])("reads %j as a new line, which a string goes on after when it is escaped", (newLine) => {
+            expect(parseDeclarations(`font: 12px "Open\\${newLine} Sans"; color: red`)).toEqual([
+                { property: "font", value: '12px "Open\\\n Sans"', important: false },
+                { property: "color", value: "red", important: false },
+            ]);
+        });
+
         it("reads a style sheet's rules, with a block that isn't closed at its end", () => {
             expect(parseStyleSheet("a { color: red } b { color: blue")).toEqual([
                 { layer: [], selectors: "a", declarations: [{ property: "color", value: "red", important: false }] },
@@ -191,6 +198,7 @@ describe("CSS", () => {
             ["'- 'inside", ["'- '", "inside"]],
             ["url(icon]red ) blue", ["url(icon]red )", "blue"]],
             ['700 12px/1.5"Open Sans",sans-serif', ["700", "12px/1.5", '"Open Sans",sans-serif']],
+            ['12px"A\\20\nB" , serif', ["12px", '"A\\20\nB"', ",", "serif"]],
         ])("splits %s where a word ends without a space, as in minified CSS", (value, words) => {
             expect(wordsOf(value)).toEqual(words);
         });
@@ -202,6 +210,7 @@ describe("CSS", () => {
             "--main-color",
             "Segoe\\ UI",
             "\\5B8B\\4F53",
+            "\\41 rial",
             "宋体",
             "12px/150%",
             "Arial,sans-serif",

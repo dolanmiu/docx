@@ -50,10 +50,15 @@ const DEEPEST_CALC = 100;
 
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 
+// An escape: a character's code in hex, with a space that ends it, or a character
+const ESCAPE = String.raw`\\(?:[0-9a-f]{1,6}[ \t\n]?|[^])`;
+const NAME = String.raw`(?:[\w\u0080-\uffff-]+|${ESCAPE})+`;
 // CSS's tokens: spaces, and what can be a word of its own, which is a string, a number with its unit or `%`, a name, or a
-// name after a `#`, with its escapes. Anything else is one character: https://www.w3.org/TR/css-syntax-3/#tokenization
-const TOKENS =
-    /([ \t\r\n\f]+)|("(?:[^"\\\n]+|\\[^])*"?|'(?:[^'\\\n]+|\\[^])*'?|[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:%|(?!-?\.?\d)(?:[\w\u0080-\uffff-]+|\\[^])+)?|#?(?:[\w\u0080-\uffff-]+|\\[^])+)|[^]/gi;
+// name after a `#`. Anything else is one character: https://www.w3.org/TR/css-syntax-3/#tokenization
+const TOKENS = new RegExp(
+    String.raw`([ \t\r\n\f]+)|("(?:[^"\\\n]+|${ESCAPE})*"?|'(?:[^'\\\n]+|${ESCAPE})*'?|[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:%|(?!-?\.?\d)${NAME})?|#?${NAME})|[^]`,
+    "gi",
+);
 
 /**
  * The words of a value, such as `1px`, `solid` and `rgb(0, 0, 0)`, split at the spaces that aren't in brackets or strings.

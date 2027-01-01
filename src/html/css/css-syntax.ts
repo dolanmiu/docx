@@ -40,9 +40,11 @@ export const CLOSING_BRACKETS: ReadonlyMap<string, string> = new Map([
 
 /**
  * The CSS without its comments, each of which is a space, as it separates what is on either side of it. A comment
- * that isn't closed runs to the end. Comments in strings are part of the strings.
+ * that isn't closed runs to the end. Comments in strings are part of the strings. Each of its new lines is a `\n`, as CSS
+ * reads them: https://www.w3.org/TR/css-syntax-3/#input-preprocessing
  */
-export const withoutComments = (css: string): string => {
+export const withoutComments = (written: string): string => {
+    const css = written.replace(/\r\n?|\f/g, "\n");
     let result = "";
     let index = 0;
     while (index < css.length) {
