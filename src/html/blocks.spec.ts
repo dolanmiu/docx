@@ -998,7 +998,9 @@ describe("htmlToContent: blocks", () => {
 
         it.each([
             "<style>@media not screen { .receipt { display: block } }</style>",
+            "<style>@media not screen and (color) { .receipt { display: block } }</style>",
             '<style media="not screen">.receipt { display: block }</style>',
+            '<style media="not screen and (color)">.receipt { display: block }</style>',
             "<style>@media not /* comment */ screen { .receipt { display: block } }</style>",
             '<style media="not /* comment */ screen">.receipt { display: block }</style>',
             '<style media="not/**/screen">.receipt { display: block }</style>',
