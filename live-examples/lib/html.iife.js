@@ -8615,11 +8615,15 @@ var docxHtml = (function(exports, docx, docx_math) {
 	*/
 	var workOut = (name, content, relativeTo, depth = 1) => {
 		if (name === "calc") return calculate(content, relativeTo, depth);
-		const amounts = inOneUnit(listOf(content).map((sum) => calculate(sum, relativeTo, depth)), relativeTo);
-		if (amounts === void 0 || name === "clamp" && amounts.length !== 3) return;
+		const sums = listOf(content);
+		if (name === "clamp" && sums.length !== 3) return;
+		const amounts = inOneUnit((name === "clamp" ? sums.filter((sum, i) => i === 1 || sum !== "none") : sums).map((sum) => calculate(sum, relativeTo, depth)), relativeTo);
+		if (amounts === void 0) return;
 		const smaller = (a, b) => b.value < a.value ? b : a;
 		const larger = (a, b) => b.value > a.value ? b : a;
 		if (name === "clamp") {
+			if (sums[0] === "none") return amounts.reduce(smaller);
+			if (sums[2] === "none") return amounts.reduce(larger);
 			const [smallest, preferred, largest] = amounts;
 			return larger(smallest, smaller(preferred, largest));
 		}
