@@ -481,6 +481,11 @@ describe("htmlToContent: text", () => {
                 ["larger", 29],
                 ["smaller", 20],
                 ["calc(10pt + 2pt)", 24],
+                ["calc(1em + 2pt)", 28],
+                ["calc(100% - 2pt)", 20],
+                ["max(16px, 2em)", 48],
+                ["min(16px, 2em)", 24],
+                ["clamp(1rem, 120%, 18pt)", 29],
             ];
             for (const [size, halfPoints] of sizes) {
                 expect(html(`<p><span style="font-size: ${size}">x</span></p>`), size).toBe(

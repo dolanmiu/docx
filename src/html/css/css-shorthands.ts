@@ -7,7 +7,7 @@
  */
 import { parseColor } from "./css-color";
 import { splitTopLevel } from "./css-syntax";
-import { isCssWideKeyword, listOf, parseLength, wordsOf } from "./css-values";
+import { type RelativeTo, isCssWideKeyword, isMathFunction, listOf, parseLength, wordsOf } from "./css-values";
 
 /** A property and its value */
 export type PropertyValue = readonly [property: string, value: string];
@@ -45,16 +45,19 @@ const BORDER_STYLES: ReadonlySet<string> = new Set([
 
 const BORDER_WIDTHS: ReadonlySet<string> = new Set(["thin", "medium", "thick"]);
 
+// Whether a math function is a length, such as `max(1px, 0.1em)`, doesn't depend on what its lengths are relative to
+const ANY_SIZES: RelativeTo = { fontSize: 12, rootFontSize: 12 };
+
 /**
  * Whether a word is a border's width: a keyword, or a length in any unit, such as `1px` or `0.25em`, but not a percentage
- * or a negative length. A `calc()` that comes to a negative length is one, as CSS takes it as zero rather than leaving
- * the border out: https://www.w3.org/TR/css-values-4/#calc-range
+ * or a negative length. A `calc()`, or another math function, that comes to a negative length is one, as CSS takes it as
+ * zero rather than leaving the border out: https://www.w3.org/TR/css-values-4/#calc-range
  */
 const isBorderWidth = (word: string): boolean => {
-    const length = parseLength(word);
+    const length = parseLength(word, ANY_SIZES);
     return (
         BORDER_WIDTHS.has(word.toLowerCase()) ||
-        (length !== undefined && length.unit !== "%" && (length.value >= 0 || /^calc\(/i.test(word)))
+        (length !== undefined && length.unit !== "%" && (length.value >= 0 || isMathFunction(word)))
     );
 };
 
@@ -127,7 +130,7 @@ const font = (value: string): readonly PropertyValue[] | undefined => {
     );
     const sizeIndex = words.findIndex((word) => {
         const [fontSize] = splitTopLevel(word, "/");
-        return FONT_SIZES.has(fontSize.toLowerCase()) || parseLength(fontSize);
+        return FONT_SIZES.has(fontSize.toLowerCase()) || parseLength(fontSize, { ...ANY_SIZES, percentOf: 12 });
     });
     if (sizeIndex === -1 || sizeIndex === words.length - 1) {
         return undefined;

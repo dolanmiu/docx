@@ -61,7 +61,7 @@ Word needs the size of text to put a phonetic guide over it. When the HTML doesn
 
 ## Formatting
 
-Text has the CSS of the elements it is in: its colour, background, font, size, weight, style, decorations, letter spacing, capitals and position. Paragraphs have their blocks' alignment, indents, spacing, line height, backgrounds and borders, and those of the blocks they are in. Lengths can be in any of CSS's units, colours in any of its forms, and custom properties with `var()` work.
+Text has the CSS of the elements it is in: its colour, background, font, size, weight, style, decorations, letter spacing, capitals and position. Paragraphs have their blocks' alignment, indents, spacing, line height, backgrounds and borders, and those of the blocks they are in. Lengths can be in any of CSS's units, and in `calc()`, `min()`, `max()` and `clamp()`, colours in any of its forms, and custom properties with `var()` work.
 
 ```ts live
 import { Document } from "docx";

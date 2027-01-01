@@ -265,6 +265,65 @@ describe("CSS", () => {
             }
         });
 
+        it.each([
+            ["min(20pt, 10pt)", { unit: "pt", value: 10 }],
+            ["max(20pt, 10pt, 30pt)", { unit: "pt", value: 30 }],
+            ["min(5pt)", { unit: "pt", value: 5 }],
+            ["clamp(1em, 2em, 3em)", { unit: "em", value: 2 }],
+            ["clamp(1em, 0.5em, 3em)", { unit: "em", value: 1 }],
+            ["clamp(1em, 4em, 3em)", { unit: "em", value: 3 }],
+            ["clamp(3em, 2em, 1em)", { unit: "em", value: 3 }],
+            ["MAX(50%, 20%)", { unit: "%", value: 50 }],
+            ["max(1pt + 2pt, 2pt * 2)", { unit: "pt", value: 4 }],
+            ["calc(min(4pt, 6pt) * 2 + max(1pt, 2pt))", { unit: "pt", value: 10 }],
+            ["min(max(1pt, 3pt), calc((1pt + 1pt) * 2))", { unit: "pt", value: 3 }],
+            ["calc(2pt * max(1, 3))", { unit: "pt", value: 6 }],
+        ])("works out %s", (value, length) => {
+            expect(parseLength(value)).toEqual(length);
+        });
+
+        it.each([
+            ["max(12pt, 1em)", 12],
+            ["max(12pt, 2em)", 20],
+            ["min(2rem, 2em)", 20],
+            ["clamp(1rem, 1em + 4pt, 2rem)", 14],
+            ["calc(1em + 2pt)", 12],
+            ["calc(3rem - 1em - 1pt)", 25],
+            ["min(50%, 1em)", 10],
+            ["min(10%, 1em)", 3],
+            ["calc(100% - 1em)", 20],
+        ])("works out %s, of different kinds of lengths, from what they are relative to", (value, points) => {
+            expect(parseLength(value, { fontSize: 10, rootFontSize: 12, percentOf: 30 })).toEqual({ unit: "pt", value: points });
+            expect(parseLength(value)).toBeUndefined();
+        });
+
+        it("doesn't work out a percentage among other lengths when it isn't known what it is of", () => {
+            expect(parseLength("min(100%, 20em)", { fontSize: 10, rootFontSize: 12 })).toBeUndefined();
+            expect(parseLength("min(100%, 20%)", { fontSize: 10, rootFontSize: 12 })).toEqual({ unit: "%", value: 20 });
+        });
+
+        it.each([
+            "min()",
+            "max(1pt, )",
+            "max(1pt 2pt)",
+            "max(0, 1pt)",
+            "max(1, 2)",
+            "clamp(1pt, 2pt)",
+            "clamp(1pt, 2pt, 3pt, 4pt)",
+            "clamp(1rem, 5vw, 3rem)",
+            "min(1pt, x)",
+            "min(1pt, 2pt) 3pt",
+            "minmax(1pt, 2pt)",
+        ])("doesn't work out %s", (value) => {
+            expect(parseLength(value, { fontSize: 10, rootFontSize: 12, percentOf: 30 })).toBeUndefined();
+        });
+
+        it("reads a min(), max() or clamp() of numbers", () => {
+            expect(parseNumber("max(1.2, 1.5)")).toBe(1.5);
+            expect(parseNumber("clamp(100, 650, 600)")).toBe(600);
+            expect(parseNumber("min(1, 2pt)")).toBeUndefined();
+        });
+
         it("turns lengths into points", () => {
             expect(toPoints({ unit: "pt", value: 3 }, 10, 12)).toBe(3);
             expect(toPoints({ unit: "em", value: 2 }, 10, 12)).toBe(20);
@@ -383,16 +442,23 @@ describe("CSS", () => {
             expect(expandShorthand("border", "thick double")?.length).toBe(12);
         });
 
-        it.each(["0.25em", ".0625rem", "0.2ex", "-0px", "calc(2 * 0.0625rem)", "calc(1px - 2px)", "CALC(-1em)"])(
-            "reads a border's width of %s",
-            (width) => {
-                expect(expandShorthand("border-left", `${width} solid red`)).toEqual([
-                    ["border-left-width", width],
-                    ["border-left-style", "solid"],
-                    ["border-left-color", "red"],
-                ]);
-            },
-        );
+        it.each([
+            "0.25em",
+            ".0625rem",
+            "0.2ex",
+            "-0px",
+            "calc(2 * 0.0625rem)",
+            "calc(1px - 2px)",
+            "CALC(-1em)",
+            "max(1px, 0.1em)",
+            "min(-1px, 1px)",
+        ])("reads a border's width of %s", (width) => {
+            expect(expandShorthand("border-left", `${width} solid red`)).toEqual([
+                ["border-left-width", width],
+                ["border-left-style", "solid"],
+                ["border-left-color", "red"],
+            ]);
+        });
 
         it("doesn't expand a border with two of a part, or a part it can't read", () => {
             expect(expandShorthand("border", "1px 2px solid")).toBeUndefined();
@@ -400,6 +466,7 @@ describe("CSS", () => {
             expect(expandShorthand("border", "red blue")).toBeUndefined();
             expect(expandShorthand("border", "1px solid nonsense")).toBeUndefined();
             expect(expandShorthand("border", "10% solid")).toBeUndefined();
+            expect(expandShorthand("border", "max(10%, 1px) solid")).toBeUndefined();
             expect(expandShorthand("border", "1px 1em solid")).toBeUndefined();
             expect(expandShorthand("border", "-1px solid")).toBeUndefined();
             expect(expandShorthand("border", "-1em dashed blue")).toBeUndefined();
@@ -480,6 +547,7 @@ describe("CSS", () => {
             ["calc(12pt / 2) serif", "calc(12pt / 2)", "normal"],
             ["calc(12pt / 2) / 1.5 serif", "calc(12pt / 2)", "1.5"],
             ["12pt / calc(36pt / 2) serif", "12pt", "calc(36pt / 2)"],
+            ["max(100%, 1rem / 2)/1.5 serif", "max(100%, 1rem / 2)", "1.5"],
         ])("reads a slash in the brackets of a calc() in font: %s as a division", (value, size, lineHeight) => {
             expect(expandShorthand("font", value)?.slice(3)).toEqual([
                 ["font-size", size],

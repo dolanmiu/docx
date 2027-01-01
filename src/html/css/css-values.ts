@@ -1,5 +1,5 @@
 /**
- * Reads CSS values: lengths, with `calc()`, and the words of a value.
+ * Reads CSS values: lengths, with `calc()`, `min()`, `max()` and `clamp()`, and the words of a value.
  *
  * @module
  */
@@ -15,6 +15,9 @@ export type Length =
     | { readonly unit: "em"; readonly value: number }
     | { readonly unit: "rem"; readonly value: number }
     | { readonly unit: "%"; readonly value: number };
+
+/** What relative lengths are of, in points: an `em`, a `rem`, and a percentage, where it has something to be of */
+export type RelativeTo = { readonly fontSize: number; readonly rootFontSize: number; readonly percentOf?: number };
 
 /** The size of each absolute unit, in points */
 const POINTS: Readonly<Record<string, number>> = {
@@ -36,7 +39,11 @@ const LARGEST = 2 ** 25;
 /** A number no larger than the largest one, as browsers read larger ones, or undefined for one too big for JavaScript, such as `1e999` */
 const clamped = (value: number): number | undefined => (Number.isFinite(value) ? Math.min(Math.max(value, -LARGEST), LARGEST) : undefined);
 
-const CALC = /^calc\(([^]*)\)$/;
+/** The functions that work out a number or a length, each with what is in its brackets */
+const MATH_FUNCTION = /^(calc|min|max|clamp)\(([^]*)\)$/;
+
+/** Whether a value is one of CSS's math functions, such as `calc(1px + 2px)` */
+export const isMathFunction = (value: string): boolean => MATH_FUNCTION.test(value.trim().toLowerCase());
 
 // How many brackets of a `calc()` can be in each other, as in Chromium, so a long chain of them can't run out of stack
 const DEEPEST_CALC = 100;
@@ -50,12 +57,12 @@ export const wordsOf = (value: string): readonly string[] => splitTopLevel(value
 export const listOf = (value: string): readonly string[] => splitTopLevel(value, ",").map((item) => item.trim());
 
 /**
- * Reads a number, such as `1.5` or `-2e3`, or a `calc()` of numbers, such as `calc(1.25 / 0.875)`, or undefined for
- * anything else.
+ * Reads a number, such as `1.5` or `-2e3`, or a math function of numbers, such as `calc(1.25 / 0.875)`, or undefined
+ * for anything else.
  */
 export const parseNumber = (value: string): number | undefined => {
-    const calc = CALC.exec(value.trim().toLowerCase());
-    const result = calc ? calculate(calc[1]) : undefined;
+    const math = MATH_FUNCTION.exec(value.trim().toLowerCase());
+    const result = math ? workOut(math[1], math[2]) : undefined;
     const amount = result?.unit === "" ? result.value : readNumber(value);
     return amount === undefined ? undefined : clamped(amount);
 };
@@ -67,21 +74,24 @@ const readNumber = (value: string): number | undefined => {
 };
 
 /**
- * Reads a length, such as `12px`, `1.5em`, `50%` or `calc(100% - 2em)` with lengths of one kind, or `0` without a
- * unit. Viewport units are undefined, as a document has no viewport.
+ * Reads a length, such as `12px`, `1.5em`, `50%`, `calc(1em + 2px)` or `max(12px, 1em)`, or `0` without a unit. Viewport
+ * units are undefined, as a document has no viewport.
+ *
+ * @param value - The length
+ * @param relativeTo - What relative lengths are of, which a math function with lengths of different kinds needs
  */
-export const parseLength = (value: string): Length | undefined => {
-    const length = readLength(value);
+export const parseLength = (value: string, relativeTo?: RelativeTo): Length | undefined => {
+    const length = readLength(value, relativeTo);
     const amount = length && clamped(length.value);
     return length && amount !== undefined ? { unit: length.unit, value: amount } : undefined;
 };
 
 /** A length of any size, as the lengths in a `calc()` can be larger than what it comes to */
-const readLength = (value: string): Length | undefined => {
+const readLength = (value: string, relativeTo?: RelativeTo): Length | undefined => {
     const text = value.trim().toLowerCase();
-    const calc = CALC.exec(text);
-    if (calc) {
-        const result = calculate(calc[1]);
+    const math = MATH_FUNCTION.exec(text);
+    if (math) {
+        const result = workOut(math[1], math[2], relativeTo);
         return result?.unit === "" ? undefined : result;
     }
     const match = NUMBER.exec(text);
@@ -109,14 +119,63 @@ const readLength = (value: string): Length | undefined => {
 type Amount = Length | { readonly unit: ""; readonly value: number };
 
 /**
- * Works out `calc()`: sums and differences of numbers or of lengths of one kind, and products and quotients of them
- * with numbers, in brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing
- * what they are relative to, and are undefined, as is anything else, and brackets too deep in each other.
+ * Amounts in one unit, to be added up or compared: their own, or points when they are of different kinds, such as
+ * `1em` and `12px`. They are undefined when one is, when numbers are among lengths, and when what a length is relative
+ * to isn't known, such as a percentage of a width.
+ */
+const inOneUnit = (amounts: readonly (Amount | undefined)[], relativeTo?: RelativeTo): readonly Amount[] | undefined => {
+    const known = amounts.filter((amount) => amount !== undefined);
+    if (known.length < amounts.length) {
+        return undefined;
+    }
+    if (known.every(({ unit }) => unit === known[0].unit)) {
+        return known;
+    }
+    const points = known.map((amount) =>
+        relativeTo && amount.unit !== "" ? toPoints(amount, relativeTo.fontSize, relativeTo.rootFontSize, relativeTo.percentOf) : undefined,
+    );
+    return points.includes(undefined) ? undefined : points.map((value) => ({ unit: "pt", value: value! }));
+};
+
+/**
+ * Works out a math function: the sum in a `calc()`, the smallest of the sums in a `min()`, the largest of those in a
+ * `max()`, or the second of the three in a `clamp()`, which is no smaller than the first and no larger than the third.
+ *
+ * @param name - The function's name
+ * @param content - What is in its brackets
+ * @param relativeTo - What relative lengths are of
+ * @param depth - How many brackets the content is in, with the function's own
+ */
+const workOut = (name: string, content: string, relativeTo?: RelativeTo, depth = 1): Amount | undefined => {
+    if (name === "calc") {
+        return calculate(content, relativeTo, depth);
+    }
+    const amounts = inOneUnit(
+        listOf(content).map((sum) => calculate(sum, relativeTo, depth)),
+        relativeTo,
+    );
+    if (amounts === undefined || (name === "clamp" && amounts.length !== 3)) {
+        return undefined;
+    }
+    const smaller = (a: Amount, b: Amount): Amount => (b.value < a.value ? b : a);
+    const larger = (a: Amount, b: Amount): Amount => (b.value > a.value ? b : a);
+    if (name === "clamp") {
+        const [smallest, preferred, largest] = amounts;
+        return larger(smallest, smaller(preferred, largest));
+    }
+    return amounts.reduce(name === "min" ? smaller : larger);
+};
+
+/**
+ * Works out the sum in a math function: sums and differences of numbers or of lengths, and products and quotients of
+ * them with numbers, in brackets or not. Anything else is undefined, as are brackets too deep in each other, and lengths
+ * of different kinds, such as `100% - 2em`, without knowing what they are relative to.
  *
  * @param expression - What is in the brackets
- * @param depth - How many brackets the expression is in, with the `calc()`'s own
+ * @param relativeTo - What relative lengths are of
+ * @param depth - How many brackets the expression is in, with the function's own
  */
-const calculate = (expression: string, depth = 1): Amount | undefined => {
+const calculate = (expression: string, relativeTo: RelativeTo | undefined, depth: number): Amount | undefined => {
     if (depth > DEEPEST_CALC) {
         return undefined;
     }
@@ -124,19 +183,20 @@ const calculate = (expression: string, depth = 1): Amount | undefined => {
     let total: Amount | undefined;
     for (const term of terms) {
         const [, sign, rest] = /^([+-]?)([^]*)$/.exec(term.trim())!;
-        const amount = product(rest, depth);
-        if (amount === undefined || (total !== undefined && total.unit !== amount.unit)) {
+        const amount = product(rest, relativeTo, depth);
+        const amounts = inOneUnit(total === undefined ? [amount] : [total, amount], relativeTo);
+        if (amounts === undefined) {
             return undefined;
         }
-        const value = sign === "-" ? -amount.value : amount.value;
-        total = { unit: amount.unit, value: (total?.value ?? 0) + value };
+        const { unit, value } = amounts[amounts.length - 1];
+        total = { unit, value: (amounts.length > 1 ? amounts[0].value : 0) + (sign === "-" ? -value : value) };
     }
     // A sum too big for a number would come to 0 as a divisor
     return total !== undefined && Number.isFinite(total.value) ? total : undefined;
 };
 
 /** Amounts multiplied or divided by numbers, such as `2 * 3em / 4`, or an amount in brackets */
-const product = (term: string, depth: number): Amount | undefined => {
+const product = (term: string, relativeTo: RelativeTo | undefined, depth: number): Amount | undefined => {
     const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "\u0001$1"), "\u0001");
     let length: Length | undefined;
     let multiplier = 1;
@@ -144,12 +204,12 @@ const product = (term: string, depth: number): Amount | undefined => {
         const divide = factor.startsWith("/");
         const text = factor.replace(/^[*/]/, "").trim();
         const scalar = readNumber(text);
-        const bracketed = /^(?:calc)?\(([^]*)\)$/.exec(text);
+        const bracketed = MATH_FUNCTION.exec(text.startsWith("(") ? `calc${text}` : text);
         const amount: Amount | undefined =
             scalar !== undefined
                 ? { unit: "", value: scalar }
                 : bracketed
-                  ? calculate(bracketed[1].replaceAll("\u0001", ""), depth + 1)
+                  ? workOut(bracketed[1], bracketed[2].replaceAll("\u0001", ""), relativeTo, depth + 1)
                   : readLength(text);
         if (amount?.unit === "") {
             multiplier = divide ? multiplier / amount.value : multiplier * amount.value;

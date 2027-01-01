@@ -339,7 +339,7 @@ const fontWeightOf = (value: string, parent: number): number | undefined => {
 
 /** A length, with `em`s of the font size, in points, or undefined for a percentage, which has nothing to be of */
 const pointsOf = (value: string, fontSize: number, rootFontSize: number): number | undefined => {
-    const length = parseLength(value);
+    const length = parseLength(value, { fontSize, rootFontSize });
     return length && toPoints(length, fontSize, rootFontSize);
 };
 
@@ -349,7 +349,7 @@ const sizeOf =
         if (keywords.includes(value.trim().toLowerCase())) {
             return "none";
         }
-        const length = parseLength(value);
+        const length = parseLength(value, { fontSize, rootFontSize });
         if (length === undefined || length.value < 0) {
             return undefined;
         }
@@ -386,7 +386,11 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             if (keywordSize !== undefined) {
                 return keywordSize;
             }
-            const length = parseLength(value);
+            const length = parseLength(value, {
+                fontSize: parent.baseFontSize,
+                rootFontSize: parent.rootFontSize,
+                percentOf: parent.baseFontSize,
+            });
             return length && length.value >= 0
                 ? toPoints(length, parent.baseFontSize, parent.rootFontSize, parent.baseFontSize)
                 : undefined;
@@ -507,7 +511,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             if (keyword) {
                 return keyword === "text-top" ? "top" : keyword === "text-bottom" ? "bottom" : keyword;
             }
-            const length = parseLength(value);
+            const length = parseLength(value, { fontSize: baseFontSize, rootFontSize, percentOf: baseFontSize });
             return length && { raise: toPoints(length, baseFontSize, rootFontSize, baseFontSize)! };
         },
         parent.verticalAlign,
@@ -522,7 +526,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             if (multiple !== undefined) {
                 return multiple >= 0 ? { multiple } : undefined;
             }
-            const length = parseLength(value);
+            const length = parseLength(value, { fontSize: baseFontSize, rootFontSize, percentOf: baseFontSize });
             if (length === undefined || length.value < 0) {
                 return undefined;
             }
