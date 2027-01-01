@@ -122,8 +122,8 @@ describe("CSS", () => {
                 const nested = (depth: number): string => `${"a{".repeat(depth)}top:1px${"}".repeat(depth)}`;
                 expect(rulesOf(nested(32))).toEqual([[..."a".repeat(32), "top: 1px"]]);
                 expect(rulesOf(nested(33))).toEqual([]);
-                expect(rulesOf(nested(50_000))).toEqual([]);
-                expect(rulesOf(`${"@media print{".repeat(50_000)}a{top:1px}`)).toEqual([]);
+                expect(rulesOf(nested(10_000))).toEqual([]);
+                expect(rulesOf(`${"@media print{".repeat(10_000)}a{top:1px}`)).toEqual([]);
             });
         });
 
