@@ -352,7 +352,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         }
     };
 
-    /** Reads what is between braces in an array's columns, such as `*`'s `{2}`, without the comments, spaces and braces in it */
+    /** Reads what is between braces, such as the `{2}` of `*` in an array's columns, without the comments, spaces and braces in it */
     const readColumnGroup = (what: string): string => {
         const start = index;
         if (!isCharacter(next(), "{")) {
@@ -689,6 +689,21 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 ? token.value
                 : fail(`${what} can't take "${token.value}", which isn't a delimiter`, token.start))
         );
+    };
+
+    /** Reads a delimiter as an argument, in braces or not. Empty braces are none */
+    const readDelimiterArgument = (what: string): string => {
+        const start = peek()?.start ?? index;
+        if (!isCharacter(peek(), "{")) {
+            return readDelimiter(what);
+        }
+        next();
+        const delimiter = isCharacter(peek(), "}") ? "" : readDelimiter(what);
+        if (!isCharacter(peek(), "}")) {
+            return fail(`${what} needs one delimiter in these braces, such as {(}, or none`, start);
+        }
+        next();
+        return delimiter;
     };
 
     const parseLeftRight = (font: Font, start: number): Atom => {
@@ -1057,6 +1072,21 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 return {
                     kind: "built",
                     component: new MathBrackets({ children: [new MathFraction({ numerator, denominator, type: "noBar" })] }),
+                };
+            }
+            case "genfrac": {
+                const open = readDelimiterArgument(what);
+                const close = readDelimiterArgument(what);
+                // Word draws a fraction's bar or leaves it out, but has no thickness for it. TeX takes `0,4pt` as `0.4pt`
+                const type = parseFloat(readColumnGroup(what).replace(",", ".")) === 0 ? "noBar" : undefined;
+                // The style is a size, which Word works out itself
+                readRawGroup(what);
+                const numerator = orSpace(readMath(font, what));
+                const denominator = orSpace(readMath(font, what));
+                const fraction = new MathFraction({ numerator, denominator, type });
+                return {
+                    kind: "built",
+                    component: open || close ? new MathBrackets({ open, close, children: [fraction] }) : fraction,
                 };
             }
             case "sqrt": {
