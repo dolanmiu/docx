@@ -108,6 +108,6 @@ export const createDocumentGrid = ({ type, linePitch, charSpace }: IDocGridAttri
         attributes: {
             type: { key: "w:type", value: type },
             linePitch: { key: "w:linePitch", value: decimalNumber(linePitch) },
-            charSpace: { key: "w:charSpace", value: charSpace ? decimalNumber(charSpace) : undefined },
+            charSpace: { key: "w:charSpace", value: charSpace || charSpace === 0 ? decimalNumber(charSpace) : undefined },
         },
     });
