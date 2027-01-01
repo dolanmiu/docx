@@ -260,6 +260,8 @@ describe("latexToMath", () => {
             expect(read("\\genfrac{}{}{}{}{a}{b}")).toBe(written(fraction));
             expect(read("\\genfrac{}{}{1pt}{0}{a}{b}")).toBe(written(fraction));
             expect(read("\\genfrac{}{}{0pt}{1}{a}{b}")).toBe(written(noBar));
+            expect(read("\\genfrac{}{}{0,4pt}{}{a}{b}")).toBe(written(fraction));
+            expect(read("\\genfrac{}{}{% no bar\n0pt}{}{a}{b}")).toBe(written(noBar));
             expect(read("\\genfrac{[}{]}{0pt}{}{a}{b}")).toBe(written(new MathBrackets({ open: "[", close: "]", children: [noBar] })));
             expect(read("\\genfrac\\{\\}{0pt}{}ab")).toBe(written(new MathBrackets({ open: "{", close: "}", children: [noBar] })));
             expect(read("\\genfrac{\\langle}{.}{}{}{a}{b}")).toBe(

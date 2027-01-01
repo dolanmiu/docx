@@ -352,7 +352,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         }
     };
 
-    /** Reads what is between braces in an array's columns, such as `*`'s `{2}`, without the comments, spaces and braces in it */
+    /** Reads what is between braces, such as the `{2}` of `*` in an array's columns, without the comments, spaces and braces in it */
     const readColumnGroup = (what: string): string => {
         const start = index;
         if (!isCharacter(next(), "{")) {
@@ -1077,8 +1077,8 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             case "genfrac": {
                 const open = readDelimiterArgument(what);
                 const close = readDelimiterArgument(what);
-                // Word draws a fraction's bar or leaves it out, but has no thickness for it
-                const type = parseFloat(readRawGroup(what)) === 0 ? "noBar" : undefined;
+                // Word draws a fraction's bar or leaves it out, but has no thickness for it. TeX takes `0,4pt` as `0.4pt`
+                const type = parseFloat(readColumnGroup(what).replace(",", ".")) === 0 ? "noBar" : undefined;
                 // The style is a size, which Word works out itself
                 readRawGroup(what);
                 const numerator = orSpace(readMath(font, what));
