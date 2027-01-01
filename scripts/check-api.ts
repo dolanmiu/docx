@@ -159,15 +159,32 @@ const withoutHiddenMembers = (fileName: string, source: string): string => {
 const releasedClassName = (localName: string): string => `ReleasedClass_${localName}`;
 
 /**
- * Replaces the release's exported classes with the build's, for comparing types. Users pass instances of the build's
- * classes, such as a `Table` in a section's children, so an option type should be checked with those.
+ * Replaces the release's exported classes and constants with the build's, for comparing types. Users pass instances of
+ * the build's classes, such as a `Table` in a section's children, and values of its constants, such as
+ * `AlignmentType.CENTER`, so an option type should be checked with those. A value added to a constant is then one the
+ * release's types take too, also where they are read, as in a paragraph's `options`.
  *
  * Each class's own declaration is kept under another name, so its constructor and members can be checked the same way:
  * `new Document(options)` is given options holding the build's paragraphs and tables.
  */
-const withBuiltClasses = (fileName: string, source: string, classes: ReadonlyMap<string, string>): string => {
+const withBuiltExports = (
+    fileName: string,
+    source: string,
+    classes: ReadonlyMap<string, string>,
+    constants: ReadonlyMap<string, string>,
+): string => {
     const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
     const replacements = file.statements.flatMap((statement) => {
+        const constant = ts.isVariableStatement(statement) ? statement.declarationList.declarations[0].name.getText(file) : "";
+        if (constants.has(constant)) {
+            return [
+                {
+                    start: statement.getStart(file),
+                    end: statement.end,
+                    text: `export declare const ${constant}: typeof import("../built/index").${constants.get(constant)};`,
+                },
+            ];
+        }
         const exportName = ts.isClassDeclaration(statement) && statement.name ? classes.get(statement.name.text) : undefined;
         if (!exportName || !ts.isClassDeclaration(statement) || !statement.name) {
             return [];
@@ -205,6 +222,8 @@ type ExportInfo = {
     readonly localName: string;
     readonly isValue: boolean;
     readonly isClass: boolean;
+    /** An object that holds constants, such as `AlignmentType` */
+    readonly isConstants: boolean;
     readonly typeParameters: number;
     /** Declared in the entry point's own file, rather than imported from another entry point */
     readonly isDeclaredInFile: boolean;
@@ -219,6 +238,13 @@ const COMPILER_OPTIONS: ts.CompilerOptions = {
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     types: ["node"],
 };
+
+const holdsConstants = (declaration: ts.Declaration | undefined): boolean =>
+    declaration !== undefined &&
+    ts.isVariableDeclaration(declaration) &&
+    declaration.type !== undefined &&
+    ts.isTypeLiteralNode(declaration.type) &&
+    declaration.type.members.every((member) => ts.isPropertySignature(member) && member.type && ts.isLiteralTypeNode(member.type));
 
 const exportsOf = (fileName: string): readonly ExportInfo[] => {
     const program = ts.createProgram([fileName], COMPILER_OPTIONS);
@@ -237,6 +263,7 @@ const exportsOf = (fileName: string): readonly ExportInfo[] => {
             localName: target.name,
             isValue: (target.flags & ts.SymbolFlags.Value) !== 0,
             isClass: (target.flags & ts.SymbolFlags.Class) !== 0,
+            isConstants: holdsConstants(declaration),
             typeParameters,
             isDeclaredInFile: declaration?.getSourceFile() === file,
         };
@@ -264,18 +291,23 @@ const checkTypes = (release: string, releaseEntry: Entry, builtEntry: Entry, ind
             .filter(({ isClass, isDeclaredInFile, name }) => isClass && isDeclaredInFile && builtNames.has(name))
             .map(({ localName, name }) => [localName, name]),
     );
-    writeFileSync(join(directory, "released-types", "index.d.ts"), withBuiltClasses("index.d.ts", released, classes));
+    const constants = new Map(
+        releasedExports
+            .filter(({ isConstants, isDeclaredInFile, name }) => isConstants && isDeclaredInFile && builtNames.has(name))
+            .map(({ localName, name }) => [localName, name]),
+    );
+    writeFileSync(join(directory, "released-types", "index.d.ts"), withBuiltExports("index.d.ts", released, classes, constants));
 
     // Each check is one line, so its errors can be traced back to the export
     const lines = [
         'import type * as Released from "./released/index";',
         'import type * as ReleasedTypes from "./released-types/index";',
         'import type * as Built from "./built/index";',
-        ...releasedExports.map(({ name, localName, isValue, isClass, typeParameters }, line) => {
+        ...releasedExports.map(({ name, localName, isValue, isClass, isConstants, typeParameters }, line) => {
             if (isValue) {
                 // What the build exports can be used wherever the release's was, with the build's classes
                 const released = isClass && classes.has(localName) ? releasedClassName(localName) : name;
-                return `declare const built${line}: typeof Built.${name}; export const check${line}: typeof ReleasedTypes.${released} = built${line};`;
+                return `declare const built${line}: typeof Built.${name}; export const check${line}: typeof ${isConstants ? "Released" : "ReleasedTypes"}.${released} = built${line};`;
             }
             // The type accepts everything the release's did
             const args = typeParameters ? `<${Array.from({ length: typeParameters }, () => "any").join(", ")}>` : "";
