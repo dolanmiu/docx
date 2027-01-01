@@ -59,7 +59,7 @@ const doc = await patchDocument({
 fs.writeFileSync("output.docx", doc);
 ```
 
-- Only the spaces at the ends are left out, as JavaScript's `trim()` does, including tabs and non-breaking spaces. `{{ first name }}` is the placeholder of the patch `first name`.
+- Only the spaces at the ends are left out, as JavaScript's `trim()` does, including non-breaking spaces, but not [a tab typed with the Tab key](#a-placeholder-isnt-replaced). `{{ first name }}` is the placeholder of the patch `first name`.
 - It works for every kind of patch: the fields of a [`TABLE_ROWS`](#table_rows-type) patch, such as `{{ items.name }}`, and the alt text of a [picture](#replacing-a-picture) or a [chart](usage/chart-templates.md).
 - Only the placeholders of the patches given lose their spaces. Other text that looks like a placeholder, such as `{{ not_patched }}`, is left as it is.
 - [`patchDetector`](usage/patcher.md#discover-placeholders-before-building-patches) takes `trimPlaceholders` too, and then gives the key of `{{ customer_name }}` as `customer_name`.
@@ -1027,6 +1027,7 @@ A patch whose placeholder isn't found is usually one of these:
 - **The key isn't spelled as the placeholder is**: keys match exactly, including upper and lower case.
 - **The template has other delimiters**, such as `{name}`, `<<name>>` or `[name]`: give `patchDocument` and `patchDetector` the template's delimiters, such as `placeholderDelimiters: { start: "<<", end: ">>" }`.
 - **Spaces inside the delimiters**, such as `{{ name }}`: see [Spaces inside placeholders](#spaces-inside-placeholders).
+- **A tab or a line break inside the placeholder**, such as `{{customer_` and `name}}` on two lines, typed with Shift+Enter between them: take it out, as a placeholder has to be in one piece. docx 9.24.0 and earlier patch it anyway.
 - **The placeholder is only in a picture's or a chart's alt text**: only an [`ImagePatch`](#replacing-a-picture) or a `ChartDataPatch` patches it, and a text patch leaves it as it is. `patchDetector` finds placeholders in alt text too, so the check above doesn't list this patch.
 
 A placeholder in deleted text, which Word shows struck through when Track Changes is on, isn't patched or found, nor is one in a chart's own text, such as its title.
