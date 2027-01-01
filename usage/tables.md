@@ -213,6 +213,35 @@ const doc = new Document({
 });
 ```
 
+### Alternative Text
+
+Give a table a `title` and a `description` for screen readers, as **Alt Text** does in Word's Table Properties. Both are optional:
+
+```ts live
+import { Document, Paragraph, Table, TableCell, TableRow } from "docx";
+
+const table = new Table({
+    altText: {
+        title: "Quarterly sales",
+        description: "Sales rose from 10 million in the first quarter to 25 million in the fourth",
+    },
+    rows: [
+        new TableRow({
+            children: [new TableCell({ children: [new Paragraph("Q1")] }), new TableCell({ children: [new Paragraph("10")] })],
+        }),
+        new TableRow({
+            children: [new TableCell({ children: [new Paragraph("Q4")] }), new TableCell({ children: [new Paragraph("25")] })],
+        }),
+    ],
+});
+
+const doc = new Document({
+    sections: [{ children: [table] }],
+});
+```
+
+?> A table's `altText` needs docx 9.25.0, which isn't released yet.
+
 ## Table Row
 
 A table consists of multiple `table rows`. Table rows have a list of `children` which accepts a list of `table cells` explained below. You can create a simple `table row` like so:

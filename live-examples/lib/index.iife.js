@@ -17480,7 +17480,7 @@ MAX: 9026 };
 	*/
 	var TableProperties = class extends IgnoreIfEmptyXmlComponent {
 		constructor(options) {
-			var _options$float, _options$alignment, _options$float2;
+			var _options$float, _options$alignment, _options$float2, _options$altText, _options$altText2;
 			super("w:tblPr", options.includeIfEmpty);
 			if (options.style) this.root.push(new StringValueElement("w:tblStyle", options.style));
 			const inline = ((_options$float = options.float) === null || _options$float === void 0 ? void 0 : _options$float.relativeVerticalPosition) === RelativeVerticalPosition.INLINE;
@@ -17501,6 +17501,8 @@ MAX: 9026 };
 				if (cellMargin) this.root.push(cellMargin);
 			}
 			if (options.tableLook) this.root.push(createTableLook(options.tableLook));
+			if ((_options$altText = options.altText) === null || _options$altText === void 0 ? void 0 : _options$altText.title) this.root.push(new StringValueElement("w:tblCaption", options.altText.title));
+			if ((_options$altText2 = options.altText) === null || _options$altText2 === void 0 ? void 0 : _options$altText2.description) this.root.push(new StringValueElement("w:tblDescription", options.altText.description));
 			if (options.revision) this.root.push(new TablePropertiesChange(options.revision));
 		}
 	};
@@ -17935,7 +17937,7 @@ MAX: 9026 };
 	* ```
 	*/
 	var Table = class Table extends FileChild {
-		constructor({ rows: givenRows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, revision }) {
+		constructor({ rows: givenRows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, altText, revision }) {
 			var _this$columnWidths;
 			super("w:tbl");
 			_defineProperty(this, "rows", void 0);
@@ -18010,6 +18012,7 @@ MAX: 9026 };
 				visuallyRightToLeft,
 				tableLook,
 				cellSpacing,
+				altText,
 				revision
 			}));
 			this.root.push(new TableGrid(this.resolvedColumnWidths, columnWidthsRevision));

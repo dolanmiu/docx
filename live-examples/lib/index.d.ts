@@ -8756,6 +8756,11 @@ export declare type ITableOptions = {
     readonly visuallyRightToLeft?: boolean;
     readonly tableLook?: ITableLookOptions;
     readonly cellSpacing?: ITableCellSpacingProperties;
+    /** A description of the table for screen readers, and a title, as Word's "Alt Text" in Table Properties */
+    readonly altText?: {
+        readonly description?: string;
+        readonly title?: string;
+    };
     readonly revision?: ITablePropertiesChangeOptions;
 };
 
@@ -8784,6 +8789,11 @@ export declare type ITablePropertiesOptionsBase = {
     readonly visuallyRightToLeft?: boolean;
     readonly tableLook?: ITableLookOptions;
     readonly cellSpacing?: ITableCellSpacingProperties;
+    /** A description of the table for screen readers (`w:tblDescription`), and a title (`w:tblCaption`) */
+    readonly altText?: {
+        readonly description?: string;
+        readonly title?: string;
+    };
 };
 
 /**
@@ -14205,7 +14215,7 @@ export declare class Table extends FileChild {
     private resolvedColumnWidths;
     /** Factor by which `columnWidths` are scaled up when the table is wider than their sum. */
     private columnWidthScale;
-    constructor({ rows: givenRows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, revision, }: ITableOptions);
+    constructor({ rows: givenRows, width, columnWidths, columnWidthsRevision, margins, indent, float, layout, style, borders, alignment, visuallyRightToLeft, tableLook, cellSpacing, altText, revision, }: ITableOptions);
     /**
      * Widths of the grid columns in twips, as they will be written to `w:tblGrid`.
      *
