@@ -1885,8 +1885,22 @@ var docxMath = (function(exports, docx) {
 		"mathrel",
 		"stackrel"
 	]);
+	/** LaTeX's font sizes, which are for text and for math */
+	var SIZES = /* @__PURE__ */ new Set([
+		"tiny",
+		"scriptsize",
+		"footnotesize",
+		"small",
+		"normalsize",
+		"large",
+		"Large",
+		"LARGE",
+		"huge",
+		"Huge"
+	]);
 	/** Commands that are nothing to Word: sizes, spacing it works out itself, and labels */
 	var IGNORED = /* @__PURE__ */ new Set([
+		...SIZES,
 		"displaystyle",
 		"textstyle",
 		"scriptstyle",
@@ -2457,7 +2471,7 @@ var docxMath = (function(exports, docx) {
 					].includes(name)) written += name;
 					else if (name === "textbackslash") written += "\\";
 					else if (name === "ldots" || name === "dots" || name === "textellipsis") written += "…";
-					else fail(`unknown command \\${name} in text`, token.start);
+					else if (!SIZES.has(name)) fail(`unknown command \\${name} in text`, token.start);
 				} else if (/\s/.test(character)) {
 					written += written.endsWith(" ") ? "" : " ";
 					index++;
