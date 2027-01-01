@@ -14,16 +14,19 @@ import { FootnoteRef } from "./footnote-ref";
  * Represents a footnote reference run in a WordprocessingML document.
  *
  * FootnoteRefRun displays the footnote reference mark (usually a superscript
- * number) at the beginning of the footnote content.
+ * number) at the beginning of the footnote content, or the mark given in its place.
  *
  * @internal
  */
 export class FootnoteRefRun extends Run {
-    public constructor() {
+    public constructor(customMark?: string) {
         super({
             style: "FootnoteReference",
+            text: customMark,
         });
 
-        this.root.push(new FootnoteRef());
+        if (customMark === undefined) {
+            this.root.push(new FootnoteRef());
+        }
     }
 }

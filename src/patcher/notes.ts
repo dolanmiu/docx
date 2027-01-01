@@ -7,7 +7,7 @@
 import { Formatter } from "@export/formatter";
 import { EndnoteRefRun } from "@file/endnotes/endnote/run/endnote-ref-run";
 import { Endnotes } from "@file/endnotes/endnotes";
-import type { NoteContent } from "@file/footnotes";
+import type { NoteContent, NoteReferenceOptions } from "@file/footnotes";
 import { FootnoteRefRun } from "@file/footnotes/footnote/run/footnote-ref-run";
 import { FootNotes } from "@file/footnotes/footnotes";
 import type { RelationshipType } from "@file/relationships/relationship/relationship";
@@ -42,7 +42,7 @@ const formatter = new Formatter();
  */
 export type PatchNotes = Readonly<Record<string, NoteContent>>;
 
-type Note = PatchNotes[string];
+type Note = NoteReferenceOptions;
 
 /**
  * How a kind of note, footnotes or endnotes, is written.
@@ -58,8 +58,8 @@ type NoteKind = {
     readonly create: {
         /** The part, with the separator lines Word draws above the notes */
         readonly part: () => XmlComponent;
-        /** The run a note starts with, which shows its number */
-        readonly mark: () => XmlComponent;
+        /** The run a note starts with, which shows its number, or the mark given in its place */
+        readonly mark: (customMark?: string) => XmlComponent;
         /** The styles a docx document has for these notes. A note's number is written in the reference style */
         readonly styles: () => readonly XmlComponent[];
     };
@@ -74,7 +74,7 @@ const FOOTNOTES: NoteKind = {
     relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes",
     create: {
         part: () => new FootNotes(),
-        mark: () => new FootnoteRefRun(),
+        mark: (customMark) => new FootnoteRefRun(customMark),
         styles: () => [new FootnoteText({}), new FootnoteTextChar({}), new FootnoteReferenceStyle({})],
     },
 };
@@ -88,7 +88,7 @@ const ENDNOTES: NoteKind = {
     relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes",
     create: {
         part: () => new Endnotes(),
-        mark: () => new EndnoteRefRun(),
+        mark: (customMark) => new EndnoteRefRun(customMark),
         styles: () => [new EndnoteText({}), new EndnoteTextChar({}), new EndnoteReferenceStyle({})],
     },
 };
@@ -344,7 +344,7 @@ const patchNotesOfKind = (
         // A note is written once for each reference to it, but formatted once, so its relationships are only added once
         const contentOfNote = new Map(
             [...new Set(noteOfId.values())].map((note) => {
-                const mark = formatElement(kind.create.mark(), context);
+                const mark = formatElement(kind.create.mark(note.customMark), context);
                 const content = note.children.map((child) => formatElement(child, context));
                 return [note, useStyles(renumberLists(renumberFitText(withMark(content, mark))))];
             }),

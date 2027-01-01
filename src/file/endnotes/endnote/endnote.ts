@@ -20,6 +20,8 @@ export type IEndnoteOptions = {
      * table, is in a paragraph of its own before it
      */
     readonly children: readonly (Paragraph | Table)[];
+    /** The mark at its start, in place of its number */
+    readonly customMark?: string;
 };
 
 export class Endnote extends XmlComponent {
@@ -32,6 +34,6 @@ export class Endnote extends XmlComponent {
             }),
         );
 
-        this.root.push(...withNoteMark(options.children, new EndnoteRefRun()));
+        this.root.push(...withNoteMark(options.children, new EndnoteRefRun(options.customMark)));
     }
 }

@@ -10,6 +10,7 @@
  */
 import type { Paragraph } from "@file/paragraph";
 import { Run } from "@file/paragraph/run";
+import { Text } from "@file/paragraph/run/run-components/text";
 import type { Table } from "@file/table";
 import { type IContext, type IXmlableObject, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 
@@ -28,16 +29,28 @@ export type NoteContent = {
     readonly children: readonly (Paragraph | Table)[];
 };
 
+/** A note given to its {@link FootnoteReferenceRun} or {@link EndnoteReferenceRun} */
+export type NoteReferenceOptions = NoteContent & {
+    /**
+     * The note's mark, such as `*`, in place of a number, both in the text and at the start of the note. The note isn't
+     * counted, so the numbers of the others go on past it
+     */
+    readonly customMark?: string;
+};
+
 /**
  * Represents the attributes for a footnote reference element.
  *
  * @internal
  */
 export class FootNoteReferenceRunAttributes extends XmlAttributeComponent<{
+    /** Whether the text after the reference is its mark, in place of a number */
+    readonly customMarkFollows?: boolean;
     /** Unique identifier linking to the footnote */
     readonly id: number;
 }> {
     protected readonly xmlKeys = {
+        customMarkFollows: "w:customMarkFollows",
         id: "w:id",
     };
 }
@@ -59,11 +72,12 @@ export class FootNoteReferenceRunAttributes extends XmlAttributeComponent<{
  * @internal
  */
 export class FootnoteReference extends XmlComponent {
-    public constructor(id: number) {
+    public constructor(id: number, customMarkFollows?: boolean) {
         super("w:footnoteReference");
 
         this.root.push(
             new FootNoteReferenceRunAttributes({
+                customMarkFollows,
                 id: id,
             }),
         );
@@ -102,10 +116,13 @@ export class FootnoteReference extends XmlComponent {
  *     new FootnoteReferenceRun({ children: [new Paragraph("The footnote.")] }),
  *   ],
  * });
+ *
+ * // Marked with an asterisk instead of a number
+ * new FootnoteReferenceRun({ customMark: "*", children: [new Paragraph("The footnote.")] });
  * ```
  */
 export class FootnoteReferenceRun extends Run {
-    private readonly footnote?: NoteContent;
+    private readonly footnote?: NoteReferenceOptions;
 
     /**
      * Creates a new footnote reference run.
@@ -114,7 +131,7 @@ export class FootnoteReferenceRun extends Run {
      * run's own. Word has footnotes only in a document's body, so a run with its footnote's content is left out of
      * headers, footers, comments and notes
      */
-    public constructor(footnote: number | NoteContent) {
+    public constructor(footnote: number | NoteReferenceOptions) {
         super({ style: "FootnoteReference" });
 
         if (typeof footnote === "number") {
@@ -136,11 +153,13 @@ export class FootnoteReferenceRun extends Run {
             return undefined;
         }
         // The reference is only in the run while it is written, as the id is the footnote's in the document it is in
-        this.root.push(new FootnoteReference(id));
+        const { customMark } = this.footnote;
+        const reference = customMark === undefined ? [new FootnoteReference(id)] : [new FootnoteReference(id, true), new Text(customMark)];
+        this.root.push(...reference);
         try {
             return super.prepForXml(context);
         } finally {
-            this.root.pop();
+            this.root.splice(-reference.length);
         }
     }
 }

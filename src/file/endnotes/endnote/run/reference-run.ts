@@ -1,21 +1,25 @@
-import type { NoteContent } from "@file/footnotes/footnote/run/reference-run";
+import type { NoteReferenceOptions } from "@file/footnotes/footnote/run/reference-run";
 import { Run } from "@file/paragraph/run";
+import { Text } from "@file/paragraph/run/run-components/text";
 import { type IContext, type IXmlableObject, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 
 export class EndnoteReferenceRunAttributes extends XmlAttributeComponent<{
+    readonly customMarkFollows?: boolean;
     readonly id: number;
 }> {
     protected readonly xmlKeys = {
+        customMarkFollows: "w:customMarkFollows",
         id: "w:id",
     };
 }
 
 export class EndnoteIdReference extends XmlComponent {
-    public constructor(id: number) {
+    public constructor(id: number, customMarkFollows?: boolean) {
         super("w:endnoteReference");
 
         this.root.push(
             new EndnoteReferenceRunAttributes({
+                customMarkFollows,
                 id: id,
             }),
         );
@@ -38,14 +42,14 @@ export class EndnoteIdReference extends XmlComponent {
  * ```
  */
 export class EndnoteReferenceRun extends Run {
-    private readonly endnote?: NoteContent;
+    private readonly endnote?: NoteReferenceOptions;
 
     /**
      * @param endnote - The id of one of the document's `endnotes`, or the endnote's content, for an endnote of the run's
      * own. Word has endnotes only in a document's body, so a run with its endnote's content is left out of headers,
      * footers, comments and notes
      */
-    public constructor(endnote: number | NoteContent) {
+    public constructor(endnote: number | NoteReferenceOptions) {
         super({ style: "EndnoteReference" });
 
         if (typeof endnote === "number") {
@@ -67,11 +71,14 @@ export class EndnoteReferenceRun extends Run {
             return undefined;
         }
         // The reference is only in the run while it is written, as the id is the endnote's in the document it is in
-        this.root.push(new EndnoteIdReference(id));
+        const { customMark } = this.endnote;
+        const reference =
+            customMark === undefined ? [new EndnoteIdReference(id)] : [new EndnoteIdReference(id, true), new Text(customMark)];
+        this.root.push(...reference);
         try {
             return super.prepForXml(context);
         } finally {
-            this.root.pop();
+            this.root.splice(-reference.length);
         }
     }
 }

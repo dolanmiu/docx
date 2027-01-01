@@ -2,7 +2,7 @@ import { fillPartPageNumbers } from "@file/document/body/page-numbers";
 import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-components";
 
 import { ContinuationSeperatorRun } from "../footnotes/footnote/run/continuation-seperator-run";
-import type { NoteContent } from "../footnotes/footnote/run/reference-run";
+import type { NoteContent, NoteReferenceOptions } from "../footnotes/footnote/run/reference-run";
 import { SeperatorRun } from "../footnotes/footnote/run/seperator-run";
 import { separatorIdsBeside } from "../footnotes/separator-ids";
 import { LineRuleType, Paragraph } from "../paragraph";
@@ -80,10 +80,11 @@ export class Endnotes extends XmlComponent {
         this.root.push(spacing);
     }
 
-    public createEndnote(id: number, paragraph: NoteContent["children"]): void {
+    public createEndnote(id: number, paragraph: NoteContent["children"], customMark?: string): void {
         const endnote = new Endnote({
             id: id,
             children: paragraph,
+            customMark,
         });
 
         this.root.push(endnote);
@@ -104,7 +105,7 @@ export class Endnotes extends XmlComponent {
      * @param context - The context the run is written in
      * @returns The endnote's id, or undefined outside the document's body
      */
-    public idOf(reference: object, endnote: NoteContent, context: IContext): number | undefined {
+    public idOf(reference: object, endnote: NoteReferenceOptions, context: IContext): number | undefined {
         if (context.viewWrapper !== context.file.Document) {
             return undefined;
         }
@@ -113,7 +114,7 @@ export class Endnotes extends XmlComponent {
             return existing;
         }
         const id = this.highestId + 1;
-        this.createEndnote(id, endnote.children);
+        this.createEndnote(id, endnote.children, endnote.customMark);
         // eslint-disable-next-line functional/immutable-data
         this.ownNotes.set(reference, id);
         return id;

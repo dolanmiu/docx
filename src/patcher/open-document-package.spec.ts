@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- The keys of objects here are paths of parts in a package */
 import { describe, expect, it } from "vitest";
 
+import { EndnoteReferenceRun } from "@file/endnotes";
 import { FootnoteReferenceRun } from "@file/footnotes";
 import { Paragraph } from "@file/paragraph";
 import { bodyOf, paragraph, wordDocument } from "tests/word-document";
@@ -84,6 +85,28 @@ describe("openDocumentPackage", () => {
             new Set(["styles2.xml", "footnotes.xml", "numbering.xml", "comments.xml"]),
         );
         expect([...saved.keys()].filter((path) => /(document|styles)\.xml/.test(path))).toEqual([]);
+    });
+
+    it("should give a note the mark of its reference run", async () => {
+        const { body, format, save } = await openDocumentPackage(wordDocument(paragraph("One")));
+        // eslint-disable-next-line functional/immutable-data
+        body.elements = [
+            ...body.elements!,
+            ...format([
+                new Paragraph({
+                    children: [
+                        new FootnoteReferenceRun({ customMark: "*", children: [new Paragraph("Foot")] }),
+                        new EndnoteReferenceRun({ customMark: "†", children: [new Paragraph("End")] }),
+                    ],
+                }),
+            ]),
+        ];
+
+        const saved = unzip(await save("uint8array"));
+
+        expect(textOf(saved, "word/document.xml")).toMatch(/customMarkFollows="true".*>\*<.*customMarkFollows="true".*>†</);
+        expect(textOf(saved, "word/footnotes.xml")).toMatch(/<w:footnote w:id="1">.*>\*<.*>Foot</);
+        expect(textOf(saved, "word/endnotes.xml")).toMatch(/<w:endnote w:id="1">.*>†<.*>End</);
     });
 
     it("should only be saved once, as what the content refers to would be added again", async () => {
