@@ -339,6 +339,36 @@ export declare abstract class BaseXmlComponent {
 }
 
 /**
+ * Represents a content control around paragraphs and tables.
+ *
+ * @publicApi
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:complexType name="CT_SdtBlock">
+ *   <xsd:sequence>
+ *     <xsd:element name="sdtPr" type="CT_SdtPr" minOccurs="0" maxOccurs="1"/>
+ *     <xsd:element name="sdtEndPr" type="CT_SdtEndPr" minOccurs="0" maxOccurs="1"/>
+ *     <xsd:element name="sdtContent" type="CT_SdtContentBlock" minOccurs="0" maxOccurs="1"/>
+ *   </xsd:sequence>
+ * </xsd:complexType>
+ * ```
+ *
+ * @example
+ * ```typescript
+ * new BlockContentControl({
+ *   alias: "Terms",
+ *   lock: ContentControlLock.CONTENT,
+ *   children: [new Paragraph("The terms can't be edited.")],
+ * });
+ * ```
+ */
+export declare class BlockContentControl extends FileChild {
+    private readonly brand;
+    constructor({ children, ...options }: IBlockContentControlOptions);
+}
+
+/**
  * Represents the document body in a WordprocessingML document.
  *
  * The body element is the container for all block-level content in the document.
@@ -1475,6 +1505,76 @@ export declare class ConcreteNumbering extends XmlComponent {
 export declare const concreteNumUniqueNumericIdGen: (highestTakenId?: number) => UniqueNumericIdCreator;
 
 /**
+ * Represents a content control in a paragraph.
+ *
+ * @publicApi
+ *
+ * ## XSD Schema
+ * ```xml
+ * <xsd:complexType name="CT_SdtRun">
+ *   <xsd:sequence>
+ *     <xsd:element name="sdtPr" type="CT_SdtPr" minOccurs="0"/>
+ *     <xsd:element name="sdtEndPr" type="CT_SdtEndPr" minOccurs="0"/>
+ *     <xsd:element name="sdtContent" type="CT_SdtContentRun" minOccurs="0"/>
+ *   </xsd:sequence>
+ * </xsd:complexType>
+ * ```
+ *
+ * @example
+ * ```typescript
+ * new ContentControl({
+ *   type: "text",
+ *   alias: "Name",
+ *   tag: "customer-name",
+ *   showingPlaceholder: true,
+ *   children: [new TextRun("Enter your name")],
+ * });
+ * ```
+ */
+export declare class ContentControl extends XmlComponent {
+    private readonly brand;
+    constructor({ children, ...options }: IContentControlOptions);
+}
+
+/**
+ * What can't be done to a content control in Word (ST_Lock).
+ *
+ * @publicApi
+ */
+export declare const ContentControlLock: {
+    /** The content control can't be deleted. What is in it can be edited */
+    readonly CONTROL: "sdtLocked";
+    /** What is in the content control can't be edited. The content control can be deleted */
+    readonly CONTENT: "contentLocked";
+    /** The content control can't be deleted, nor what is in it edited */
+    readonly CONTROL_AND_CONTENT: "sdtContentLocked";
+};
+
+/** What a content control can hold, and how it is filled in */
+export declare type ContentControlTypeOptions = {
+    /** Any content, which is what a content control holds by default */
+    readonly type?: "richText";
+} | {
+    /** Text with one format, and nothing else, such as a link or a picture */
+    readonly type: "text";
+    /** Whether the text can have line breaks */
+    readonly multiLine?: boolean;
+} | {
+    /** A date, picked from a calendar */
+    readonly type: "date";
+    /** The date picked. The content control's `children` are the text it is shown as */
+    readonly date?: Date;
+    /** How a date picked in Word is written, such as `yyyy-MM-dd` */
+    readonly dateFormat?: string;
+    /** The language a date picked in Word is written in, such as `en-US` */
+    readonly language?: string;
+} | {
+    /** One of a list of items, or with `comboBox`, any text too */
+    readonly type: "comboBox" | "dropDownList";
+    readonly items: readonly IContentControlListItem[];
+};
+
+/**
  * Represents the Content Types part of an OPC package.
  *
  * ContentTypes maps file extensions and specific paths to their
@@ -1792,6 +1892,9 @@ export declare const createBorderElement: (elementName: string, { color, size, s
  * ```
  */
 export declare const createColumns: ({ space, count, separate, equalWidth, children }: IColumnsAttributes) => XmlComponent;
+
+/** The properties of a content control (CT_SdtPr) */
+export declare const createContentControlProperties: (options: IContentControlPropertiesOptions) => XmlComponent;
 
 /**
  * This element specifies the settings for the document grid, which enables precise layout of full-width East Asian language characters within a document by specifying the desired number of characters per line and lines per page for all East Asian text content in this section.
@@ -5403,6 +5506,11 @@ export declare type IBaseParagraphStyleOptions = {
     readonly run?: IRunStylePropertiesOptions;
 } & IStyleOptions;
 
+export declare type IBlockContentControlOptions = {
+    /** What is in the content control, at least one paragraph or table */
+    readonly children: readonly FileChild[];
+} & IContentControlPropertiesOptions;
+
 /**
  * Options for the body of a document.
  */
@@ -5807,6 +5915,32 @@ export declare type IConcreteNumberingOptions = {
     /** Array of level overrides to customize specific levels. */
     readonly overrideLevels?: readonly IOverrideLevel[];
 };
+
+/** An item of the list of a content control */
+export declare type IContentControlListItem = {
+    /** The text shown in the list, and in the document when the item is chosen */
+    readonly text: string;
+    /** The value the item stands for, which is unique in the list. The text by default */
+    readonly value?: string;
+};
+
+export declare type IContentControlOptions = {
+    /** What is in the content control. For an external link, put the content control in the link instead */
+    readonly children: readonly Exclude<ParagraphChild, ExternalHyperlink>[];
+} & IContentControlPropertiesOptions;
+
+export declare type IContentControlPropertiesOptions = {
+    /** The title Word shows on the content control */
+    readonly alias?: string;
+    /** A name for programs to find the content control by, which Word doesn't show in the document */
+    readonly tag?: string;
+    /** What can't be done to the content control in Word */
+    readonly lock?: (typeof ContentControlLock)[keyof typeof ContentControlLock];
+    /** Whether what is in the content control is a placeholder, such as "Enter your name", which is replaced when it is filled in */
+    readonly showingPlaceholder?: boolean;
+    /** Whether the content control is removed once what is in it is edited, leaving what is in it */
+    readonly temporary?: boolean;
+} & ContentControlTypeOptions;
 
 /**
  * Context object passed through the XML tree during serialization.
@@ -12098,7 +12232,7 @@ export declare class Paragraph extends FileChild {
  * This union type represents all valid inline content elements that can appear
  * within a paragraph in WordprocessingML.
  */
-export declare type ParagraphChild = TextRun | ImageRun | SymbolRun | Bookmark | PageBreak | ColumnBreak | SequentialIdentifier | FootnoteReferenceRun | InternalHyperlink | ExternalHyperlink | InsertedTextRun | DeletedTextRun | MovedFromTextRun | MovedToTextRun | MoveFromRangeStart | MoveFromRangeEnd | MoveToRangeStart | MoveToRangeEnd | Math_2 | SimpleField | SimpleMailMergeField | Comments | Comment_2 | CommentRangeStart | CommentRangeEnd | CommentReference | EditableRangeStart | EditableRangeEnd | CheckBox | Textbox;
+export declare type ParagraphChild = TextRun | ImageRun | SymbolRun | Bookmark | PageBreak | ColumnBreak | SequentialIdentifier | FootnoteReferenceRun | InternalHyperlink | ExternalHyperlink | InsertedTextRun | DeletedTextRun | MovedFromTextRun | MovedToTextRun | MoveFromRangeStart | MoveFromRangeEnd | MoveToRangeStart | MoveToRangeEnd | Math_2 | SimpleField | SimpleMailMergeField | Comments | Comment_2 | CommentRangeStart | CommentRangeEnd | CommentReference | EditableRangeStart | EditableRangeEnd | CheckBox | ContentControl | Textbox;
 
 /**
  * Patch definition for paragraph-level replacement.

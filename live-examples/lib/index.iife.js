@@ -483,7 +483,7 @@ var docx = (function(exports) {
 		return e;
 	}
 	// src/util/xml/parse.ts
-	var _excluded$8 = ["elements"];
+	var _excluded$9 = ["elements"];
 	var PREDEFINED_ENTITIES = /* @__PURE__ */ new Map([
 		["amp", "&"],
 		["lt", "<"],
@@ -619,7 +619,7 @@ var docx = (function(exports) {
 			});
 		}
 		if (open.length > 0) throw new Error(`Invalid XML: <${open[open.length - 1].name}> isn't closed`);
-		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$8);
+		const { elements } = document, rest = _objectWithoutProperties(document, _excluded$9);
 		return elements === void 0 ? rest : _objectSpread2(_objectSpread2({}, rest), {}, { elements });
 	};
 	/**
@@ -4726,7 +4726,7 @@ var docx = (function(exports) {
 	*
 	* @module
 	*/
-	var _excluded$7 = ["text", "ruby"];
+	var _excluded$8 = ["text", "ruby"];
 	/**
 	* Represents text with a phonetic guide over it, Word's "Phonetic Guide", in a WordprocessingML document.
 	*
@@ -4764,7 +4764,7 @@ var docx = (function(exports) {
 	var RubyRun = class extends Run {
 		constructor(_ref) {
 			var _ref2, _ref3, _language$eastAsia;
-			let { text, ruby } = _ref, options = _objectWithoutProperties(_ref, _excluded$7);
+			let { text, ruby } = _ref, options = _objectWithoutProperties(_ref, _excluded$8);
 			super(options);
 			const { size, language } = options;
 			const rubySize = Math.round(size / 2);
@@ -12562,7 +12562,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$6 = [
+	var _excluded$7 = [
 		"text",
 		"normalText",
 		"script",
@@ -12626,7 +12626,7 @@ MAX: 9026 };
 			var _rest$style;
 			super("m:r");
 			const _ref = typeof options === "string" ? { text: options } : options, { text, normalText, script, literal } = _ref;
-			const style = (_rest$style = _objectWithoutProperties(_ref, _excluded$6).style) !== null && _rest$style !== void 0 ? _rest$style : script === void 0 || script === "roman" ? void 0 : "plain";
+			const style = (_rest$style = _objectWithoutProperties(_ref, _excluded$7).style) !== null && _rest$style !== void 0 ? _rest$style : script === void 0 || script === "roman" ? void 0 : "plain";
 			if (normalText && (style !== void 0 || script !== void 0)) throw new Error("MathRun: normalText can't be given with style or script, which are for math. Give one or the other");
 			if (style !== void 0 && !Object.keys(STYLES).includes(style)) throw new Error(`MathRun: style is "${style}", which isn't one of ${Object.keys(STYLES).join(", ")}`);
 			if (script !== void 0 && !Object.keys(SCRIPTS).includes(script)) throw new Error(`MathRun: script is "${script}", which isn't one of ${Object.keys(SCRIPTS).join(", ")}`);
@@ -22563,7 +22563,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$5 = [
+	var _excluded$6 = [
 		"paragraph",
 		"run",
 		"table"
@@ -22625,7 +22625,7 @@ MAX: 9026 };
 	*/
 	var StyleForTable = class extends Style {
 		constructor(_ref) {
-			let { paragraph, run, table } = _ref, options = _objectWithoutProperties(_ref, _excluded$5);
+			let { paragraph, run, table } = _ref, options = _objectWithoutProperties(_ref, _excluded$6);
 			super({
 				type: "table",
 				styleId: options.id
@@ -25744,7 +25744,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$4 = [
+	var _excluded$5 = [
 		"contentChildren",
 		"cachedEntries",
 		"beginDirty",
@@ -25790,7 +25790,7 @@ MAX: 9026 };
 	*/
 	var TableOfContents = class extends FileChild {
 		constructor(alias = "Table of Contents", _ref = {}) {
-			let { contentChildren = [], cachedEntries = [], beginDirty, tabLeader = LeaderType.DOT } = _ref, properties = _objectWithoutProperties(_ref, _excluded$4);
+			let { contentChildren = [], cachedEntries = [], beginDirty, tabLeader = LeaderType.DOT } = _ref, properties = _objectWithoutProperties(_ref, _excluded$5);
 			super("w:sdt");
 			_defineProperty(
 				this,
@@ -26322,6 +26322,161 @@ MAX: 9026 };
 			});
 			content.addChildElement(initialRenderedChar);
 			this.root.push(content);
+		}
+	};
+	// src/file/content-control/content-control-properties.ts
+	/**
+	* Content control properties module for WordprocessingML documents.
+	*
+	* Reference: http://www.datypic.com/sc/ooxml/e-w_sdtPr-1.html
+	*
+	* @module
+	*/
+	/**
+	* What can't be done to a content control in Word (ST_Lock).
+	*
+	* @publicApi
+	*/
+	var ContentControlLock = {
+		/** The content control can't be deleted. What is in it can be edited */
+		CONTROL: "sdtLocked",
+		/** What is in the content control can't be edited. The content control can be deleted */
+		CONTENT: "contentLocked",
+		/** The content control can't be deleted, nor what is in it edited */
+		CONTROL_AND_CONTENT: "sdtContentLocked"
+	};
+	var createType = (options) => {
+		switch (options.type) {
+			case "text": return new BuilderElement({
+				name: "w:text",
+				attributes: { multiLine: {
+					key: "w:multiLine",
+					value: options.multiLine
+				} }
+			});
+			case "date": return new BuilderElement({
+				name: "w:date",
+				attributes: { fullDate: {
+					key: "w:fullDate",
+					value: options.date === void 0 ? void 0 : dateTimeValue(options.date)
+				} },
+				children: [...options.dateFormat === void 0 ? [] : [new StringValueElement("w:dateFormat", options.dateFormat)], ...options.language === void 0 ? [] : [new StringValueElement("w:lid", options.language)]]
+			});
+			case "comboBox":
+			case "dropDownList": return new BuilderElement({
+				name: `w:${options.type}`,
+				children: options.items.map(({ text, value = text }) => new BuilderElement({
+					name: "w:listItem",
+					attributes: {
+						text: {
+							key: "w:displayText",
+							value: text
+						},
+						value: {
+							key: "w:value",
+							value
+						}
+					}
+				}))
+			});
+			default: return new BuilderElement({ name: "w:richText" });
+		}
+	};
+	/** The properties of a content control (CT_SdtPr) */
+	var createContentControlProperties = (options) => {
+		const properties = new StructuredDocumentTagProperties(options.alias);
+		if (options.tag !== void 0) properties.addChildElement(new StringValueElement("w:tag", options.tag));
+		if (options.lock !== void 0) properties.addChildElement(new StringValueElement("w:lock", options.lock));
+		if (options.temporary !== void 0) properties.addChildElement(new OnOffElement("w:temporary", options.temporary));
+		if (options.showingPlaceholder !== void 0) properties.addChildElement(new OnOffElement("w:showingPlcHdr", options.showingPlaceholder));
+		properties.addChildElement(createType(options));
+		return properties;
+	};
+	// src/file/content-control/content-control.ts
+	/**
+	* Content control module for WordprocessingML documents.
+	*
+	* Content controls (structured document tags) mark a part of a document that is filled in, by people in Word or by
+	* programs that find it by its tag.
+	*
+	* Reference: http://www.datypic.com/sc/ooxml/e-w_sdt-3.html
+	*
+	* @module
+	*/
+	var _excluded$4 = ["children"];
+	var _excluded2 = ["children"];
+	var createContent = (children) => {
+		const content = new StructuredDocumentTagContent();
+		for (const child of paragraphChildComponents(children)) {
+			if (elementOf(child) === "w:externalHyperlink") throw new Error("A content control can't have an ExternalHyperlink in it. Put the content control in the link instead");
+			content.addChildElement(child);
+		}
+		return content;
+	};
+	/**
+	* Represents a content control in a paragraph.
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:complexType name="CT_SdtRun">
+	*   <xsd:sequence>
+	*     <xsd:element name="sdtPr" type="CT_SdtPr" minOccurs="0"/>
+	*     <xsd:element name="sdtEndPr" type="CT_SdtEndPr" minOccurs="0"/>
+	*     <xsd:element name="sdtContent" type="CT_SdtContentRun" minOccurs="0"/>
+	*   </xsd:sequence>
+	* </xsd:complexType>
+	* ```
+	*
+	* @example
+	* ```typescript
+	* new ContentControl({
+	*   type: "text",
+	*   alias: "Name",
+	*   tag: "customer-name",
+	*   showingPlaceholder: true,
+	*   children: [new TextRun("Enter your name")],
+	* });
+	* ```
+	*/
+	var ContentControl = class extends XmlComponent {
+		constructor(_ref) {
+			let { children } = _ref, options = _objectWithoutProperties(_ref, _excluded$4);
+			super("w:sdt");
+			this.root.push(createContentControlProperties(options), createContent(children));
+		}
+	};
+	/**
+	* Represents a content control around paragraphs and tables.
+	*
+	* @publicApi
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:complexType name="CT_SdtBlock">
+	*   <xsd:sequence>
+	*     <xsd:element name="sdtPr" type="CT_SdtPr" minOccurs="0" maxOccurs="1"/>
+	*     <xsd:element name="sdtEndPr" type="CT_SdtEndPr" minOccurs="0" maxOccurs="1"/>
+	*     <xsd:element name="sdtContent" type="CT_SdtContentBlock" minOccurs="0" maxOccurs="1"/>
+	*   </xsd:sequence>
+	* </xsd:complexType>
+	* ```
+	*
+	* @example
+	* ```typescript
+	* new BlockContentControl({
+	*   alias: "Terms",
+	*   lock: ContentControlLock.CONTENT,
+	*   children: [new Paragraph("The terms can't be edited.")],
+	* });
+	* ```
+	*/
+	var BlockContentControl = class extends FileChild {
+		constructor(_ref2) {
+			let { children } = _ref2, options = _objectWithoutProperties(_ref2, _excluded2);
+			super("w:sdt");
+			this.root.push(createContentControlProperties(options), createContent(children));
 		}
 	};
 	// src/file/vml/vml-values.ts
@@ -33014,6 +33169,7 @@ MAX: 9026 };
 	exports.AnnotationReference = AnnotationReference;
 	exports.Attributes = Attributes;
 	exports.BaseXmlComponent = BaseXmlComponent;
+	exports.BlockContentControl = BlockContentControl;
 	exports.Body = Body;
 	exports.Bookmark = Bookmark;
 	exports.BookmarkEnd = BookmarkEnd;
@@ -33040,6 +33196,8 @@ MAX: 9026 };
 	exports.CommentsIds = CommentsIds;
 	exports.ConcreteHyperlink = ConcreteHyperlink;
 	exports.ConcreteNumbering = ConcreteNumbering;
+	exports.ContentControl = ContentControl;
+	exports.ContentControlLock = ContentControlLock;
 	exports.ContinuationSeparator = ContinuationSeparator;
 	exports.DayLong = DayLong;
 	exports.DayShort = DayShort;
@@ -33265,6 +33423,7 @@ MAX: 9026 };
 	exports.createBodyProperties = createBodyProperties;
 	exports.createBorderElement = createBorderElement;
 	exports.createColumns = createColumns;
+	exports.createContentControlProperties = createContentControlProperties;
 	exports.createDocumentGrid = createDocumentGrid;
 	exports.createDotEmphasisMark = createDotEmphasisMark;
 	exports.createEastAsianLayout = createEastAsianLayout;
