@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
 
+import { Paragraph } from "../paragraph";
 import { SimpleField, SimpleMailMergeField } from "./simple-field";
+import { TextRun } from "./text-run";
 
 describe("SimpleField", () => {
     describe("#constructor()", () => {
@@ -51,6 +53,49 @@ describe("SimpleField", () => {
             const unlocked = new Formatter().format(new SimpleField("DATE", undefined, { locked: false }));
             expect(unset).to.deep.equal({ "w:fldSimple": { _attr: { "w:instr": "DATE" } } });
             expect(unlocked).to.deep.equal({ "w:fldSimple": { _attr: { "w:instr": "DATE" } } });
+        });
+
+        it("writes a field with fields in its instruction as complex fields, in the formatting of their cached values", () => {
+            const field = new SimpleField(["= ", new SimpleField("NUMPAGES", "4"), " + 1"], { text: "5", bold: true }, { locked: true });
+            const bold = { "w:rPr": [{ "w:b": {} }, { "w:bCs": {} }] };
+            const char = (type: string): object => ({ "w:fldChar": { _attr: { "w:fldCharType": type } } });
+            const text = (name: string, value: string): object => ({ [name]: [{ _attr: { "xml:space": "preserve" } }, value] });
+
+            expect(new Formatter().format(new Paragraph({ children: [field] }))).to.deep.equal({
+                "w:p": [
+                    { "w:r": [bold, { "w:fldChar": { _attr: { "w:fldCharType": "begin", "w:fldLock": true } } }] },
+                    { "w:r": [bold, text("w:instrText", "= ")] },
+                    { "w:r": [char("begin")] },
+                    { "w:r": [text("w:instrText", "NUMPAGES")] },
+                    { "w:r": [char("separate")] },
+                    { "w:r": [text("w:t", "4")] },
+                    { "w:r": [char("end")] },
+                    { "w:r": [bold, text("w:instrText", " + 1")] },
+                    { "w:r": [bold, char("separate")] },
+                    { "w:r": [bold, text("w:t", "5")] },
+                    { "w:r": [bold, char("end")] },
+                ],
+            });
+        });
+
+        it("writes a field with fields in its instruction without a cached value, in the children of a run too", () => {
+            const field = new SimpleField(["IF ", new SimpleField("PAGE"), ' = 1 "First"']);
+            const written = JSON.stringify(
+                new Formatter().format(new Paragraph({ children: [new TextRun({ children: ["a", field, "b"] })] })),
+            );
+
+            expect(written.match(/begin|PAGE|separate|end|First|"[ab]"/g)).to.deep.equal([
+                '"a"',
+                "begin",
+                "begin",
+                "PAGE",
+                "separate",
+                "end",
+                "First",
+                "separate",
+                "end",
+                '"b"',
+            ]);
         });
 
         it("writes an index entry as a complex field in a run, because Word moves the text around a w:fldSimple one", () => {

@@ -10,9 +10,9 @@
  * @module
  */
 import { SpaceType } from "@file/shared";
-import { XmlAttributeComponent, XmlComponent } from "@file/xml-components";
+import { type BaseXmlComponent, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 
-import { createBegin, createEnd } from "./field";
+import { createBegin, createEnd, createSeparate } from "./field";
 import type { IRunOptions } from "./run";
 import { TextAttributes } from "./text-attributes";
 import { TextRun } from "./text-run";
@@ -61,6 +61,10 @@ export type ISimpleFieldOptions = {
  * written as a complex field in a run (`w:r`), as Word writes them, because Word moves the text around them when it
  * reads them as a `w:fldSimple`. They have no cached value, so one given isn't written.
  *
+ * A field can have other fields in its instruction, such as one that compares the page's number with the number of pages.
+ * It is then written as complex fields, in runs with the formatting of its cached value, as a `w:fldSimple`'s instruction
+ * is only text.
+ *
  * Reference: http://www.datypic.com/sc/ooxml/e-w_fldSimple-1.html
  *
  * @publicApi
@@ -93,15 +97,23 @@ export type ISimpleFieldOptions = {
  *
  * // Index entry, for an INDEX field to list
  * new SimpleField('XE "Apples"');
+ *
+ * // Fields in a field's instruction: text on every page but the last
+ * new SimpleField(["IF ", new SimpleField("PAGE"), " < ", new SimpleField("NUMPAGES"), ' "Continued"']);
  * ```
  */
 export class SimpleField extends XmlComponent {
-    // Only in the type: with no members of its own, any component, such as a Paragraph, would type check as one
-    declare private readonly brand: "SimpleField";
-
-    public constructor(instruction: string, cachedValue?: string | IRunOptions, options: ISimpleFieldOptions = {}) {
-        const marker = MARKER_FIELD.test(instruction);
-        super(marker ? "w:r" : "w:fldSimple");
+    public constructor(
+        private readonly instruction: string | readonly (string | SimpleField)[],
+        private readonly cachedValue?: string | IRunOptions,
+        private readonly options: ISimpleFieldOptions = {},
+    ) {
+        const nested = typeof instruction !== "string";
+        const marker = !nested && MARKER_FIELD.test(instruction);
+        super(marker || nested ? "w:r" : "w:fldSimple");
+        if (nested) {
+            return;
+        }
         if (marker) {
             this.root.push(createBegin(undefined, options.locked ? true : undefined));
             this.root.push(new FieldInstructionText(instruction));
@@ -112,6 +124,26 @@ export class SimpleField extends XmlComponent {
         if (cachedValue !== undefined) {
             this.root.push(new TextRun(cachedValue));
         }
+    }
+
+    public get writtenAs(): readonly BaseXmlComponent[] | undefined {
+        return typeof this.instruction === "string" ? undefined : this.complexField();
+    }
+
+    private complexField(): readonly BaseXmlComponent[] {
+        const formatting = typeof this.cachedValue === "object" ? this.cachedValue : {};
+        const runOf = (child: XmlComponent): TextRun =>
+            new TextRun({ ...formatting, text: undefined, break: undefined, children: [child] });
+        const result = this.cachedValue === undefined ? [] : [new TextRun(this.cachedValue)];
+        return [
+            runOf(createBegin(undefined, this.options.locked ? true : undefined)),
+            ...[this.instruction]
+                .flat()
+                .flatMap((part) => (typeof part === "string" ? [runOf(new FieldInstructionText(part))] : part.complexField())),
+            runOf(createSeparate()),
+            ...result.flatMap((run) => run.writtenAs ?? run),
+            runOf(createEnd()),
+        ];
     }
 }
 
