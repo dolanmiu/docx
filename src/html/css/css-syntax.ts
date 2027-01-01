@@ -162,9 +162,10 @@ export const isForPrint = (media: string): boolean => {
     return (
         uncommented.trim() === "" ||
         splitTopLevel(uncommented.toLowerCase(), ",").some((query) => {
-            // Print is neither screen nor speech, even without knowing the document's size or other media features.
+            // Print is neither screen nor speech, even without knowing the document's size or other media
+            // features, and a query negating either still matches print whatever conditions follow the type.
             // Only CSS's whitespace separates the negation from the media type.
-            if (/^[ \t\r\n\f]*not[ \t\r\n\f]+(?:screen|speech)[ \t\r\n\f]*$/.test(query)) {
+            if (/^[ \t\r\n\f]*not[ \t\r\n\f]+(?:screen|speech)(?:[ \t\r\n\f]+and[ \t\r\n\f]+[^ \t\r\n\f][^]*)?[ \t\r\n\f]*$/.test(query)) {
                 return true;
             }
             const words = query

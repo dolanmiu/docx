@@ -181,6 +181,9 @@ describe("CSS", () => {
             expect(isForPrint("\u00a0not screen")).toBe(false);
             expect(isForPrint("not\vscreen")).toBe(false);
             expect(isForPrint("not\t\n\f\rscreen")).toBe(true);
+            expect(isForPrint("not screen and (color)")).toBe(true);
+            expect(isForPrint("not speech and (min-width: 600px)")).toBe(true);
+            expect(isForPrint("not screen and")).toBe(false);
         });
     });
 
