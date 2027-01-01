@@ -71,7 +71,7 @@ For a checkbox, see [Checkboxes](usage/checkboxes.md).
 
 ## Around Paragraphs and Tables
 
-A `BlockContentControl` goes where a paragraph does, and has paragraphs and tables in it:
+A `BlockContentControl` goes in the `children` of a section, and has paragraphs and tables in it:
 
 ```ts live
 import { BlockContentControl, ContentControlLock, Document, Paragraph } from "docx";
@@ -90,6 +90,8 @@ const doc = new Document({
     ],
 });
 ```
+
+In a table cell, a header or a footer, use a `ContentControl` in a paragraph instead.
 
 ## Options
 

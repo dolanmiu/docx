@@ -12,7 +12,7 @@ import { FileChild } from "@file/file-child";
 import type { ExternalHyperlink, ParagraphChild } from "@file/paragraph";
 import { paragraphChildComponents } from "@file/paragraph/paragraph-children";
 import { StructuredDocumentTagContent } from "@file/table-of-contents/sdt-content";
-import { XmlComponent } from "@file/xml-components";
+import { XmlComponent, elementOf } from "@file/xml-components";
 
 import { type IContentControlPropertiesOptions, createContentControlProperties } from "./content-control-properties";
 
@@ -29,6 +29,10 @@ export type IBlockContentControlOptions = {
 const createContent = (children: readonly (FileChild | ParagraphChild)[]): XmlComponent => {
     const content = new StructuredDocumentTagContent();
     for (const child of paragraphChildComponents(children)) {
+        // Only a paragraph gives the external links in it their relationships, and the type can't see one in a bookmark
+        if (elementOf(child) === "w:externalHyperlink") {
+            throw new Error("A content control can't have an ExternalHyperlink in it. Put the content control in the link instead");
+        }
         content.addChildElement(child as XmlComponent);
     }
     return content;

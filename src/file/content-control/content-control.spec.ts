@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
-import { Bookmark, CommentReference, Paragraph, TextRun } from "@file/paragraph";
+import { Bookmark, CommentReference, ExternalHyperlink, Paragraph, TextRun } from "@file/paragraph";
 
 import { BlockContentControl, ContentControl } from "./content-control";
 import { ContentControlLock, type ContentControlTypeOptions } from "./content-control-properties";
@@ -32,6 +32,12 @@ describe("ContentControl", () => {
             "w:bookmarkEnd",
             "w:r",
         ]);
+    });
+
+    it("should not take an external link in a bookmark", () => {
+        const link = new ExternalHyperlink({ link: "https://example.com", children: [new TextRun("Text")] });
+
+        expect(() => new ContentControl({ children: [new Bookmark({ id: "place", children: [link] })] })).to.throw("ExternalHyperlink");
     });
 
     it("should write the properties in the order of the schema", () => {
