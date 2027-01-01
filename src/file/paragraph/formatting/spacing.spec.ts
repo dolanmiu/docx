@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
 
-import { createSpacing } from "./spacing";
+import { LineRuleType, createSpacing } from "./spacing";
 
 describe("Spacing", () => {
     describe("#createSpacing", () => {
@@ -35,6 +35,19 @@ describe("Spacing", () => {
             const tree = new Formatter().format(spacing);
             expect(tree).to.deep.equal({
                 "w:spacing": { _attr: { "w:after": "10pt", "w:before": "200", "w:line": "0.0000001in" } },
+            });
+        });
+
+        it.each([
+            [LineRuleType.AUTO, "auto"],
+            [LineRuleType.AT_LEAST, "atLeast"],
+            [LineRuleType.EXACT, "exact"],
+            [LineRuleType.EXACTLY, "exact"],
+        ])("should write the line rule %s as %s, which the schema allows", (lineRule, expected) => {
+            const spacing = createSpacing({ line: 578, lineRule });
+            const tree = new Formatter().format(spacing);
+            expect(tree).to.deep.equal({
+                "w:spacing": { _attr: { "w:line": 578, "w:lineRule": expected } },
             });
         });
 
