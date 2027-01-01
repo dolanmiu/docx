@@ -30890,6 +30890,16 @@ MAX: 9026 };
 			"v",
 			"o"
 		]) root.attributes[`xmlns:${ns}`] = DocumentAttributeNamespaces[ns];
+		for (const ns of [
+			"w14",
+			"wp14",
+			"wps",
+			"wpg",
+			"wpc"
+		]) {
+			var _root$attributes, _ref, _root$attributes$_ref;
+			(_root$attributes$_ref = (_root$attributes = root.attributes)[_ref = `xmlns:${ns}`]) !== null && _root$attributes$_ref !== void 0 || (_root$attributes[_ref] = DocumentAttributeNamespaces[ns]);
+		}
 		const ignorable = ignorableNameIn(root.attributes);
 		root.attributes[ignorable] = `${root.attributes[ignorable] || ""} w15`.trim();
 	};
