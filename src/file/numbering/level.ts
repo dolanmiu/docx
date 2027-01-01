@@ -163,7 +163,7 @@ export const LevelFormat = {
     BAHT_TEXT: "bahtText",
     /** Dollar text. */
     DOLLAR_TEXT: "dollarText",
-    /** Custom numbering format. */
+    /** The format the level's `customFormat` gives, such as 0001, 0002, 0003. */
     CUSTOM: "custom",
 } as const;
 
@@ -184,19 +184,19 @@ class LevelAttributes extends XmlAttributeComponent<{
     };
 }
 
+class NumberFormatAttributes extends XmlAttributeComponent<{ readonly val: string; readonly format?: string }> {
+    protected readonly xmlKeys = { val: "w:val", format: "w:format" };
+}
+
 /**
  * Number format specification for a level.
  *
  * Specifies the numbering format to use (decimal, roman, letter, etc.).
  */
 class NumberFormat extends XmlComponent {
-    public constructor(value: string) {
+    public constructor(value: string, format?: string) {
         super("w:numFmt");
-        this.root.push(
-            new Attributes({
-                val: value,
-            }),
-        );
+        this.root.push(new NumberFormatAttributes({ val: value, format }));
     }
 }
 
@@ -278,6 +278,7 @@ export const LevelSuffix = {
  *
  * @property level - Level index (0-8)
  * @property format - Number format type (decimal, roman, letter, etc.)
+ * @property customFormat - Number format given by its first numbers, for `LevelFormat.CUSTOM`
  * @property text - Level text template with placeholders like %1, %2
  * @property alignment - Text alignment for the numbering
  * @property start - Starting number for this level
@@ -291,6 +292,13 @@ export type ILevelsOptions = {
     readonly level: number;
     /** Number format type (decimal, roman, letter, bullet, etc.). */
     readonly format?: (typeof LevelFormat)[keyof typeof LevelFormat];
+    /**
+     * The number format with `LevelFormat.CUSTOM`, by its first three numbers, as Word lists it, such as
+     * `"0001, 0002, 0003, ..."`. Word only knows the formats in
+     * [its list](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-docx/a1bb5809-e361-4e49-8e16-7f1a67da4121),
+     * and ignores it with another `format`.
+     */
+    readonly customFormat?: string;
     /** Level text template with placeholders like %1, %2. */
     readonly text?: string;
     /**
@@ -405,6 +413,7 @@ export class LevelBase extends XmlComponent {
     public constructor({
         level,
         format,
+        customFormat,
         text,
         alignment = AlignmentType.START,
         start = 1,
@@ -419,7 +428,7 @@ export class LevelBase extends XmlComponent {
         this.root.push(new NumberValueElement("w:start", decimalNumber(start)));
 
         if (format) {
-            this.root.push(new NumberFormat(format));
+            this.root.push(new NumberFormat(format, customFormat));
         }
 
         if (restartAfterLevel !== undefined) {
