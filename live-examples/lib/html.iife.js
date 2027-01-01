@@ -9381,6 +9381,360 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const blend = (front, back) => Math.round(clamp(alpha * front + (1 - alpha) * back, 255)).toString(16).padStart(2, "0");
 		return `${blend(red, background.red)}${blend(green, background.green)}${blend(blue, background.blue)}`.toUpperCase();
 	};
+	// src/html/css/css-shorthands.ts
+	/**
+	* Turns CSS's shorthand properties, such as `margin` and `border`, into the properties they set, such as `margin-top`
+	* and `border-left-color`, and its other names for properties, such as `page-break-before`, into the names docx/html
+	* reads.
+	*
+	* @module
+	*/
+	var SIDES$2 = [
+		"top",
+		"right",
+		"bottom",
+		"left"
+	];
+	/** The four sides' values from one to four values, as `margin` and `padding` give them */
+	var sidesOf = (values) => {
+		switch (values.length) {
+			case 1: return [
+				values[0],
+				values[0],
+				values[0],
+				values[0]
+			];
+			case 2: return [
+				values[0],
+				values[1],
+				values[0],
+				values[1]
+			];
+			case 3: return [
+				values[0],
+				values[1],
+				values[2],
+				values[1]
+			];
+			case 4: return values;
+			default: return;
+		}
+	};
+	var LENGTH_PERCENTAGE = /^(?:[+-]?(?:0*\.0+|0+)(?:e[+-]?\d+)?|[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:%|r?(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max)|px|cm|mm|q|in|pt|pc)|(?!-(?:moz|ms|o)-)[a-z-]+\([^]*\))$/i;
+	var OTHER_COLOR = /^(?:(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color|color-mix|light-dark|contrast-color)\([^]*\)|accentcolor(?:text)?|(?:active|visited|link|canvas|field|gray|highlight|mark|selecteditem|button|menu|info|(?:inactive)?caption)text|canvas|field|highlight|mark|selecteditem|button(?:border|face|highlight|shadow)|(?:in)?active(?:border|caption)|appworkspace|background|infobackground|menu|scrollbar|threed(?:face|highlight|(?:dark|light)?shadow)|window(?:frame)?)$/i;
+	/** Whether a word is a colour, which docx/html can read or not */
+	var isColor = (word) => parseColor(word) !== void 0 || OTHER_COLOR.test(word);
+	/**
+	* The word of each kind, such as a colour, in any order, or undefined when a word is of no kind, or more than one is of
+	* the same kind
+	*/
+	var oneOfEach = (words, kinds) => {
+		const found = words.map((word) => kinds.findIndex((isOfKind) => isOfKind(word)));
+		return found.includes(-1) || new Set(found).size < found.length ? void 0 : kinds.map((_, kind) => words.find((_word, index) => found[index] === kind));
+	};
+	var BORDER_STYLES$1 = /* @__PURE__ */ new Set([
+		"none",
+		"hidden",
+		"dotted",
+		"dashed",
+		"solid",
+		"double",
+		"groove",
+		"ridge",
+		"inset",
+		"outset"
+	]);
+	var BORDER_WIDTHS$1 = /* @__PURE__ */ new Set([
+		"thin",
+		"medium",
+		"thick"
+	]);
+	var ANY_SIZES = {
+		fontSize: 12,
+		rootFontSize: 12
+	};
+	/**
+	* Whether a word is a border's width: a keyword, or a length in any unit, such as `1px` or `0.25em`, but not a percentage
+	* or a negative length. A `calc()`, or another math function, that comes to a negative length is one, as CSS takes it as
+	* zero rather than leaving the border out: https://www.w3.org/TR/css-values-4/#calc-range
+	*/
+	var isBorderWidth = (word) => {
+		const length = parseLength(word, ANY_SIZES);
+		return BORDER_WIDTHS$1.has(word.toLowerCase()) || length !== void 0 && length.unit !== "%" && (length.value >= 0 || isMathFunction(word));
+	};
+	/** A border's width, style and colour, from a `border` value, such as `1px solid red`, in any order */
+	var borderParts = (value) => {
+		var _width$, _style$, _color$;
+		const words = wordsOf(value);
+		const width = words.filter(isBorderWidth);
+		const style = words.filter((word) => BORDER_STYLES$1.has(word.toLowerCase()));
+		const color = words.filter((word) => !isBorderWidth(word) && !BORDER_STYLES$1.has(word.toLowerCase()));
+		return words.length === 0 || width.length > 1 || style.length > 1 || color.length > 1 || color.length === 1 && !parseColor(color[0]) ? void 0 : [
+			(_width$ = width[0]) !== null && _width$ !== void 0 ? _width$ : "medium",
+			(_style$ = style[0]) !== null && _style$ !== void 0 ? _style$ : "none",
+			(_color$ = color[0]) !== null && _color$ !== void 0 ? _color$ : "currentcolor"
+		];
+	};
+	var border = (sides, value) => {
+		const parts = borderParts(value);
+		return parts && sides.flatMap((side) => [
+			[`border-${side}-width`, parts[0]],
+			[`border-${side}-style`, parts[1]],
+			[`border-${side}-color`, parts[2]]
+		]);
+	};
+	/** Whether a word is a value that the property of a side, such as `margin-top` or `border-left-color`, can have */
+	var isSideValue = ([property, word]) => {
+		const keyword = word.toLowerCase();
+		if (property.startsWith("margin")) return keyword === "auto" || LENGTH_PERCENTAGE.test(word);
+		if (property.endsWith("-style")) return BORDER_STYLES$1.has(keyword);
+		if (property.endsWith("-color")) return isColor(word);
+		const isLength = LENGTH_PERCENTAGE.test(word) && !(parseFloat(word) < 0);
+		return property.startsWith("padding") ? isLength : BORDER_WIDTHS$1.has(keyword) || isLength && !word.endsWith("%");
+	};
+	var fourSides = (property, value) => {
+		var _sidesOf;
+		const sides = (_sidesOf = sidesOf(wordsOf(value))) === null || _sidesOf === void 0 ? void 0 : _sidesOf.map((sideValue, index) => [property(SIDES$2[index]), sideValue]);
+		return (sides === null || sides === void 0 ? void 0 : sides.every(isSideValue)) ? sides : void 0;
+	};
+	var twoValues = (first, second, value) => {
+		const words = wordsOf(value);
+		if (words.length === 0 || words.length > 2) return;
+		const [start, end = start] = words;
+		return [[first, start], [second, end]];
+	};
+	var twoSides = (first, second, value) => {
+		const sides = twoValues(first, second, value);
+		return (sides === null || sides === void 0 ? void 0 : sides.every(isSideValue)) ? sides : void 0;
+	};
+	var FONT_STYLES = /* @__PURE__ */ new Set([
+		"italic",
+		"oblique",
+		"normal"
+	]);
+	var FONT_VARIANTS = /* @__PURE__ */ new Set(["small-caps"]);
+	var FONT_WEIGHTS = /* @__PURE__ */ new Set([
+		"bold",
+		"bolder",
+		"lighter"
+	]);
+	var FONT_STRETCH = /^(?:(?:ultra|extra|semi)-)?(?:condensed|expanded)$/;
+	var ANGLE = /^[+-]?[\d.]+(?:e[+-]?\d+)?(?:deg|grad|rad|turn)$/i;
+	var ANGLE_IN_FUNCTION = /\d(?:deg|g?rad|turn)\b|\ba(?:cos|sin|tan2?)\(/i;
+	var FONT_NAME = /^-*[a-z_\u0080-\uffff][\w\u0080-\uffff-]*$/i;
+	var FONT_SIZES$1 = /* @__PURE__ */ new Set([
+		"xx-small",
+		"x-small",
+		"small",
+		"medium",
+		"large",
+		"x-large",
+		"xx-large",
+		"xxx-large",
+		"smaller",
+		"larger"
+	]);
+	/** Whether a word is a font's weight: a keyword, or a number from 1 to 1000 */
+	var isFontWeight = (word) => {
+		var _parseNumber;
+		const weight = (_parseNumber = parseNumber(word)) !== null && _parseNumber !== void 0 ? _parseNumber : 0;
+		return FONT_WEIGHTS.has(word) || weight >= 1 && weight <= 1e3;
+	};
+	/** Whether a word is an angle: a number of one of its units, or a function of angles, such as `calc(5deg + 5deg)` */
+	var isAngle = (word) => ANGLE.test(word) || LENGTH_PERCENTAGE.test(word) && ANGLE_IN_FUNCTION.test(word);
+	/** Whether a value is a font's family: a string, or one or more names */
+	var isFontFamily = (value) => {
+		const words = wordsOf(value.replace(ESCAPE$1, "x"));
+		return words.length === 1 && /^["']/.test(value) || words.length > 0 && !isCssWideKeyword(value) && words.every((word) => FONT_NAME.test(word));
+	};
+	/** Whether a word is a line height: `normal`, or a number, a length or a percentage that isn't negative */
+	var isLineHeight = (word) => word.toLowerCase() === "normal" || (parseNumber(word) !== void 0 || LENGTH_PERCENTAGE.test(word)) && !(parseFloat(word) < 0);
+	/**
+	* The properties `font` sets: its style, variant, weight and stretch, in any order, then its size, with a line height
+	* after a slash, and its families. A system font, such as `caption`, is left out, as its size and family can't be
+	* known.
+	*/
+	var font = (value) => {
+		const words = wordsOf(splitTopLevel(value, "/").map((part) => part.trim()).join("/"));
+		const isObliqueAngle = (word, index) => index > 0 && words[index - 1].toLowerCase() === "oblique" && isAngle(word);
+		const sizeIndex = words.findIndex((word, index) => {
+			const [fontSize] = splitTopLevel(word, "/");
+			return FONT_SIZES$1.has(fontSize.toLowerCase()) || LENGTH_PERCENTAGE.test(fontSize) && !parseNumber(fontSize) && !isObliqueAngle(word, index);
+		});
+		if (sizeIndex === -1 || sizeIndex === words.length - 1) return;
+		const before = words.slice(0, sizeIndex).filter((word, index) => !isObliqueAngle(word, index)).map((word) => word.toLowerCase());
+		const [size, lineHeight = "normal"] = splitTopLevel(words[sizeIndex], "/");
+		const family = words.slice(sizeIndex + 1).join(" ");
+		const parts = oneOfEach(before.filter((word) => word !== "normal"), [
+			(word) => FONT_STYLES.has(word),
+			(word) => FONT_VARIANTS.has(word),
+			isFontWeight,
+			(word) => FONT_STRETCH.test(word)
+		]);
+		if (!parts || parseFloat(size) < 0 || !isLineHeight(lineHeight) || !listOf(family).every(isFontFamily)) return;
+		const [style = "normal", variant = "normal", weight = "normal"] = parts;
+		return [
+			["font-style", style],
+			["font-variant-caps", variant],
+			["font-weight", weight],
+			["font-size", size],
+			["line-height", lineHeight],
+			["font-family", family]
+		];
+	};
+	var BACKGROUND_KEYWORD = /^(?:none|left|right|top|bottom|center|auto|cover|contain|(?:no-)?repeat|repeat-[xy]|space|round|scroll|fixed|local|(?:border|padding|content)-box|text)$/i;
+	/**
+	* The colour of a `background`, which is the only part of it a paragraph, a run or a cell can have. It is transparent for
+	* one without a colour, and undefined for one that isn't valid
+	*/
+	var background = (value) => {
+		const colors = listOf(value).map((layer) => wordsOf(layer).flatMap((word) => splitTopLevel(word, "/")).filter((word) => word !== "" && (isColor(word) || !(BACKGROUND_KEYWORD.test(word) || LENGTH_PERCENTAGE.test(word)))));
+		const last = colors[colors.length - 1];
+		const [color = "transparent"] = last;
+		return last.length > 1 || colors.flat().length > last.length || !isColor(color) ? void 0 : [["background-color", color]];
+	};
+	var DECORATION_LINES = /* @__PURE__ */ new Set([
+		"underline",
+		"overline",
+		"line-through",
+		"blink",
+		"none"
+	]);
+	var DECORATION_STYLES = /* @__PURE__ */ new Set([
+		"solid",
+		"double",
+		"dotted",
+		"dashed",
+		"wavy"
+	]);
+	/** The lines of a `text-decoration-line`, or undefined for a value that isn't one */
+	var decorationLinesOf = (value) => {
+		const words = wordsOf(value.toLowerCase());
+		return words.every((word) => DECORATION_LINES.has(word)) && new Set(words).size === words.length && (words.length <= 1 || !words.includes("none")) ? words : void 0;
+	};
+	/** The line, style and colour of a `text-decoration`, such as `underline wavy 2px red`, in any order, without its thickness */
+	var textDecoration = (value) => {
+		const words = wordsOf(value);
+		const isLine = (word) => DECORATION_LINES.has(word.toLowerCase());
+		const lines = words.filter(isLine).join(" ");
+		const others = oneOfEach(words.filter((word) => !isLine(word)), [
+			(word) => DECORATION_STYLES.has(word.toLowerCase()),
+			isColor,
+			(word) => /^(?:auto|from-font)$/i.test(word) || LENGTH_PERCENTAGE.test(word)
+		]);
+		if (!others || !decorationLinesOf(lines)) return;
+		const [style = "solid", color = "currentcolor"] = others;
+		return [
+			["text-decoration-line", lines || "none"],
+			["text-decoration-style", style],
+			["text-decoration-color", color]
+		];
+	};
+	var WHITE_SPACES = /* @__PURE__ */ new Map([
+		["normal", "collapse"],
+		["pre", "preserve"],
+		["pre-wrap", "preserve"],
+		["pre-line", "preserve-breaks"]
+	]);
+	var WHITE_SPACE_COLLAPSES = /* @__PURE__ */ new Set([
+		"collapse",
+		"preserve",
+		"preserve-breaks",
+		"break-spaces"
+	]);
+	var TEXT_WRAP_MODES = /* @__PURE__ */ new Set(["wrap", "nowrap"]);
+	/**
+	* What a `white-space` does with spaces and new lines: one of its own keywords, such as `pre-wrap`, or a
+	* `white-space-collapse`, a `text-wrap-mode` or both, in any order, such as `preserve nowrap`. Whether the text wraps is
+	* left out, as Word's always does
+	*/
+	var whiteSpace = (value) => {
+		var _collapses$;
+		const words = wordsOf(value.toLowerCase());
+		const keyword = words.length === 1 ? WHITE_SPACES.get(words[0]) : void 0;
+		if (keyword) return [["white-space-collapse", keyword]];
+		const collapses = words.filter((word) => WHITE_SPACE_COLLAPSES.has(word));
+		const modes = words.filter((word) => TEXT_WRAP_MODES.has(word));
+		return collapses.length > 1 || modes.length > 1 || collapses.length + modes.length !== words.length ? void 0 : [["white-space-collapse", (_collapses$ = collapses[0]) !== null && _collapses$ !== void 0 ? _collapses$ : "collapse"]];
+	};
+	/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out. It is `disc` for one without */
+	var listStyle = (value) => {
+		var _ref, _words$find;
+		const words = wordsOf(value).filter((word) => !/^(?:inside|outside|url\(.*\))$/i.test(word));
+		return [["list-style-type", (_ref = (_words$find = words.find((word) => word.toLowerCase() !== "none")) !== null && _words$find !== void 0 ? _words$find : words[0]) !== null && _ref !== void 0 ? _ref : "disc"]];
+	};
+	var PAGE_BREAKS = {
+		always: "page",
+		left: "page",
+		right: "page",
+		avoid: "avoid",
+		auto: "auto"
+	};
+	/**
+	* The properties a shorthand sets, or another name for a property sets, a property as it is, and undefined for a
+	* shorthand whose value isn't valid, which is left out, as a browser leaves it out. Logical properties, such as
+	* `margin-inline-start`, are the physical ones of left-to-right text. A CSS-wide keyword, such as `inherit`, is the
+	* value of each property a shorthand sets.
+	*/
+	var expandShorthand = (property, value) => {
+		if (isCssWideKeyword(value)) {
+			const keyword = value.trim();
+			return [
+				"0",
+				"none",
+				"currentcolor",
+				"normal",
+				"medium serif"
+			].map((text) => expandShorthand(property, text)).find((expanded) => expanded !== void 0).map(([longhand]) => [longhand, keyword]);
+		}
+		switch (property) {
+			case "margin":
+			case "padding": return fourSides((side) => `${property}-${side}`, value);
+			case "margin-inline":
+			case "padding-inline": return twoSides(`${property.split("-")[0]}-left`, `${property.split("-")[0]}-right`, value);
+			case "margin-block":
+			case "padding-block": return twoSides(`${property.split("-")[0]}-top`, `${property.split("-")[0]}-bottom`, value);
+			case "overflow": return twoValues("overflow-x", "overflow-y", value);
+			case "border": return border(SIDES$2, value);
+			case "border-top":
+			case "border-right":
+			case "border-bottom":
+			case "border-left": return border([property.slice(7)], value);
+			case "border-inline": return border(["left", "right"], value);
+			case "border-block": return border(["top", "bottom"], value);
+			case "border-inline-start": return border(["left"], value);
+			case "border-inline-end": return border(["right"], value);
+			case "border-block-start": return border(["top"], value);
+			case "border-block-end": return border(["bottom"], value);
+			case "border-width":
+			case "border-style":
+			case "border-color": return fourSides((side) => `border-${side}-${property.slice(7)}`, value);
+			case "font": return font(value);
+			case "font-variant": return [["font-variant-caps", wordsOf(value).some((word) => /^(?:all-)?small-caps$/i.test(word)) ? "small-caps" : "normal"]];
+			case "background": return background(value);
+			case "text-decoration": return textDecoration(value);
+			case "white-space": return whiteSpace(value);
+			case "list-style": return listStyle(value);
+			case "page-break-before":
+			case "page-break-after":
+			case "page-break-inside":
+				var _PAGE_BREAKS$value$tr;
+				return [[property.replace("page-", ""), (_PAGE_BREAKS$value$tr = PAGE_BREAKS[value.trim().toLowerCase()]) !== null && _PAGE_BREAKS$value$tr !== void 0 ? _PAGE_BREAKS$value$tr : value]];
+			default: {
+				const logical = /^(margin|padding|border)-(inline|block)-(start|end)(-width|-style|-color)?$/.exec(property);
+				if (logical) {
+					const [, box, axis, edge, part = ""] = logical;
+					return [[`${box}-${axis === "inline" ? edge === "start" ? "left" : "right" : edge === "start" ? "top" : "bottom"}${part}`, value]];
+				}
+				const borders = /^border-(inline|block)-(width|style|color)$/.exec(property);
+				if (borders) {
+					const [, axis, part] = borders;
+					return twoSides(`border-${axis === "inline" ? "left" : "top"}-${part}`, `border-${axis === "inline" ? "right" : "bottom"}-${part}`, value);
+				}
+				return [[property, value]];
+			}
+		}
+	};
 	// src/html/css/computed-style.ts
 	/**
 	* The property that the `styleMap` option's selectors give the elements they match, with the id of a Word style. It
@@ -9455,7 +9809,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		["-apple-system", void 0],
 		["blinkmacsystemfont", void 0]
 	]);
-	var BORDER_WIDTHS$1 = {
+	var BORDER_WIDTHS = {
 		thin: .75,
 		medium: 2.25,
 		thick: 3.75
@@ -9477,7 +9831,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	/** Whether an element is a block in a line of text */
 	var isInlineBlock = (display) => /^inline-(?:block|flex|grid|table)$/.test(display);
 	/** A side of a box */
-	var SIDES$2 = [
+	var SIDES$1 = [
 		"top",
 		"right",
 		"bottom",
@@ -9503,17 +9857,6 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var TEXT_ALIGN = keywordOf("left", "right", "center", "justify", "start", "end");
 	/** A border's style, or undefined for what isn't one */
 	var borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
-	/** The lines of a `text-decoration-line`, or undefined for a value that isn't one */
-	var decorationLinesOf = (value) => {
-		const words = wordsOf(value.toLowerCase());
-		return words.every((word) => [
-			"underline",
-			"line-through",
-			"overline",
-			"none",
-			"blink"
-		].includes(word)) && new Set(words).size === words.length && (words.length === 1 || !words.includes("none")) ? words : void 0;
-	};
 	/**
 	* Whether CSS takes off the underline that a browser gives a link, by a `text-decoration` without one, such as `none` or
 	* another line, or by `initial`, `unset` or `inherit`, but not by `revert`, which is the browser's own style
@@ -9650,8 +9993,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 			if (style === void 0 || style === "none" || style === "hidden") return;
 			const width = (_own2 = own(`border-${side}-width`, (value) => {
 				var _BORDER_WIDTHS$value$;
-				return (_BORDER_WIDTHS$value$ = BORDER_WIDTHS$1[value.trim().toLowerCase()]) !== null && _BORDER_WIDTHS$value$ !== void 0 ? _BORDER_WIDTHS$value$ : pointsOf(value, baseFontSize, rootFontSize);
-			}, (_parent$border$side2 = parent.border[side]) === null || _parent$border$side2 === void 0 ? void 0 : _parent$border$side2.width)) !== null && _own2 !== void 0 ? _own2 : BORDER_WIDTHS$1.medium;
+				return (_BORDER_WIDTHS$value$ = BORDER_WIDTHS[value.trim().toLowerCase()]) !== null && _BORDER_WIDTHS$value$ !== void 0 ? _BORDER_WIDTHS$value$ : pointsOf(value, baseFontSize, rootFontSize);
+			}, (_parent$border$side2 = parent.border[side]) === null || _parent$border$side2 === void 0 ? void 0 : _parent$border$side2.width)) !== null && _own2 !== void 0 ? _own2 : BORDER_WIDTHS.medium;
 			return width <= 0 ? void 0 : {
 				style,
 				width
@@ -9809,7 +10152,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				bottom: borderOf("bottom"),
 				left: borderOf("left")
 			},
-			hiddenBorders: SIDES$2.filter((side) => styleOfBorder(side) === "hidden"),
+			hiddenBorders: SIDES$1.filter((side) => styleOfBorder(side) === "hidden"),
 			backgroundColor: backgroundColor === "transparent" ? void 0 : backgroundColor,
 			width: size("width", "width", ["auto"]),
 			height: size("height", "height", ["auto"]),
@@ -13272,287 +13615,6 @@ var docxHtml = (function(exports, docx, docx_math) {
 	function _compileUnsafe(selector, options, context) {
 		return compileToken(typeof selector === "string" ? parse$1(selector) : selector, convertOptionFormats(options), context);
 	}
-	// src/html/css/css-shorthands.ts
-	/**
-	* Turns CSS's shorthand properties, such as `margin` and `border`, into the properties they set, such as `margin-top`
-	* and `border-left-color`, and its other names for properties, such as `page-break-before`, into the names docx/html
-	* reads.
-	*
-	* @module
-	*/
-	var SIDES$1 = [
-		"top",
-		"right",
-		"bottom",
-		"left"
-	];
-	/** The four sides' values from one to four values, as `margin` and `padding` give them */
-	var sidesOf = (values) => {
-		switch (values.length) {
-			case 1: return [
-				values[0],
-				values[0],
-				values[0],
-				values[0]
-			];
-			case 2: return [
-				values[0],
-				values[1],
-				values[0],
-				values[1]
-			];
-			case 3: return [
-				values[0],
-				values[1],
-				values[2],
-				values[1]
-			];
-			case 4: return values;
-			default: return;
-		}
-	};
-	var BORDER_STYLES$1 = /* @__PURE__ */ new Set([
-		"none",
-		"hidden",
-		"dotted",
-		"dashed",
-		"solid",
-		"double",
-		"groove",
-		"ridge",
-		"inset",
-		"outset"
-	]);
-	var BORDER_WIDTHS = /* @__PURE__ */ new Set([
-		"thin",
-		"medium",
-		"thick"
-	]);
-	var ANY_SIZES = {
-		fontSize: 12,
-		rootFontSize: 12
-	};
-	/**
-	* Whether a word is a border's width: a keyword, or a length in any unit, such as `1px` or `0.25em`, but not a percentage
-	* or a negative length. A `calc()`, or another math function, that comes to a negative length is one, as CSS takes it as
-	* zero rather than leaving the border out: https://www.w3.org/TR/css-values-4/#calc-range
-	*/
-	var isBorderWidth = (word) => {
-		const length = parseLength(word, ANY_SIZES);
-		return BORDER_WIDTHS.has(word.toLowerCase()) || length !== void 0 && length.unit !== "%" && (length.value >= 0 || isMathFunction(word));
-	};
-	/** A border's width, style and colour, from a `border` value, such as `1px solid red`, in any order */
-	var borderParts = (value) => {
-		var _width$, _style$, _color$;
-		const words = wordsOf(value);
-		const width = words.filter(isBorderWidth);
-		const style = words.filter((word) => BORDER_STYLES$1.has(word.toLowerCase()));
-		const color = words.filter((word) => !isBorderWidth(word) && !BORDER_STYLES$1.has(word.toLowerCase()));
-		return words.length === 0 || width.length > 1 || style.length > 1 || color.length > 1 || color.length === 1 && !parseColor(color[0]) ? void 0 : [
-			(_width$ = width[0]) !== null && _width$ !== void 0 ? _width$ : "medium",
-			(_style$ = style[0]) !== null && _style$ !== void 0 ? _style$ : "none",
-			(_color$ = color[0]) !== null && _color$ !== void 0 ? _color$ : "currentcolor"
-		];
-	};
-	var border = (sides, value) => {
-		const parts = borderParts(value);
-		return parts && sides.flatMap((side) => [
-			[`border-${side}-width`, parts[0]],
-			[`border-${side}-style`, parts[1]],
-			[`border-${side}-color`, parts[2]]
-		]);
-	};
-	var fourSides = (property, value) => {
-		var _sidesOf;
-		return (_sidesOf = sidesOf(wordsOf(value))) === null || _sidesOf === void 0 ? void 0 : _sidesOf.map((sideValue, index) => [property(SIDES$1[index]), sideValue]);
-	};
-	var twoValues = (first, second, value) => {
-		const words = wordsOf(value);
-		if (words.length === 0 || words.length > 2) return;
-		const [start, end = start] = words;
-		return [[first, start], [second, end]];
-	};
-	var FONT_STYLES = /* @__PURE__ */ new Set([
-		"italic",
-		"oblique",
-		"normal"
-	]);
-	var FONT_VARIANTS = /* @__PURE__ */ new Set(["small-caps"]);
-	var FONT_WEIGHTS = /* @__PURE__ */ new Set([
-		"bold",
-		"bolder",
-		"lighter"
-	]);
-	var FONT_SIZES$1 = /* @__PURE__ */ new Set([
-		"xx-small",
-		"x-small",
-		"small",
-		"medium",
-		"large",
-		"x-large",
-		"xx-large",
-		"xxx-large",
-		"smaller",
-		"larger"
-	]);
-	/**
-	* The properties `font` sets: its style, variant, weight and stretch, in any order, then its size, with a line height
-	* after a slash, and its families. A system font, such as `caption`, is left out, as its size and family can't be
-	* known.
-	*/
-	var font = (value) => {
-		const words = wordsOf(splitTopLevel(value, "/").map((part) => part.trim()).join("/"));
-		const sizeIndex = words.findIndex((word) => {
-			const [fontSize] = splitTopLevel(word, "/");
-			return FONT_SIZES$1.has(fontSize.toLowerCase()) || parseLength(fontSize, _objectSpread2(_objectSpread2({}, ANY_SIZES), {}, { percentOf: 12 }));
-		});
-		if (sizeIndex === -1 || sizeIndex === words.length - 1) return;
-		const before = words.slice(0, sizeIndex).map((word) => word.toLowerCase());
-		const [size, lineHeight] = splitTopLevel(words[sizeIndex], "/");
-		const style = before.find((word) => FONT_STYLES.has(word) && word !== "normal");
-		const variant = before.find((word) => FONT_VARIANTS.has(word));
-		const weight = before.find((word) => FONT_WEIGHTS.has(word) || /^\d+$/.test(word));
-		return [
-			["font-style", style !== null && style !== void 0 ? style : "normal"],
-			["font-variant-caps", variant !== null && variant !== void 0 ? variant : "normal"],
-			["font-weight", weight !== null && weight !== void 0 ? weight : "normal"],
-			["font-size", size],
-			["line-height", lineHeight !== null && lineHeight !== void 0 ? lineHeight : "normal"],
-			["font-family", words.slice(sizeIndex + 1).join(" ")]
-		];
-	};
-	/** The colour of a `background`, which is the only part of it a paragraph, a run or a cell can have */
-	var background = (value) => {
-		var _wordsOf$find;
-		const layers = listOf(value);
-		return [["background-color", (_wordsOf$find = wordsOf(layers[layers.length - 1]).find((word) => parseColor(word))) !== null && _wordsOf$find !== void 0 ? _wordsOf$find : "transparent"]];
-	};
-	var DECORATION_LINES = /* @__PURE__ */ new Set([
-		"underline",
-		"overline",
-		"line-through",
-		"blink",
-		"none"
-	]);
-	var DECORATION_STYLES = /* @__PURE__ */ new Set([
-		"solid",
-		"double",
-		"dotted",
-		"dashed",
-		"wavy"
-	]);
-	var DECORATION_THICKNESS = /^(?:auto|from-font|[+-]?(?:0*\.0+|0+)(?:e[+-]?\d+)?|[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:%|r?(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max)|px|cm|mm|q|in|pt|pc)|(?:calc|min|max|clamp)\([^]*\))$/i;
-	/** The line, style and colour of a `text-decoration`, such as `underline wavy 2px red`, in any order, without its thickness */
-	var textDecoration = (value) => {
-		const words = wordsOf(value);
-		const lines = words.filter((word) => DECORATION_LINES.has(word.toLowerCase()));
-		const style = words.find((word) => DECORATION_STYLES.has(word.toLowerCase()));
-		const colors = words.filter((word) => !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()) && !DECORATION_THICKNESS.test(word));
-		return [
-			["text-decoration-line", lines.length === 0 ? "none" : lines.join(" ")],
-			["text-decoration-style", style !== null && style !== void 0 ? style : "solid"],
-			["text-decoration-color", colors.length === 0 ? "currentcolor" : colors.join(" ")]
-		];
-	};
-	var WHITE_SPACES = /* @__PURE__ */ new Map([
-		["normal", "collapse"],
-		["pre", "preserve"],
-		["pre-wrap", "preserve"],
-		["pre-line", "preserve-breaks"]
-	]);
-	var WHITE_SPACE_COLLAPSES = /* @__PURE__ */ new Set([
-		"collapse",
-		"preserve",
-		"preserve-breaks",
-		"break-spaces"
-	]);
-	var TEXT_WRAP_MODES = /* @__PURE__ */ new Set(["wrap", "nowrap"]);
-	/**
-	* What a `white-space` does with spaces and new lines: one of its own keywords, such as `pre-wrap`, or a
-	* `white-space-collapse`, a `text-wrap-mode` or both, in any order, such as `preserve nowrap`. Whether the text wraps is
-	* left out, as Word's always does
-	*/
-	var whiteSpace = (value) => {
-		var _collapses$;
-		const words = wordsOf(value.toLowerCase());
-		const keyword = words.length === 1 ? WHITE_SPACES.get(words[0]) : void 0;
-		if (keyword) return [["white-space-collapse", keyword]];
-		const collapses = words.filter((word) => WHITE_SPACE_COLLAPSES.has(word));
-		const modes = words.filter((word) => TEXT_WRAP_MODES.has(word));
-		return collapses.length > 1 || modes.length > 1 || collapses.length + modes.length !== words.length ? void 0 : [["white-space-collapse", (_collapses$ = collapses[0]) !== null && _collapses$ !== void 0 ? _collapses$ : "collapse"]];
-	};
-	/** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out. It is `disc` for one without */
-	var listStyle = (value) => {
-		var _ref, _words$find;
-		const words = wordsOf(value).filter((word) => !/^(?:inside|outside|url\(.*\))$/i.test(word));
-		return [["list-style-type", (_ref = (_words$find = words.find((word) => word.toLowerCase() !== "none")) !== null && _words$find !== void 0 ? _words$find : words[0]) !== null && _ref !== void 0 ? _ref : "disc"]];
-	};
-	var PAGE_BREAKS = {
-		always: "page",
-		left: "page",
-		right: "page",
-		avoid: "avoid",
-		auto: "auto"
-	};
-	/**
-	* The properties a shorthand sets, or another name for a property sets, a property as it is, and undefined for a
-	* shorthand whose value isn't valid, which is left out, as a browser leaves it out. Logical properties, such as
-	* `margin-inline-start`, are the physical ones of left-to-right text. A CSS-wide keyword, such as `inherit`, is the
-	* value of each property a shorthand sets.
-	*/
-	var expandShorthand = (property, value) => {
-		if (isCssWideKeyword(value)) {
-			const keyword = value.trim();
-			return expandShorthand(property, property === "font" ? "medium serif" : property === "white-space" ? "normal" : "medium").map(([longhand]) => [longhand, keyword]);
-		}
-		switch (property) {
-			case "margin":
-			case "padding": return fourSides((side) => `${property}-${side}`, value);
-			case "margin-inline":
-			case "padding-inline": return twoValues(`${property.split("-")[0]}-left`, `${property.split("-")[0]}-right`, value);
-			case "margin-block":
-			case "padding-block": return twoValues(`${property.split("-")[0]}-top`, `${property.split("-")[0]}-bottom`, value);
-			case "overflow": return twoValues("overflow-x", "overflow-y", value);
-			case "border": return border(SIDES$1, value);
-			case "border-top":
-			case "border-right":
-			case "border-bottom":
-			case "border-left": return border([property.slice(7)], value);
-			case "border-inline": return border(["left", "right"], value);
-			case "border-block": return border(["top", "bottom"], value);
-			case "border-inline-start": return border(["left"], value);
-			case "border-inline-end": return border(["right"], value);
-			case "border-block-start": return border(["top"], value);
-			case "border-block-end": return border(["bottom"], value);
-			case "border-width":
-			case "border-style":
-			case "border-color": return fourSides((side) => `border-${side}-${property.slice(7)}`, value);
-			case "font": return font(value);
-			case "font-variant": return [["font-variant-caps", wordsOf(value).some((word) => /^(?:all-)?small-caps$/i.test(word)) ? "small-caps" : "normal"]];
-			case "background": return background(value);
-			case "text-decoration": return textDecoration(value);
-			case "white-space": return whiteSpace(value);
-			case "list-style": return listStyle(value);
-			case "page-break-before":
-			case "page-break-after":
-			case "page-break-inside":
-				var _PAGE_BREAKS$value$tr;
-				return [[property.replace("page-", ""), (_PAGE_BREAKS$value$tr = PAGE_BREAKS[value.trim().toLowerCase()]) !== null && _PAGE_BREAKS$value$tr !== void 0 ? _PAGE_BREAKS$value$tr : value]];
-			default: {
-				const logical = /^(margin|padding|border)-(inline|block)-(start|end)(-width|-style|-color)?$/.exec(property);
-				if (logical) {
-					const [, box, axis, edge, part = ""] = logical;
-					return [[`${box}-${axis === "inline" ? edge === "start" ? "left" : "right" : edge === "start" ? "top" : "bottom"}${part}`, value]];
-				}
-				const borders = /^border-(inline|block)-(width|style|color)$/.exec(property);
-				if (borders) {
-					const [, axis, part] = borders;
-					return twoValues(`border-${axis === "inline" ? "left" : "top"}-${part}`, `border-${axis === "inline" ? "right" : "bottom"}-${part}`, value);
-				}
-				return [[property, value]];
-			}
-		}
-	};
 	// src/html/css/css-cascade.ts
 	/**
 	* CSS's cascade: the values each element's properties are given, by the style sheets' rules that match it, the styles
