@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@export/formatter";
 import { Bookmark, CommentReference, ExternalHyperlink, Paragraph, TextRun } from "@file/paragraph";
+import { InsertedTextRun } from "@file/track-revision";
 
 import { BlockContentControl, ContentControl } from "./content-control";
 import { ContentControlLock, type ContentControlTypeOptions } from "./content-control-properties";
@@ -92,5 +93,49 @@ describe("BlockContentControl", () => {
 
         expect(tree["w:sdt"][0]).to.deep.equal({ "w:sdtPr": [{ "w:tag": { _attr: { "w:val": "terms" } } }, { "w:richText": {} }] });
         expect(Object.keys(tree["w:sdt"][1]["w:sdtContent"][0])).to.deep.equal(["w:p"]);
+    });
+});
+
+describe("tracked changes to content controls", () => {
+    const by = { author: "Author", date: "2024-01-15T10:30:00Z" };
+    const attributes = (id: number): object => ({ _attr: { "w:id": id, "w:author": "Author", "w:date": "2024-01-15T10:30:00Z" } });
+    const namesOf = (tree: readonly object[]): readonly string[] => tree.map((child) => Object.keys(child)[0]);
+
+    it("should mark the start and the end of one, apart from what is in it", () => {
+        const control = new ContentControl({
+            insertion: { id: 1, endId: 3, ...by },
+            children: [new InsertedTextRun({ id: 2, text: "Text", ...by })],
+        });
+        const [before, { "w:sdt": written }, after] = new Formatter().format(new Paragraph({ children: [control] }))["w:p"];
+        const content = written[1]["w:sdtContent"];
+
+        expect(before).to.deep.equal({ "w:customXmlInsRangeStart": attributes(1) });
+        expect(content[0]).to.deep.equal({ "w:customXmlInsRangeEnd": { _attr: { "w:id": 1 } } });
+        expect(content[1]["w:ins"][0]).to.deep.equal(attributes(2));
+        expect(content[2]).to.deep.equal({ "w:customXmlInsRangeStart": attributes(3) });
+        expect(after).to.deep.equal({ "w:customXmlInsRangeEnd": { _attr: { "w:id": 3 } } });
+    });
+
+    it("should mark one around paragraphs, with each change to it", () => {
+        const control = new BlockContentControl({
+            insertion: { id: 1, endId: 2, ...by },
+            moveFrom: { id: 3, endId: 4, ...by },
+            moveTo: { id: 5, endId: 6, ...by },
+            deletion: { id: 7, endId: 8, ...by },
+            children: [new Paragraph("Text")],
+        });
+        const written = new Formatter().format(new BlockContentControl({ children: [control] }))["w:sdt"][1]["w:sdtContent"];
+
+        expect(namesOf(written)).to.deep.equal([
+            "w:customXmlInsRangeStart",
+            "w:customXmlMoveFromRangeStart",
+            "w:customXmlMoveToRangeStart",
+            "w:customXmlDelRangeStart",
+            "w:sdt",
+            "w:customXmlInsRangeEnd",
+            "w:customXmlMoveFromRangeEnd",
+            "w:customXmlMoveToRangeEnd",
+            "w:customXmlDelRangeEnd",
+        ]);
     });
 });

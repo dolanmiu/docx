@@ -761,6 +761,41 @@ const doc = new Document({
 
 ?> `InsertedMath` and `DeletedMath` need docx 9.23.0.
 
+## Content Control Revisions
+
+Pass `insertion` or `deletion` to a `ContentControl` or a `BlockContentControl` to mark it as inserted or deleted. Word tracks its start and its end as two changes, so give each an id: `id` and `endId`. What is in it is tracked on its own, such as with an `InsertedTextRun`:
+
+```ts live
+import { ContentControl, Document, InsertedTextRun, Paragraph, TextRun } from "docx";
+
+const change = { author: "Firstname Lastname", date: "2020-10-06T09:00:00Z" };
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new TextRun("Name: "),
+                        new ContentControl({
+                            type: "text",
+                            insertion: { id: 1, endId: 3, ...change },
+                            children: [new InsertedTextRun({ id: 2, text: "Jane Doe", ...change })],
+                        }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+With a `TextRun` in it instead, the content control was put around text that was already there.
+
+One in [text that was moved](#moved-text) has a `moveFrom` or a `moveTo` instead.
+
+?> Tracked changes to content controls need docx 9.26.0, which isn't released yet.
+
 ## Demo
 
 ### Track Revisions (Text)
