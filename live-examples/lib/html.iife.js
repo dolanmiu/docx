@@ -15506,7 +15506,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	// src/html/write-blocks.ts
 	/**
 	* Writes blocks as docx's paragraphs and tables, with their lists numbered, each page or column break in the block
-	* after it, a hidden paragraph between two tables, and their notes' references as footnotes' and endnotes' references.
+	* after it, a hidden paragraph between two tables, the space above and below a table in the paragraphs next to it, and
+	* their notes' references as footnotes' and endnotes' references.
 	*
 	* @module
 	*/
@@ -15525,9 +15526,32 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	];
 	/**
 	* A paragraph that keeps two tables apart, as Word joins tables that are next to each other into one. Its mark is hidden,
-	* as in the one Word puts there, so it takes no space.
+	* as in the one Word puts there, so it takes no space. With space between the tables it is shown, as a line a point high
+	* under the rest of that space, and with none after it, as it would have that of the document's styles.
+	*
+	* @param space - The space between the tables, in twips
 	*/
-	var createTableSeparator = () => new docx.Paragraph({ run: { vanish: true } });
+	var createTableSeparator = (space) => space > 0 ? new docx.Paragraph({ spacing: {
+		before: Math.max(space - 20, 0),
+		after: 0,
+		line: 20,
+		lineRule: docx.LineRuleType.EXACT
+	} }) : new docx.Paragraph({ run: { vanish: true } });
+	/**
+	* The space that a table adds to that of the block next to it on a side: its own there, less the smaller of the two
+	* blocks' margins, which join, so only the larger is shown. A block that isn't a table adds none.
+	*
+	* @param margin - The margin of the block next to it, in twips
+	*/
+	var tableSpaceOf = (block, side, margin = 0) => {
+		var _block$spacing$side, _block$spacing, _block$margin$side, _block$margin;
+		return (block === null || block === void 0 ? void 0 : block.type) === "table" ? ((_block$spacing$side = (_block$spacing = block.spacing) === null || _block$spacing === void 0 ? void 0 : _block$spacing[side]) !== null && _block$spacing$side !== void 0 ? _block$spacing$side : 0) - Math.min((_block$margin$side = (_block$margin = block.margin) === null || _block$margin === void 0 ? void 0 : _block$margin[side]) !== null && _block$margin$side !== void 0 ? _block$margin$side : 0, margin) : 0;
+	};
+	/** A paragraph's format with more space on a side, when there is any to add */
+	var spaced = (format, side, space) => {
+		var _format$spacing$side, _format$spacing;
+		return space > 0 ? _objectSpread2(_objectSpread2({}, format), {}, { spacing: _objectSpread2(_objectSpread2({}, format.spacing), {}, { [side]: ((_format$spacing$side = (_format$spacing = format.spacing) === null || _format$spacing === void 0 ? void 0 : _format$spacing[side]) !== null && _format$spacing$side !== void 0 ? _format$spacing$side : 0) + space }) }) : format;
+	};
 	/**
 	* Writes blocks. A break that ends the blocks is left out, as it would start a page or column with nothing on it.
 	*
@@ -15538,21 +15562,29 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const numbering = numberLists(blocks);
 		const written = [];
 		let pending;
-		for (const block of blocks) {
+		for (const [index, block] of blocks.entries()) {
 			if (block.type === "block-break") {
 				pending = pending === "page" ? pending : block.kind;
 				continue;
 			}
 			if (block.type === "paragraph") {
+				var _block$margin2, _block$margin3;
 				const list = numbering.get(block);
 				const children = writeInline(withNotes(block.content, idOf), idOf);
-				written.push(new docx.Paragraph(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, block.format), pending === "page" ? { pageBreakBefore: true } : {}), list ? { numbering: {
+				const before = tableSpaceOf(blocks[index - 1], "after", (_block$margin2 = block.margin) === null || _block$margin2 === void 0 ? void 0 : _block$margin2.before);
+				const after = tableSpaceOf(blocks[index + 1], "before", (_block$margin3 = block.margin) === null || _block$margin3 === void 0 ? void 0 : _block$margin3.after);
+				written.push(new docx.Paragraph(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, spaced(spaced(block.format, "before", before), "after", after)), pending === "page" ? { pageBreakBefore: true } : {}), list ? { numbering: {
 					reference: list.reference,
 					level: list.level
 				} } : {}), {}, { children: pending === "column" ? [new docx.ColumnBreak(), ...children] : children })));
 			} else {
 				const breakBefore = pending;
-				if (written[written.length - 1] instanceof docx.Table) written.push(createTableSeparator());
+				if (written[written.length - 1] instanceof docx.Table) {
+					var _block$margin4, _block$spacing$before, _block$spacing2;
+					const above = blocks[index - 1];
+					const space = above.type === "table" ? tableSpaceOf(above, "after", (_block$margin4 = block.margin) === null || _block$margin4 === void 0 ? void 0 : _block$margin4.before) + ((_block$spacing$before = (_block$spacing2 = block.spacing) === null || _block$spacing2 === void 0 ? void 0 : _block$spacing2.before) !== null && _block$spacing$before !== void 0 ? _block$spacing$before : 0) : 0;
+					written.push(createTableSeparator(space));
+				}
 				written.push(new docx.Table(_objectSpread2(_objectSpread2({}, block.options), {}, { rows: block.rows.map((row, rowIndex) => new docx.TableRow(_objectSpread2(_objectSpread2({}, row.options), {}, { children: row.cells.map((cell, cellIndex) => new docx.TableCell(_objectSpread2(_objectSpread2({}, cell.options), {}, { children: writeBlocks(rowIndex === 0 && cellIndex === 0 && breakBefore ? withBreakBefore(cell.content, breakBefore) : cell.content, idOf) }))) }))) })));
 			}
 			pending = void 0;
@@ -15952,7 +15984,14 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		var _ref;
 		const contents = element.children.map((child) => readNode(child, inner, conversion));
 		const content = (_ref = element.name === "ruby" ? rubyOf(element, contents) : void 0) !== null && _ref !== void 0 ? _ref : contents.flat();
-		return isBeside(style, parentState) ? content.filter(({ type }) => type !== "empty-block").map((item) => item.type === "paragraph" ? _objectSpread2(_objectSpread2({}, item), {}, { margin: void 0 }) : item) : content;
+		if (!isBeside(style, parentState)) return content;
+		const inside = {
+			space: 0,
+			margin: 0,
+			joins: false,
+			always: false
+		};
+		return spacedAt(spacedAt(content.filter(({ type }) => type !== "empty-block"), "before", inside), "after", inside);
 	};
 	/** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
 	var endingLine = (content, style, parentState) => content.some(isBlock) || !isBlockDisplay(style.display) || isBeside(style, parentState) ? content : [{ type: "empty-block" }, ...content];
@@ -15968,10 +16007,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			kind: breakAfter
 		}] : []
 	];
-	/** The paragraph of a rule or a block image, with the space of its margins above and below it */
-	var withMargins = ({ margin }, paragraph) => {
+	/** A rule, a block image, or a table and its caption, with the space of its margins above and below it */
+	var withMargins = ({ margin }, ...blocks) => {
 		const [before, after] = [margin.top, margin.bottom].map((side) => twips(Math.max(points(side), 0)));
-		return spacedAt(spacedAt([paragraph], "before", {
+		return spacedAt(spacedAt(blocks, "before", {
 			space: before,
 			margin: before,
 			joins: false,
@@ -16354,10 +16393,14 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		if (style.breakInside === "avoid") blocks = blocks.map((block, index) => block.type === "paragraph" ? _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { keepLines: true }, index < blocks.length - 1 ? { keepNext: true } : {}) }) : block);
 		return [...withBreaks(style, blocks), ...bookmarks];
 	};
-	/** The index of the first or last paragraph or table of blocks, or -1 if there is none */
-	var edgeOf = (blocks, edge) => edge === "before" ? blocks.findIndex((candidate) => candidate.type !== "block-break") : blocks.map((candidate) => candidate.type !== "block-break").lastIndexOf(true);
+	/** The index of the first or last paragraph or table of content, or -1 if there is none */
+	var edgeOf = (content, edge) => {
+		const blocks = content.map(({ type }) => type === "paragraph" || type === "table");
+		return edge === "before" ? blocks.indexOf(true) : blocks.lastIndexOf(true);
+	};
 	/**
-	* Blocks with the space of the block they are in added before the first paragraph, or after the last, when it is one.
+	* Blocks with the space of the block they are in added before the first paragraph or table, or after the last. A table
+	* keeps its space for the paragraph next to it, as it has none of its own in Word.
 	*
 	* @param space - The space, with the block's margin and padding
 	* @param margin - How much of it is a margin that can join those of the blocks around the block
@@ -16365,13 +16408,14 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* @param always - Whether no space is written too
 	*/
 	var spacedAt = (blocks, edge, { space, margin, joins, always }) => {
-		var _block$margin$edge, _block$margin, _block$format$spacing, _block$format$spacing2;
+		var _block$margin$edge, _block$margin, _own$edge;
 		const index = edgeOf(blocks, edge);
 		const block = blocks[index];
-		if ((block === null || block === void 0 ? void 0 : block.type) !== "paragraph") return blocks;
+		if (block === void 0) return blocks;
 		const joined = joins ? (_block$margin$edge = (_block$margin = block.margin) === null || _block$margin === void 0 ? void 0 : _block$margin[edge]) !== null && _block$margin$edge !== void 0 ? _block$margin$edge : 0 : 0;
-		const spacing = _objectSpread2(_objectSpread2({}, block.format.spacing), {}, { [edge]: ((_block$format$spacing = (_block$format$spacing2 = block.format.spacing) === null || _block$format$spacing2 === void 0 ? void 0 : _block$format$spacing2[edge]) !== null && _block$format$spacing !== void 0 ? _block$format$spacing : 0) + Math.max(space - joined, 0) });
-		const spaced = _objectSpread2(_objectSpread2(_objectSpread2({}, block), space > 0 || always ? { format: _objectSpread2(_objectSpread2({}, block.format), {}, { spacing }) } : {}), {}, { margin: _objectSpread2(_objectSpread2({}, block.margin), {}, { [edge]: Math.max(joined, margin) }) });
+		const own = block.type === "paragraph" ? block.format.spacing : block.spacing;
+		const spacing = _objectSpread2(_objectSpread2({}, own), {}, { [edge]: ((_own$edge = own === null || own === void 0 ? void 0 : own[edge]) !== null && _own$edge !== void 0 ? _own$edge : 0) + Math.max(space - joined, 0) });
+		const spaced = _objectSpread2(_objectSpread2(_objectSpread2({}, block), space > 0 || always ? block.type === "paragraph" ? { format: _objectSpread2(_objectSpread2({}, block.format), {}, { spacing }) } : { spacing } : {}), {}, { margin: _objectSpread2(_objectSpread2({}, block.margin), {}, { [edge]: Math.max(joined, margin) }) });
 		return [
 			...blocks.slice(0, index),
 			spaced,
@@ -16823,7 +16867,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		return [...withBreaks({
 			breakBefore: pageOr(style.breakBefore, breakBeforeRow(0)),
 			breakAfter: startsPage ? "page" : pageOr(style.breakAfter, breakBeforeRow(rowStates.length))
-		}, isBelow ? [table, ...captionBlocks] : [...captionBlocks, table]), ...bookmarks];
+		}, withMargins(style, ...isBelow ? [table, ...captionBlocks] : [...captionBlocks, table])), ...bookmarks];
 	};
 	/** Reads a cell's blocks, with its own bookmarks at their start, and then those that have no paragraph to go in */
 	var readCell = (element, style, state, conversion, own) => {
