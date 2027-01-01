@@ -621,6 +621,9 @@ describe("htmlToContent: blocks", () => {
             // Neither is a length, as `2 px` and the function `-var()` aren't
             expect(inParagraph("margin-left:var(--n)px")).toBe(paragraphs(paragraph("a")));
             expect(inParagraph("margin-left:-var(--gap)")).toBe(paragraphs(paragraph("a")));
+            // A calc() needs a space on both sides of its + too
+            expect(inParagraph("margin-left:calc(1em +var(--gap))")).toBe(paragraphs(paragraph("a")));
+            expect(inParagraph("margin-left:calc(1em + var(--gap))")).toBe(paragraphs(paragraph("a", { indent: { left: 480 } })));
         });
 
         it("leaves out a logical border's longhand that is empty once its var() is replaced", () => {

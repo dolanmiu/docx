@@ -802,7 +802,9 @@ describe("CSS", () => {
             ["rgb(var(--b),var(--b) var(--b)/var(--b))", "rgb(2,2 2/2)"],
             ["calc(-1*var(--a))", "calc(-1* 1px)"],
             ["var(--b)px", "2 px"],
-            ["+var(--a)", "+ 1px"],
+            ["var(--a)-1px", "1px -1px"],
+            ["var(--a)+.5px", "1px +.5px"],
+            ["calc(var(--a) - var(--a))", "calc(1px - 1px)"],
         ])("keeps what replaces the var()s of %s apart from what is next to it", (value, substituted) => {
             expect(substituteVariables(value, (name) => (name === "--a" ? "1px" : "2"))).toBe(substituted);
         });
@@ -813,6 +815,24 @@ describe("CSS", () => {
                 expect(substituteVariables(value, () => "1px")).toBe(value);
             },
         );
+
+        it.each(["VAR(--a)", "\\var(--a)", "\\76 ar(--a)", "v\\61r(--a)"])(
+            "replaces %s, as an escape in a name stands for a letter",
+            (value) => {
+                expect(substituteVariables(value, () => "1px")).toBe("1px");
+            },
+        );
+
+        it.each([
+            "+var(--a)",
+            "calc(1px +var(--a))",
+            "calc(var(--a)+ 1px)",
+            "calc(var(--a)- 1px)",
+            "calc(var(--a)-(1px))",
+            "calc(1px+var(--a))",
+        ])("leaves out %s, as a sign that isn't a number's needs spaces around it", (value) => {
+            expect(substituteVariables(value, () => "1px")).toBeUndefined();
+        });
 
         it("doesn't read an escaped quote as the start of a string, which a var() after it would be in", () => {
             const lookUp = (name: string): string | undefined => (name === "--a" ? "1px" : undefined);

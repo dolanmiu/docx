@@ -253,10 +253,13 @@ const DEEPEST_FALLBACK = 32;
 // What a word can come right after, and right before, and still be a word of its own
 const BEFORE_WORD = " \t\n\r\f(,/";
 const AFTER_WORD = " \t\n\r\f),/";
+// A + or - that isn't part of a number or a name after it
+const LONE_SIGN = /^(?:\+(?!\.?\d)|-(?![\w.\u0080-\uffff\\-]))/;
 
 /**
  * A value with each `var()` replaced by the custom property's value, or its fallback when the element has no such
- * property, or undefined when it has neither, as the value is then invalid, as is one longer than browsers allow.
+ * property, or undefined when it has neither, as the value is then invalid, as is one longer than browsers allow, and
+ * one with a `+` or `-` right next to a `var()`, as a `calc()` needs spaces around them, and nothing else has them.
  *
  * What replaces a `var()` is words of its own, whatever is next to it, so it gets a space on each side that needs one:
  * `var(--gap)0` is `1em 0` when `--gap` is `1em`. In a string there are no `var()`s, and `-var()` is another function.
@@ -268,15 +271,18 @@ const AFTER_WORD = " \t\n\r\f),/";
 export const substituteVariables = (value: string, variableOf: (name: string) => string | undefined, depth = 0): string | undefined => {
     // Each var() is replaced in turn, without reading the values put in its place again, as theirs are replaced already.
     // Strings and names, with their escapes, are each read whole, so a value takes as long to read as it is long
-    const names = /"(?:[^"\\\n]+|\\[^])*"?|'(?:[^'\\\n]+|\\[^])*'?|(?:[\w\u0080-\uffff#-]+|\\[^])+\(?/g;
+    const names = /"(?:[^"\\\n]+|\\[^])*"?|'(?:[^'\\\n]+|\\[^])*'?|(?:[\w\u0080-\uffff#-]+|\\(?:[0-9a-f]{1,6}[ \t\r\n\f]?|[^]))+\(?/gi;
     let substituted = "";
     let from = 0;
     for (let match = names.exec(value); match; match = names.exec(value)) {
-        if (match[0].toLowerCase() !== "var(") {
+        if (readAllEscapes(match[0]).toLowerCase() !== "var(") {
             continue;
         }
         const start = match.index + match[0].length;
         const end = indexOfTopLevel(value, start, ")");
+        if (value[match.index - 1] === "+" || LONE_SIGN.test(value.slice(end + 1, end + 4))) {
+            return undefined;
+        }
         const inside = value.slice(start, end);
         // The name, and its fallback after the first comma, if it has one
         const comma = indexOfTopLevel(inside, 0, ",");
