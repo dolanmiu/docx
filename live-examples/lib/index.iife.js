@@ -4754,7 +4754,7 @@ DOT: "dot" };
 	*/
 	var RubyRun = class extends Run {
 		constructor(_ref) {
-			var _ref2, _language$eastAsia;
+			var _ref2, _ref3, _language$eastAsia;
 			let { text, ruby } = _ref, options = _objectWithoutProperties(_ref, _excluded$7);
 			super(options);
 			const { size, language } = options;
@@ -4769,7 +4769,7 @@ DOT: "dot" };
 							new HpsMeasureElement("w:hps", rubySize),
 							new HpsMeasureElement("w:hpsRaise", Math.max(size - 2, 0)),
 							new HpsMeasureElement("w:hpsBaseText", size),
-							new StringValueElement("w:lid", (_ref2 = (_language$eastAsia = language === null || language === void 0 ? void 0 : language.eastAsia) !== null && _language$eastAsia !== void 0 ? _language$eastAsia : language === null || language === void 0 ? void 0 : language.value) !== null && _ref2 !== void 0 ? _ref2 : "ja-JP")
+							new StringValueElement("w:lid", (_ref2 = (_ref3 = (_language$eastAsia = language === null || language === void 0 ? void 0 : language.eastAsia) !== null && _language$eastAsia !== void 0 ? _language$eastAsia : language === null || language === void 0 ? void 0 : language.value) !== null && _ref3 !== void 0 ? _ref3 : language === null || language === void 0 ? void 0 : language.bidirectional) !== null && _ref2 !== void 0 ? _ref2 : "ja-JP")
 						]
 					}),
 					new BuilderElement({

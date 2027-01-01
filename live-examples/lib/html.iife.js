@@ -14066,6 +14066,32 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		inset: docx.BorderStyle.INSET,
 		outset: docx.BorderStyle.OUTSET
 	};
+	var EAST_ASIAN_SCRIPTS = /* @__PURE__ */ new Set([
+		"Bopo",
+		"Hang",
+		"Hani",
+		"Hans",
+		"Hant",
+		"Hira",
+		"Jpan",
+		"Kana",
+		"Kore"
+	]);
+	var COMPLEX_SCRIPTS = new Set("Arab Beng Deva Gujr Guru Hebr Khmr Knda Laoo Mlym Mong Mymr Orya Sinh Syrc Taml Telu Thaa Thai Tibt".split(" "));
+	/** The script a language is written in, as in "Arab" for `fa` and "Latn" for `uz-Latn`, or undefined for a `lang` that isn't valid */
+	var scriptOf = (language) => {
+		try {
+			return new Intl.Locale(language).maximize().script;
+		} catch (_unused) {
+			return;
+		}
+	};
+	/** A `lang` as the language of the text it is for, as Word has one each for Latin, East Asian and complex script text */
+	var languageOf = (language) => {
+		var _scriptOf;
+		const script = (_scriptOf = scriptOf(language)) !== null && _scriptOf !== void 0 ? _scriptOf : "";
+		return EAST_ASIAN_SCRIPTS.has(script) ? { eastAsia: language } : COMPLEX_SCRIPTS.has(script) ? { bidirectional: language } : { value: language };
+	};
 	var underlineOf = ({ style, color }) => _objectSpread2({ type: UNDERLINES[style] }, color ? { color } : {});
 	/**
 	* The formatting of a run: what the HTML says about its text, and nothing else, so the Word document's styles decide
@@ -14091,7 +14117,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			position: typeof script === "object" && script.raise !== 0 ? `${Math.round(script.raise * 2) / 2}pt` : void 0,
 			characterSpacing: style.letterSpacing ? twips(style.letterSpacing) : void 0,
 			rightToLeft: style.direction === "rtl" ? true : void 0,
-			language: style.language ? { value: style.language } : void 0,
+			language: style.language ? languageOf(style.language) : void 0,
 			highlight,
 			shading: background !== void 0 && highlight === void 0 ? {
 				type: docx.ShadingType.CLEAR,
