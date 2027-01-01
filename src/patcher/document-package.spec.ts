@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/naming-convention -- The keys of objects here are paths of parts in a package */
 import { describe, expect, it } from "vitest";
 
+import { CheckBox } from "@file/checkbox";
 import type { FileChild } from "@file/file-child";
 import { ConcreteHyperlink, ExternalHyperlink, ImageRun, Paragraph, TextRun } from "@file/paragraph";
 import { stringifyElement } from "@util/xml";
 import { relationshipTargetsOf, textOf, unzip, utf16, zip } from "tests/zip";
 
+import { ShapeCanvasRun, ShapeGroupRun, ShapeRun } from "../shapes";
 import { openPackage } from "./document-package";
 import { DrawingPatch, type TemplateDrawing, type TemplatePackage } from "./drawing-patch";
 import { type PatchDocumentOptions, PatchType, patchDocument } from "./from-docx";
@@ -15,6 +17,8 @@ import { formatElement } from "./notes";
 
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+const MC = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+const W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
 const RELATIONSHIPS = "http://schemas.openxmlformats.org/package/2006/relationships";
 const OFFICE_RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
@@ -41,6 +45,75 @@ const pathsChanged = (template: Readonly<Record<string, string>>, output: Readon
     const input = unzip(zip(template));
     return [...output.keys()].filter((path) => Buffer.compare(output.get(path)!, input.get(path) ?? Buffer.alloc(0)) !== 0);
 };
+
+describe("patchDocument with template namespaces", () => {
+    const rectangle = { type: "rectangle", transformation: { width: 10, height: 10 } } as const;
+
+    it.each([
+        ["w14", W14, "checkbox", () => new CheckBox({ checked: true })],
+        [
+            "wp14",
+            "http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing",
+            "pctPosHOffset",
+            () =>
+                new ShapeRun({
+                    ...rectangle,
+                    floating: { horizontalPosition: { relative: "page", offset: "25%" }, verticalPosition: { offset: 0 } },
+                }),
+        ],
+        ["wps", "http://schemas.microsoft.com/office/word/2010/wordprocessingShape", "wsp", () => new ShapeRun(rectangle)],
+        [
+            "wpg",
+            "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup",
+            "wgp",
+            () => new ShapeGroupRun({ children: [rectangle] }),
+        ],
+        [
+            "wpc",
+            "http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas",
+            "wpc",
+            () => new ShapeCanvasRun({ children: [rectangle] }),
+        ],
+    ] as const)("should bind %s when a patch writes it into a document that only declares w", async (prefix, namespace, name, child) => {
+        const output = await patch(files(textRun("Title")), {
+            patches: { name: { type: PatchType.PARAGRAPH, children: [child()] } },
+        });
+
+        const document = new DOMParser().parseFromString(textOf(output, "word/document.xml")!, "text/xml");
+        expect(document.querySelector("parsererror")?.textContent).toBeUndefined();
+        expect(document.documentElement.lookupNamespaceURI(prefix)).toBe(namespace);
+        expect(document.getElementsByTagNameNS(namespace, name)[0]?.prefix).toBe(prefix);
+    });
+
+    it("should keep a prefix that the template declares for another namespace, and what it makes ignorable", async () => {
+        const template = {
+            ...files(textRun("Title")),
+            "word/document.xml": `<w:document xmlns:w="${W}" xmlns:mc="${MC}" xmlns:w14="urn:example" mc:Ignorable="w14"><w:body><w:p w14:note="Kept">${textRun("{{name}}")}</w:p></w:body></w:document>`,
+        };
+        const output = await patch(template, { patches: { name: { type: PatchType.PARAGRAPH, children: [new TextRun("New")] } } });
+
+        const document = new DOMParser().parseFromString(textOf(output, "word/document.xml")!, "text/xml");
+        expect(document.querySelector("parsererror")?.textContent).toBeUndefined();
+        expect(document.documentElement.lookupNamespaceURI("w14")).toBe("urn:example");
+        expect(document.documentElement.getAttributeNS(MC, "Ignorable")).toBe("w14 w15");
+    });
+
+    it("should bind w14 in a header that only declares w", async () => {
+        const template = {
+            ...files(textRun("Title")),
+            "word/header1.xml": `<w:hdr xmlns:w="${W}"><w:p>${textRun("{{header}}")}</w:p></w:hdr>`,
+        };
+        const output = await patch(template, {
+            patches: { header: { type: PatchType.PARAGRAPH, children: [new CheckBox({ checked: true })] } },
+        });
+
+        expect(pathsChanged(template, output)).toEqual(["word/header1.xml"]);
+        const document = new DOMParser().parseFromString(textOf(output, "word/header1.xml")!, "text/xml");
+        expect(document.querySelector("parsererror")?.textContent).toBeUndefined();
+        expect(document.documentElement.lookupNamespaceURI("w14")).toBe(W14);
+        expect(document.getElementsByTagNameNS(W14, "checkbox")).toHaveLength(1);
+    });
+});
 
 describe("patchDocument with parts that nothing changes", () => {
     it("should keep the bytes of every part when no patch changes anything", async () => {

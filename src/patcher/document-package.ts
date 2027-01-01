@@ -118,6 +118,10 @@ const addNamespaces = (part: Element): void => {
     for (const ns of ["mc", "wp", "r", "w15", "m", "v", "o"] as const) {
         root.attributes[`xmlns:${ns}`] = DocumentAttributeNamespaces[ns];
     }
+    // Checkboxes, shapes, groups and canvases use these. A template that has one of the prefixes keeps it as it is
+    for (const ns of ["w14", "wp14", "wps", "wpg", "wpc"] as const) {
+        root.attributes[`xmlns:${ns}`] ??= DocumentAttributeNamespaces[ns];
+    }
     const ignorable = ignorableNameIn(root.attributes);
     root.attributes[ignorable] = `${root.attributes[ignorable] || ""} w15`.trim();
 };
