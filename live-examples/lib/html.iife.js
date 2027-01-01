@@ -9425,7 +9425,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 			bottom: "currentcolor",
 			left: "currentcolor"
 		},
-		border: {}
+		border: {},
+		hiddenBorders: []
 	};
 	var FONT_SIZE_KEYWORDS = /* @__PURE__ */ new Map([
 		["xx-small", 6.75],
@@ -9475,6 +9476,13 @@ var docxHtml = (function(exports, docx, docx_math) {
 	]);
 	/** Whether an element is a block in a line of text */
 	var isInlineBlock = (display) => /^inline-(?:block|flex|grid|table)$/.test(display);
+	/** A side of a box */
+	var SIDES$2 = [
+		"top",
+		"right",
+		"bottom",
+		"left"
+	];
 	/** The value a property has in its first cascaded value that `read` reads, `inherit` for the parent's, or the default */
 	var valueOf = (cascaded, property, read, { inherited, initial, inherits }) => {
 		var _cascaded$values$get;
@@ -9631,10 +9639,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 			bottom: borderColorOf("bottom"),
 			left: borderColorOf("left")
 		};
+		const styleOfBorder = (side) => {
+			var _parent$border$side;
+			return own(`border-${side}-style`, borderStyleOf, parent.hiddenBorders.includes(side) ? "hidden" : (_parent$border$side = parent.border[side]) === null || _parent$border$side === void 0 ? void 0 : _parent$border$side.style);
+		};
 		/** A border's style and width, whatever its colour */
 		const borderLineOf = (side) => {
-			var _parent$border$side, _own2, _parent$border$side2;
-			const style = own(`border-${side}-style`, borderStyleOf, (_parent$border$side = parent.border[side]) === null || _parent$border$side === void 0 ? void 0 : _parent$border$side.style);
+			var _own2, _parent$border$side2;
+			const style = styleOfBorder(side);
 			if (style === void 0 || style === "none" || style === "hidden") return;
 			const width = (_own2 = own(`border-${side}-width`, (value) => {
 				var _BORDER_WIDTHS$value$;
@@ -9797,6 +9809,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				bottom: borderOf("bottom"),
 				left: borderOf("left")
 			},
+			hiddenBorders: SIDES$2.filter((side) => styleOfBorder(side) === "hidden"),
 			backgroundColor: backgroundColor === "transparent" ? void 0 : backgroundColor,
 			width: size("width", "width", ["auto"]),
 			height: size("height", "height", ["auto"]),
@@ -13298,7 +13311,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			default: return;
 		}
 	};
-	var BORDER_STYLES = /* @__PURE__ */ new Set([
+	var BORDER_STYLES$1 = /* @__PURE__ */ new Set([
 		"none",
 		"hidden",
 		"dotted",
@@ -13333,8 +13346,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 		var _width$, _style$, _color$;
 		const words = wordsOf(value);
 		const width = words.filter(isBorderWidth);
-		const style = words.filter((word) => BORDER_STYLES.has(word.toLowerCase()));
-		const color = words.filter((word) => !isBorderWidth(word) && !BORDER_STYLES.has(word.toLowerCase()));
+		const style = words.filter((word) => BORDER_STYLES$1.has(word.toLowerCase()));
+		const color = words.filter((word) => !isBorderWidth(word) && !BORDER_STYLES$1.has(word.toLowerCase()));
 		return words.length === 0 || width.length > 1 || style.length > 1 || color.length > 1 || color.length === 1 && !parseColor(color[0]) ? void 0 : [
 			(_width$ = width[0]) !== null && _width$ !== void 0 ? _width$ : "medium",
 			(_style$ = style[0]) !== null && _style$ !== void 0 ? _style$ : "none",
@@ -16894,25 +16907,32 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const columnWidths = columnWidthsOf(givenSizes, width);
 		const columnSizes = style.width && givenSizes.length === width && givenSizes.every(Boolean) && givenSizes.some(isPercentage) ? givenSizes.map((size) => isPercentage(size) ? size : void 0) : givenSizes;
 		/**
-		* A cell's border on one of Word's sides: its own, or that of the row or row group whose edge the side is on, if that is
-		* wider, when the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
+		* A cell's borders on Word's sides. At the table's edge Word draws them in place of the table's, even when they are none, so
+		* they are the wider of the cell's and the table's there. When the table's borders are collapsed, the cell's row and row
+		* group have borders too, at their edges, and a border that is `hidden` takes away those it meets:
+		* https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
 		*/
-		const cellBorderOf = (cell, side, ownBorders = {}) => {
-			const pageSide = pageSides[side];
-			const own = ownBorders[pageSide];
-			if (!style.bordersCollapse) return own;
-			const row = side === "bottom" ? cell.row + cell.rows - 1 : cell.row;
-			const { state: rowState, group } = rowStates[row];
-			const isRowEdge = side === "left" ? cell.column === 0 : side === "right" ? cell.column + cell.columns === width : true;
-			const isGroupEdge = side === "top" ? row === group.first : side === "bottom" ? row === group.last : isRowEdge;
-			return [
-				own,
-				isRowEdge ? rowState.style.border[pageSide] : void 0,
-				isGroupEdge ? group.style.border[pageSide] : void 0
-			].reduce((widest, border) => {
-				var _widest$width;
-				return border && border.width > ((_widest$width = widest === null || widest === void 0 ? void 0 : widest.width) !== null && _widest$width !== void 0 ? _widest$width : 0) ? border : widest;
+		const cellBordersOf = (cell, cellStyle = ROOT_STYLE) => {
+			const sides = SIDES.map((side) => {
+				const pageSide = pageSides[side];
+				const row = side === "bottom" ? cell.row + cell.rows - 1 : cell.row;
+				const { state: rowState, group } = rowStates[row];
+				const isRowEdge = side === "left" ? cell.column === 0 : side === "right" ? cell.column + cell.columns === width : true;
+				const isGroupEdge = side === "top" ? row === group.first : side === "bottom" ? row === group.last : isRowEdge;
+				const isTableEdge = side === "top" ? row === 0 : side === "bottom" ? row === rowStates.length - 1 : isRowEdge;
+				const meeting = [
+					cellStyle,
+					...style.bordersCollapse && isRowEdge ? [rowState.style] : [],
+					...style.bordersCollapse && isGroupEdge ? [group.style] : [],
+					...isTableEdge ? [style] : []
+				];
+				return {
+					side,
+					border: style.bordersCollapse && meeting.some(({ hiddenBorders }) => hiddenBorders.includes(pageSide)) ? void 0 : meeting.map(({ border }) => border[pageSide]).reduce(widerBorder),
+					tableBorder: isTableEdge ? style.border[pageSide] : void 0
+				};
 			});
+			return sides.every(({ border, tableBorder }) => border === tableBorder) ? {} : { borders: Object.fromEntries(sides.map(({ side, border }) => [side, border ? borderOf(border) : NO_BORDER])) };
 		};
 		const cellBlockOf = (cell) => {
 			var _ref4, _ref5, _cellStyle$background, _cellStyle$width;
@@ -16928,7 +16948,6 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			const { padding } = cellStyle;
 			const spannedSizes = Array.from({ length: cell.columns }, (_, index) => columnSizes[cell.column + index]);
 			const cellWidth = (_cellStyle$width = cellStyle.width) !== null && _cellStyle$width !== void 0 ? _cellStyle$width : columnWidths ? void 0 : sumOf(spannedSizes);
-			const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border)]);
 			const fillsTable = width === 1 && cellStyle.width !== void 0 && (style.width !== void 0 || "percent" in cellStyle.width);
 			return {
 				options: _objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, cell.columns > 1 ? { columnSpan: cell.columns } : {}), cell.rows > 1 ? { rowSpan: cell.rows } : {}), background ? { shading: {
@@ -16940,7 +16959,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					right: twips(padding.right),
 					bottom: twips(padding.bottom),
 					left: twips(padding.left)
-				} } : {}), cellBordersOf(cellBorders)),
+				} } : {}), cellBordersOf(cell, cellStyle)),
 				content: readCell(cell.element, fillsTable ? _objectSpread2(_objectSpread2({}, cellStyle), {}, { width: void 0 }) : cellStyle, _objectSpread2(_objectSpread2({}, cell.state), {}, {
 					style: rowStyle,
 					room: rowStates[cell.row].state.room,
@@ -16972,18 +16991,15 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 					value: twips(Math.max(...heights)),
 					rule: docx.HeightRule.ATLEAST
 				} } : {}), rowState.style.breakInside === "avoid" ? { cantSplit: true } : {}),
-				cells: [...own.map(cellBlockOf), ...free.map((column) => {
-					const place = {
+				cells: [...own.map(cellBlockOf), ...free.map((column) => ({
+					options: cellBordersOf({
 						row: rowNumber,
 						column,
 						rows: 1,
 						columns: 1
-					};
-					return {
-						options: cellBordersOf(SIDES.map((side) => [side, cellBorderOf(place, side)])),
-						content: []
-					};
-				})]
+					}),
+					content: []
+				}))]
 			};
 		});
 		let startsPage = false;
@@ -17053,8 +17069,21 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const marked = _objectSpread2(_objectSpread2({}, cell), {}, { content: bookmarkedCell(cell.content, bookmarks) });
 		return _objectSpread2(_objectSpread2({}, block), {}, { rows: [_objectSpread2(_objectSpread2({}, row), {}, { cells: [marked, ...cells] }), ...rows] });
 	};
-	/** A cell's borders, with none on the sides that have none, so they don't have the table's */
-	var cellBordersOf = (borders) => borders.some(([, border]) => border) ? { borders: Object.fromEntries(borders.map(([side, border]) => [side, border ? borderOf(border) : NO_BORDER])) } : {};
+	var BORDER_STYLES = [
+		"inset",
+		"groove",
+		"outset",
+		"ridge",
+		"dotted",
+		"dashed",
+		"solid",
+		"double"
+	];
+	/** The border that CSS draws where two meet: the wider, or if they are as wide, by their styles, or else the first */
+	var widerBorder = (one, other) => {
+		if (!one || !other) return one !== null && one !== void 0 ? one : other;
+		return (other.width - one.width || BORDER_STYLES.indexOf(other.style) - BORDER_STYLES.indexOf(one.style)) > 0 ? other : one;
+	};
 	var NO_BORDER = {
 		style: docx.BorderStyle.NONE,
 		size: 0,
