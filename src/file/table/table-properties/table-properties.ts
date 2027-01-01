@@ -76,6 +76,8 @@ export type ITablePropertiesOptionsBase = {
     readonly visuallyRightToLeft?: boolean;
     readonly tableLook?: ITableLookOptions;
     readonly cellSpacing?: ITableCellSpacingProperties;
+    /** A description of the table for screen readers (`w:tblDescription`), and a title (`w:tblCaption`) */
+    readonly altText?: { readonly description?: string; readonly title?: string };
 };
 
 export type ITablePropertiesChangeOptions = ITablePropertiesOptions & IChangedAttributesProperties;
@@ -186,6 +188,14 @@ export class TableProperties extends IgnoreIfEmptyXmlComponent {
 
         if (options.tableLook) {
             this.root.push(createTableLook(options.tableLook));
+        }
+
+        if (options.altText?.title) {
+            this.root.push(new StringValueElement("w:tblCaption", options.altText.title));
+        }
+
+        if (options.altText?.description) {
+            this.root.push(new StringValueElement("w:tblDescription", options.altText.description));
         }
 
         if (options.revision) {

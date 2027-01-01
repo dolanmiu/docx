@@ -428,5 +428,13 @@ describe("TableProperties", () => {
                 ],
             });
         });
+
+        it("should add the alternative text after the table look", () => {
+            const tp = new TableProperties({ altText: { title: "Sales", description: "Sales by quarter" }, tableLook: { firstRow: true } });
+            expect(new Formatter().format(tp)["w:tblPr"].slice(1)).to.deep.equal([
+                { "w:tblCaption": { _attr: { "w:val": "Sales" } } },
+                { "w:tblDescription": { _attr: { "w:val": "Sales by quarter" } } },
+            ]);
+        });
     });
 });
