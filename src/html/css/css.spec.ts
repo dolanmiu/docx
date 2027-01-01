@@ -273,6 +273,9 @@ describe("CSS", () => {
             ["clamp(1em, 0.5em, 3em)", { unit: "em", value: 1 }],
             ["clamp(1em, 4em, 3em)", { unit: "em", value: 3 }],
             ["clamp(3em, 2em, 1em)", { unit: "em", value: 3 }],
+            ["clamp(none, 4em, 3em)", { unit: "em", value: 3 }],
+            ["clamp(1em, 0.5em, NONE)", { unit: "em", value: 1 }],
+            ["clamp(none, 2em + 1em, none)", { unit: "em", value: 3 }],
             ["MAX(50%, 20%)", { unit: "%", value: 50 }],
             ["max(1pt + 2pt, 2pt * 2)", { unit: "pt", value: 4 }],
             ["calc(min(4pt, 6pt) * 2 + max(1pt, 2pt))", { unit: "pt", value: 10 }],
@@ -310,6 +313,10 @@ describe("CSS", () => {
             "max(1, 2)",
             "clamp(1pt, 2pt)",
             "clamp(1pt, 2pt, 3pt, 4pt)",
+            "clamp(1pt, none, 3pt)",
+            "clamp(none, 2pt)",
+            "clamp(auto, 2pt, 3pt)",
+            "min(none, 2pt)",
             "clamp(1rem, 5vw, 3rem)",
             "min(1pt, x)",
             "min(1pt, 2pt) 3pt",
@@ -321,6 +328,7 @@ describe("CSS", () => {
         it("reads a min(), max() or clamp() of numbers", () => {
             expect(parseNumber("max(1.2, 1.5)")).toBe(1.5);
             expect(parseNumber("clamp(100, 650, 600)")).toBe(600);
+            expect(parseNumber("clamp(none, -2, 1)")).toBe(-2);
             expect(parseNumber("min(1, 2pt)")).toBeUndefined();
         });
 
