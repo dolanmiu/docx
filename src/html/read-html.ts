@@ -607,7 +607,8 @@ const readInline = (
     // Margins in an inline block stay in it, so those at its start and end join none outside it
     const inside = { space: 0, margin: 0, joins: false, always: false };
     const shown = content.filter(({ type }) => type !== "empty-block");
-    return spacedAt(spacedAt(shown, "before", inside), "after", inside);
+    const isOutOfFlow = style.float !== undefined || style.position !== undefined;
+    return spacedAt(spacedAt(shown, "before", inside), "after", { ...inside, isOutOfFlow });
 };
 
 /** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
@@ -627,10 +628,11 @@ const withBreaks = <T extends Content>(
 ];
 
 /** A rule, a block image, or a table and its caption, with the space of its margins above and below it */
-const withMargins = <T extends Content>({ margin }: ComputedStyle, ...blocks: readonly T[]): readonly (T | Block)[] => {
+const withMargins = <T extends Content>({ margin, float, position }: ComputedStyle, ...blocks: readonly T[]): readonly (T | Block)[] => {
     const [before, after] = [margin.top, margin.bottom].map((side) => twips(Math.max(points(side), 0)));
     const above = spacedAt(blocks, "before", { space: before, margin: before, joins: false, always: false });
-    return spacedAt(above, "after", { space: after, margin: after, joins: false, always: false });
+    const isOutOfFlow = float !== undefined || position !== undefined;
+    return spacedAt(above, "after", { space: after, margin: after, joins: false, always: false, isOutOfFlow });
 };
 
 /** An element's bookmark, when a link in the HTML goes to it */
@@ -1087,7 +1089,13 @@ const readBlock = (
         const isInFlow = !style.float && !style.position;
         const margin = (side: "top" | "bottom"): number => (isInFlow ? twips(Math.max(points(style.margin[side]), 0)) : 0);
         blocks = spacedAt(blocks, "before", { space: before, margin: margin("top"), joins: joins.before, always: noSpace.before });
-        blocks = spacedAt(blocks, "after", { space: after, margin: margin("bottom"), joins: joins.after, always: noSpace.after });
+        blocks = spacedAt(blocks, "after", {
+            space: after,
+            margin: margin("bottom"),
+            joins: joins.after,
+            always: noSpace.after,
+            isOutOfFlow: !isInFlow,
+        });
     }
     if (style.breakInside === "avoid") {
         blocks = blocks.map((block, index) =>
@@ -1113,6 +1121,7 @@ const edgeOf = (content: readonly Content[], edge: "before" | "after"): number =
  * @param margin - How much of it is a margin that can join those of the blocks around the block
  * @param joins - Whether the space joins the paragraph's margin, so the larger of the two is written, rather than both
  * @param always - Whether no space is written too
+ * @param isOutOfFlow - Whether the block floats or is positioned, which the paragraph that ends it is marked with
  */
 const spacedAt = <T extends Content>(
     blocks: readonly T[],
@@ -1122,7 +1131,14 @@ const spacedAt = <T extends Content>(
         margin,
         joins,
         always,
-    }: { readonly space: number; readonly margin: number; readonly joins: boolean; readonly always: boolean },
+        isOutOfFlow = false,
+    }: {
+        readonly space: number;
+        readonly margin: number;
+        readonly joins: boolean;
+        readonly always: boolean;
+        readonly isOutOfFlow?: boolean;
+    },
 ): readonly (T | Block)[] => {
     const index = edgeOf(blocks, edge);
     const block = blocks[index] as ParagraphBlock | TableBlock | undefined;
@@ -1136,6 +1152,7 @@ const spacedAt = <T extends Content>(
         ...block,
         ...(space > 0 || always ? (block.type === "paragraph" ? { format: { ...block.format, spacing } } : { spacing }) : {}),
         margin: { ...block.margin, [edge]: Math.max(joined, margin) },
+        ...(isOutOfFlow && block.type === "paragraph" ? { isOutOfFlow } : {}),
     };
     return [...blocks.slice(0, index), spaced, ...blocks.slice(index + 1)];
 };
