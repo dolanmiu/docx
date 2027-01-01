@@ -611,6 +611,17 @@ describe("htmlToContent: text", () => {
             expect(fontOf("'\\73 erif'")).toBe(paragraphs(paragraph(text("a", { font: "serif" }))));
         });
 
+        it.each([
+            ["font-family", '<p style="font-family: Times\n  New   Roman, serif">a</p>'],
+            ["<font face>", '<p><font face="Times New\n\tRoman, serif">a</font></p>'],
+        ])("has one space between the words of a font's name without quotes, in %s", (_, source) => {
+            expect(html(source)).toBe(paragraphs(paragraph(text("a", { font: "Times New Roman" }))));
+        });
+
+        it("keeps the spaces of a font's name in quotes", () => {
+            expect(html(`<p style="font-family: 'A  B'">a</p>`)).toBe(paragraphs(paragraph(text("a", { font: "A  B" }))));
+        });
+
         it("reads &quot; in a style attribute's font-family", () => {
             expect(html('<p><span style="font-family:&quot;Calibri&quot;,sans-serif">a</span></p>')).toBe(
                 paragraphs(paragraph(text("a", { font: "Calibri" }))),
