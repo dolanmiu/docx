@@ -616,6 +616,12 @@ describe("htmlToContent: text", () => {
             );
         });
 
+        it.each(["&#10;", "&#13;", "&#13;&#10;"])("goes on with a font's name after the new line that ends an escape, %j", (newLine) => {
+            expect(html(`<p style='font-family: "Open\\20${newLine}Sans"; color: red'>a</p>`)).toBe(
+                paragraphs(paragraph(text("a", { font: "Open Sans", color: "FF0000" }))),
+            );
+        });
+
         it("reads a generic family that is written with escapes, but not one in quotes", () => {
             const fontOf = (fontFamily: string): string => html(`<p style="font-family: ${fontFamily}">a</p>`);
             expect(fontOf("\\73 erif")).toBe(paragraphs(paragraph(text("a", { font: "Times New Roman" }))));

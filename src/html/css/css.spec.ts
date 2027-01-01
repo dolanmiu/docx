@@ -73,6 +73,11 @@ describe("CSS", () => {
                 { property: "font", value: '12px "Open\\\n Sans"', important: false },
                 { property: "color", value: "red", important: false },
             ]);
+            // One that ends a character's code is part of its escape
+            expect(parseDeclarations(`font: 12px "Open\\20${newLine}Sans"; color: red`)).toEqual([
+                { property: "font", value: '12px "Open\\20\nSans"', important: false },
+                { property: "color", value: "red", important: false },
+            ]);
         });
 
         it("reads a style sheet's rules, with a block that isn't closed at its end", () => {

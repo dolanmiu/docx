@@ -65,12 +65,15 @@ export const withoutComments = (written: string): string => {
     return result;
 };
 
+// A character's code in an escape, with the space or the new line that ends it
+const ESCAPED_CODE = /^[\da-f]{1,6}[ \t\n]?/i;
+
 /** The index after the string that starts at `start`, after its closing quote, or at the end of a line it doesn't close */
 const endOfString = (css: string, start: number): number => {
     const quote = css[start];
     let index = start + 1;
     while (index < css.length && css[index] !== quote && css[index] !== "\n") {
-        index += css[index] === "\\" ? 2 : 1;
+        index += css[index] === "\\" ? 1 + (ESCAPED_CODE.exec(css.slice(index + 1, index + 8))?.[0].length ?? 1) : 1;
     }
     return Math.min(index + 1, css.length);
 };
