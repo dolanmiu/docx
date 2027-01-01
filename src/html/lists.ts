@@ -55,7 +55,7 @@ const NUMBERS: ReadonlyMap<string, Format> = new Map([
     ["hiragana", LevelFormat.AIUEO_FULL_WIDTH],
     ["katakana-iroha", LevelFormat.IROHA_FULL_WIDTH],
     ["hiragana-iroha", LevelFormat.IROHA_FULL_WIDTH],
-    ["korean-hangul-formal", LevelFormat.GANADA],
+    ["korean-hangul-formal", LevelFormat.KOREAN_COUNTING],
     ["hangul", LevelFormat.GANADA],
     ["hangul-consonant", LevelFormat.CHOSUNG],
     ["cjk-earthly-branch", LevelFormat.IDEOGRAPH_ZODIAC],
