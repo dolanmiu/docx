@@ -20615,12 +20615,13 @@ MAX: 9026 };
 		* @param options - Level configuration options
 		* @throws Error if level is greater than 8, as Word has nine levels, numbered from 0, and can't open a document with more
 		*/
-		constructor({ level, format, text, alignment = AlignmentType.START, start = 1, style, suffix, isLegalNumberingStyle }) {
+		constructor({ level, format, text, alignment = AlignmentType.START, start = 1, style, suffix, isLegalNumberingStyle, restartAfterLevel }) {
 			super("w:lvl");
 			_defineProperty(this, "paragraphProperties", void 0);
 			_defineProperty(this, "runProperties", void 0);
 			this.root.push(new NumberValueElement("w:start", decimalNumber(start)));
 			if (format) this.root.push(new NumberFormat$1(format));
+			if (restartAfterLevel !== void 0) this.root.push(new NumberValueElement("w:lvlRestart", restartAfterLevel === false ? 0 : decimalNumber(restartAfterLevel) + 1));
 			if (style === null || style === void 0 ? void 0 : style.style) this.root.push(createParagraphStyle(style.style));
 			if (isLegalNumberingStyle) this.root.push(new IsLegalNumberingStyle());
 			if (suffix) this.root.push(new Suffix(suffix));

@@ -6523,6 +6523,7 @@ export declare type ILevelParagraphStylePropertiesOptions = {
  * @property start - Starting number for this level
  * @property suffix - Character(s) following the numbering (tab, space, nothing)
  * @property isLegalNumberingStyle - Write every number in the level's text as a decimal number
+ * @property restartAfterLevel - Level above that starts this level's numbers again, or false for none
  * @property style - Run and paragraph style properties
  */
 export declare type ILevelsOptions = {
@@ -6546,6 +6547,11 @@ export declare type ILevelsOptions = {
      * numbering does. Under a level in Chinese counting, `"%1.%2"` is then 1.1 rather than 一.1.
      */
     readonly isLegalNumberingStyle?: boolean;
+    /**
+     * Starts this level's numbers again only after this `level`, or one above it, as Word's "Restart list after" does, or
+     * never with `false`. By default, they start again after every level above.
+     */
+    readonly restartAfterLevel?: number | false;
     /** Run and paragraph style properties. */
     readonly style?: {
         /**
@@ -9313,7 +9319,7 @@ export declare class LevelBase extends XmlComponent {
      * @param options - Level configuration options
      * @throws Error if level is greater than 8, as Word has nine levels, numbered from 0, and can't open a document with more
      */
-    constructor({ level, format, text, alignment, start, style, suffix, isLegalNumberingStyle, }: ILevelsOptions);
+    constructor({ level, format, text, alignment, start, style, suffix, isLegalNumberingStyle, restartAfterLevel, }: ILevelsOptions);
 }
 
 /**
