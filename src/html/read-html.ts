@@ -1599,28 +1599,38 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     const columnSizes = isRestInPixels ? givenSizes.map((size) => (isPercentage(size) ? size : undefined)) : givenSizes;
 
     /**
-     * A cell's border on one of Word's sides: its own, or that of the row or row group whose edge the side is on, if that is
-     * wider, when the table's borders are collapsed: https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
+     * A cell's borders on Word's sides. At the table's edge Word draws them in place of the table's, even when they are none, so
+     * they are the wider of the cell's and the table's there. When the table's borders are collapsed, the cell's row and row
+     * group have borders too, at their edges, and a border that is `hidden` takes away those it meets:
+     * https://www.w3.org/TR/CSS22/tables.html#border-conflict-resolution
      */
-    const cellBorderOf = (
+    const cellBordersOf = (
         cell: Pick<(typeof placedCells)[number], "row" | "column" | "rows" | "columns">,
-        side: (typeof SIDES)[number],
-        ownBorders: ComputedStyle["border"] = {},
-    ): BorderSide | undefined => {
-        const pageSide = pageSides[side];
-        const own = ownBorders[pageSide];
-        if (!style.bordersCollapse) {
-            return own;
-        }
-        const row = side === "bottom" ? cell.row + cell.rows - 1 : cell.row;
-        const { state: rowState, group } = rowStates[row];
-        const isRowEdge = side === "left" ? cell.column === 0 : side === "right" ? cell.column + cell.columns === width : true;
-        const isGroupEdge = side === "top" ? row === group.first : side === "bottom" ? row === group.last : isRowEdge;
-        return [
-            own,
-            isRowEdge ? rowState.style.border[pageSide] : undefined,
-            isGroupEdge ? group.style.border[pageSide] : undefined,
-        ].reduce((widest, border) => (border && border.width > (widest?.width ?? 0) ? border : widest));
+        cellStyle = ROOT_STYLE,
+    ): CellBlock["options"] => {
+        const sides = SIDES.map((side) => {
+            const pageSide = pageSides[side];
+            const row = side === "bottom" ? cell.row + cell.rows - 1 : cell.row;
+            const { state: rowState, group } = rowStates[row];
+            const isRowEdge = side === "left" ? cell.column === 0 : side === "right" ? cell.column + cell.columns === width : true;
+            const isGroupEdge = side === "top" ? row === group.first : side === "bottom" ? row === group.last : isRowEdge;
+            const isTableEdge = side === "top" ? row === 0 : side === "bottom" ? row === rowStates.length - 1 : isRowEdge;
+            const meeting = [
+                cellStyle,
+                ...(style.bordersCollapse && isRowEdge ? [rowState.style] : []),
+                ...(style.bordersCollapse && isGroupEdge ? [group.style] : []),
+                ...(isTableEdge ? [style] : []),
+            ];
+            const isHidden = style.bordersCollapse && meeting.some(({ hiddenBorders }) => hiddenBorders.includes(pageSide));
+            return {
+                side,
+                border: isHidden ? undefined : meeting.map(({ border }) => border[pageSide]).reduce(widerBorder),
+                tableBorder: isTableEdge ? style.border[pageSide] : undefined,
+            };
+        });
+        return sides.every(({ border, tableBorder }) => border === tableBorder)
+            ? {}
+            : { borders: Object.fromEntries(sides.map(({ side, border }) => [side, border ? borderOf(border) : NO_BORDER])) };
     };
 
     const cellBlockOf = (cell: (typeof placedCells)[number]): CellBlock => {
@@ -1635,7 +1645,6 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
         // The table gives its cells its `columnWidths`, but only widths in twips can be those
         const spannedSizes = Array.from({ length: cell.columns }, (_, index) => columnSizes[cell.column + index]);
         const cellWidth = cellStyle.width ?? (columnWidths ? undefined : sumOf(spannedSizes));
-        const cellBorders = SIDES.map((side) => [side, cellBorderOf(cell, side, cellStyle.border)] as const);
         // A table's only column is as wide as the table, unless it is the column that gives the table its width
         const fillsTable = width === 1 && cellStyle.width !== undefined && (style.width !== undefined || "percent" in cellStyle.width);
         return {
@@ -1656,7 +1665,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
                           },
                       }
                     : {}),
-                ...cellBordersOf(cellBorders),
+                ...cellBordersOf(cell, cellStyle),
             },
             content: readCell(
                 cell.element,
@@ -1701,11 +1710,8 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
             },
             cells: [
                 ...own.map(cellBlockOf),
-                ...free.map((column): CellBlock => {
-                    // An empty cell where the row has none, with the row's borders
-                    const place = { row: rowNumber, column, rows: 1, columns: 1 };
-                    return { options: cellBordersOf(SIDES.map((side) => [side, cellBorderOf(place, side)] as const)), content: [] };
-                }),
+                // An empty cell where the row has none, with the row's borders
+                ...free.map((column) => ({ options: cellBordersOf({ row: rowNumber, column, rows: 1, columns: 1 }), content: [] })),
             ],
         };
     });
@@ -1809,11 +1815,17 @@ const bookmarkedBlock = (block: ParagraphBlock | TableBlock, bookmarks: readonly
     return { ...block, rows: [{ ...row, cells: [marked, ...cells] }, ...rows] };
 };
 
-/** A cell's borders, with none on the sides that have none, so they don't have the table's */
-const cellBordersOf = (borders: readonly (readonly [(typeof SIDES)[number], BorderSide | undefined])[]): CellBlock["options"] =>
-    borders.some(([, border]) => border)
-        ? { borders: Object.fromEntries(borders.map(([side, border]) => [side, border ? borderOf(border) : NO_BORDER])) }
-        : {};
+// The styles of borders, of which the later is drawn where two as wide as each other meet
+const BORDER_STYLES = ["inset", "groove", "outset", "ridge", "dotted", "dashed", "solid", "double"];
+
+/** The border that CSS draws where two meet: the wider, or if they are as wide, by their styles, or else the first */
+const widerBorder = (one: BorderSide | undefined, other: BorderSide | undefined): BorderSide | undefined => {
+    if (!one || !other) {
+        return one ?? other;
+    }
+    const wider = other.width - one.width || BORDER_STYLES.indexOf(other.style) - BORDER_STYLES.indexOf(one.style);
+    return wider > 0 ? other : one;
+};
 
 const NO_BORDER: IBorderOptions = { style: BorderStyle.NONE, size: 0, color: "auto" };
 
