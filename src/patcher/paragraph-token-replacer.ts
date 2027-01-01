@@ -6,7 +6,7 @@
 
 import type { XmlElement as Element } from "@util/xml";
 
-import { type IRenderedParagraphNode, elementAtPath } from "./run-renderer";
+import { type IRenderedParagraphNode, elementAtPath, findTextInParagraph } from "./run-renderer";
 import { createTextElementContents, patchSpaceAttribute } from "./util";
 
 /**
@@ -58,7 +58,7 @@ export const replaceTokenInParagraphElement = ({
     readonly replacementText: string;
     readonly fromIndex?: number;
 }): Element => {
-    const startIndex = renderedParagraph.text.indexOf(originalText, fromIndex);
+    const startIndex = findTextInParagraph(renderedParagraph, originalText, fromIndex);
     const endIndex = startIndex + originalText.length - 1;
 
     let replaceMode: (typeof ReplaceMode)[keyof typeof ReplaceMode] = ReplaceMode.START;

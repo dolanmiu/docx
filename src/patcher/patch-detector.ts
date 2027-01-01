@@ -6,6 +6,7 @@
 import { altTextOf, findDrawings } from "./drawing-patch";
 import type { InputDataType, PatchDocumentOptions } from "./from-docx";
 import { loadZip } from "./load-zip";
+import { isTextSplit, textSegments } from "./run-renderer";
 import { traverse } from "./traverser";
 import { checkPlaceholderDelimiters, decodeUtf8, toJson } from "./util";
 
@@ -66,20 +67,27 @@ export const patchDetector = async ({
     trimPlaceholders = false,
 }: PatchDetectorOptions): Promise<readonly string[]> => {
     checkPlaceholderDelimiters(placeholderDelimiters);
+    const { start, end } = placeholderDelimiters;
+    const sameDelimiters = start === end;
     const pattern = placeholderPattern(placeholderDelimiters);
+    const keysInText = (text: string): readonly string[] => text.match(pattern) ?? [];
     // Only the parts placeholders can be in are inflated, not a template's images or embedded files
     const zipContent = await loadZip(data, isSearched);
     const patches = new Set<string>();
 
     for (const [, value] of zipContent) {
         const json = toJson(decodeUtf8(value));
-        const texts = [...traverse(json).map((p) => p.text), ...findDrawings(json).flatMap(({ properties }) => altTextOf(properties))];
-        const keys = texts
-            .flatMap((text) =>
-                placeholderDelimiters.start === placeholderDelimiters.end
-                    ? keysBetween(text, placeholderDelimiters.start)
-                    : (text.match(pattern) ?? []),
-            )
+        const paragraphKeys = traverse(json).flatMap((paragraph) =>
+            sameDelimiters
+                ? keysBetween(paragraph.text, start)
+                      .filter(({ key, offset }) => !isTextSplit(paragraph, offset - start.length, offset + key.length + start.length))
+                      .map(({ key }) => key)
+                : textSegments(paragraph).flatMap(({ text }) => keysInText(text)),
+        );
+        const drawingKeys = findDrawings(json).flatMap(({ properties }) =>
+            altTextOf(properties).flatMap((text) => (sameDelimiters ? keysBetween(text, start).map(({ key }) => key) : keysInText(text))),
+        );
+        const keys = [...paragraphKeys, ...drawingKeys]
             .map((patch) => (trimPlaceholders ? patch.trim() : patch))
             // A placeholder of only spaces has no key
             .filter((patch) => patch !== "");
@@ -112,20 +120,23 @@ const placeholderPattern = ({ start, end }: { readonly start: string; readonly e
  * that doesn't start and end with a letter, a number or a `_`, one may only be text, as in `Save 50% on %name%`. Which one
  * can't be told, so the text between every two is a key then, as an extra key does less harm than a missing one.
  */
-const keysBetween = (text: string, delimiter: string): readonly string[] => {
+const keysBetween = (text: string, delimiter: string): readonly { readonly key: string; readonly offset: number }[] => {
     // Two delimiters with nothing between them aren't a placeholder, so the text either side of them is paired on its own
-    const groups: string[][] = [[]];
-    for (const piece of text.split(delimiter).slice(1, -1)) {
-        if (piece === "") {
+    const groups: { readonly key: string; readonly offset: number }[][] = [[]];
+    const split = text.split(delimiter);
+    let offset = split[0].length + delimiter.length;
+    for (const key of split.slice(1, -1)) {
+        if (key === "") {
             // eslint-disable-next-line functional/immutable-data
             groups.push([]);
         } else {
             // eslint-disable-next-line functional/immutable-data
-            groups[groups.length - 1].push(piece);
+            groups[groups.length - 1].push({ key, offset });
         }
+        offset += key.length + delimiter.length;
     }
     return groups.flatMap((pieces) => {
         const keys = pieces.filter((_, index) => index % 2 === 0);
-        return pieces.length % 2 === 1 && keys.every((key) => /^[\p{L}\p{N}_](?:.*[\p{L}\p{N}_])?$/su.test(key)) ? keys : pieces;
+        return pieces.length % 2 === 1 && keys.every(({ key }) => /^[\p{L}\p{N}_](?:.*[\p{L}\p{N}_])?$/su.test(key)) ? keys : pieces;
     });
 };

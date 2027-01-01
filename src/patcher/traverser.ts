@@ -6,7 +6,7 @@
 
 import type { XmlElement as Element } from "@util/xml";
 
-import { type IRenderedParagraphNode, renderParagraphNode } from "./run-renderer";
+import { type IRenderedParagraphNode, findTextInParagraph, renderParagraphNode } from "./run-renderer";
 
 /**
  * Wrapper for XML elements that tracks position in the document tree.
@@ -144,5 +144,5 @@ export const findLocationOfText = (node: Element, text: string, texts?: Paragrap
         // Makes the texts of the elements outside paragraphs known again, so one that isn't known is in a paragraph
         textIn(node, texts);
     }
-    return traverse(node, (element) => texts?.get(element)?.includes(text) ?? true).filter((p) => p.text.includes(text));
+    return traverse(node, (element) => texts?.get(element)?.includes(text) ?? true).filter((p) => findTextInParagraph(p, text) !== -1);
 };

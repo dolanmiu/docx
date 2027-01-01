@@ -9,7 +9,7 @@ import type { XmlElement as Element } from "@util/xml";
 
 import { findDrawings } from "./drawing-patch";
 import { replaceTokenInParagraphElement } from "./paragraph-token-replacer";
-import { renderParagraphNode } from "./run-renderer";
+import { type IRenderedParagraphNode, isTextSplit, renderParagraphNode } from "./run-renderer";
 
 type Delimiters = { readonly start: string; readonly end: string };
 
@@ -24,13 +24,14 @@ type SpacedPlaceholder = {
 
 /**
  * The first placeholder in a text, from an index on, with spaces inside its delimiters, whose key, without them, is
- * one to patch.
+ * one to patch, and that a tab or a line break doesn't split.
  */
 const findSpacedPlaceholder = (
     text: string,
     from: number,
     { start, end }: Delimiters,
     isKey: (key: string) => boolean,
+    isSplit: (start: number, end: number) => boolean = () => false,
 ): SpacedPlaceholder | undefined => {
     // Each start is tried, so a delimiter in the text before a placeholder, such as in "{{{ name }}}", doesn't hide it
     for (let index = text.indexOf(start, from); index !== -1; index = text.indexOf(start, index + 1)) {
@@ -40,7 +41,7 @@ const findSpacedPlaceholder = (
         }
         const content = text.slice(index + start.length, endIndex);
         const key = content.trim();
-        if (key !== content && isKey(key)) {
+        if (key !== content && isKey(key) && !isSplit(index, endIndex + end.length)) {
             return { index, placeholder: text.slice(index, endIndex + end.length), trimmed: `${start}${key}${end}` };
         }
     }
@@ -68,10 +69,12 @@ const paragraphsIn = (element: Element): readonly Element[] =>
  */
 const trimInParagraph = (paragraph: Element, delimiters: Delimiters, isKey: (key: string) => boolean): void => {
     const render = (): ReturnType<typeof renderParagraphNode> => renderParagraphNode({ element: paragraph, index: 0, parent: undefined });
+    const find = (rendered: IRenderedParagraphNode, from: number): SpacedPlaceholder | undefined =>
+        findSpacedPlaceholder(rendered.text, from, delimiters, isKey, (start, end) => isTextSplit(rendered, start, end));
     for (
-        let rendered = render(), found = findSpacedPlaceholder(rendered.text, 0, delimiters, isKey);
+        let rendered = render(), found = find(rendered, 0);
         found !== undefined;
-        rendered = render(), found = findSpacedPlaceholder(rendered.text, found.index + found.trimmed.length, delimiters, isKey)
+        rendered = render(), found = find(rendered, found.index + found.trimmed.length)
     ) {
         replaceTokenInParagraphElement({
             paragraphElement: paragraph,

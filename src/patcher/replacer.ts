@@ -13,7 +13,7 @@ import { type XmlElement as Element, stringifyXmlable } from "@util/xml";
 import { type IPatch, PatchType, type SectionsPatch } from "./from-docx";
 import { findRunElementPathWithToken, splitRunElement } from "./paragraph-split-inject";
 import { replaceTokenInParagraphElement } from "./paragraph-token-replacer";
-import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode } from "./run-renderer";
+import { type IRenderedParagraphNode, elementAtPath, findTextInParagraph, renderParagraphNode } from "./run-renderer";
 import { BLOCK_CONTENT, assertSectionsCanStartIn, keepingSectionBreakOf, patchSections } from "./sections";
 import { type ParagraphTexts, findLocationOfText, forgetTextsOnPath } from "./traverser";
 import { toJson } from "./util";
@@ -166,7 +166,7 @@ export const replacer = ({
                     });
 
                     paragraph = renderParagraphNode({ element: paragraphElement, index: renderedParagraph.index, parent: undefined });
-                } while (recursive && paragraph.text.includes(patchText, fromIndex));
+                } while (recursive && findTextInParagraph(paragraph, patchText, fromIndex) !== -1);
                 break;
             }
         }
@@ -223,7 +223,7 @@ const replaceOccurrenceInParagraph = ({
     readonly outerContentControls: readonly Element[];
     readonly outerControlOfPlaceholderText: Element | undefined;
 }): number => {
-    const start = renderedParagraph.text.indexOf(patchText, fromIndex);
+    const start = findTextInParagraph(renderedParagraph, patchText, fromIndex);
 
     replaceTokenInParagraphElement({
         paragraphElement,

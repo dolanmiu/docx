@@ -19,6 +19,8 @@ import type { ElementWrapper } from "./traverser";
 export type IRenderedParagraphNode = {
     readonly text: string;
     readonly runs: readonly IRenderedRunNode[];
+    /** Offsets in the text where a tab or a line break interrupts it */
+    readonly breaks?: readonly number[];
     readonly index: number;
     readonly pathToParagraph: readonly number[];
 };
@@ -76,6 +78,8 @@ const RUN_CONTAINERS: ReadonlySet<string> = new Set([
     "w:bdo",
 ]);
 
+const TEXT_BREAKS: ReadonlySet<string | undefined> = new Set(["w:tab", "w:ptab", "w:br", "w:cr"]);
+
 /**
  * The runs in an element of a paragraph, in the order they are read, with the indices from the paragraph to each.
  */
@@ -127,9 +131,10 @@ export const renderParagraphNode = (node: ElementWrapper): IRenderedParagraphNod
     }
 
     let currentRunStringLength = 0;
+    const breaks: number[] = [];
 
     const runs = runsIn(node.element, []).map(({ element, path }) => {
-        const renderedRunNode = renderRunNode(element, path, currentRunStringLength);
+        const renderedRunNode = renderRunNode(element, path, currentRunStringLength, breaks);
         currentRunStringLength += renderedRunNode.text.length;
 
         return renderedRunNode;
@@ -140,12 +145,13 @@ export const renderParagraphNode = (node: ElementWrapper): IRenderedParagraphNod
     return {
         text,
         runs,
+        ...(breaks.length ? { breaks } : {}),
         index: node.index,
         pathToParagraph: buildNodePath(node),
     };
 };
 
-const renderRunNode = (node: Element, path: readonly number[], currentRunStringIndex: number): IRenderedRunNode => {
+const renderRunNode = (node: Element, path: readonly number[], currentRunStringIndex: number, breaks: number[]): IRenderedRunNode => {
     if (!node.elements) {
         return {
             text: "",
@@ -160,6 +166,10 @@ const renderRunNode = (node: Element, path: readonly number[], currentRunStringI
 
     const parts = node.elements
         .map((element, i: number) => {
+            if (TEXT_BREAKS.has(element.name)) {
+                // eslint-disable-next-line functional/immutable-data
+                breaks.push(currentTextStringIndex);
+            }
             if (element.name !== "w:t" || !element.elements || element.elements.length === 0) {
                 return undefined;
             }
@@ -183,6 +193,52 @@ const renderRunNode = (node: Element, path: readonly number[], currentRunStringI
         start: currentRunStringIndex,
         end: parts.length > 0 ? parts[parts.length - 1].end : currentRunStringIndex,
     };
+};
+
+/** The unbroken stretches of paragraph text, with their original offsets for editing runs. */
+export const textSegments = ({ text, breaks = [] }: IRenderedParagraphNode): readonly { readonly text: string; readonly start: number }[] =>
+    [0, ...breaks].map((start, index) => ({ text: text.slice(start, breaks[index]), start }));
+
+// Find the index of the first break after an offset by binary search.
+const firstBreakIndexAfter = (breaks: readonly number[], offset: number): number => {
+    let low = 0;
+    let high = breaks.length;
+    while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (breaks[middle] > offset) {
+            high = middle;
+        } else {
+            low = middle + 1;
+        }
+    }
+    return low;
+};
+
+/** Whether a tab or a line break is in a paragraph's text between two offsets. */
+export const isTextSplit = ({ breaks = [] }: IRenderedParagraphNode, start: number, end: number): boolean =>
+    (breaks[firstBreakIndexAfter(breaks, start)] ?? Infinity) < end;
+
+/** Finds the first occurrence of text that a tab or line break does not interrupt. */
+export const findTextInParagraph = ({ text, breaks = [] }: IRenderedParagraphNode, searched: string, fromIndex = 0): number => {
+    const index = text.indexOf(searched, fromIndex);
+    if (index === -1) {
+        return -1;
+    }
+
+    const firstBreak = firstBreakIndexAfter(breaks, index);
+    if ((breaks[firstBreak] ?? Infinity) >= index + searched.length) {
+        return index;
+    }
+
+    // Any later match starting before this break would cross it too. Search each remaining stretch once.
+    for (let breakIndex = firstBreak; breakIndex < breaks.length; breakIndex++) {
+        const start = breaks[breakIndex];
+        const match = text.slice(start, breaks[breakIndex + 1]).indexOf(searched);
+        if (match !== -1) {
+            return start + match;
+        }
+    }
+    return -1;
 };
 
 const buildNodePath = (node: ElementWrapper): readonly number[] =>

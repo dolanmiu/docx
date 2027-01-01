@@ -406,6 +406,124 @@ describe("patch-detector", () => {
         expect(await patchDetector({ data })).to.deep.equal([" name ", "name", " ", "first name ", "\tname"]);
     });
 
+    it.each([
+        ["name", "<w:r><w:t>{{na</w:t><w:tab/><w:t>me}}</w:t></w:r>", false],
+        ["name", "<w:r><w:t>{{na</w:t><w:br/><w:t>me}}</w:t></w:r>", false],
+        ["firstname", "<w:r><w:t>{{first</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>name}}</w:t></w:r>", false],
+        ["name", "<w:r><w:t>{{ na</w:t><w:cr/><w:t>me }}</w:t></w:r>", true],
+        ["name", '<w:r><w:t>{{na</w:t><w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/><w:t>me}}</w:t></w:r>', false],
+    ])("should leave %s split by a control out of detection and patching (%s)", async (key, runXml, trimPlaceholders) => {
+        const document = `<w:document><w:body><w:p>${runXml}</w:p></w:body></w:document>`;
+        const data = zip({ "word/document.xml": document, "[Content_Types].xml": "<Types/>" });
+        const options = { data, trimPlaceholders };
+        const output = await patchDocument({
+            ...options,
+            outputType: "uint8array",
+            patches: { [key]: { type: PatchType.PARAGRAPH, children: [new TextRun("Alice")] } },
+        });
+
+        expect({ keys: await patchDetector(options), xml: textOf(unzip(output), "word/document.xml") }).toEqual({
+            keys: [],
+            xml: document,
+        });
+    });
+
+    it("should find custom delimiters in each stretch of text beside a tab", async () => {
+        const split = "<w:r><w:t>%broken</w:t><w:tab/><w:t>key% </w:t></w:r>";
+        const valid = "<w:r><w:t>%fi</w:t></w:r><w:r><w:t>rst%</w:t><w:tab/><w:t>%last%</w:t></w:r>";
+        const data = zip({
+            "word/document.xml": `<w:document><w:body><w:p>${split}${valid}</w:p></w:body></w:document>`,
+            "[Content_Types].xml": "<Types/>",
+        });
+        const options = { data, placeholderDelimiters: { start: "%", end: "%" }, trimPlaceholders: true };
+        const output = await patchDocument({
+            ...options,
+            outputType: "uint8array",
+            patches: {
+                // cspell:ignore brokenkey
+                brokenkey: { type: PatchType.PARAGRAPH, children: [new TextRun("Wrong")] },
+                first: { type: PatchType.PARAGRAPH, children: [new TextRun("Alice")] },
+                last: { type: PatchType.PARAGRAPH, children: [new TextRun("Jones")] },
+            },
+        });
+        const xml = textOf(unzip(output), "word/document.xml");
+
+        expect(await patchDetector(options)).toEqual(["first", "last"]);
+        expect(xml).toContain(split);
+        expect(xml).toMatch(/>Alice<.*<w:tab\/>.*>Jones</);
+    });
+
+    it("should find the intact placeholder after one split by a tab", async () => {
+        const data = zip({
+            "word/document.xml":
+                "<w:document><w:body><w:p><w:r><w:t>{{bro</w:t><w:tab/><w:t>ken}}{{name}}</w:t></w:r></w:p></w:body></w:document>",
+        });
+
+        expect(await patchDetector({ data })).toEqual(["name"]);
+    });
+
+    it.each([
+        ["%bro<tab>ken%<tab>%first% and %last%", false, ["first", "last"], ["broken", "first", "last"]],
+        ["%first% and %last%<tab>%bro<tab>ken%", true, ["first", "last"], ["first", "last", "broken"]],
+        ["%a<tab>b%name%c<tab>d%", false, [], ["ab", "cd"]],
+        ["%a<tab>b%A%name%B%c<tab>d%", false, ["name"], ["ab", "name", "cd"]],
+        ["Save 50%<tab>%name%", false, ["name"], ["name"]],
+        ["%first%<tab>%last%", false, ["first", "last"], ["first", "last"]],
+        ["50% off %name%<tab>%bro<tab>ken%", false, [" off ", "name"], [" off ", "name", "broken"]],
+        ["% name %<tab>% bro<tab>ken %", true, ["name"], ["name", "broken"]],
+    ])("should pair identical delimiters in %s before filtering split keys", async (text, trimPlaceholders, keys, unbrokenKeys) => {
+        const detect = (runText: string) => {
+            const data = zip({
+                "word/document.xml": `<w:document><w:body><w:p><w:r><w:t>${runText}</w:t></w:r></w:p></w:body></w:document>`,
+            });
+            return patchDetector({ data, placeholderDelimiters: { start: "%", end: "%" }, trimPlaceholders });
+        };
+
+        expect(await detect(text.replaceAll("<tab>", ""))).toEqual(unbrokenKeys);
+        expect(await detect(text.replaceAll("<tab>", "</w:t><w:tab/><w:t>"))).toEqual(keys);
+    });
+
+    it("should keep a placeholder when a tab splits a different pair of identical delimiters", async () => {
+        const data = zip({
+            "word/document.xml": "<w:document><w:body><w:p><w:r><w:t>*</w:t><w:tab/><w:t>***name**</w:t></w:r></w:p></w:body></w:document>",
+        });
+
+        expect(await patchDetector({ data, placeholderDelimiters: { start: "**", end: "**" } })).toEqual(["name"]);
+    });
+
+    it("should find keys with identical delimiters in a drawing's alt text", async () => {
+        const data = zip({
+            // cspell:ignore docPr descr
+            "word/document.xml": `<w:document><w:body><w:p><w:r><w:drawing>
+                <wp:inline><wp:docPr descr="**chart** and **sales**"/></wp:inline>
+            </w:drawing></w:r></w:p></w:body></w:document>`,
+        });
+
+        expect(await patchDetector({ data, placeholderDelimiters: { start: "**", end: "**" } })).toEqual(["chart", "sales"]);
+    });
+
+    it("should detect 40,000 distinct keys with identical delimiters before a tab", async () => {
+        const keys = Array.from({ length: 40_000 }, (_, index) => `key${index}`);
+        const placeholders = keys.map((key) => `%${key}%`).join("");
+        const data = zip({
+            "word/document.xml": `<w:document><w:body><w:p><w:r><w:t>${placeholders}</w:t><w:tab/></w:r></w:p></w:body></w:document>`,
+        });
+
+        expect(await patchDetector({ data, placeholderDelimiters: { start: "%", end: "%" } })).toEqual(keys);
+    });
+
+    it("should list each key where it first appears without a break", async () => {
+        const data = zip({
+            "word/document.xml": `<w:document><w:body>
+                <w:p><w:r><w:t>%al</w:t><w:tab/><w:t>pha%</w:t></w:r></w:p>
+                <w:p><w:r><w:t>%beta%</w:t></w:r></w:p>
+                <w:p><w:r><w:t>%alpha%</w:t></w:r></w:p>
+            </w:body></w:document>`,
+        });
+
+        expect(await patchDetector({ data, placeholderDelimiters: { start: "%", end: "%" } })).toEqual(["beta", "alpha"]);
+    });
+
     describe("with placeholderDelimiters", () => {
         it("should detect the placeholders patchDocument patches with the same delimiters", async () => {
             const data = await Packer.toBuffer(

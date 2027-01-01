@@ -2,9 +2,33 @@ import { describe, expect, it } from "vitest";
 
 import type { XmlElement as Element } from "@util/xml";
 
-import { renderParagraphNode } from "./run-renderer";
+import { findTextInParagraph, renderParagraphNode } from "./run-renderer";
 
 describe("run-renderer", () => {
+    describe("findTextInParagraph", () => {
+        const paragraph = (text: string, breaks: readonly number[]) => ({ text, breaks, runs: [], index: 0, pathToParagraph: [] });
+
+        it("should find an overlapping match starting exactly at the break", () => {
+            expect(findTextInParagraph(paragraph("aaaaaa", [0, 2, 2, 5]), "aaa", 1)).toBe(2);
+        });
+
+        it("should keep scanning after a break with no match in the next stretch", () => {
+            expect(findTextInParagraph(paragraph("aaaa aaa", [2, 4, 5]), "aaa")).toBe(5);
+        });
+
+        it("should skip a long split match before finding an intact one", () => {
+            const searched = "a".repeat(50_000);
+            expect(findTextInParagraph(paragraph(searched + searched, [searched.length - 1]), searched)).toBe(searched.length - 1);
+        });
+
+        it("should reject a match across many breaks without retrying at each character of the search string", () => {
+            const searched = "a".repeat(50_000);
+            const breaks = Array.from({ length: 50_000 }, (_, index) => index + 1);
+            expect(findTextInParagraph(paragraph(searched + searched, breaks), searched)).toBe(searched.length);
+            expect(findTextInParagraph(paragraph(searched, breaks), searched)).toBe(-1);
+        });
+    });
+
     describe("renderParagraphNode", () => {
         it("should return a rendered paragraph node if theres no elements", () => {
             const output = renderParagraphNode({ element: { name: "w:p" }, index: 0, parent: undefined });
@@ -143,7 +167,7 @@ describe("run-renderer", () => {
             });
         });
 
-        it("should start each text in a run straight after the one before it", () => {
+        it("should record where a tab interrupts the text while keeping the offsets of its text fragments", () => {
             const output = renderParagraphNode({
                 element: {
                     name: "w:p",
@@ -162,6 +186,7 @@ describe("run-renderer", () => {
                 parent: undefined,
             });
 
+            expect(output.breaks).to.deep.equal([5]);
             expect(output.runs).to.deep.equal([
                 {
                     text: "Name:{{ph}}",

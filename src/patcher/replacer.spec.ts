@@ -1095,6 +1095,33 @@ describe("replacer", () => {
                 expect(textsOf({ elements: [paragraph] })).to.deep.equal(["X and {{ph}}"]);
             });
 
+            it.each([
+                { keepOriginalStyles: true, recursive: true, replaced: 2 },
+                { keepOriginalStyles: false, recursive: false, replaced: 1 },
+            ])("should skip interrupted occurrences with $keepOriginalStyles for styles and $recursive for recursion", (options) => {
+                const tab = { type: "element" as const, name: "w:tab" };
+                const split = createRun(createText("{{p"), tab, createText("h}}"));
+                const paragraph = createParagraph(
+                    split,
+                    createRun(italic, tab, createText("{{p")),
+                    createRun(createText("h}} ")),
+                    createRun(createText("{{p"), { type: "element", name: "w:br" }, createText("h}} ")),
+                    createRun(italic, createText("{{ph}} ")),
+                    createRun(createText("{{p"), { type: "element", name: "w:cr" }, createText("h}}")),
+                );
+
+                replaceWith({ elements: [paragraph] }, [new TextRun("X")], options);
+
+                expect(paragraph.elements![0]).to.deep.equal(createRun(createText("{{p"), tab, createText("h}}")));
+                expect(textsOf({ elements: [paragraph] })).to.deep.equal([
+                    options.recursive ? "{{ph}}X {{ph}} X {{ph}}" : "{{ph}}X {{ph}} {{ph}} {{ph}}",
+                ]);
+                const insertedRuns = paragraph.elements!.filter((run) => run.elements?.some((child) => child.elements?.[0]?.text === "X"));
+                expect(insertedRuns.map((run) => namesOf(run.elements))).to.deep.equal(
+                    Array.from({ length: options.replaced }, () => (options.keepOriginalStyles ? ["w:rPr", "w:t"] : ["w:t"])),
+                );
+            });
+
             it("should not replace the placeholder in the content it inserts", () => {
                 const paragraph = createParagraph(createRun(createText("{{ph}} and {{ph}}")));
 

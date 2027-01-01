@@ -13,7 +13,7 @@ import type { XmlElement as Element } from "@util/xml";
 import { type NotesHelpers, findIds, findOrAddPart, formatElement } from "./notes";
 import { splitRunElement } from "./paragraph-split-inject";
 import { documentPathOf } from "./relationship-manager";
-import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode } from "./run-renderer";
+import { type IRenderedParagraphNode, elementAtPath, renderParagraphNode, textSegments } from "./run-renderer";
 import { type ParagraphTexts, findLocationOfText } from "./traverser";
 import { createTextElementContents, getFirstLevelElements } from "./util";
 import { removeShapeTypesIn } from "./vml-shape-types";
@@ -100,51 +100,15 @@ const paragraphsWith = (body: Element, text: string, texts: ParagraphTexts): rea
 const renderParagraph = (paragraph: Element): IRenderedParagraphNode =>
     renderParagraphNode({ element: paragraph, index: 0, parent: undefined });
 
-// The elements of a run that break its text without being in it
-const BREAKS: ReadonlySet<string | undefined> = new Set(["w:tab", "w:ptab", "w:br", "w:cr"]);
-
 /**
- * Where a tab or a line break is in the paragraph's text, which only has the text of its runs' w:t, as the index of the
- * character after each, in order. Text found across one isn't the text, as Word's Find doesn't find it there either.
+ * Where the text starts in each unbroken stretch of a paragraph. The matches do not overlap.
  */
-const breaksIn = (paragraph: Element, { runs }: IRenderedParagraphNode): readonly number[] => {
-    const breaks: number[] = [];
-    for (const { path, parts, start } of runs) {
-        const textLengthAt = new Map(parts.map(({ index, text }) => [index, text.length]));
-        const elements = elementAtPath(paragraph, path).elements ?? [];
-        let at = start;
-        for (let index = 0; index < elements.length; index++) {
-            if (BREAKS.has(elements[index].name)) {
-                // eslint-disable-next-line functional/immutable-data
-                breaks.push(at);
-            }
-            at += textLengthAt.get(index) ?? 0;
-        }
-    }
-    return breaks;
-};
-
-/**
- * Where the text starts in a paragraph's text, each time it's there. Text a tab or a line break splits is left out, and
- * so is text overlapping text found before it, so the comments on them don't overlap. It is found in a loop, going through the
- * breaks once, as a paragraph can have the text many thousands of times.
- */
-const startsOf = (text: string, paragraphText: string, breaks: readonly number[]): readonly number[] => {
+const startsOf = (text: string, paragraph: IRenderedParagraphNode): readonly number[] => {
     const starts: number[] = [];
-    // The first break after where the text starts, which only moves on, as the text is found from the paragraph's start
-    let next = 0;
-    let start = paragraphText.indexOf(text);
-    while (start !== -1) {
-        while (next < breaks.length && breaks[next] <= start) {
-            next++;
-        }
-        const end = start + text.length;
-        if (next < breaks.length && breaks[next] < end) {
-            start = paragraphText.indexOf(text, start + 1);
-        } else {
+    for (const segment of textSegments(paragraph)) {
+        for (let start = segment.text.indexOf(text); start !== -1; start = segment.text.indexOf(text, start + text.length)) {
             // eslint-disable-next-line functional/immutable-data
-            starts.push(start);
-            start = paragraphText.indexOf(text, end);
+            starts.push(segment.start + start);
         }
     }
     return starts;
@@ -261,7 +225,7 @@ export const patchComments = (comments: readonly PatchDocumentComment[], parts: 
             // Putting comments on text leaves the paragraph's text, and where its tabs and breaks are in it, as they were,
             // so where the text is can be found first
             const rendered = renderParagraph(paragraph);
-            for (const start of startsOf(comment.text, rendered.text, breaksIn(paragraph, rendered))) {
+            for (const start of startsOf(comment.text, rendered)) {
                 const id = helpers.createCommentId();
                 // eslint-disable-next-line functional/immutable-data
                 commentOfId.set(id, comment);

@@ -312,6 +312,29 @@ describe("patchTableRows", () => {
         expect(traverse(json).map((p) => p.text)).to.deep.equal(["{{items.name}}"]);
     });
 
+    it("should only repeat rows with a field that a tab or line break does not split", () => {
+        const split = row("{{items.na</w:t><w:tab/><w:t>me}}");
+        const mixed = row("{{items.pr</w:t><w:br/><w:t>ice}}", "{{items.name}}");
+        const json = patchBody(table(split, mixed), { items: ITEMS });
+
+        expect(tablesOf(json)).to.deep.equal([[["{{items.name}}"], ["{{items.price}}", "Apples"], ["{{items.price}}", "Pears"]]]);
+        expect(xmlOf(json)).to.contain(split);
+        expect(xmlOf(json).match(/<w:t>{{items.pr<\/w:t><w:br\/><w:t>ice}}<\/w:t>/g)).to.have.length(2);
+    });
+
+    it("should fill a field without a name", () => {
+        // eslint-disable-next-line @typescript-eslint/naming-convention
+        const json = patchBody(table(row("{{items.}}")), { items: { type: PatchType.TABLE_ROWS, rows: [{ "": text("Apples") }] } });
+
+        expect(tablesOf(json)).to.deep.equal([[["Apples"]]]);
+    });
+
+    it("should fill a field whose end delimiter has the start of a field in it", () => {
+        const json = patchBody(table(row("[items.name[items.")), { items: ITEMS }, { start: "[", end: "[items." });
+
+        expect(tablesOf(json)).to.deep.equal([[["Apples"], ["Pears"]]]);
+    });
+
     it("should leave the rows of another patch as they are", () => {
         const json = patchBody(table(row("{{other.name}}"), row("{{items_extra.name}}")), { items: ITEMS });
 

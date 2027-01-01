@@ -8,6 +8,7 @@ import type { XmlElement as Element } from "@util/xml";
 
 import type { IPatch, TableRowsPatch } from "./from-docx";
 import { PatchType } from "./patch-type";
+import { type IRenderedParagraphNode, textSegments } from "./run-renderer";
 import { findLocationOfText } from "./traverser";
 
 /**
@@ -69,7 +70,7 @@ export const patchTableRows = ({
 }): void => {
     const fieldStart = `${start}${key}.`;
 
-    for (const rows of findRowsToRepeat(json, fieldStart)) {
+    for (const rows of findRowsToRepeat(json, fieldStart, end)) {
         const fields = fieldsIn(rows.elements, fieldStart, end);
         const copies = patch.rows.flatMap((row, index) => {
             // Like content pasted in Word, only the first copy keeps what must be unique in the document, such as bookmarks,
@@ -104,11 +105,13 @@ export const patchTableRows = ({
 /**
  * The rows that hold a field, grouped into the rows next to each other in a table, which are repeated together.
  */
-const findRowsToRepeat = (json: Element, fieldStart: string): readonly RowsToRepeat[] => {
-    const found = findLocationOfText(json, fieldStart).flatMap((paragraph) => {
-        const row = rowHolding(json, paragraph.pathToParagraph);
-        return row ? [row] : [];
-    });
+const findRowsToRepeat = (json: Element, fieldStart: string, end: string): readonly RowsToRepeat[] => {
+    const found = findLocationOfText(json, fieldStart)
+        .filter((paragraph) => hasUnbrokenField(paragraph, fieldStart, end))
+        .flatMap((paragraph) => {
+            const row = rowHolding(json, paragraph.pathToParagraph);
+            return row ? [row] : [];
+        });
     // A row in a row that is repeated, such as in a table in one of its cells, is copied with it
     const rows = found
         .filter((row) => !found.some((other) => isInside(row.path, other.path)))
@@ -166,10 +169,20 @@ const hasRows = (table: Element): boolean =>
     (table.elements ?? []).some((e) => e.name === "w:tr" || (e.name !== "w:tblPr" && e.name !== "w:tblGrid" && hasRows(e)));
 
 /**
+ * Whether a paragraph with the start of a field has one that no tab or line break splits.
+ */
+const hasUnbrokenField = (paragraph: IRenderedParagraphNode, fieldStart: string, end: string): boolean =>
+    !paragraph.breaks ||
+    textSegments(paragraph).some(({ text }) => {
+        const start = text.indexOf(fieldStart);
+        return start !== -1 && text.includes(end, start + fieldStart.length);
+    });
+
+/**
  * The names of the fields in the elements, such as "name" for `{{items.name}}`.
  */
-const fieldsIn = (elements: readonly Element[], fieldStart: string, end: string): readonly string[] => {
-    const fields = findLocationOfText({ elements: [...elements] }, fieldStart).flatMap(({ text }) =>
+const fieldsInParagraph = (paragraph: IRenderedParagraphNode, fieldStart: string, end: string): readonly string[] =>
+    textSegments(paragraph).flatMap(({ text }) =>
         text
             .split(fieldStart)
             .slice(1)
@@ -177,6 +190,11 @@ const fieldsIn = (elements: readonly Element[], fieldStart: string, end: string)
                 const fieldEnd = after.indexOf(end);
                 return fieldEnd > 0 ? [after.slice(0, fieldEnd)] : [];
             }),
+    );
+
+const fieldsIn = (elements: readonly Element[], fieldStart: string, end: string): readonly string[] => {
+    const fields = findLocationOfText({ elements: [...elements] }, fieldStart).flatMap((paragraph) =>
+        fieldsInParagraph(paragraph, fieldStart, end),
     );
     return [...new Set(fields)];
 };
