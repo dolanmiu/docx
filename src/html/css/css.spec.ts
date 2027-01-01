@@ -600,6 +600,7 @@ describe("CSS", () => {
             ["div { &p { color: x } }", false],
             ["p::before { & { color: x } }", false],
             ["p { &:hover { color: x } }", false],
+            ["p { &:nth-child { color: x } }", false],
             ["i, p { b, + & { color: x } }", true],
             [`div { [title='&'] { color: x } }`, true],
             ["p { --x: { & { color: x } } }", false],
@@ -628,6 +629,21 @@ describe("CSS", () => {
             ]);
             expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["b", "a", "c", "gray"]);
         });
+
+        it("ranks :nth-child() and :nth-last-child() as a class, and as the most specific selector of their list too", () => {
+            const { element, cascade } = cascadeOf('<div><p id="a" class="c">x</p></div>', [
+                ":nth-child(1 of i, #a) { color: a } :nth-last-child(1 OF p) { color: b } .c { color: c } :nth-child(odd) { color: d }",
+            ]);
+            expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["a", "b", "d", "c", "gray"]);
+        });
+
+        it.each(["#a { :nth-child(1 of &) { color: x } }", "#a { :nth-last-child(1 of i, &) { color: x } }"])(
+            "ranks the & in the list of %s as it does any other",
+            (css) => {
+                const { element, cascade } = cascadeOf('<div><p id="a" class="c">x</p></div>', [`${css} .c { color: c }`]);
+                expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["x", "c", "gray"]);
+            },
+        );
 
         it("leaves out a selector too deep to read", () => {
             const { element, cascade } = cascadeOf('<p id="a">x</p>', [`${":not(".repeat(2000)}p${")".repeat(2000)} { color: x }`]);

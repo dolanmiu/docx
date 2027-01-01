@@ -9,7 +9,7 @@
  */
 // cspell:ignore bgcolor
 import { compile } from "css-select";
-import { type Selector, parse as parseSelectors } from "css-what";
+import { type PseudoSelector, type Selector, parse as parseSelectors } from "css-what";
 import type { Element } from "domhandler";
 
 import { expandShorthand } from "./css-shorthands";
@@ -93,6 +93,12 @@ const readNesting = (selector: string): string => {
     return read === selector || /^\s*[>+~]/.test(read) ? `:${NESTING} ${read}` : read;
 };
 
+/** The selectors in the list of an `:nth-child(2n + 1 of .a, .b)`, which css-what gives as text, so it's read as css-select does */
+const nthListOf = ({ name, data }: PseudoSelector): readonly Selector[][] => {
+    const list = name === "nth-child" || name === "nth-last-child" ? /^.+?\s+of\s+(.+)$/is.exec(String(data)) : null;
+    return list ? parseSelectors(list[1]) : [];
+};
+
 /**
  * A selector's specificity, as one number: its ids, then its classes, attributes and pseudo-classes, then its types.
  * `nesting` is that of an `&`
@@ -110,7 +116,11 @@ const specificityOf = (selector: readonly Selector[], nesting: number = 0): numb
                 if (token.name === NESTING) {
                     return total + nesting;
                 }
-                return total + (Array.isArray(token.data) ? Math.max(...token.data.map((data) => specificityOf(data, nesting))) : CLASS);
+                if (Array.isArray(token.data)) {
+                    return total + Math.max(...token.data.map((data) => specificityOf(data, nesting)));
+                }
+                // :nth-child() and :nth-last-child() are as specific as the most specific selector of their list too
+                return total + CLASS + Math.max(0, ...nthListOf(token).map((data) => specificityOf(data, nesting)));
             case "tag":
                 return total + TYPE;
             default:
