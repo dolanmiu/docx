@@ -209,7 +209,7 @@ Word reads only the formats it knows, written exactly so:
 
 Word has [the whole list](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-docx/a1bb5809-e361-4e49-8e16-7f1a67da4121), with the Bulgarian and Turkish alphabets.
 
-?> `customFormat` needs docx 9.25.0, which isn't released yet.
+?> `customFormat` needs docx 9.25.0.
 
 ### Legal style numbering
 
@@ -288,7 +288,7 @@ const doc = new Document({
 
 The preview on this page starts the articles again in each chapter, so download the document to see Article 3 in Word.
 
-?> `restartAfterLevel` needs docx 9.25.0, which isn't released yet.
+?> `restartAfterLevel` needs docx 9.25.0.
 
 ### Lists that bring their own definition
 

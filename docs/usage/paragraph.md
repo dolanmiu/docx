@@ -313,7 +313,7 @@ Adding spacing between paragraphs
 
 With `AUTO`, the default, `line` is in 240ths of a line, so `240` is single spacing and `360` is one and a half lines. With `EXACT` or `AT_LEAST`, `line` is a height in twips, so `360` is 18pt.
 
-Note: `LineRuleType.EXACTLY` is the same as `EXACT`: both write `exact`, the value the OOXML schema allows. Writing `EXACTLY` as `exact` needs docx 9.25.0, which isn't released yet. Before that, it wrote `exactly`, which Word ignores. Read this issue for more information: https://github.com/dolanmiu/docx/issues/1773.
+Note: `LineRuleType.EXACTLY` is the same as `EXACT`: both write `exact`, the value the OOXML schema allows. Writing `EXACTLY` as `exact` needs docx 9.25.0. Before that, it wrote `exactly`, which Word ignores. Read this issue for more information: https://github.com/dolanmiu/docx/issues/1773.
 
 **Example:**
 
@@ -536,7 +536,7 @@ const doc = new Document({
 });
 ```
 
-?> `verticalAlign` needs docx 9.25.0, which isn't released yet.
+?> `verticalAlign` needs docx 9.25.0.
 
 ### Justified text with breaks
 
