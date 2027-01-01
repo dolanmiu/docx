@@ -35,8 +35,10 @@ import {
     THICK_SPACE,
     UNDER_ARROWS,
     UPRIGHT_GREEK,
+    WIDTH,
     hasEntry,
     roleOf,
+    spaceOfWidth,
 } from "./latex-symbols";
 
 /** A row of a matrix or of aligned equations: its cells, and its equation number from `\tag` */
@@ -300,6 +302,20 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         return fail(`${what}'s argument has no closing }`, start);
     };
 
+    /** Reads a width that isn't in braces, such as `\kern`'s `1em`. MathJax and KaTeX read it in braces too */
+    const readWidth = (what: string): string => {
+        skipSpace();
+        if (source[index] === "{") {
+            return readRawGroup(what);
+        }
+        const width = WIDTH.exec(source.slice(index, to));
+        if (!width) {
+            return fail(`${what} needs a width, such as 1em`);
+        }
+        index += width[0].length;
+        return width[0];
+    };
+
     /** Reads what is between square brackets as it is, such as `\smash[t]`'s option, if there are any */
     const readRawOption = (): string | undefined => {
         skipSpace();
@@ -405,6 +421,9 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
     };
 
     const text = (value: string, font: Font, role: SymbolRole = "ordinary"): Atom => ({ kind: "text", text: value, font, role });
+
+    /** A space, or nothing for a negative one, which is written as "" */
+    const spaceAtom = (space: string, font: Font): Atom | undefined => (space === "" ? undefined : text(space, font));
 
     const isPlainFont = (font: Font): boolean => font.style === undefined && font.script === undefined && !font.normalText;
 
@@ -946,9 +965,9 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         if (symbol !== undefined) {
             return text(symbol.text, font, symbol.role);
         }
-        const width = SPACES.get(name);
-        if (width !== undefined) {
-            return width === "" ? undefined : text(width, font);
+        const space = SPACES.get(name);
+        if (space !== undefined) {
+            return spaceAtom(space, font);
         }
         if (hasEntry(FUNCTIONS, name)) {
             return functionAtom([text(FUNCTIONS[name], { style: "plain" })], false);
@@ -1183,11 +1202,15 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                     ],
                 };
             }
-            case "hspace": {
+            case "hspace":
+            case "mspace":
                 readStar();
-                readRawGroup(what);
-                return text(QUAD, font);
-            }
+                return spaceAtom(spaceOfWidth(readRawGroup(what)), font);
+            case "kern":
+            case "mkern":
+            case "hskip":
+            case "mskip":
+                return spaceAtom(spaceOfWidth(readWidth(what)), font);
             case "substack": {
                 skipSpace();
                 if (source[index] !== "{") {

@@ -909,6 +909,33 @@ describe("latexToMath", () => {
         it("writes \\hspace as a wide space", () => {
             expect(read("a\\hspace{1em}b\\hspace*{2cm}c")).toBe(written(run("a\u2003b\u2003c")));
         });
+
+        it.each([
+            ["\\mkern3mu ", "\u2009"],
+            ["\\mkern 4mu", "\u2005"],
+            ["\\mskip5mu", "\u2004"],
+            ["\\mskip 5mu plus 5mu minus .5mu ", "\u2004"],
+            ["\\mspace{9mu}", "\u2002"],
+            ["\\kern.5em ", "\u2002"],
+            ["\\kern{1em}", "\u2003"],
+            ["\\hskip 1em plus 1fill ", "\u2003"],
+            ["\\hskip 2cm", "\u2003"],
+            ["\\hspace{2pt}", "\u2005"],
+            ["\\hspace{\\parindent}", "\u2003"],
+        ])("writes %s as the closest space to its width", (latex, width) => {
+            expect(read(`a${latex}b`)).toBe(written(run(`a${width}b`)));
+        });
+
+        it.each(["\\mkern-3mu ", "\\kern-.1em", "\\mspace{-9mu}", "\\hspace{-1em}", "\\hskip0pt"])(
+            "leaves out %s, which has no width to add",
+            (latex) => {
+                expect(read(`a${latex}b`)).toBe(written(run("ab")));
+            },
+        );
+
+        it("throws for a \\kern without a width", () => {
+            expect(() => latexToMath("a\\kern b")).toThrow('latexToMath: \\kern needs a width, such as 1em, at character 8 of "a\\kern b"');
+        });
     });
 
     describe("environments", () => {
