@@ -9751,7 +9751,7 @@ export declare const LineNumberRestartFormat: {
 export declare const LineRuleType: {
     /** Line spacing is at least the specified value */
     readonly AT_LEAST: "atLeast";
-    /** Writes `exactly`, which isn't a value the schema allows, so Word ignores it. Use {@link LineRuleType.EXACT} for an exact line height. */
+    /** The same as {@link LineRuleType.EXACT}. Written as `exact`, as the schema has no `exactly` */
     readonly EXACTLY: "exactly";
     /** Line spacing is exactly the specified value */
     readonly EXACT: "exact";
