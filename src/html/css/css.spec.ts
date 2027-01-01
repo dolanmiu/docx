@@ -189,6 +189,7 @@ describe("CSS", () => {
             ["calc(1px + (2px*2))3px", ["calc(1px + (2px*2))", "3px"]],
             ["rgb(0 0 0/50%)url(a.png)no-repeat", ["rgb(0 0 0/50%)", "url(a.png)", "no-repeat"]],
             ["'- 'inside", ["'- '", "inside"]],
+            ["url(icon]red ) blue", ["url(icon]red )", "blue"]],
             ['700 12px/1.5"Open Sans",sans-serif', ["700", "12px/1.5", '"Open Sans",sans-serif']],
         ])("splits %s where a word ends without a space, as in minified CSS", (value, words) => {
             expect(wordsOf(value)).toEqual(words);
@@ -207,6 +208,12 @@ describe("CSS", () => {
             "a(b (c) d)",
         ])("keeps %s as one word", (value) => {
             expect(wordsOf(value)).toEqual([value]);
+        });
+
+        it("reads a value with a large image in it", () => {
+            const image = `data:image/png;base64,${"A".repeat(20_000_000)}`;
+            expect(wordsOf(`url("${image}")red`)).toHaveLength(2);
+            expect(wordsOf(`url(${image})red`)).toHaveLength(2);
         });
 
         it("reads numbers", () => {

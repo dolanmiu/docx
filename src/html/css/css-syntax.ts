@@ -32,7 +32,7 @@ export type StyleRule = {
 };
 
 /** The closing bracket of each opening one */
-const OPENING: ReadonlyMap<string, string> = new Map([
+export const CLOSING_BRACKETS: ReadonlyMap<string, string> = new Map([
     ["(", ")"],
     ["[", "]"],
     ["{", "}"],
@@ -92,7 +92,7 @@ export const indexOfTopLevel = (css: string, start: number, characters: string):
             index = endOfString(css, index);
             continue;
         }
-        const closer = OPENING.get(character);
+        const closer = CLOSING_BRACKETS.get(character);
         if (closing.length === 0 && characters.includes(character)) {
             return index;
         }

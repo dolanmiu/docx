@@ -4,7 +4,7 @@
  * @module
  */
 import { withoutInvalidCharacters } from "../dom";
-import { CSS_WIDE_KEYWORD, readAllEscapes, splitTopLevel } from "./css-syntax";
+import { CLOSING_BRACKETS, CSS_WIDE_KEYWORD, readAllEscapes, splitTopLevel } from "./css-syntax";
 
 /**
  * A length, as it is written: in points, for the absolute units, or relative to the font size, the root's font size
@@ -53,7 +53,7 @@ const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 // CSS's tokens: spaces, and what can be a word of its own, which is a string, a number with its unit or `%`, a name, or a
 // name after a `#`, with its escapes. Anything else is one character: https://www.w3.org/TR/css-syntax-3/#tokenization
 const TOKENS =
-    /([ \t\r\n\f]+)|("(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:%|(?!-?\.?\d)(?:[\w\u0080-\uffff-]|\\[^])+)?|#?(?:[\w\u0080-\uffff-]|\\[^])+)|[^]/gi;
+    /([ \t\r\n\f]+)|("(?:[^"\\\n]+|\\[^])*"?|'(?:[^'\\\n]+|\\[^])*'?|[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:%|(?!-?\.?\d)(?:[\w\u0080-\uffff-]+|\\[^])+)?|#?(?:[\w\u0080-\uffff-]+|\\[^])+)|[^]/gi;
 
 /**
  * The words of a value, such as `1px`, `solid` and `rgb(0, 0, 0)`, split at the spaces that aren't in brackets or strings.
@@ -62,15 +62,23 @@ const TOKENS =
  * `url(a.png)#fff` are two words each. What a slash or a comma is between is one, such as `12px/1.5`.
  */
 export const wordsOf = (value: string): readonly string[] => {
-    // How many brackets the next token is in, and whether a word can have ended right before it
-    let depth = 0;
+    // What closes each of the brackets the next token is in, the innermost last, and whether a word can have ended before it
+    const closing: string[] = [];
     let isAfterWord = false;
     return value
         .replace(TOKENS, (text: string, space: string | undefined, word: string | undefined) => {
-            const isSplit = depth === 0 && (space !== undefined || (word !== undefined && isAfterWord));
-            const isClosing = ")]}".includes(text);
-            depth = "([{".includes(text) ? depth + 1 : isClosing ? Math.max(depth - 1, 0) : depth;
-            isAfterWord = word !== undefined || isClosing;
+            const isSplit = closing.length === 0 && (space !== undefined || (word !== undefined && isAfterWord));
+            const closer = CLOSING_BRACKETS.get(text);
+            // A closing bracket of another kind is skipped over, such as one in the address of a url()
+            const isEnd = text === closing[closing.length - 1];
+            if (closer !== undefined) {
+                // eslint-disable-next-line functional/immutable-data
+                closing.push(closer);
+            } else if (isEnd) {
+                // eslint-disable-next-line functional/immutable-data
+                closing.pop();
+            }
+            isAfterWord = word !== undefined || isEnd;
             return isSplit ? `\u0000${word ?? ""}` : text;
         })
         .split("\u0000")
