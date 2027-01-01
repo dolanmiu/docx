@@ -194,6 +194,8 @@ const doc = new Document({
 });
 ```
 
+The preview on this page leaves out the zeros, so download the document to see them in Word.
+
 Word reads only the formats it knows, written exactly so:
 
 | `customFormat`               | Numbers                  |
