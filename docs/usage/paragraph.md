@@ -152,6 +152,7 @@ This is the list of options for a paragraph. A detailed explanation is below:
 | [frame](usage/text-frames.md)  | `IFrameOptions`                                                                                                     | Optional   |                                                                                                                                                             |
 | autoSpaceLatinAndEastAsianText | `boolean`                                                                                                           | Optional   | Space between East Asian text and Latin letters. See [East Asian text beside Latin letters and numbers](#east-asian-text-beside-latin-letters-and-numbers)  |
 | autoSpaceEastAsianText         | `boolean`                                                                                                           | Optional   | Space between East Asian text and numbers. See [East Asian text beside Latin letters and numbers](#east-asian-text-beside-latin-letters-and-numbers)        |
+| verticalAlign                  | `"auto" \| "top" \| "center" \| "baseline" \| "bottom"`                                                             | Optional   | How characters and pictures of different heights line up in each line. See [Vertical alignment in a line](#vertical-alignment-in-a-line)                    |
 
 ## Text
 
@@ -513,6 +514,29 @@ const doc = new Document({
 ```
 
 The above will create a `heading 1` which is `centered`.
+
+### Vertical alignment in a line
+
+`verticalAlign` lines up characters and pictures of different heights in each line of a paragraph, as **Text alignment** does in Word's Paragraph dialog: `"top"`, `"center"`, `"baseline"`, `"bottom"` or `"auto"`, Word's default.
+
+```ts live
+import { Document, Paragraph, TextRun } from "docx";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    verticalAlign: "center",
+                    children: [new TextRun({ text: "Large", size: 56 }), new TextRun(" and small text")],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+?> `verticalAlign` needs docx 9.25.0, which isn't released yet.
 
 ### Justified text with breaks
 

@@ -778,4 +778,18 @@ describe("ParagraphProperties", () => {
             expect(new Formatter().format(properties)).to.deep.equal(before);
         });
     });
+
+    it.each(["auto", "top", "center", "baseline", "bottom"] as const)(
+        "should write verticalAlign %s between the alignment and the outline level, as the schema orders them",
+        (verticalAlign) => {
+            const options = { outlineLevel: 0, verticalAlign, alignment: AlignmentType.CENTER } as const;
+            expect(new Formatter().format(new ParagraphProperties(options))).to.deep.equal({
+                "w:pPr": [
+                    { "w:jc": { _attr: { "w:val": "center" } } },
+                    { "w:textAlignment": { _attr: { "w:val": verticalAlign } } },
+                    { "w:outlineLvl": { _attr: { "w:val": 0 } } },
+                ],
+            });
+        },
+    );
 });

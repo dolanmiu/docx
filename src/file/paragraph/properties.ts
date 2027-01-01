@@ -14,7 +14,14 @@ import type { SectionProperties } from "@file/document/body/section-properties/s
 import { BULLET_LIST_REFERENCE, listKey } from "@file/numbering/list-key";
 import type { NumberingDefinition } from "@file/numbering/numbering";
 import { ChangeAttributes, type IChangedAttributesProperties } from "@file/track-revision/track-revision";
-import { type IContext, type IXmlableObject, IgnoreIfEmptyXmlComponent, OnOffElement, XmlComponent } from "@file/xml-components";
+import {
+    type IContext,
+    type IXmlableObject,
+    IgnoreIfEmptyXmlComponent,
+    OnOffElement,
+    StringValueElement,
+    XmlComponent,
+} from "@file/xml-components";
 import { uniqueNumericIdCreator } from "@util/convenience-functions";
 
 import { type IParagraphRunOptions, ParagraphRunProperties } from ".";
@@ -161,6 +168,11 @@ export type IParagraphStylePropertiesOptions = {
     readonly wordWrap?: boolean;
     /** Whether to allow punctuation to extend beyond text margins */
     readonly overflowPunctuation?: boolean;
+    /**
+     * How characters and pictures of different heights line up in each of the paragraph's lines (`w:textAlignment`): by
+     * their tops, centers, baselines or bottoms. Word's "Text alignment", `auto` by default
+     */
+    readonly verticalAlign?: "auto" | "top" | "center" | "baseline" | "bottom";
 } & ILevelParagraphStylePropertiesOptions;
 
 export type IParagraphPropertiesOptionsBase = {
@@ -529,6 +541,10 @@ export class ParagraphProperties extends IgnoreIfEmptyXmlComponent {
 
         if (options.alignment) {
             this.push(createAlignment((options.bidirectional && RIGHT_TO_LEFT_ALIGNMENTS[options.alignment]) || options.alignment));
+        }
+
+        if (options.verticalAlign) {
+            this.push(new StringValueElement("w:textAlignment", options.verticalAlign));
         }
 
         if (options.outlineLevel !== undefined) {
