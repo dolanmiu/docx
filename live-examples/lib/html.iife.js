@@ -8565,7 +8565,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	};
 	// src/html/css/css-values.ts
 	/**
-	* Reads CSS values: lengths, with `calc()`, and the words of a value.
+	* Reads CSS values: lengths, with `calc()`, `min()`, `max()` and `clamp()`, and the words of a value.
 	*
 	* @module
 	*/
@@ -8591,7 +8591,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var LARGEST = Math.pow(2, 25);
 	/** A number no larger than the largest one, as browsers read larger ones, or undefined for one too big for JavaScript, such as `1e999` */
 	var clamped = (value) => Number.isFinite(value) ? Math.min(Math.max(value, -LARGEST), LARGEST) : void 0;
-	var CALC = /^calc\(([^]*)\)$/;
+	/** The functions that work out a number or a length, each with what is in its brackets */
+	var MATH_FUNCTION = /^(calc|min|max|clamp)\(([^]*)\)$/;
+	/** Whether a value is one of CSS's math functions, such as `calc(1px + 2px)` */
+	var isMathFunction = (value) => MATH_FUNCTION.test(value.trim().toLowerCase());
 	var DEEPEST_CALC = 100;
 	var NUMBER$1 = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 	/** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
@@ -8599,12 +8602,12 @@ var docxHtml = (function(exports, docx, docx_math) {
 	/** The values of a list, such as the fonts of `font-family`, split at the commas that aren't in brackets or strings */
 	var listOf = (value) => splitTopLevel(value, ",").map((item) => item.trim());
 	/**
-	* Reads a number, such as `1.5` or `-2e3`, or a `calc()` of numbers, such as `calc(1.25 / 0.875)`, or undefined for
-	* anything else.
+	* Reads a number, such as `1.5` or `-2e3`, or a math function of numbers, such as `calc(1.25 / 0.875)`, or undefined
+	* for anything else.
 	*/
 	var parseNumber = (value) => {
-		const calc = CALC.exec(value.trim().toLowerCase());
-		const result = calc ? calculate(calc[1]) : void 0;
+		const math = MATH_FUNCTION.exec(value.trim().toLowerCase());
+		const result = math ? workOut(math[1], math[2]) : void 0;
 		const amount = (result === null || result === void 0 ? void 0 : result.unit) === "" ? result.value : readNumber(value);
 		return amount === void 0 ? void 0 : clamped(amount);
 	};
@@ -8614,11 +8617,14 @@ var docxHtml = (function(exports, docx, docx_math) {
 		return match && match[2] === "" ? Number(match[1]) : void 0;
 	};
 	/**
-	* Reads a length, such as `12px`, `1.5em`, `50%` or `calc(100% - 2em)` with lengths of one kind, or `0` without a
-	* unit. Viewport units are undefined, as a document has no viewport.
+	* Reads a length, such as `12px`, `1.5em`, `50%`, `calc(1em + 2px)` or `max(12px, 1em)`, or `0` without a unit. Viewport
+	* units are undefined, as a document has no viewport.
+	*
+	* @param value - The length
+	* @param relativeTo - What relative lengths are of, which a math function with lengths of different kinds needs
 	*/
-	var parseLength = (value) => {
-		const length = readLength(value);
+	var parseLength = (value, relativeTo) => {
+		const length = readLength(value, relativeTo);
 		const amount = length && clamped(length.value);
 		return length && amount !== void 0 ? {
 			unit: length.unit,
@@ -8626,11 +8632,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 		} : void 0;
 	};
 	/** A length of any size, as the lengths in a `calc()` can be larger than what it comes to */
-	var readLength = (value) => {
+	var readLength = (value, relativeTo) => {
 		const text = value.trim().toLowerCase();
-		const calc = CALC.exec(text);
-		if (calc) {
-			const result = calculate(calc[1]);
+		const math = MATH_FUNCTION.exec(text);
+		if (math) {
+			const result = workOut(math[1], math[2], relativeTo);
 			return (result === null || result === void 0 ? void 0 : result.unit) === "" ? void 0 : result;
 		}
 		const match = NUMBER$1.exec(text);
@@ -8659,32 +8665,69 @@ var docxHtml = (function(exports, docx, docx_math) {
 		};
 	};
 	/**
-	* Works out `calc()`: sums and differences of numbers or of lengths of one kind, and products and quotients of them
-	* with numbers, in brackets or not. Lengths of different kinds, such as `100% - 2em`, can't be added up without knowing
-	* what they are relative to, and are undefined, as is anything else, and brackets too deep in each other.
+	* Amounts in one unit, to be added up or compared: their own, or points when they are of different kinds, such as
+	* `1em` and `12px`. They are undefined when one is, when numbers are among lengths, and when what a length is relative
+	* to isn't known, such as a percentage of a width.
+	*/
+	var inOneUnit = (amounts, relativeTo) => {
+		const known = amounts.filter((amount) => amount !== void 0);
+		if (known.length < amounts.length) return;
+		if (known.every(({ unit }) => unit === known[0].unit)) return known;
+		const points = known.map((amount) => relativeTo && amount.unit !== "" ? toPoints(amount, relativeTo.fontSize, relativeTo.rootFontSize, relativeTo.percentOf) : void 0);
+		return points.includes(void 0) ? void 0 : points.map((value) => ({
+			unit: "pt",
+			value
+		}));
+	};
+	/**
+	* Works out a math function: the sum in a `calc()`, the smallest of the sums in a `min()`, the largest of those in a
+	* `max()`, or the second of the three in a `clamp()`, which is no smaller than the first and no larger than the third.
+	*
+	* @param name - The function's name
+	* @param content - What is in its brackets
+	* @param relativeTo - What relative lengths are of
+	* @param depth - How many brackets the content is in, with the function's own
+	*/
+	var workOut = (name, content, relativeTo, depth = 1) => {
+		if (name === "calc") return calculate(content, relativeTo, depth);
+		const amounts = inOneUnit(listOf(content).map((sum) => calculate(sum, relativeTo, depth)), relativeTo);
+		if (amounts === void 0 || name === "clamp" && amounts.length !== 3) return;
+		const smaller = (a, b) => b.value < a.value ? b : a;
+		const larger = (a, b) => b.value > a.value ? b : a;
+		if (name === "clamp") {
+			const [smallest, preferred, largest] = amounts;
+			return larger(smallest, smaller(preferred, largest));
+		}
+		return amounts.reduce(name === "min" ? smaller : larger);
+	};
+	/**
+	* Works out the sum in a math function: sums and differences of numbers or of lengths, and products and quotients of
+	* them with numbers, in brackets or not. Anything else is undefined, as are brackets too deep in each other, and lengths
+	* of different kinds, such as `100% - 2em`, without knowing what they are relative to.
 	*
 	* @param expression - What is in the brackets
-	* @param depth - How many brackets the expression is in, with the `calc()`'s own
+	* @param relativeTo - What relative lengths are of
+	* @param depth - How many brackets the expression is in, with the function's own
 	*/
-	var calculate = (expression, depth = 1) => {
+	var calculate = (expression, relativeTo, depth) => {
 		if (depth > DEEPEST_CALC) return;
 		const terms = splitTopLevel(expression.replace(/\s([+-])\s/g, "\0$1"), "\0");
 		let total;
 		for (const term of terms) {
-			var _total$value;
 			const [, sign, rest] = /^([+-]?)([^]*)$/.exec(term.trim());
-			const amount = product(rest, depth);
-			if (amount === void 0 || total !== void 0 && total.unit !== amount.unit) return;
-			const value = sign === "-" ? -amount.value : amount.value;
+			const amount = product(rest, relativeTo, depth);
+			const amounts = inOneUnit(total === void 0 ? [amount] : [total, amount], relativeTo);
+			if (amounts === void 0) return;
+			const { unit, value } = amounts[amounts.length - 1];
 			total = {
-				unit: amount.unit,
-				value: ((_total$value = total === null || total === void 0 ? void 0 : total.value) !== null && _total$value !== void 0 ? _total$value : 0) + value
+				unit,
+				value: (amounts.length > 1 ? amounts[0].value : 0) + (sign === "-" ? -value : value)
 			};
 		}
 		return total !== void 0 && Number.isFinite(total.value) ? total : void 0;
 	};
 	/** Amounts multiplied or divided by numbers, such as `2 * 3em / 4`, or an amount in brackets */
-	var product = (term, depth) => {
+	var product = (term, relativeTo, depth) => {
 		const factors = splitTopLevel(term.replace(/\s*([*/])\s*/g, "$1"), "");
 		let length;
 		let multiplier = 1;
@@ -8692,11 +8735,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 			const divide = factor.startsWith("/");
 			const text = factor.replace(/^[*/]/, "").trim();
 			const scalar = readNumber(text);
-			const bracketed = /^(?:calc)?\(([^]*)\)$/.exec(text);
+			const bracketed = MATH_FUNCTION.exec(text.startsWith("(") ? `calc${text}` : text);
 			const amount = scalar !== void 0 ? {
 				unit: "",
 				value: scalar
-			} : bracketed ? calculate(bracketed[1].replaceAll("", ""), depth + 1) : readLength(text);
+			} : bracketed ? workOut(bracketed[1], bracketed[2].replaceAll("", ""), relativeTo, depth + 1) : readLength(text);
 			if ((amount === null || amount === void 0 ? void 0 : amount.unit) === "") {
 				multiplier = divide ? multiplier / amount.value : multiplier * amount.value;
 				continue;
@@ -9296,7 +9339,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var readMixed = (text, depth) => {
 		const words = wordsOf(text.replace(/[)%](?=\S)/g, "$& "));
 		const [color] = words.map((word) => readColor(word, depth)).filter((read) => read !== void 0);
-		const [share] = words.map(parseLength).filter((length) => (length === null || length === void 0 ? void 0 : length.unit) === "%" && length.value >= 0 && length.value <= 100);
+		const [share] = words.map((word) => parseLength(word)).filter((length) => (length === null || length === void 0 ? void 0 : length.unit) === "%" && length.value >= 0 && length.value <= 100);
 		return color && words.length === (share ? 2 : 1) ? _objectSpread2(_objectSpread2({}, color), {}, { share: share === null || share === void 0 ? void 0 : share.value }) : void 0;
 	};
 	/** Mixes the two colours of a color-mix(): https://drafts.csswg.org/css-color-5/#color-mix-result */
@@ -9565,12 +9608,18 @@ var docxHtml = (function(exports, docx, docx_math) {
 	};
 	/** A length, with `em`s of the font size, in points, or undefined for a percentage, which has nothing to be of */
 	var pointsOf = (value, fontSize, rootFontSize) => {
-		const length = parseLength(value);
+		const length = parseLength(value, {
+			fontSize,
+			rootFontSize
+		});
 		return length && toPoints(length, fontSize, rootFontSize);
 	};
 	var sizeOf$1 = (fontSize, rootFontSize, keywords) => (value) => {
 		if (keywords.includes(value.trim().toLowerCase())) return "none";
-		const length = parseLength(value);
+		const length = parseLength(value, {
+			fontSize,
+			rootFontSize
+		});
 		if (length === void 0 || length.value < 0) return;
 		return length.unit === "%" ? { percent: length.value } : { points: toPoints(length, fontSize, rootFontSize) };
 	};
@@ -9602,7 +9651,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 			if (keyword === "smaller" || keyword === "larger") return keyword === "smaller" ? parent.baseFontSize / 1.2 : parent.baseFontSize * 1.2;
 			const keywordSize = FONT_SIZE_KEYWORDS.get(keyword);
 			if (keywordSize !== void 0) return keywordSize;
-			const length = parseLength(value);
+			const length = parseLength(value, {
+				fontSize: parent.baseFontSize,
+				rootFontSize: parent.rootFontSize,
+				percentOf: parent.baseFontSize
+			});
 			return length && length.value >= 0 ? toPoints(length, parent.baseFontSize, parent.rootFontSize, parent.baseFontSize) : void 0;
 		}, parent.fontSize);
 		const baseFontSize = Math.min(fontSize !== null && fontSize !== void 0 ? fontSize : parent.baseFontSize, LARGEST_FONT_SIZE);
@@ -9702,14 +9755,22 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const verticalAlign = own("vertical-align", (value) => {
 			const keyword = keywordOf("super", "sub", "top", "middle", "bottom", "baseline", "text-top", "text-bottom")(value);
 			if (keyword) return keyword === "text-top" ? "top" : keyword === "text-bottom" ? "bottom" : keyword;
-			const length = parseLength(value);
+			const length = parseLength(value, {
+				fontSize: baseFontSize,
+				rootFontSize,
+				percentOf: baseFontSize
+			});
 			return length && { raise: toPoints(length, baseFontSize, rootFontSize, baseFontSize) };
 		}, parent.verticalAlign);
 		const lineHeight = inheritedFrom("line-height", (value) => {
 			if (value.trim().toLowerCase() === "normal") return "normal";
 			const multiple = parseNumber(value);
 			if (multiple !== void 0) return multiple >= 0 ? { multiple } : void 0;
-			const length = parseLength(value);
+			const length = parseLength(value, {
+				fontSize: baseFontSize,
+				rootFontSize,
+				percentOf: baseFontSize
+			});
 			if (length === void 0 || length.value < 0) return;
 			return length.unit === "%" ? { lines: length.value / 100 } : { points: toPoints(length, baseFontSize, rootFontSize) };
 		}, parent.lineHeight);
@@ -13299,14 +13360,18 @@ var docxHtml = (function(exports, docx, docx_math) {
 		"medium",
 		"thick"
 	]);
+	var ANY_SIZES = {
+		fontSize: 12,
+		rootFontSize: 12
+	};
 	/**
 	* Whether a word is a border's width: a keyword, or a length in any unit, such as `1px` or `0.25em`, but not a percentage
-	* or a negative length. A `calc()` that comes to a negative length is one, as CSS takes it as zero rather than leaving
-	* the border out: https://www.w3.org/TR/css-values-4/#calc-range
+	* or a negative length. A `calc()`, or another math function, that comes to a negative length is one, as CSS takes it as
+	* zero rather than leaving the border out: https://www.w3.org/TR/css-values-4/#calc-range
 	*/
 	var isBorderWidth = (word) => {
-		const length = parseLength(word);
-		return BORDER_WIDTHS.has(word.toLowerCase()) || length !== void 0 && length.unit !== "%" && (length.value >= 0 || /^calc\(/i.test(word));
+		const length = parseLength(word, ANY_SIZES);
+		return BORDER_WIDTHS.has(word.toLowerCase()) || length !== void 0 && length.unit !== "%" && (length.value >= 0 || isMathFunction(word));
 	};
 	/** A border's width, style and colour, from a `border` value, such as `1px solid red`, in any order */
 	var borderParts = (value) => {
@@ -13371,7 +13436,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		const words = wordsOf(splitTopLevel(value, "/").map((part) => part.trim()).join("/"));
 		const sizeIndex = words.findIndex((word) => {
 			const [fontSize] = splitTopLevel(word, "/");
-			return FONT_SIZES$1.has(fontSize.toLowerCase()) || parseLength(fontSize);
+			return FONT_SIZES$1.has(fontSize.toLowerCase()) || parseLength(fontSize, _objectSpread2(_objectSpread2({}, ANY_SIZES), {}, { percentOf: 12 }));
 		});
 		if (sizeIndex === -1 || sizeIndex === words.length - 1) return;
 		const before = words.slice(0, sizeIndex).map((word) => word.toLowerCase());
