@@ -20470,7 +20470,7 @@ MAX: 9026 };
 		BAHT_TEXT: "bahtText",
 		/** Dollar text. */
 		DOLLAR_TEXT: "dollarText",
-		/** Custom numbering format. */
+		/** The format the level's `customFormat` gives, such as 0001, 0002, 0003. */
 		CUSTOM: "custom"
 	};
 	/**
@@ -20485,15 +20485,27 @@ MAX: 9026 };
 			});
 		}
 	};
+	var NumberFormatAttributes = class extends XmlAttributeComponent {
+		constructor(..._args2) {
+			super(..._args2);
+			_defineProperty(this, "xmlKeys", {
+				val: "w:val",
+				format: "w:format"
+			});
+		}
+	};
 	/**
 	* Number format specification for a level.
 	*
 	* Specifies the numbering format to use (decimal, roman, letter, etc.).
 	*/
 	var NumberFormat$1 = class extends XmlComponent {
-		constructor(value) {
+		constructor(value, format) {
 			super("w:numFmt");
-			this.root.push(new Attributes({ val: value }));
+			this.root.push(new NumberFormatAttributes({
+				val: value,
+				format
+			}));
 		}
 	};
 	/**
@@ -20615,12 +20627,12 @@ MAX: 9026 };
 		* @param options - Level configuration options
 		* @throws Error if level is greater than 8, as Word has nine levels, numbered from 0, and can't open a document with more
 		*/
-		constructor({ level, format, text, alignment = AlignmentType.START, start = 1, style, suffix, isLegalNumberingStyle, restartAfterLevel }) {
+		constructor({ level, format, customFormat, text, alignment = AlignmentType.START, start = 1, style, suffix, isLegalNumberingStyle, restartAfterLevel }) {
 			super("w:lvl");
 			_defineProperty(this, "paragraphProperties", void 0);
 			_defineProperty(this, "runProperties", void 0);
 			this.root.push(new NumberValueElement("w:start", decimalNumber(start)));
-			if (format) this.root.push(new NumberFormat$1(format));
+			if (format) this.root.push(new NumberFormat$1(format, customFormat));
 			if (restartAfterLevel !== void 0) this.root.push(new NumberValueElement("w:lvlRestart", restartAfterLevel === false ? 0 : decimalNumber(restartAfterLevel) + 1));
 			if (style === null || style === void 0 ? void 0 : style.style) this.root.push(createParagraphStyle(style.style));
 			if (isLegalNumberingStyle) this.root.push(new IsLegalNumberingStyle());

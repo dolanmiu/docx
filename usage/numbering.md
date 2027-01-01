@@ -39,6 +39,7 @@ Levels define the numbering definition itself, what it looks like, the indention
 | --------------------- | ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | level                 | `number`          | Required | The list level this definition is for. `0` is for the root level, `1` is for a sub list, `2` is for a sub-sub-list etc. The last is `8`, as Word has nine levels                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | format                | `LevelFormat`     | Optional | `DECIMAL`, `UPPER_ROMAN`, `LOWER_ROMAN`, `UPPER_LETTER`, `LOWER_LETTER`, `ORDINAL`, `CARDINAL_TEXT`, `ORDINAL_TEXT`, `HEX`, `CHICAGO`, `IDEOGRAPH__DIGITAL`, `JAPANESE_COUNTING`, `AIUEO`, `IROHA`, `DECIMAL_FULL_WIDTH`, `DECIMAL_HALF_WIDTH`, `JAPANESE_LEGAL`, `JAPANESE_DIGITAL_TEN_THOUSAND`, `DECIMAL_ENCLOSED_CIRCLE`, `DECIMAL_FULL_WIDTH2`, `AIUEO_FULL_WIDTH`, `IROHA_FULL_WIDTH`, `DECIMAL_ZERO`, `BULLET`, `GANADA`, `CHOSUNG`, `DECIMAL_ENCLOSED_FULLSTOP`, `DECIMAL_ENCLOSED_PARENTHESES`, `DECIMAL_ENCLOSED_CIRCLE_CHINESE`, `IDEOGRAPH_ENCLOSED_CIRCLE`, `IDEOGRAPH_TRADITIONAL`, `IDEOGRAPH_ZODIAC`, `IDEOGRAPH_ZODIAC_TRADITIONAL`, `TAIWANESE_COUNTING`, `IDEOGRAPH_LEGAL_TRADITIONAL`, `TAIWANESE_COUNTING_THOUSAND`, `TAIWANESE_DIGITAL`, `CHINESE_COUNTING`, `CHINESE_LEGAL_SIMPLIFIED`, `CHINESE_COUNTING_THOUSAND`, `KOREAN_DIGITAL`, `KOREAN_COUNTING`, `KOREAN_LEGAL`, `KOREAN_DIGITAL2`, `VIETNAMESE_COUNTING`, `RUSSIAN_LOWER`, `RUSSIAN_UPPER`, `NONE`, `NUMBER_IN_DASH`, `HEBREW1`, `HEBREW2`, `ARABIC_ALPHA`, `ARABIC_ABJAD`, `HINDI_VOWELS`, `HINDI_CONSONANTS`, `HINDI_NUMBERS`, `HINDI_COUNTING`, `THAI_LETTERS`, `THAI_NUMBERS`, `THAI_COUNTING`, `BAHT_TEXT`, `DOLLAR_TEXT`, `CUSTOM` |
+| customFormat          | `string`          | Optional | The number format with `LevelFormat.CUSTOM`, such as `"0001, 0002, 0003, ..."`. See [Custom number formats](#custom-number-formats)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | text                  | `string`          | Optional | A unique `string` to describe the shape of the bullet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | alignment             | `string`          | Required | `START`, `CENTER`, `END`, `BOTH`, `MEDIUM_KASHIDA`, `DISTRIBUTE`, `NUM_TAB`, `HIGH_KASHIDA`, `LOW_KASHIDA`, `THAI_DISTRIBUTE`, `LEFT`, `RIGHT`, `JUSTIFIED`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | isLegalNumberingStyle | `boolean`         | Optional | Whether every number in the level's `text`, the levels above's too, is a decimal number. See [Legal style numbering](#legal-style-numbering)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -157,6 +158,58 @@ const doc = new Document({
 ```
 
 What a level's `run` doesn't set, Word takes from the paragraph's mark, which a `Paragraph`'s `run` option formats, and not from the paragraph's text. So in a paragraph whose `TextRun`s have a bigger `size`, the number stays the size of the paragraph's style, unless the level sets a `size`, or the paragraph has the same `run: { size }` as its text.
+
+### Custom number formats
+
+Word has number formats that `LevelFormat` has no name for, such as numbers with leading zeros. Give `LevelFormat.CUSTOM`, with the format's first three numbers in `customFormat`:
+
+```ts live
+import { AlignmentType, Document, LevelFormat, Paragraph } from "docx";
+
+const doc = new Document({
+    numbering: {
+        config: [
+            {
+                reference: "paragraphs",
+                levels: [
+                    {
+                        level: 0,
+                        format: LevelFormat.CUSTOM,
+                        // [0001], [0002], and [0100] for the hundredth
+                        customFormat: "0001, 0002, 0003, ...",
+                        text: "[%1]",
+                        alignment: AlignmentType.START,
+                    },
+                ],
+            },
+        ],
+    },
+    sections: [
+        {
+            children: [
+                new Paragraph({ text: "Technical field", numbering: { reference: "paragraphs", level: 0 } }),
+                new Paragraph({ text: "Background art", numbering: { reference: "paragraphs", level: 0 } }),
+            ],
+        },
+    ],
+});
+```
+
+The preview on this page leaves out the zeros, so download the document to see them in Word.
+
+Word reads only the formats it knows, written exactly so:
+
+| `customFormat`               | Numbers                  |
+| ---------------------------- | ------------------------ |
+| `"001, 002, 003, ..."`       | At least three digits    |
+| `"0001, 0002, 0003, ..."`    | At least four digits     |
+| `"00001, 00002, 00003, ..."` | At least five digits     |
+| `"α, β, γ, ..."`             | Lowercase Greek numerals |
+| `"Α, Β, Γ, ..."`             | Uppercase Greek numerals |
+
+Word has [the whole list](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-docx/a1bb5809-e361-4e49-8e16-7f1a67da4121), with the Bulgarian and Turkish alphabets.
+
+?> `customFormat` needs docx 9.25.0, which isn't released yet.
 
 ### Legal style numbering
 

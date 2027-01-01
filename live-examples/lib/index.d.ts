@@ -6652,6 +6652,7 @@ export declare type ILevelParagraphStylePropertiesOptions = {
  *
  * @property level - Level index (0-8)
  * @property format - Number format type (decimal, roman, letter, etc.)
+ * @property customFormat - Number format given by its first numbers, for `LevelFormat.CUSTOM`
  * @property text - Level text template with placeholders like %1, %2
  * @property alignment - Text alignment for the numbering
  * @property start - Starting number for this level
@@ -6665,6 +6666,13 @@ export declare type ILevelsOptions = {
     readonly level: number;
     /** Number format type (decimal, roman, letter, bullet, etc.). */
     readonly format?: (typeof LevelFormat)[keyof typeof LevelFormat];
+    /**
+     * The number format with `LevelFormat.CUSTOM`, by its first three numbers, as Word lists it, such as
+     * `"0001, 0002, 0003, ..."`. Word only knows the formats in
+     * [its list](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-docx/a1bb5809-e361-4e49-8e16-7f1a67da4121),
+     * and ignores it with another `format`.
+     */
+    readonly customFormat?: string;
     /** Level text template with placeholders like %1, %2. */
     readonly text?: string;
     /**
@@ -9453,7 +9461,7 @@ export declare class LevelBase extends XmlComponent {
      * @param options - Level configuration options
      * @throws Error if level is greater than 8, as Word has nine levels, numbered from 0, and can't open a document with more
      */
-    constructor({ level, format, text, alignment, start, style, suffix, isLegalNumberingStyle, restartAfterLevel, }: ILevelsOptions);
+    constructor({ level, format, customFormat, text, alignment, start, style, suffix, isLegalNumberingStyle, restartAfterLevel, }: ILevelsOptions);
 }
 
 /**
@@ -9603,7 +9611,7 @@ export declare const LevelFormat: {
     readonly BAHT_TEXT: "bahtText";
     /** Dollar text. */
     readonly DOLLAR_TEXT: "dollarText";
-    /** Custom numbering format. */
+    /** The format the level's `customFormat` gives, such as 0001, 0002, 0003. */
     readonly CUSTOM: "custom";
 };
 
