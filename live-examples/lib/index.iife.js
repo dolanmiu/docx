@@ -12219,6 +12219,7 @@ MAX: 9026 };
 			if (options.indent) this.push(createIndent(options.indent));
 			if (options.contextualSpacing !== void 0) this.push(new OnOffElement("w:contextualSpacing", options.contextualSpacing));
 			if (options.alignment) this.push(createAlignment(options.bidirectional && RIGHT_TO_LEFT_ALIGNMENTS[options.alignment] || options.alignment));
+			if (options.verticalAlign) this.push(new StringValueElement("w:textAlignment", options.verticalAlign));
 			if (options.outlineLevel !== void 0) this.push(createOutlineLevel(options.outlineLevel));
 			if (options.run) this.push(new ParagraphRunProperties(options.run));
 			if (options.revision) this.push(new ParagraphPropertiesChange(options.revision));

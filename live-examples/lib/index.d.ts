@@ -7720,6 +7720,11 @@ export declare type IParagraphStylePropertiesOptions = {
     readonly wordWrap?: boolean;
     /** Whether to allow punctuation to extend beyond text margins */
     readonly overflowPunctuation?: boolean;
+    /**
+     * How characters and pictures of different heights line up in each of the paragraph's lines (`w:textAlignment`): by
+     * their tops, centers, baselines or bottoms. Word's "Text alignment", `auto` by default
+     */
+    readonly verticalAlign?: "auto" | "top" | "center" | "baseline" | "bottom";
 } & ILevelParagraphStylePropertiesOptions;
 
 /**
