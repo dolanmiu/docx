@@ -1088,7 +1088,7 @@ var docxWatermarks = (function(exports, docx) {
 			}
 		}
 	});
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/typeof.js
 	function _typeof(o) {
 		"@babel/helpers - typeof";
 		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -1097,7 +1097,7 @@ var docxWatermarks = (function(exports, docx) {
 			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
 		}, _typeof(o);
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/toPrimitive.js
 	function toPrimitive(t, e) {
 		if ("object" != _typeof(t) || !t) return t;
 		var r;
@@ -1108,12 +1108,12 @@ var docxWatermarks = (function(exports, docx) {
 		}
 		return ("string" === e ? String : Number)(t);
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/toPropertyKey.js
 	function toPropertyKey(t) {
 		var i = toPrimitive(t, "string");
 		return "symbol" == _typeof(i) ? i : i + "";
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/defineProperty.js
 	function _defineProperty(e, r, t) {
 		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 			value: t,

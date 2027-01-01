@@ -526,7 +526,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			middles: new Uint32Array(middles)
 		};
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/typeof.js
 	function _typeof(o) {
 		"@babel/helpers - typeof";
 		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -535,7 +535,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
 		}, _typeof(o);
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/toPrimitive.js
 	function toPrimitive(t, e) {
 		if ("object" != _typeof(t) || !t) return t;
 		var r;
@@ -546,12 +546,12 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}
 		return ("string" === e ? String : Number)(t);
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/toPropertyKey.js
 	function toPropertyKey(t) {
 		var i = toPrimitive(t, "string");
 		return "symbol" == _typeof(i) ? i : i + "";
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/defineProperty.js
 	function _defineProperty(e, r, t) {
 		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 			value: t,
@@ -726,39 +726,25 @@ var docxHtml = (function(exports, docx, docx_math) {
 	* consumed counts, and final return values are exact.
 	*/
 	var EntityDecoderBase = class {
-		constructor(emitCodePoint, errors) {
+		constructor(
+		/**
+		* The function that is called when a codepoint is decoded.
+		*
+		* For multi-byte named entities, this will be called multiple times,
+		* with the second codepoint, and the same `consumed` value.
+		* @param codepoint The decoded codepoint.
+		* @param consumed The number of bytes consumed by the decoder.
+		*/
+		emitCodePoint, 
+		/** An object that is used to produce errors. */
+		errors) {
 			_defineProperty(this, "emitCodePoint", void 0);
 			_defineProperty(this, "errors", void 0);
-			_defineProperty(
-				this,
-				/** The current state of the decoder. */
-				"state",
-				STATE_ENTITY_START
-			);
-			_defineProperty(
-				this,
-				/** Characters that were consumed while parsing an entity. */
-				"consumed",
-				1
-			);
-			_defineProperty(
-				this,
-				/** Accumulated numeric code point, or a packed partial XML name. */
-				"result",
-				0
-			);
-			_defineProperty(
-				this,
-				/** The mode in which the decoder is operating. */
-				"decodeMode",
-				DecodingMode$1.Strict
-			);
-			_defineProperty(
-				this,
-				/** Replacement rules for numeric character references. */
-				"replaceNumericCodePoint",
-				replaceCodePoint$1
-			);
+			_defineProperty(this, "state", STATE_ENTITY_START);
+			_defineProperty(this, "consumed", 1);
+			_defineProperty(this, "result", 0);
+			_defineProperty(this, "decodeMode", DecodingMode$1.Strict);
+			_defineProperty(this, "replaceNumericCodePoint", replaceCodePoint$1);
 			this.emitCodePoint = emitCodePoint;
 			this.errors = errors;
 		}
@@ -924,18 +910,8 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var HtmlEntityDecoder = class extends EntityDecoderBase {
 		constructor(..._args) {
 			super(..._args);
-			_defineProperty(
-				this,
-				/** Total name characters seen for the current named entity. */
-				"runLength",
-				0
-			);
-			_defineProperty(
-				this,
-				/** Reused for ASCII alphanumerics; the 32nd character rules out an exact match. */
-				"nameBuffer",
-				/* @__PURE__ */ new Uint8Array(32)
-			);
+			_defineProperty(this, "runLength", 0);
+			_defineProperty(this, "nameBuffer", /* @__PURE__ */ new Uint8Array(32));
 		}
 		/**
 		* Emit the replacement for a matched slot. Values are at most two
@@ -4573,7 +4549,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			return this.elementEntries.get(element);
 		}
 	};
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/objectSpread2.js
 	function ownKeys(e, r) {
 		var t = Object.keys(e);
 		if (Object.getOwnPropertySymbols) {
@@ -5204,7 +5180,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 		onParseError: null
 	};
 	var Parser = class {
-		constructor(options, document, fragmentContext = null, scriptHandler = null) {
+		constructor(options, document, 
+		/** @internal */
+		fragmentContext = null, 
+		/** @internal */
+		scriptHandler = null) {
 			this.fragmentContext = fragmentContext;
 			this.scriptHandler = scriptHandler;
 			this.currentToken = null;
@@ -7715,36 +7695,11 @@ var docxHtml = (function(exports, docx, docx_math) {
 	*/
 	var Node = class {
 		constructor() {
-			_defineProperty(
-				this,
-				/** Parent of the node */
-				"parent",
-				null
-			);
-			_defineProperty(
-				this,
-				/** Previous sibling */
-				"prev",
-				null
-			);
-			_defineProperty(
-				this,
-				/** Next sibling */
-				"next",
-				null
-			);
-			_defineProperty(
-				this,
-				/** The start index of the node. Requires `withStartIndices` on the handler to be `true. */
-				"startIndex",
-				null
-			);
-			_defineProperty(
-				this,
-				/** The end index of the node. Requires `withEndIndices` on the handler to be `true. */
-				"endIndex",
-				null
-			);
+			_defineProperty(this, "parent", null);
+			_defineProperty(this, "prev", null);
+			_defineProperty(this, "next", null);
+			_defineProperty(this, "startIndex", null);
+			_defineProperty(this, "endIndex", null);
 		}
 		/**
 		* Same as {@link parent}.
@@ -7840,24 +7795,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 			super(data);
 			_defineProperty(this, "type", ElementType.Directive);
 			_defineProperty(this, "name", void 0);
-			_defineProperty(
-				this,
-				/** If this is a doctype, the document type name (parse5 only). */
-				"x-name",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** If this is a doctype, the document type public identifier (parse5 only). */
-				"x-publicId",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** If this is a doctype, the document type system identifier (parse5 only). */
-				"x-systemId",
-				void 0
-			);
+			_defineProperty(this, "x-name", void 0);
+			_defineProperty(this, "x-publicId", void 0);
+			_defineProperty(this, "x-systemId", void 0);
 			this.name = name;
 		}
 		get nodeType() {
@@ -7935,24 +7875,9 @@ var docxHtml = (function(exports, docx, docx_math) {
 			_defineProperty(this, "name", void 0);
 			_defineProperty(this, "attribs", void 0);
 			_defineProperty(this, "type", void 0);
-			_defineProperty(
-				this,
-				/** Element namespace (parse5 only). */
-				"namespace",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** Element attribute namespaces (parse5 only). */
-				"x-attribsNamespace",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** Element attribute namespace-related prefixes (parse5 only). */
-				"x-attribsPrefix",
-				void 0
-			);
+			_defineProperty(this, "namespace", void 0);
+			_defineProperty(this, "x-attribsNamespace", void 0);
+			_defineProperty(this, "x-attribsPrefix", void 0);
 			this.name = name;
 			this.attribs = attribs;
 			this.type = type;
@@ -12759,7 +12684,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			return resultCache.get(node) ? addResultToCache(element) : false;
 		};
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutPropertiesLoose.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/objectWithoutPropertiesLoose.js
 	function _objectWithoutPropertiesLoose(r, e) {
 		if (null == r) return {};
 		var t = {};
@@ -12769,7 +12694,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 		}
 		return t;
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutProperties.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/objectWithoutProperties.js
 	function _objectWithoutProperties(e, t) {
 		if (null == e) return {};
 		var o, r, i = _objectWithoutPropertiesLoose(e, t);

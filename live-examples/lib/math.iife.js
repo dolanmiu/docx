@@ -305,7 +305,7 @@ var docxMath = (function(exports, docx) {
 			}, items.map(createArgument)));
 		}
 	};
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutPropertiesLoose.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/objectWithoutPropertiesLoose.js
 	function _objectWithoutPropertiesLoose(r, e) {
 		if (null == r) return {};
 		var t = {};
@@ -315,7 +315,7 @@ var docxMath = (function(exports, docx) {
 		}
 		return t;
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutProperties.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/objectWithoutProperties.js
 	function _objectWithoutProperties(e, t) {
 		if (null == e) return {};
 		var o, r, i = _objectWithoutPropertiesLoose(e, t);
@@ -611,7 +611,7 @@ var docxMath = (function(exports, docx) {
 			});
 		}
 	};
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/typeof.js
 	function _typeof(o) {
 		"@babel/helpers - typeof";
 		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -620,7 +620,7 @@ var docxMath = (function(exports, docx) {
 			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
 		}, _typeof(o);
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/toPrimitive.js
 	function toPrimitive(t, e) {
 		if ("object" != _typeof(t) || !t) return t;
 		var r;
@@ -631,12 +631,12 @@ var docxMath = (function(exports, docx) {
 		}
 		return ("string" === e ? String : Number)(t);
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/toPropertyKey.js
 	function toPropertyKey(t) {
 		var i = toPrimitive(t, "string");
 		return "symbol" == _typeof(i) ? i : i + "";
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/defineProperty.js
 	function _defineProperty(e, r, t) {
 		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 			value: t,
@@ -817,7 +817,7 @@ var docxMath = (function(exports, docx) {
 			return this.paragraph.prepForXml(context);
 		}
 	};
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/objectSpread2.js
 	function ownKeys(e, r) {
 		var t = Object.keys(e);
 		if (Object.getOwnPropertySymbols) {
@@ -3000,16 +3000,12 @@ var docxMath = (function(exports, docx) {
 	exports.InsertedMath = InsertedMath;
 	Object.defineProperty(exports, "Math", {
 		enumerable: true,
-		get: function() {
-			return docx.Math;
-		}
+		get: () => docx.Math
 	});
 	exports.MathAccent = MathAccent;
 	Object.defineProperty(exports, "MathAngledBrackets", {
 		enumerable: true,
-		get: function() {
-			return docx.MathAngledBrackets;
-		}
+		get: () => docx.MathAngledBrackets
 	});
 	exports.MathBar = MathBar;
 	exports.MathBox = MathBox;
@@ -3018,200 +3014,136 @@ var docxMath = (function(exports, docx) {
 	exports.MathCases = MathCases;
 	Object.defineProperty(exports, "MathCurlyBrackets", {
 		enumerable: true,
-		get: function() {
-			return docx.MathCurlyBrackets;
-		}
+		get: () => docx.MathCurlyBrackets
 	});
 	Object.defineProperty(exports, "MathDegree", {
 		enumerable: true,
-		get: function() {
-			return docx.MathDegree;
-		}
+		get: () => docx.MathDegree
 	});
 	Object.defineProperty(exports, "MathDenominator", {
 		enumerable: true,
-		get: function() {
-			return docx.MathDenominator;
-		}
+		get: () => docx.MathDenominator
 	});
 	exports.MathEquationArray = MathEquationArray;
 	Object.defineProperty(exports, "MathFraction", {
 		enumerable: true,
-		get: function() {
-			return docx.MathFraction;
-		}
+		get: () => docx.MathFraction
 	});
 	Object.defineProperty(exports, "MathFunction", {
 		enumerable: true,
-		get: function() {
-			return docx.MathFunction;
-		}
+		get: () => docx.MathFunction
 	});
 	Object.defineProperty(exports, "MathFunctionName", {
 		enumerable: true,
-		get: function() {
-			return docx.MathFunctionName;
-		}
+		get: () => docx.MathFunctionName
 	});
 	Object.defineProperty(exports, "MathFunctionProperties", {
 		enumerable: true,
-		get: function() {
-			return docx.MathFunctionProperties;
-		}
+		get: () => docx.MathFunctionProperties
 	});
 	Object.defineProperty(exports, "MathIntegral", {
 		enumerable: true,
-		get: function() {
-			return docx.MathIntegral;
-		}
+		get: () => docx.MathIntegral
 	});
 	exports.MathLargeOperator = MathLargeOperator;
 	Object.defineProperty(exports, "MathLimit", {
 		enumerable: true,
-		get: function() {
-			return docx.MathLimit;
-		}
+		get: () => docx.MathLimit
 	});
 	Object.defineProperty(exports, "MathLimitLower", {
 		enumerable: true,
-		get: function() {
-			return docx.MathLimitLower;
-		}
+		get: () => docx.MathLimitLower
 	});
 	Object.defineProperty(exports, "MathLimitUpper", {
 		enumerable: true,
-		get: function() {
-			return docx.MathLimitUpper;
-		}
+		get: () => docx.MathLimitUpper
 	});
 	exports.MathMatrix = MathMatrix;
 	Object.defineProperty(exports, "MathNumerator", {
 		enumerable: true,
-		get: function() {
-			return docx.MathNumerator;
-		}
+		get: () => docx.MathNumerator
 	});
 	exports.MathParagraph = MathParagraph;
 	exports.MathPhantom = MathPhantom;
 	Object.defineProperty(exports, "MathPreSubSuperScript", {
 		enumerable: true,
-		get: function() {
-			return docx.MathPreSubSuperScript;
-		}
+		get: () => docx.MathPreSubSuperScript
 	});
 	Object.defineProperty(exports, "MathRadical", {
 		enumerable: true,
-		get: function() {
-			return docx.MathRadical;
-		}
+		get: () => docx.MathRadical
 	});
 	Object.defineProperty(exports, "MathRadicalProperties", {
 		enumerable: true,
-		get: function() {
-			return docx.MathRadicalProperties;
-		}
+		get: () => docx.MathRadicalProperties
 	});
 	Object.defineProperty(exports, "MathRoundBrackets", {
 		enumerable: true,
-		get: function() {
-			return docx.MathRoundBrackets;
-		}
+		get: () => docx.MathRoundBrackets
 	});
 	Object.defineProperty(exports, "MathRun", {
 		enumerable: true,
-		get: function() {
-			return docx.MathRun;
-		}
+		get: () => docx.MathRun
 	});
 	Object.defineProperty(exports, "MathSquareBrackets", {
 		enumerable: true,
-		get: function() {
-			return docx.MathSquareBrackets;
-		}
+		get: () => docx.MathSquareBrackets
 	});
 	Object.defineProperty(exports, "MathSubScript", {
 		enumerable: true,
-		get: function() {
-			return docx.MathSubScript;
-		}
+		get: () => docx.MathSubScript
 	});
 	Object.defineProperty(exports, "MathSubSuperScript", {
 		enumerable: true,
-		get: function() {
-			return docx.MathSubSuperScript;
-		}
+		get: () => docx.MathSubSuperScript
 	});
 	Object.defineProperty(exports, "MathSum", {
 		enumerable: true,
-		get: function() {
-			return docx.MathSum;
-		}
+		get: () => docx.MathSum
 	});
 	Object.defineProperty(exports, "MathSuperScript", {
 		enumerable: true,
-		get: function() {
-			return docx.MathSuperScript;
-		}
+		get: () => docx.MathSuperScript
 	});
 	Object.defineProperty(exports, "createMathAccentCharacter", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathAccentCharacter;
-		}
+		get: () => docx.createMathAccentCharacter
 	});
 	Object.defineProperty(exports, "createMathBase", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathBase;
-		}
+		get: () => docx.createMathBase
 	});
 	Object.defineProperty(exports, "createMathLimitLocation", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathLimitLocation;
-		}
+		get: () => docx.createMathLimitLocation
 	});
 	Object.defineProperty(exports, "createMathNAryProperties", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathNAryProperties;
-		}
+		get: () => docx.createMathNAryProperties
 	});
 	Object.defineProperty(exports, "createMathPreSubSuperScriptProperties", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathPreSubSuperScriptProperties;
-		}
+		get: () => docx.createMathPreSubSuperScriptProperties
 	});
 	Object.defineProperty(exports, "createMathSubScriptElement", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathSubScriptElement;
-		}
+		get: () => docx.createMathSubScriptElement
 	});
 	Object.defineProperty(exports, "createMathSubScriptProperties", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathSubScriptProperties;
-		}
+		get: () => docx.createMathSubScriptProperties
 	});
 	Object.defineProperty(exports, "createMathSubSuperScriptProperties", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathSubSuperScriptProperties;
-		}
+		get: () => docx.createMathSubSuperScriptProperties
 	});
 	Object.defineProperty(exports, "createMathSuperScriptElement", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathSuperScriptElement;
-		}
+		get: () => docx.createMathSuperScriptElement
 	});
 	Object.defineProperty(exports, "createMathSuperScriptProperties", {
 		enumerable: true,
-		get: function() {
-			return docx.createMathSuperScriptProperties;
-		}
+		get: () => docx.createMathSuperScriptProperties
 	});
 	exports.latexToMath = latexToMath;
 	return exports;

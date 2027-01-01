@@ -2,7 +2,7 @@ var docx = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 	// \0rolldown/runtime.js
 	var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/typeof.js
 	function _typeof(o) {
 		"@babel/helpers - typeof";
 		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -11,7 +11,7 @@ var docx = (function(exports) {
 			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
 		}, _typeof(o);
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/toPrimitive.js
 	function toPrimitive(t, e) {
 		if ("object" != _typeof(t) || !t) return t;
 		var r;
@@ -22,12 +22,12 @@ var docx = (function(exports) {
 		}
 		return ("string" === e ? String : Number)(t);
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/toPropertyKey.js
 	function toPropertyKey(t) {
 		var i = toPrimitive(t, "string");
 		return "symbol" == _typeof(i) ? i : i + "";
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/defineProperty.js
 	function _defineProperty(e, r, t) {
 		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 			value: t,
@@ -64,12 +64,7 @@ var docx = (function(exports) {
 		* @param rootKey - The XML element name (e.g., "w:p", "w:r", "w:t")
 		*/
 		constructor(rootKey) {
-			_defineProperty(
-				this,
-				/** The XML element name for this component (e.g., "w:p" for paragraph). */
-				"rootKey",
-				void 0
-			);
+			_defineProperty(this, "rootKey", void 0);
 			this.rootKey = rootKey;
 		}
 		/**
@@ -166,17 +161,7 @@ var docx = (function(exports) {
 		*/
 		constructor(rootKey) {
 			super(rootKey);
-			_defineProperty(
-				this,
-				/**
-				* Array of child components, text nodes, and attributes.
-				*
-				* This array forms the content of the XML element. It can contain other
-				* XmlComponents, string values (text nodes), or attribute components.
-				*/
-				"root",
-				void 0
-			);
+			_defineProperty(this, "root", void 0);
 			this.root = new Array();
 		}
 		/**
@@ -306,12 +291,7 @@ var docx = (function(exports) {
 		constructor(root) {
 			super("_attr");
 			_defineProperty(this, "root", void 0);
-			_defineProperty(
-				this,
-				/** Optional mapping from property names to XML attribute names. */
-				"xmlKeys",
-				void 0
-			);
+			_defineProperty(this, "xmlKeys", void 0);
 			this.root = root;
 		}
 		/**
@@ -440,7 +420,7 @@ var docx = (function(exports) {
 			});
 		}
 	};
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutPropertiesLoose.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/objectWithoutPropertiesLoose.js
 	function _objectWithoutPropertiesLoose(r, e) {
 		if (null == r) return {};
 		var t = {};
@@ -450,7 +430,7 @@ var docx = (function(exports) {
 		}
 		return t;
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectWithoutProperties.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/objectWithoutProperties.js
 	function _objectWithoutProperties(e, t) {
 		if (null == e) return {};
 		var o, r, i = _objectWithoutPropertiesLoose(e, t);
@@ -460,7 +440,7 @@ var docx = (function(exports) {
 		}
 		return i;
 	}
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/objectSpread2.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/objectSpread2.js
 	function ownKeys(e, r) {
 		var t = Object.keys(e);
 		if (Object.getOwnPropertySymbols) {
@@ -835,6 +815,7 @@ var docx = (function(exports) {
 				return xmlComponent;
 			case "text": return element.text;
 			default: return;
+			/* c8 ignore next 2 */
 		}
 	};
 	/**
@@ -5825,9 +5806,6 @@ var docx = (function(exports) {
 		}
 	};
 	// src/file/drawing/inline/graphic/graphic-data/wps/body-properties.ts
-	/**
-	* @publicApi
-	*/
 	var VerticalAnchor = /* @__PURE__ */ function(VerticalAnchor) {
 		VerticalAnchor["CENTER"] = "ctr";
 		VerticalAnchor["TOP"] = "t";
@@ -10783,12 +10761,7 @@ MAX: 9026 };
 	var FileChild = class extends XmlComponent {
 		constructor(..._args) {
 			super(..._args);
-			_defineProperty(
-				this,
-				/** Marker property identifying this as a FileChild */
-				"fileChild",
-				Symbol()
-			);
+			_defineProperty(this, "fileChild", Symbol());
 		}
 	};
 	// src/file/paragraph/links/bookmark-attributes.ts
@@ -11246,24 +11219,10 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	/**
-	* Format options for numbered item references.
-	*
-	* Specifies how the paragraph number should be displayed when referenced.
-	*/
 	var NumberedItemReferenceFormat = /* @__PURE__ */ function(NumberedItemReferenceFormat) {
 		NumberedItemReferenceFormat["NONE"] = "none";
-		/**
-		* \r option - inserts the paragraph number of the bookmarked paragraph in relative context, or relative to its position in the numbering scheme
-		*/
 		NumberedItemReferenceFormat["RELATIVE"] = "relative";
-		/**
-		* \n option - causes the field result to be the paragraph number without trailing periods. No information about prior numbered levels is displayed unless it is included as part of the current level.
-		*/
 		NumberedItemReferenceFormat["NO_CONTEXT"] = "no_context";
-		/**
-		* \w option - causes the field result to be the entire paragraph number without trailing periods, regardless of the location of the REF field.
-		*/
 		NumberedItemReferenceFormat["FULL_CONTEXT"] = "full_context";
 		return NumberedItemReferenceFormat;
 	}({});
@@ -11289,7 +11248,11 @@ MAX: 9026 };
 	* ```
 	*/
 	var NumberedItemReference = class extends SimpleField {
-		constructor(bookmarkId, cachedValue, options = {}) {
+		constructor(bookmarkId, 
+		/**
+		* The cached value of the field. This is used to display the field result in the document.
+		*/
+		cachedValue, options = {}) {
 			const { hyperlink = true, referenceFormat = "full_context" } = options;
 			const instruction = `${`REF ${bookmarkId}`} ${[...hyperlink ? ["\\h"] : [], ...[SWITCH_MAP[referenceFormat]].filter((a) => !!a)].join(" ")}`;
 			super(instruction, cachedValue);
@@ -11768,18 +11731,8 @@ MAX: 9026 };
 			_defineProperty(this, "options", void 0);
 			_defineProperty(this, "fontTable", void 0);
 			_defineProperty(this, "relationships", void 0);
-			_defineProperty(
-				this,
-				/** @deprecated Use `files`, which has the file and key of each face a font embeds, not only the regular face's key */
-				"fontOptionsWithKey",
-				[]
-			);
-			_defineProperty(
-				this,
-				/** The files of the faces the fonts embed, in order: the Nth is `fonts/font<N>.odttf`, with the relationship `rId<N>` */
-				"files",
-				[]
-			);
+			_defineProperty(this, "fontOptionsWithKey", []);
+			_defineProperty(this, "files", []);
 			this.options = options;
 			const faces = options.map((font) => FACES.flatMap(({ option, element, bold, italic }) => {
 				const data = font[option];
@@ -12158,12 +12111,7 @@ MAX: 9026 };
 		constructor(options, { implicitListParagraphStyle = true, inListOrder = true } = {}) {
 			super("w:pPr", options === null || options === void 0 ? void 0 : options.includeIfEmpty);
 			_defineProperty(this, "numbering", void 0);
-			_defineProperty(
-				this,
-				/** The paragraph's `w:numPr`, which is written again with its list's id each time the paragraph is written */
-				"numberProperties",
-				void 0
-			);
+			_defineProperty(this, "numberProperties", void 0);
 			if (!options) return this;
 			if (options.style) this.push(createParagraphStyle(options.style));
 			else if (options.heading) this.push(createParagraphStyle(options.heading));
@@ -12361,12 +12309,7 @@ MAX: 9026 };
 	var Paragraph = class Paragraph extends FileChild {
 		constructor(options) {
 			super("w:p");
-			_defineProperty(
-				this,
-				/** The options the paragraph was made with. A paragraph made from a string has it as its `text` */
-				"options",
-				void 0
-			);
+			_defineProperty(this, "options", void 0);
 			_defineProperty(this, "properties", void 0);
 			_defineProperty(this, "alignment", void 0);
 			_defineProperty(this, "concreteHyperlinks", /* @__PURE__ */ new Map());
@@ -15287,18 +15230,7 @@ MAX: 9026 };
 	var SectionProperties = class SectionProperties extends XmlComponent {
 		constructor({ page: { size: { width = sectionPageSizeDefaults.WIDTH, height = sectionPageSizeDefaults.HEIGHT, orientation = sectionPageSizeDefaults.ORIENTATION, code } = {}, margin: { top = sectionMarginDefaults.TOP, right = sectionMarginDefaults.RIGHT, bottom = sectionMarginDefaults.BOTTOM, left = sectionMarginDefaults.LEFT, header = sectionMarginDefaults.HEADER, footer = sectionMarginDefaults.FOOTER, gutter = sectionMarginDefaults.GUTTER } = {}, pageNumbers = {}, borders, textDirection } = {}, grid: { linePitch = 360, charSpace, type: gridType } = {}, headerWrapperGroup = {}, footerWrapperGroup = {}, lineNumbers, titlePage, verticalAlign, column, bidirectional, type, footnoteProperties, endnoteProperties, revision } = {}) {
 			super("w:sectPr");
-			_defineProperty(
-				this,
-				/**
-				* Width, in twips, available to block-level content in this section.
-				*
-				* This is the page width (accounting for orientation) minus the left and right
-				* margins and the gutter. When the section is laid out in several columns, it is
-				* the width of a single column. Percentage table widths are resolved against it.
-				*/
-				"availableTextWidth",
-				void 0
-			);
+			_defineProperty(this, "availableTextWidth", void 0);
 			this.availableTextWidth = SectionProperties.calculateAvailableTextWidth({
 				pageWidth: orientation === PageOrientation.LANDSCAPE ? height : width,
 				left,
@@ -15437,27 +15369,9 @@ MAX: 9026 };
 		constructor({ pageNumbers } = {}) {
 			super("w:body");
 			_defineProperty(this, "sections", []);
-			_defineProperty(
-				this,
-				/**
-				* Section properties that were moved into a paragraph at the end of their section
-				* by {@link addSection}, keyed by that paragraph. Used to find the section that
-				* governs a given child of the body, and to write each section's properties into
-				* its paragraph while the body is written.
-				*/
-				"sectionParagraphs",
-				/* @__PURE__ */ new Map()
-			);
+			_defineProperty(this, "sectionParagraphs", /* @__PURE__ */ new Map());
 			_defineProperty(this, "headingBookmarkIds", new HeadingBookmarkIds());
-			_defineProperty(
-				this,
-				/**
-				* The section of each child while the body is written, found in one pass rather than once for each table or table of
-				* contents. It holds only while the body keeps the number of children it had when the pass ran.
-				*/
-				"childSections",
-				void 0
-			);
+			_defineProperty(this, "childSections", void 0);
 			_defineProperty(this, "pageNumbers", void 0);
 			this.pageNumbers = pageNumbers;
 		}
@@ -16955,17 +16869,7 @@ MAX: 9026 };
 	var TableCell = class extends XmlComponent {
 		constructor(options) {
 			super("w:tc");
-			_defineProperty(
-				this,
-				/**
-				* The options the cell was created with.
-				*
-				* Its borders and shading are declared with hex colors, as they were before they took colors of the document's
-				* theme, so that code reading them still compiles. A cell given a theme color has it here as it was given.
-				*/
-				"options",
-				void 0
-			);
+			_defineProperty(this, "options", void 0);
 			_defineProperty(this, "properties", void 0);
 			this.options = options;
 			this.properties = new TableCellProperties(options);
@@ -17846,19 +17750,9 @@ MAX: 9026 };
 		constructor(row) {
 			super("w:tr");
 			_defineProperty(this, "row", void 0);
-			_defineProperty(
-				this,
-				/** What the table adds to the row here. The row's own cells aren't kept, so what is added to it later is written too */
-				"added",
-				[]
-			);
+			_defineProperty(this, "added", []);
 			_defineProperty(this, "setWidths", void 0);
-			_defineProperty(
-				this,
-				/** Whether the row is being written at this place in the table */
-				"isBeingWritten",
-				false
-			);
+			_defineProperty(this, "isBeingWritten", false);
 			this.row = row;
 		}
 		get cells() {
@@ -17953,22 +17847,8 @@ MAX: 9026 };
 			_defineProperty(this, "width", void 0);
 			_defineProperty(this, "columnWidths", void 0);
 			_defineProperty(this, "columnWidthsRevision", void 0);
-			_defineProperty(
-				this,
-				/**
-				* Grid column widths in twips: the explicit `columnWidths`, or the widths derived
-				* from the table and cell widths (re-resolved against the actual page or parent
-				* cell every time the table is serialized).
-				*/
-				"resolvedColumnWidths",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** Factor by which `columnWidths` are scaled up when the table is wider than their sum. */
-				"columnWidthScale",
-				1
-			);
+			_defineProperty(this, "resolvedColumnWidths", void 0);
+			_defineProperty(this, "columnWidthScale", 1);
 			const usedOnce = /* @__PURE__ */ new Set();
 			const usedAgain = /* @__PURE__ */ new Set();
 			for (const row of givenRows) (usedOnce.has(row) ? usedAgain : usedOnce).add(row);
@@ -20830,12 +20710,7 @@ MAX: 9026 };
 		*/
 		constructor(id, levelOptions) {
 			super("w:abstractNum");
-			_defineProperty(
-				this,
-				/** The unique identifier for this abstract numbering definition. */
-				"id",
-				void 0
-			);
+			_defineProperty(this, "id", void 0);
 			this.root.push(new AbstractNumberingAttributes({
 				abstractNumId: decimalNumber(id),
 				restartNumberingAfterBreak: 0
@@ -20920,30 +20795,10 @@ MAX: 9026 };
 		*/
 		constructor(options) {
 			super("w:num");
-			_defineProperty(
-				this,
-				/** The unique identifier for this numbering instance. */
-				"numId",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** The reference name for this numbering instance. */
-				"reference",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** The instance number for tracking multiple uses. */
-				"instance",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** For a list a paragraph restarts, the id of that restart, as {@link IConcreteNumberingOptions.restartedListId} describes. */
-				"restartedListId",
-				void 0
-			);
+			_defineProperty(this, "numId", void 0);
+			_defineProperty(this, "reference", void 0);
+			_defineProperty(this, "instance", void 0);
+			_defineProperty(this, "restartedListId", void 0);
 			this.numId = options.numId;
 			this.reference = options.reference;
 			this.instance = options.instance;
@@ -21388,16 +21243,7 @@ MAX: 9026 };
 		constructor(options) {
 			_defineProperty(this, "options", void 0);
 			_defineProperty(this, "id", uniqueId());
-			_defineProperty(
-				this,
-				/**
-				* The id of the relationship to the part, such as a chart's `r:id` in the document, in the first package the part is
-				* written to: a document, however many times it is packed, or the output of one `patchDocument` call. The part's
-				* relationships in any other package have other ids, which {@link addTo} returns.
-				*/
-				"relationshipId",
-				`rId${this.id}`
-			);
+			_defineProperty(this, "relationshipId", `rId${this.id}`);
 			_defineProperty(this, "ids", /* @__PURE__ */ new WeakMap());
 			_defineProperty(this, "ownIdTaken", false);
 			_defineProperty(this, "addedTo", /* @__PURE__ */ new WeakSet());
@@ -24099,9 +23945,7 @@ MAX: 9026 };
 		return path;
 	};
 	// node_modules/fflate/esm/browser.js
-	var u8 = Uint8Array;
-	var u16 = Uint16Array;
-	var i32 = Int32Array;
+	var u8 = Uint8Array, u16 = Uint16Array, i32 = Int32Array;
 	var fleb = new u8([
 		0,
 		0,
@@ -24201,13 +24045,9 @@ MAX: 9026 };
 			r
 		};
 	};
-	var _a = freb(fleb, 2);
-	var fl = _a.b;
-	var revfl = _a.r;
+	var _a = freb(fleb, 2), fl = _a.b, revfl = _a.r;
 	fl[28] = 258, revfl[258] = 28;
-	var _b = freb(fdeb, 0);
-	var fd = _b.b;
-	var revfd = _b.r;
+	var _b = freb(fdeb, 0), fd = _b.b, revfd = _b.r;
 	var rev = new u16(32768);
 	for (var i = 0; i < 32768; ++i) {
 		var x = (i & 43690) >> 1 | (i & 21845) << 1;
@@ -24245,10 +24085,8 @@ MAX: 9026 };
 	for (var i = 280; i < 288; ++i) flt[i] = 8;
 	var fdt = new u8(32);
 	for (var i = 0; i < 32; ++i) fdt[i] = 5;
-	var flm = /*#__PURE__*/ hMap(flt, 9, 0);
-	var flrm = /*#__PURE__*/ hMap(flt, 9, 1);
-	var fdm = /*#__PURE__*/ hMap(fdt, 5, 0);
-	var fdrm = /*#__PURE__*/ hMap(fdt, 5, 1);
+	var flm = /*#__PURE__*/ hMap(flt, 9, 0), flrm = /*#__PURE__*/ hMap(flt, 9, 1);
+	var fdm = /*#__PURE__*/ hMap(fdt, 5, 0), fdrm = /*#__PURE__*/ hMap(fdt, 5, 1);
 	var max = function(a) {
 		var m = a[0];
 		for (var i = 1; i < a.length; ++i) if (a[i] > m) m = a[i];
@@ -25402,18 +25240,8 @@ MAX: 9026 };
 			_defineProperty(this, "appProperties", void 0);
 			_defineProperty(this, "styles", void 0);
 			_defineProperty(this, "comments", void 0);
-			_defineProperty(
-				this,
-				/** Extended comment data for reply threading and resolved state (word/commentsExtended.xml). */
-				"commentsExtended",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** Durable comment id mapping (word/commentsIds.xml). */
-				"commentsIds",
-				void 0
-			);
+			_defineProperty(this, "commentsExtended", void 0);
+			_defineProperty(this, "commentsIds", void 0);
 			_defineProperty(this, "fontWrapper", void 0);
 			_defineProperty(this, "theme", void 0);
 			_defineProperty(this, "packageParts", void 0);
@@ -25804,12 +25632,7 @@ MAX: 9026 };
 		constructor(alias = "Table of Contents", _ref = {}) {
 			let { contentChildren = [], cachedEntries = [], beginDirty, tabLeader = LeaderType.DOT } = _ref, properties = _objectWithoutProperties(_ref, _excluded$5);
 			super("w:sdt");
-			_defineProperty(
-				this,
-				/** What it is filled in with from the headings, when it isn't given its content */
-				"fromHeadings",
-				void 0
-			);
+			_defineProperty(this, "fromHeadings", void 0);
 			const sdtProperties = new StructuredDocumentTagProperties(alias);
 			sdtProperties.addChildElement(createDocumentPartObject("Table of Contents"));
 			this.root.push(sdtProperties);
@@ -25916,18 +25739,8 @@ MAX: 9026 };
 	*/
 	var StyleLevel = class {
 		constructor(styleName, level) {
-			_defineProperty(
-				this,
-				/** The name of the paragraph style. */
-				"styleName",
-				void 0
-			);
-			_defineProperty(
-				this,
-				/** The TOC level (1-9) to assign to this style. */
-				"level",
-				void 0
-			);
+			_defineProperty(this, "styleName", void 0);
+			_defineProperty(this, "level", void 0);
 			this.styleName = styleName;
 			this.level = level;
 		}
@@ -26415,8 +26228,7 @@ MAX: 9026 };
 	*
 	* @module
 	*/
-	var _excluded$4 = ["children"];
-	var _excluded2 = ["children"];
+	var _excluded$4 = ["children"], _excluded2 = ["children"];
 	var createContent = (children) => {
 		const content = new StructuredDocumentTagContent();
 		for (const child of paragraphChildComponents(children)) {
@@ -28713,6 +28525,31 @@ MAX: 9026 };
 		}
 	};
 	// src/export/packer/stream.ts
+	/**
+	* @license MIT
+	* Adapted from stream-browserify 3.0.0's base Stream and pipe implementation (MIT).
+	* Copyright Joyent, Inc. and other Node contributors.
+	* Copyright (c) James Halliday
+	*
+	* Permission is hereby granted, free of charge, to any person obtaining a
+	* copy of this software and associated documentation files (the
+	* "Software"), to deal in the Software without restriction, including
+	* without limitation the rights to use, copy, modify, merge, publish,
+	* distribute, sublicense, and/or sell copies of the Software, and to permit
+	* persons to whom the Software is furnished to do so, subject to the
+	* following conditions:
+	*
+	* The above copyright notice and this permission notice shall be included
+	* in all copies or substantial portions of the Software.
+	*
+	* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+	* OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+	* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+	* NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+	* DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+	* OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+	* USE OR OTHER DEALINGS IN THE SOFTWARE.
+	*/
 	var import_events = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var R = typeof Reflect === "object" ? Reflect : null;
 		var ReflectApply = R && typeof R.apply === "function" ? R.apply : function ReflectApply(target, receiver, args) {
@@ -29006,31 +28843,6 @@ MAX: 9026 };
 			else throw new TypeError("The \"emitter\" argument must be of type EventEmitter. Received type " + typeof emitter);
 		}
 	})))();
-	/**
-	* @license MIT
-	* Adapted from stream-browserify 3.0.0's base Stream and pipe implementation (MIT).
-	* Copyright Joyent, Inc. and other Node contributors.
-	* Copyright (c) James Halliday
-	*
-	* Permission is hereby granted, free of charge, to any person obtaining a
-	* copy of this software and associated documentation files (the
-	* "Software"), to deal in the Software without restriction, including
-	* without limitation the rights to use, copy, modify, merge, publish,
-	* distribute, sublicense, and/or sell copies of the Software, and to permit
-	* persons to whom the Software is furnished to do so, subject to the
-	* following conditions:
-	*
-	* The above copyright notice and this permission notice shall be included
-	* in all copies or substantial portions of the Software.
-	*
-	* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
-	* OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-	* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
-	* NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-	* DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-	* OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-	* USE OR OTHER DEALINGS IN THE SOFTWARE.
-	*/
 	/** The legacy event stream used by Packer, without unused Readable/Writable implementations. */
 	var Stream = class extends import_events.EventEmitter {
 		pipe(destination, options) {
@@ -29085,7 +28897,7 @@ MAX: 9026 };
 			return dest;
 		}
 	};
-	// \0@oxc-project+runtime@0.160.0/helpers/esm/asyncToGenerator.js
+	// \0@oxc-project+runtime@0.164.0/helpers/esm/asyncToGenerator.js
 	function asyncGeneratorStep(n, t, e, r, o, a, c) {
 		try {
 			var i = n[a](c), u = i.value;
@@ -31791,6 +31603,7 @@ MAX: 9026 };
 						patchTextElement(runElement.elements[index], firstPart);
 						replaceMode = ReplaceMode.MIDDLE;
 						continue;
+						/* c8 ignore next 2 */
 					}
 					break;
 				case ReplaceMode.MIDDLE: if (endIndex <= end) {
@@ -33245,6 +33058,7 @@ MAX: 9026 };
 	exports.DeletedTableRow = DeletedTableRow;
 	exports.DeletedTextRun = DeletedTextRun;
 	exports.Document = File;
+	exports.File = File;
 	exports.DocumentAttributeNamespaces = DocumentAttributeNamespaces;
 	exports.DocumentAttributes = DocumentAttributes;
 	exports.DocumentBackground = DocumentBackground;
@@ -33267,7 +33081,6 @@ MAX: 9026 };
 	exports.EndnoteReferenceRunAttributes = EndnoteReferenceRunAttributes;
 	exports.Endnotes = Endnotes;
 	exports.ExternalHyperlink = ExternalHyperlink;
-	exports.File = File;
 	exports.FileChild = FileChild;
 	exports.FootNoteReferenceRunAttributes = FootNoteReferenceRunAttributes;
 	exports.FootNotes = FootNotes;
