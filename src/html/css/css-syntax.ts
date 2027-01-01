@@ -197,7 +197,7 @@ export const parseStyleSheet = (css: string): readonly StyleRule[] => rulesOf(wi
 export const CSS_WIDE_KEYWORD = /^(?:inherit|initial|unset|revert|revert-layer)$/i;
 
 // An escape: a character's code in hex, with a space that ends it, a new line, which a string goes on after, or a character
-const ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([^]))/gi;
+export const ESCAPE = /\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([^]))/gi;
 
 /**
  * Text with its CSS escapes read, such as `\5B8B\4F53` for the font 宋体 and `Segoe\ UI`. The code of no character is

@@ -12,6 +12,7 @@
  */
 import type { CascadedStyle } from "./css-cascade";
 import { parseColor, toHex } from "./css-color";
+import { decorationLinesOf } from "./css-shorthands";
 import { isCssWideKeyword, listOf, parseLength, parseNumber, toPoints, unquote, wordsOf } from "./css-values";
 
 /** A side of a box's border */
@@ -256,16 +257,6 @@ const TEXT_ALIGN = keywordOf("left", "right", "center", "justify", "start", "end
 
 /** A border's style, or undefined for what isn't one */
 export const borderStyleOf = keywordOf("none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset");
-
-/** The lines of a `text-decoration-line`, or undefined for a value that isn't one */
-const decorationLinesOf = (value: string): readonly string[] | undefined => {
-    const words = wordsOf(value.toLowerCase());
-    const isValid =
-        words.every((word) => ["underline", "line-through", "overline", "none", "blink"].includes(word)) &&
-        new Set(words).size === words.length &&
-        (words.length === 1 || !words.includes("none"));
-    return isValid ? words : undefined;
-};
 
 /**
  * Whether CSS takes off the underline that a browser gives a link, by a `text-decoration` without one, such as `none` or
