@@ -13311,6 +13311,12 @@ var docxHtml = (function(exports, docx, docx_math) {
 		var _sidesOf;
 		return (_sidesOf = sidesOf(wordsOf(value))) === null || _sidesOf === void 0 ? void 0 : _sidesOf.map((sideValue, index) => [property(SIDES$1[index]), sideValue]);
 	};
+	var twoValues = (first, second, value) => {
+		const words = wordsOf(value);
+		if (words.length === 0 || words.length > 2) return;
+		const [start, end = start] = words;
+		return [[first, start], [second, end]];
+	};
 	var FONT_STYLES = /* @__PURE__ */ new Set([
 		"italic",
 		"oblique",
@@ -13448,19 +13454,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 			case "margin":
 			case "padding": return fourSides((side) => `${property}-${side}`, value);
 			case "margin-inline":
-			case "padding-inline": {
-				const [start, end = start] = wordsOf(value);
-				return [[`${property.split("-")[0]}-left`, start], [`${property.split("-")[0]}-right`, end]];
-			}
+			case "padding-inline": return twoValues(`${property.split("-")[0]}-left`, `${property.split("-")[0]}-right`, value);
 			case "margin-block":
-			case "padding-block": {
-				const [start, end = start] = wordsOf(value);
-				return [[`${property.split("-")[0]}-top`, start], [`${property.split("-")[0]}-bottom`, end]];
-			}
-			case "overflow": {
-				const [x, y = x] = wordsOf(value);
-				return [["overflow-x", x], ["overflow-y", y]];
-			}
+			case "padding-block": return twoValues(`${property.split("-")[0]}-top`, `${property.split("-")[0]}-bottom`, value);
+			case "overflow": return twoValues("overflow-x", "overflow-y", value);
 			case "border": return border(SIDES$1, value);
 			case "border-top":
 			case "border-right":
@@ -13495,10 +13492,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 				const borders = /^border-(inline|block)-(width|style|color)$/.exec(property);
 				if (borders) {
 					const [, axis, part] = borders;
-					const words = wordsOf(value);
-					const [start, end = start] = words;
-					if (words.length === 0 || words.length > 2) return;
-					return [[`border-${axis === "inline" ? "left" : "top"}-${part}`, start], [`border-${axis === "inline" ? "right" : "bottom"}-${part}`, end]];
+					return twoValues(`border-${axis === "inline" ? "left" : "top"}-${part}`, `border-${axis === "inline" ? "right" : "bottom"}-${part}`, value);
 				}
 				return [[property, value]];
 			}
