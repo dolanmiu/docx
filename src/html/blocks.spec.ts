@@ -353,8 +353,9 @@ describe("htmlToContent: blocks", () => {
         });
 
         it("writes margins and padding above and below as space before and after", () => {
+            // The padding is under the margin of the paragraph above, so that is added to it
             expect(html('<p style="margin: 12pt 0 6pt">a</p><p style="padding-top: 10px">b</p>')).toBe(
-                paragraphs(paragraph("a", { spacing: { before: 240, after: 120 } }), paragraph("b", { spacing: { before: 150 } })),
+                paragraphs(paragraph("a", { spacing: { before: 240, after: 120 } }), paragraph("b", { spacing: { before: 270 } })),
             );
         });
 
@@ -447,6 +448,61 @@ describe("htmlToContent: blocks", () => {
             ["a positioned paragraph", '<p style="position: absolute; margin: 10pt 0">a</p>'],
         ])("keeps a margin apart from that of a block further out: %s", (_, content) => {
             expect(html(`<div style="margin: 20pt 0">${content}</div>`)).toContain('<w:spacing w:after="600" w:before="600"/>');
+        });
+
+        it.each([
+            ["padding on both", "padding-bottom: 10pt", "padding-top: 10pt", 200, 400],
+            ["a margin and padding", "margin-bottom: 20pt", "padding-top: 20pt", 400, 800],
+            ["padding and a margin", "padding-bottom: 20pt", "margin-top: 20pt", 400, 800],
+            ["margins, and padding on both", "margin-bottom: 20pt; padding-bottom: 5pt", "margin-top: 10pt; padding-top: 5pt", 500, 600],
+            ["padding next to the smaller margin", "margin-bottom: 20pt", "margin-top: 10pt; padding-top: 5pt", 400, 500],
+            ["a margin and that of a floating block", "margin-bottom: 10pt", "float: left; margin-top: 10pt", 200, 400],
+        ])(
+            "adds what is between the margins of two paragraphs, as Word shows only the larger space: %s",
+            (_, first, second, after, before) => {
+                expect(html(`<p style="${first}">a</p><p style="${second}">b</p>`)).toBe(
+                    paragraphs(paragraph("a", { spacing: { after } }), paragraph("b", { spacing: { before } })),
+                );
+            },
+        );
+
+        it.each([
+            ["margins only", "margin-bottom: 20pt", "margin-top: 10pt", 400, 200],
+            ["padding next to the larger margin", "margin-bottom: 10pt", "margin-top: 20pt; padding-top: 5pt", 200, 500],
+            ["no space after the first", "margin-bottom: 0", "padding-top: 10pt", 0, 200],
+        ])("leaves the space of two paragraphs as it is when the larger is what a browser shows: %s", (_, first, second, after, before) => {
+            expect(html(`<p style="${first}">a</p><p style="${second}">b</p>`)).toBe(
+                paragraphs(paragraph("a", { spacing: { after } }), paragraph("b", { spacing: { before } })),
+            );
+        });
+
+        it("leaves padding as it is next to a paragraph with the space of its Word style", () => {
+            expect(html('<p>a</p><p style="padding: 10pt 0">b</p><p>c</p>')).toBe(
+                paragraphs(paragraph("a"), paragraph("b", { spacing: { before: 200, after: 200 } }), paragraph("c")),
+            );
+        });
+
+        it("adds the padding of the blocks that two paragraphs are in, and the margins that it keeps apart", () => {
+            expect(
+                html('<p style="margin-bottom: 6pt">a</p><section style="padding-top: 18pt"><p style="margin-top: 15pt">b</p></section>'),
+            ).toBe(paragraphs(paragraph("a", { spacing: { after: 120 } }), paragraph("b", { spacing: { before: 780 } })));
+            expect(
+                html('<div style="padding-bottom: 6pt"><p style="margin-bottom: 12pt">a</p></div><p style="margin-top: 24pt">b</p>'),
+            ).toBe(paragraphs(paragraph("a", { spacing: { after: 360 } }), paragraph("b", { spacing: { before: 840 } })));
+            expect(
+                html('<p style="margin-bottom: 12pt">a</p><div style="display: flow-root"><p style="margin-top: 12pt">b</p></div>'),
+            ).toBe(paragraphs(paragraph("a", { spacing: { after: 240 } }), paragraph("b", { spacing: { before: 480 } })));
+        });
+
+        it.each([
+            ["floats", '<p style="float: left; margin-bottom: 10pt">a</p>'],
+            ["is positioned", '<p style="position: absolute; margin-bottom: 10pt">a</p>'],
+            ["floats, with a block in it", '<div style="float: right"><p style="margin-bottom: 10pt">a</p></div>'],
+            ["floats and isn't a block", '<span style="float: left"><p style="margin-bottom: 10pt">a</p></span>'],
+        ])("adds nothing after a block that %s, which the paragraph after it isn't below in a browser", (_, first) => {
+            expect(html(`${first}<p style="margin-top: 10pt">b</p>`)).toBe(
+                paragraphs(paragraph("a", { spacing: { after: 200 } }), paragraph("b", { spacing: { before: 200 } })),
+            );
         });
 
         it.each([

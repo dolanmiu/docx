@@ -7,7 +7,7 @@
  */
 import { ColumnBreak, EndnoteReferenceRun, FootnoteReferenceRun, LineRuleType, Paragraph, Table, TableCell, TableRow } from "docx";
 
-import type { Block, Inline, ParagraphFormat, WrittenInline } from "./content";
+import type { Block, Inline, ParagraphBlock, ParagraphFormat, WrittenInline } from "./content";
 import { numberLists } from "./lists";
 import { writeInline } from "./write-inline";
 
@@ -39,6 +39,22 @@ const createTableSeparator = (space: number): Paragraph =>
 const tableSpaceOf = (block: Block | undefined, side: "before" | "after", margin = 0): number =>
     block?.type === "table" ? (block.spacing?.[side] ?? 0) - Math.min(block.margin?.[side] ?? 0, margin) : 0;
 
+/**
+ * The space that the paragraph above a paragraph adds to the space before it. Word shows the larger of the space after
+ * the first and the space before the second, which is right for their margins, as they join. What either has on top of
+ * its margin, such as padding, is between the two margins in a browser, so when both have more space than the smaller
+ * margin, the first's is added to the second's, less that margin. None is added after a block that floats or is
+ * positioned, as the paragraph isn't below it in a browser.
+ */
+const paragraphSpaceOf = (above: Block | undefined, block: ParagraphBlock): number => {
+    if (above?.type !== "paragraph" || above.isOutOfFlow) {
+        return 0;
+    }
+    const after = above.format.spacing?.after ?? 0;
+    const joined = Math.min(above.margin?.after ?? 0, block.margin?.before ?? 0);
+    return Math.min(after, block.format.spacing?.before ?? 0) > joined ? after - joined : 0;
+};
+
 /** A paragraph's format with more space on a side, when there is any to add */
 const spaced = (format: ParagraphFormat, side: "before" | "after", space: number): ParagraphFormat =>
     space > 0 ? { ...format, spacing: { ...format.spacing, [side]: (format.spacing?.[side] ?? 0) + space } } : format;
@@ -62,7 +78,7 @@ export const writeBlocks = (blocks: readonly Block[], idOf: () => number): reado
             const list = numbering.get(block);
             const children = writeInline(withNotes(block.content, idOf), idOf);
             // Word has no space above or below a table, so the paragraphs next to one have it
-            const before = tableSpaceOf(blocks[index - 1], "after", block.margin?.before);
+            const before = tableSpaceOf(blocks[index - 1], "after", block.margin?.before) + paragraphSpaceOf(blocks[index - 1], block);
             const after = tableSpaceOf(blocks[index + 1], "before", block.margin?.after);
             // eslint-disable-next-line functional/immutable-data
             written.push(

@@ -151,6 +151,23 @@ describe("htmlToContent: tables", () => {
             );
         });
 
+        it("adds a caption's own margins to those of the paragraphs next to it, as they are inside the table's", () => {
+            const caption = (options: ConstructorParameters<typeof Paragraph>[0] & object): Paragraph =>
+                paragraph("d", { alignment: AlignmentType.CENTER, ...options });
+            expect(html(`<p style="margin-bottom: 12pt">a</p>${source("", '<caption style="margin-top: 12pt">d</caption>')}`)).toBe(
+                formatted([paragraph("a", { spacing: { after: 240 } }), caption({ keepNext: true, spacing: { before: 480 } }), table()]),
+            );
+            const below = source("caption-side: bottom", '<caption style="margin-bottom: 24pt">d</caption>');
+            expect(html(`${below}<p style="margin-top: 12pt">b</p>`)).toBe(
+                formatted([table(), caption({ spacing: { after: 480 } }), paragraph("b", { spacing: { before: 720 } })]),
+            );
+            // The table's own margin still joins the paragraph's
+            const above = source("margin-top: 20pt", '<caption style="margin-top: 5pt">d</caption>');
+            expect(html(`<p style="margin-bottom: 12pt">a</p>${above}`)).toBe(
+                formatted([paragraph("a", { spacing: { after: 240 } }), caption({ keepNext: true, spacing: { before: 500 } }), table()]),
+            );
+        });
+
         it("writes those between two tables in the paragraph that keeps them apart, shown as a line a point high", () => {
             const apart = (space: number): string =>
                 formatted([
