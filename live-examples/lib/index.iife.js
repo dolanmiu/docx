@@ -29297,6 +29297,12 @@ MAX: 9026 };
 		"w:dir",
 		"w:bdo"
 	]);
+	var TEXT_BREAKS = /* @__PURE__ */ new Set([
+		"w:tab",
+		"w:ptab",
+		"w:br",
+		"w:cr"
+	]);
 	/**
 	* The runs in an element of a paragraph, in the order they are read, with the indices from the paragraph to each.
 	*/
@@ -29343,19 +29349,21 @@ MAX: 9026 };
 			pathToParagraph: []
 		};
 		let currentRunStringLength = 0;
+		const breaks = [];
 		const runs = runsIn(node.element, []).map(({ element, path }) => {
-			const renderedRunNode = renderRunNode(element, path, currentRunStringLength);
+			const renderedRunNode = renderRunNode(element, path, currentRunStringLength, breaks);
 			currentRunStringLength += renderedRunNode.text.length;
 			return renderedRunNode;
 		});
-		return {
+		return _objectSpread2(_objectSpread2({
 			text: runs.reduce((acc, curr) => acc + curr.text, ""),
-			runs,
+			runs
+		}, breaks.length ? { breaks } : {}), {}, {
 			index: node.index,
 			pathToParagraph: buildNodePath(node)
-		};
+		});
 	};
-	var renderRunNode = (node, path, currentRunStringIndex) => {
+	var renderRunNode = (node, path, currentRunStringIndex, breaks) => {
 		if (!node.elements) return {
 			text: "",
 			parts: [],
@@ -29366,6 +29374,7 @@ MAX: 9026 };
 		let currentTextStringIndex = currentRunStringIndex;
 		const parts = node.elements.map((element, i) => {
 			var _element$elements$0$t, _element$elements$0$t2;
+			if (TEXT_BREAKS.has(element.name)) breaks.push(currentTextStringIndex);
 			if (element.name !== "w:t" || !element.elements || element.elements.length === 0) return;
 			const partText = (_element$elements$0$t = (_element$elements$0$t2 = element.elements[0].text) === null || _element$elements$0$t2 === void 0 ? void 0 : _element$elements$0$t2.toString()) !== null && _element$elements$0$t !== void 0 ? _element$elements$0$t : "";
 			const start = currentTextStringIndex;
@@ -29384,6 +29393,40 @@ MAX: 9026 };
 			start: currentRunStringIndex,
 			end: parts.length > 0 ? parts[parts.length - 1].end : currentRunStringIndex
 		};
+	};
+	/** The unbroken stretches of paragraph text, with their original offsets for editing runs. */
+	var textSegments = ({ text, breaks = [] }) => [0, ...breaks].map((start, index) => ({
+		text: text.slice(start, breaks[index]),
+		start
+	}));
+	var firstBreakIndexAfter = (breaks, offset) => {
+		let low = 0;
+		let high = breaks.length;
+		while (low < high) {
+			const middle = Math.floor((low + high) / 2);
+			if (breaks[middle] > offset) high = middle;
+			else low = middle + 1;
+		}
+		return low;
+	};
+	/** Whether a tab or a line break is in a paragraph's text between two offsets. */
+	var isTextSplit = ({ breaks = [] }, start, end) => {
+		var _breaks$firstBreakInd;
+		return ((_breaks$firstBreakInd = breaks[firstBreakIndexAfter(breaks, start)]) !== null && _breaks$firstBreakInd !== void 0 ? _breaks$firstBreakInd : 1e400) < end;
+	};
+	/** Finds the first occurrence of text that a tab or line break does not interrupt. */
+	var findTextInParagraph = ({ text, breaks = [] }, searched, fromIndex = 0) => {
+		var _breaks$firstBreak;
+		const index = text.indexOf(searched, fromIndex);
+		if (index === -1) return -1;
+		const firstBreak = firstBreakIndexAfter(breaks, index);
+		if (((_breaks$firstBreak = breaks[firstBreak]) !== null && _breaks$firstBreak !== void 0 ? _breaks$firstBreak : 1e400) >= index + searched.length) return index;
+		for (let breakIndex = firstBreak; breakIndex < breaks.length; breakIndex++) {
+			const start = breaks[breakIndex];
+			const match = text.slice(start, breaks[breakIndex + 1]).indexOf(searched);
+			if (match !== -1) return start + match;
+		}
+		return -1;
 	};
 	var buildNodePath = (node) => node.parent ? [...buildNodePath(node.parent), node.index] : [node.index];
 	// src/patcher/traverser.ts
@@ -29477,7 +29520,7 @@ MAX: 9026 };
 		return traverse(node, (element) => {
 			var _texts$get$includes, _texts$get;
 			return (_texts$get$includes = texts === null || texts === void 0 || (_texts$get = texts.get(element)) === null || _texts$get === void 0 ? void 0 : _texts$get.includes(text)) !== null && _texts$get$includes !== void 0 ? _texts$get$includes : true;
-		}).filter((p) => p.text.includes(text));
+		}).filter((p) => findTextInParagraph(p, text) !== -1);
 	};
 	// src/patcher/table-rows.ts
 	var EMPTY = {
@@ -29498,7 +29541,7 @@ MAX: 9026 };
 	*/
 	var patchTableRows = ({ json, key, patch, delimiters: { start, end }, patchPlaceholder, renumberIds }) => {
 		const fieldStart = `${start}${key}.`;
-		for (const rows of findRowsToRepeat(json, fieldStart)) {
+		for (const rows of findRowsToRepeat(json, fieldStart, end)) {
 			const fields = fieldsIn(rows.elements, fieldStart, end);
 			const copies = patch.rows.flatMap((row, index) => {
 				const copy = {
@@ -29518,8 +29561,8 @@ MAX: 9026 };
 	/**
 	* The rows that hold a field, grouped into the rows next to each other in a table, which are repeated together.
 	*/
-	var findRowsToRepeat = (json, fieldStart) => {
-		const found = findLocationOfText(json, fieldStart).flatMap((paragraph) => {
+	var findRowsToRepeat = (json, fieldStart, end) => {
+		const found = findLocationOfText(json, fieldStart).filter((paragraph) => hasUnbrokenField(paragraph, fieldStart, end)).flatMap((paragraph) => {
 			const row = rowHolding(json, paragraph.pathToParagraph);
 			return row ? [row] : [];
 		});
@@ -29571,13 +29614,21 @@ MAX: 9026 };
 		return ((_table$elements = table.elements) !== null && _table$elements !== void 0 ? _table$elements : []).some((e) => e.name === "w:tr" || e.name !== "w:tblPr" && e.name !== "w:tblGrid" && hasRows(e));
 	};
 	/**
+	* Whether a paragraph with the start of a field has one that no tab or line break splits.
+	*/
+	var hasUnbrokenField = (paragraph, fieldStart, end) => !paragraph.breaks || textSegments(paragraph).some(({ text }) => {
+		const start = text.indexOf(fieldStart);
+		return start !== -1 && text.includes(end, start + fieldStart.length);
+	});
+	/**
 	* The names of the fields in the elements, such as "name" for `{{items.name}}`.
 	*/
+	var fieldsInParagraph = (paragraph, fieldStart, end) => textSegments(paragraph).flatMap(({ text }) => text.split(fieldStart).slice(1).flatMap((after) => {
+		const fieldEnd = after.indexOf(end);
+		return fieldEnd > 0 ? [after.slice(0, fieldEnd)] : [];
+	}));
 	var fieldsIn = (elements, fieldStart, end) => {
-		const fields = findLocationOfText({ elements: [...elements] }, fieldStart).flatMap(({ text }) => text.split(fieldStart).slice(1).flatMap((after) => {
-			const fieldEnd = after.indexOf(end);
-			return fieldEnd > 0 ? [after.slice(0, fieldEnd)] : [];
-		}));
+		const fields = findLocationOfText({ elements: [...elements] }, fieldStart).flatMap((paragraph) => fieldsInParagraph(paragraph, fieldStart, end));
 		return [...new Set(fields)];
 	};
 	var copyOf$1 = (element) => JSON.parse(JSON.stringify(element));
@@ -29983,49 +30034,12 @@ MAX: 9026 };
 		index: 0,
 		parent: void 0
 	});
-	var BREAKS = /* @__PURE__ */ new Set([
-		"w:tab",
-		"w:ptab",
-		"w:br",
-		"w:cr"
-	]);
 	/**
-	* Where a tab or a line break is in the paragraph's text, which only has the text of its runs' w:t, as the index of the
-	* character after each, in order. Text found across one isn't the text, as Word's Find doesn't find it there either.
+	* Where the text starts in each unbroken stretch of a paragraph. The matches do not overlap.
 	*/
-	var breaksIn = (paragraph, { runs }) => {
-		const breaks = [];
-		for (const { path, parts, start } of runs) {
-			var _elementAtPath$elemen;
-			const textLengthAt = new Map(parts.map(({ index, text }) => [index, text.length]));
-			const elements = (_elementAtPath$elemen = elementAtPath(paragraph, path).elements) !== null && _elementAtPath$elemen !== void 0 ? _elementAtPath$elemen : [];
-			let at = start;
-			for (let index = 0; index < elements.length; index++) {
-				var _textLengthAt$get;
-				if (BREAKS.has(elements[index].name)) breaks.push(at);
-				at += (_textLengthAt$get = textLengthAt.get(index)) !== null && _textLengthAt$get !== void 0 ? _textLengthAt$get : 0;
-			}
-		}
-		return breaks;
-	};
-	/**
-	* Where the text starts in a paragraph's text, each time it's there. Text a tab or a line break splits is left out, and
-	* so is text overlapping text found before it, so the comments on them don't overlap. It is found in a loop, going through the
-	* breaks once, as a paragraph can have the text many thousands of times.
-	*/
-	var startsOf = (text, paragraphText, breaks) => {
+	var startsOf = (text, paragraph) => {
 		const starts = [];
-		let next = 0;
-		let start = paragraphText.indexOf(text);
-		while (start !== -1) {
-			while (next < breaks.length && breaks[next] <= start) next++;
-			const end = start + text.length;
-			if (next < breaks.length && breaks[next] < end) start = paragraphText.indexOf(text, start + 1);
-			else {
-				starts.push(start);
-				start = paragraphText.indexOf(text, end);
-			}
-		}
+		for (const segment of textSegments(paragraph)) for (let start = segment.text.indexOf(text); start !== -1; start = segment.text.indexOf(text, start + text.length)) starts.push(segment.start + start);
 		return starts;
 	};
 	var hasContent = (run) => run.elements.some((element) => {
@@ -30101,7 +30115,7 @@ MAX: 9026 };
 		const texts = /* @__PURE__ */ new Map();
 		for (const comment of comments) for (const paragraph of paragraphsWith(body, comment.text, texts)) {
 			const rendered = renderParagraph(paragraph);
-			for (const start of startsOf(comment.text, rendered.text, breaksIn(paragraph, rendered))) {
+			for (const start of startsOf(comment.text, rendered)) {
 				const id = helpers.createCommentId();
 				commentOfId.set(id, comment);
 				insertAtCharacter(paragraph, start + comment.text.length - 1, "after", [formatElement$1(new CommentRangeEnd(id), bodyContext), formatElement$1(new TextRun({ children: [new CommentReference(id)] }), bodyContext)]);
@@ -31762,7 +31776,7 @@ MAX: 9026 };
 	* ```
 	*/
 	var replaceTokenInParagraphElement = ({ paragraphElement, renderedParagraph, originalText, replacementText, fromIndex = 0 }) => {
-		const startIndex = renderedParagraph.text.indexOf(originalText, fromIndex);
+		const startIndex = findTextInParagraph(renderedParagraph, originalText, fromIndex);
 		const endIndex = startIndex + originalText.length - 1;
 		let replaceMode = ReplaceMode.START;
 		for (const run of renderedParagraph.runs) {
@@ -32290,7 +32304,7 @@ MAX: 9026 };
 							index: renderedParagraph.index,
 							parent: void 0
 						});
-					} while (recursive && paragraph.text.includes(patchText, fromIndex));
+					} while (recursive && findTextInParagraph(paragraph, patchText, fromIndex) !== -1);
 					break;
 				}
 			}
@@ -32318,7 +32332,7 @@ MAX: 9026 };
 	* @returns Where the text after the inserted content starts in the paragraph's text
 	*/
 	var replaceOccurrenceInParagraph = ({ paragraphElement, renderedParagraph, patchText, fromIndex, children, keepOriginalStyles, createTrackedChangeId, outerContentControls, outerControlOfPlaceholderText }) => {
-		const start = renderedParagraph.text.indexOf(patchText, fromIndex);
+		const start = findTextInParagraph(renderedParagraph, patchText, fromIndex);
 		replaceTokenInParagraphElement({
 			paragraphElement,
 			renderedParagraph,
@@ -32588,15 +32602,15 @@ MAX: 9026 };
 	// src/patcher/trim-placeholders.ts
 	/**
 	* The first placeholder in a text, from an index on, with spaces inside its delimiters, whose key, without them, is
-	* one to patch.
+	* one to patch, and that a tab or a line break doesn't split.
 	*/
-	var findSpacedPlaceholder = (text, from, { start, end }, isKey) => {
+	var findSpacedPlaceholder = (text, from, { start, end }, isKey, isSplit = () => false) => {
 		for (let index = text.indexOf(start, from); index !== -1; index = text.indexOf(start, index + 1)) {
 			const endIndex = text.indexOf(end, index + start.length);
 			if (endIndex === -1) return;
 			const content = text.slice(index + start.length, endIndex);
 			const key = content.trim();
-			if (key !== content && isKey(key)) return {
+			if (key !== content && isKey(key) && !isSplit(index, endIndex + end.length)) return {
 				index,
 				placeholder: text.slice(index, endIndex + end.length),
 				trimmed: `${start}${key}${end}`
@@ -32622,7 +32636,8 @@ MAX: 9026 };
 			index: 0,
 			parent: void 0
 		});
-		for (let rendered = render(), found = findSpacedPlaceholder(rendered.text, 0, delimiters, isKey); found !== void 0; rendered = render(), found = findSpacedPlaceholder(rendered.text, found.index + found.trimmed.length, delimiters, isKey)) replaceTokenInParagraphElement({
+		const find = (rendered, from) => findSpacedPlaceholder(rendered.text, from, delimiters, isKey, (start, end) => isTextSplit(rendered, start, end));
+		for (let rendered = render(), found = find(rendered, 0); found !== void 0; rendered = render(), found = find(rendered, found.index + found.trimmed.length)) replaceTokenInParagraphElement({
 			paragraphElement: paragraph,
 			renderedParagraph: rendered,
 			originalText: found.placeholder,
@@ -33071,15 +33086,20 @@ MAX: 9026 };
 			end: "}}"
 		}, trimPlaceholders = false }) {
 			checkPlaceholderDelimiters(placeholderDelimiters);
+			const { start, end } = placeholderDelimiters;
+			const sameDelimiters = start === end;
 			const pattern = placeholderPattern(placeholderDelimiters);
+			const keysInText = (text) => {
+				var _text$match;
+				return (_text$match = text.match(pattern)) !== null && _text$match !== void 0 ? _text$match : [];
+			};
 			const zipContent = yield loadZip(data, isSearched);
 			const patches = /* @__PURE__ */ new Set();
 			for (const [, value] of zipContent) {
 				const json = toJson(decodeUtf8(value));
-				[...traverse(json).map((p) => p.text), ...findDrawings(json).flatMap(({ properties }) => altTextOf(properties))].flatMap((text) => {
-					var _text$match;
-					return placeholderDelimiters.start === placeholderDelimiters.end ? keysBetween(text, placeholderDelimiters.start) : (_text$match = text.match(pattern)) !== null && _text$match !== void 0 ? _text$match : [];
-				}).map((patch) => trimPlaceholders ? patch.trim() : patch).filter((patch) => patch !== "").forEach((patch) => patches.add(patch));
+				const paragraphKeys = traverse(json).flatMap((paragraph) => sameDelimiters ? keysBetween(paragraph.text, start).filter(({ key, offset }) => !isTextSplit(paragraph, offset - start.length, offset + key.length + start.length)).map(({ key }) => key) : textSegments(paragraph).flatMap(({ text }) => keysInText(text)));
+				const drawingKeys = findDrawings(json).flatMap(({ properties }) => altTextOf(properties).flatMap((text) => sameDelimiters ? keysBetween(text, start).map(({ key }) => key) : keysInText(text)));
+				[...paragraphKeys, ...drawingKeys].map((patch) => trimPlaceholders ? patch.trim() : patch).filter((patch) => patch !== "").forEach((patch) => patches.add(patch));
 			}
 			return Array.from(patches);
 		});
@@ -33109,11 +33129,19 @@ MAX: 9026 };
 	*/
 	var keysBetween = (text, delimiter) => {
 		const groups = [[]];
-		for (const piece of text.split(delimiter).slice(1, -1)) if (piece === "") groups.push([]);
-		else groups[groups.length - 1].push(piece);
+		const split = text.split(delimiter);
+		let offset = split[0].length + delimiter.length;
+		for (const key of split.slice(1, -1)) {
+			if (key === "") groups.push([]);
+			else groups[groups.length - 1].push({
+				key,
+				offset
+			});
+			offset += key.length + delimiter.length;
+		}
 		return groups.flatMap((pieces) => {
 			const keys = pieces.filter((_, index) => index % 2 === 0);
-			return pieces.length % 2 === 1 && keys.every((key) => new RegExp("^[\\p{L}\\p{N}_](?:.*[\\p{L}\\p{N}_])?$", "su").test(key)) ? keys : pieces;
+			return pieces.length % 2 === 1 && keys.every(({ key }) => new RegExp("^[\\p{L}\\p{N}_](?:.*[\\p{L}\\p{N}_])?$", "su").test(key)) ? keys : pieces;
 		});
 	};
 	// src/patcher/open-document-package.ts
