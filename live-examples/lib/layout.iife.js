@@ -12574,11 +12574,42 @@ var docxLayout = (function(exports) {
 	* and those past where Word's lists start over.
 	*/
 	var formatNumber = (value, name = "decimal") => writeIn(FORMATS, value, name);
+	/** Decimal numbers with zeros in front, up to a number of digits */
+	var padded = (length) => (value) => String(value).padStart(length, "0");
+	var GREEK_HUNDREDS = ["", ..."ρστυφχψωϡ"];
+	var GREEK_TENS = ["", ..."ικλμνξοπϟ"];
+	var GREEK_ONES = [
+		"",
+		"α",
+		"β",
+		"γ",
+		"δ",
+		"ε",
+		"στ",
+		"ζ",
+		"η",
+		"θ"
+	];
+	/** Greek numerals up to 999, in which 6 is written with two letters */
+	var greekNumerals = (value) => GREEK_HUNDREDS[Math.floor(value / 100)] + GREEK_TENS[Math.floor(value / 10) % 10] + GREEK_ONES[value % 10];
+	/**
+	* The custom formats Word has been seen to write list numbers in (`w:numFmt` of `custom`), by their first numbers
+	* (`w:format`), as Word gives them (`scripts/layout-probes/word-custom-numbers.ts`). Word writes Greek numerals
+	* past 999 with a comma in front, and from 10000 starts over, which aren't written here
+	*/
+	var CUSTOM_FORMATS = /* @__PURE__ */ new Map([
+		["01, 02, 03, ...", FORMATS.decimalZero],
+		["001, 002, 003, ...", format(padded(3))],
+		["0001, 0002, 0003, ...", format(padded(4))],
+		["00001, 00002, 00003, ...", format(padded(5))],
+		["α, β, γ, ...", format(greekNumerals, 1, 999)],
+		["Α, Β, Γ, ...", format((value) => greekNumerals(value).toUpperCase(), 1, 999)]
+	]);
 	/**
 	* The formats Word has been seen to write list numbers in, past those of notes too: Thai and Hindi words, from 1 to 5
-	* (`scripts/layout-probes/stops2/word-stops-numbers.ts` NF6)
+	* (`scripts/layout-probes/stops2/word-stops-numbers.ts` NF6), and custom formats
 	*/
-	var LIST_FORMATS = _objectSpread2(_objectSpread2({}, FORMATS), {}, {
+	var LIST_FORMATS = _objectSpread2(_objectSpread2(_objectSpread2({}, FORMATS), Object.fromEntries(CUSTOM_FORMATS)), {}, {
 		thaiCounting: format(listed([
 			"หนึ่ง",
 			"สอง",
@@ -12594,7 +12625,16 @@ var docxLayout = (function(exports) {
 			"पाँच"
 		]), 1, 5)
 	});
-	/** A list's number in one of Word's number formats, as {@link formatNumber}, in those Word has been seen to write lists in too */
+	/**
+	* The name {@link formatListNumber} has for a custom format, by its first numbers: `decimal` for one that doesn't say which,
+	* as Word writes it, and `custom`, which isn't written, for one that isn't known. That goes for the name of another format
+	* too, such as `upperRoman`, which isn't a custom one
+	*/
+	var customFormatNameOf = (first) => first === void 0 ? "decimal" : CUSTOM_FORMATS.has(first) ? first : "custom";
+	/**
+	* A list's number in one of Word's number formats, as {@link formatNumber}, in those Word has been seen to write lists in
+	* too, such as `"0007"` for 7 in the custom format `"0001, 0002, 0003, ..."`
+	*/
 	var formatListNumber = (value, name = "decimal") => writeIn(LIST_FORMATS, value, name);
 	/**
 	* A page number in one of Word's number formats, as it writes it in page numbers and page references, or undefined for
@@ -42159,10 +42199,10 @@ var docxLayout = (function(exports) {
 	/** The text of an element, such as `wp:align`'s */
 	var textIn = (element) => (Array.isArray(element) ? element : [element]).filter((part) => typeof part === "string").join("").trim();
 	/**
-	* An element of a drawing, or the one Word 2010 and later read in its place, in Word's choice of what is written for
-	* which versions (`mc:AlternateContent`)
+	* An element, such as one of a drawing, or the one Word 2010 and later read in its place, in Word's choice of what is
+	* written for which versions (`mc:AlternateContent`)
 	*/
-	var drawingPart = (children, name) => {
+	var elementOrChoice = (children, name) => {
 		var _find;
 		const choice = find(childrenOf(find(children, "mc:AlternateContent")), "mc:Choice");
 		return (_find = find(children, name)) !== null && _find !== void 0 ? _find : find(childrenOf(choice), name);
@@ -42176,7 +42216,7 @@ var docxLayout = (function(exports) {
 		var _attributesOf$relativ, _find2;
 		const children = childrenOf(element);
 		const from = String((_attributesOf$relativ = attributesOf(element).relativeFrom) !== null && _attributesOf$relativ !== void 0 ? _attributesOf$relativ : "");
-		const percentage = numberOf(textIn(drawingPart(children, share)));
+		const percentage = numberOf(textIn(elementOrChoice(children, share)));
 		if (percentage !== void 0) return {
 			from,
 			share: percentage / THOUSANDTHS_OF_A_PERCENT
@@ -42234,8 +42274,8 @@ var docxLayout = (function(exports) {
 			width: points(extent.cx),
 			height: points(extent.cy)
 		}, withoutUndefined({
-			relativeWidth: readRelativeSize(drawingPart(children, "wp14:sizeRelH"), "wp14:pctWidth"),
-			relativeHeight: readRelativeSize(drawingPart(children, "wp14:sizeRelV"), "wp14:pctHeight")
+			relativeWidth: readRelativeSize(elementOrChoice(children, "wp14:sizeRelH"), "wp14:pctWidth"),
+			relativeHeight: readRelativeSize(elementOrChoice(children, "wp14:sizeRelV"), "wp14:pctHeight")
 		})), {}, {
 			effects: {
 				top: points(effect.t),
@@ -44754,6 +44794,15 @@ var docxLayout = (function(exports) {
 		numTab: "right"
 	};
 	/**
+	* The format of a level's numbers (`w:numFmt`), with a custom one named by its first numbers (`w:format`). Word saves a
+	* custom one in a choice, with `decimal` for versions that don't know it (`word-custom-numbers.docx` Z4)
+	*/
+	var readNumberFormat = (children) => {
+		var _stringOf3;
+		const { "w:val": name, "w:format": custom } = attributesOf(elementOrChoice(children, "w:numFmt"));
+		return name === "custom" ? customFormatNameOf(custom) : (_stringOf3 = stringOf(name)) !== null && _stringOf3 !== void 0 ? _stringOf3 : "decimal";
+	};
+	/**
 	* Reads a level of a list (`w:lvl`), in a definition or in a list's override of it. Word leaves out a level whose number
 	* is aligned both, as a paragraph's text can be: its paragraphs have no number, nor the level's indents
 	* (`stops2/word-stops-list-definitions.docx` LI11). Bullets that are pictures (`w:lvlPicBulletId`) Word draws nothing
@@ -44766,7 +44815,7 @@ var docxLayout = (function(exports) {
 	* or nothing after it, or not aligned to the left.
 	*/
 	var readLevel = (element, styles) => {
-		var _valueOf11, _valueOf12, _twips22, _twips23, _numberOf11, _valueOf13, _stringOf3, _numberOf12;
+		var _valueOf11, _valueOf12, _twips22, _twips23, _numberOf11, _stringOf4, _numberOf12;
 		const children = childrenOf(element);
 		const jc = (_valueOf11 = valueOf(children, "w:lvlJc")) !== null && _valueOf11 !== void 0 ? _valueOf11 : "left";
 		const restart = numberOf(attributesOf(find(children, "w:lvlRestart"))["w:val"]);
@@ -44780,8 +44829,8 @@ var docxLayout = (function(exports) {
 		return {
 			index: (_numberOf11 = numberOf(attributesOf(element)["w:ilvl"])) !== null && _numberOf11 !== void 0 ? _numberOf11 : 0,
 			level: _objectSpread2(_objectSpread2(_objectSpread2({}, withoutUndefined({ style: valueOf(children, "w:pStyle") })), {}, {
-				format: (_valueOf13 = valueOf(children, "w:numFmt")) !== null && _valueOf13 !== void 0 ? _valueOf13 : "decimal",
-				text: (_stringOf3 = stringOf(attributesOf(find(children, "w:lvlText"))["w:val"])) !== null && _stringOf3 !== void 0 ? _stringOf3 : "",
+				format: readNumberFormat(children),
+				text: (_stringOf4 = stringOf(attributesOf(find(children, "w:lvlText"))["w:val"])) !== null && _stringOf4 !== void 0 ? _stringOf4 : "",
 				suffix,
 				start: (_numberOf12 = numberOf(attributesOf(find(children, "w:start"))["w:val"])) !== null && _numberOf12 !== void 0 ? _numberOf12 : 0
 			}, withoutUndefined({
