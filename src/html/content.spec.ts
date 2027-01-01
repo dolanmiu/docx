@@ -311,6 +311,9 @@ describe("htmlToContent: links", () => {
         for (const value of ["sideways", "overline overline", "none overline", ""]) {
             expect(html(`<p><a href="https://a.com" style="text-decoration-line: ${value}">a</a></p>`)).toBe(plain);
         }
+        for (const value of ["bold", "none !ie", "none overline"]) {
+            expect(html(`<p><a href="https://a.com" style="text-decoration: ${value}">a</a></p>`)).toBe(plain);
+        }
         // One that inherits the underline of the element it is in
         expect(html('<p><u><a href="https://a.com" style="display: inline-block; text-decoration: inherit">a</a></u></p>')).toBe(plain);
     });

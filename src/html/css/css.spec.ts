@@ -615,9 +615,8 @@ describe("CSS", () => {
             }
             // Numbers that aren't lengths
             for (const word of ["5", "0.5", "2bogus", "1deg"]) {
-                expect(expandShorthand("text-decoration", `underline ${word}`)?.[2]).toEqual(["text-decoration-color", word]);
+                expect(expandShorthand("text-decoration", `underline ${word}`)).toBeUndefined();
             }
-            expect(expandShorthand("text-decoration", "underline bogus red")?.[2]).toEqual(["text-decoration-color", "bogus red"]);
         });
 
         it("expands list-style into its type", () => {
@@ -634,6 +633,71 @@ describe("CSS", () => {
             expect(expandShorthand("page-break-inside", "avoid")).toEqual([["break-inside", "avoid"]]);
             expect(expandShorthand("page-break-after", "auto")).toEqual([["break-after", "auto"]]);
             expect(expandShorthand("page-break-after", "other")).toEqual([["break-after", "other"]]);
+        });
+
+        it.each([
+            ["margin", "0 10"],
+            ["margin", "1 px"],
+            ["margin", "1px inherit"],
+            ["margin", "0 -moz-calc(1px + 1px)"],
+            ["margin", "0 auto !ie"],
+            ["margin-inline", "1px red"],
+            ["padding", "0 auto"],
+            ["padding", "1px -1px"],
+            ["padding-block", "1px 10"],
+            ["border-width", "1px 5%"],
+            ["border-width", "thin -1px"],
+            ["border-inline-width", "1px solid"],
+            ["border-style", "solid red"],
+            ["border-block-style", "solid 1px"],
+            ["border-color", "red #ff"],
+            ["border-inline-color", "red none"],
+            ["background", "red blue"],
+            ["background", "#ff"],
+            ["background", "red, blue"],
+            ["background", "red, url(a.png)"],
+            ["background", "-moz-linear-gradient(top, #fff, #000)"],
+            ["text-decoration", "bold"],
+            ["text-decoration", "underline none"],
+            ["text-decoration", "underline underline"],
+            ["text-decoration", "underline red blue"],
+            ["text-decoration", "underline solid wavy"],
+            ["font", "underline 12px Arial"],
+            ["font", "bold 700 12px Arial"],
+            ["font", "1001 12px Arial"],
+            ["font", "-12px Arial"],
+            ["font", "12px/-1 Arial"],
+            ["font", "12px/1px2 Arial"],
+            ["font", "12px/1.5 inherit"],
+            ["font", "12px 1.5 Arial"],
+            ["font", "12px Arial,"],
+            ["font", '12px "Open Sans" Arial'],
+        ])("leaves out %s: %s, as a browser does", (property, value) => {
+            expect(expandShorthand(property, value)).toBeUndefined();
+        });
+
+        it.each([
+            ["margin", "auto 5vw -1rem 0", ["auto", "5vw", "-1rem", "0"]],
+            ["margin-block", "calc(1px - 5px) round(1.5px, 1px)", ["calc(1px - 5px)", "round(1.5px, 1px)"]],
+            ["padding", "-0 5% calc(1px - 5px)", ["-0", "5%", "calc(1px - 5px)", "5%"]],
+            ["border-width", "Thin 0 calc(1px - 5px) 1cqw", ["Thin", "0", "calc(1px - 5px)", "1cqw"]],
+            [
+                "border-color",
+                "red light-dark(red, blue) ButtonText",
+                ["red", "light-dark(red, blue)", "ButtonText", "light-dark(red, blue)"],
+            ],
+            ["background", "url(a.png) left 10px top 5vw / auto 50% repeat-x fixed border-box, Canvas", ["Canvas"]],
+            ["background", "-webkit-linear-gradient(top, red, blue)", ["transparent"]],
+            ["background", "rgb(from red r g b) center/cover", ["rgb(from red r g b)"]],
+            ["text-decoration", "wavy Overline 1vw underline GrayText", ["Overline underline", "wavy", "GrayText"]],
+            ["font", "Bolder italic larger/2em serif", ["italic", "normal", "bolder", "larger", "2em", "serif"]],
+            [
+                "font",
+                "normal semi-condensed oblique 10deg 550 small-caps 0/normal Source\\ Sans_3 Pro, 'A B', -apple-system, 宋体",
+                ["oblique", "small-caps", "550", "0", "normal", "Source\\ Sans_3 Pro, 'A B', -apple-system, 宋体"],
+            ],
+        ])("expands %s: %s, which a browser can read", (property, value, values) => {
+            expect(expandShorthand(property, value)?.map(([, longhand]) => longhand)).toEqual(values);
         });
 
         it("keeps a property that isn't a shorthand as it is", () => {

@@ -336,6 +336,22 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("leaves out a shorthand that isn't valid as a whole, as a browser does", () => {
+            expect(
+                html(`<p style="margin: 20px; margin: 0 10; background: #eee; background: -moz-linear-gradient(top, #fff, #000);
+                    font: bold 12px Arial; font: 14px/1.5 inherit">a</p>`),
+            ).toBe(
+                paragraphs(
+                    new Paragraph({
+                        indent: { left: 300, right: 300 },
+                        spacing: { before: 300, after: 300 },
+                        shading: { type: ShadingType.CLEAR, color: "auto", fill: "EEEEEE" },
+                        children: [text("a", { bold: true, font: "Arial", size: 18 })],
+                    }),
+                ),
+            );
+        });
+
         it("adds the indents of the blocks a paragraph is in", () => {
             expect(html('<div style="margin-left: 1in"><blockquote><p>a</p></blockquote></div>')).toBe(
                 paragraphs(paragraph("a", { indent: { left: 2160, right: 720 } })),

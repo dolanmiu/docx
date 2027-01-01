@@ -7,7 +7,7 @@
  */
 import { parseColor } from "./css-color";
 import { splitTopLevel } from "./css-syntax";
-import { type RelativeTo, isCssWideKeyword, isMathFunction, listOf, parseLength, wordsOf } from "./css-values";
+import { type RelativeTo, isCssWideKeyword, isMathFunction, listOf, parseLength, parseNumber, wordsOf } from "./css-values";
 
 /** A property and its value */
 export type PropertyValue = readonly [property: string, value: string];
@@ -28,6 +28,32 @@ const sidesOf = (values: readonly string[]): readonly string[] | undefined => {
         default:
             return undefined;
     }
+};
+
+// A length or a percentage in any of CSS's units, 0, or a function. A browser takes each of them, also those that docx/html
+// can't read, such as `1vw` or `round(1.5px, 1px)`, but no function that only another browser had, such as `-moz-calc()`
+const LENGTH_PERCENTAGE =
+    /^(?:[+-]?(?:0*\.0+|0+)(?:e[+-]?\d+)?|[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:%|r?(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max)|px|cm|mm|q|in|pt|pc)|(?!-(?:moz|ms|o)-)[a-z-]+\([^]*\))$/i;
+
+// The colours that docx/html can't read, but a browser takes: some of CSS's functions, and the colours of the system
+const OTHER_COLOR =
+    /^(?:(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color|color-mix|light-dark|contrast-color)\([^]*\)|accentcolor(?:text)?|(?:active|visited|link|canvas|field|gray|highlight|mark|selecteditem|button|menu|info|(?:inactive)?caption)text|canvas|field|highlight|mark|selecteditem|button(?:border|face|highlight|shadow)|(?:in)?active(?:border|caption)|appworkspace|background|infobackground|menu|scrollbar|threed(?:face|highlight|(?:dark|light)?shadow)|window(?:frame)?)$/i;
+
+/** Whether a word is a colour, which docx/html can read or not */
+const isColor = (word: string): boolean => parseColor(word) !== undefined || OTHER_COLOR.test(word);
+
+/**
+ * The word of each kind, such as a colour, in any order, or undefined when a word is of no kind, or more than one is of
+ * the same kind
+ */
+const oneOfEach = (
+    words: readonly string[],
+    kinds: readonly ((word: string) => boolean)[],
+): readonly (string | undefined)[] | undefined => {
+    const found = words.map((word) => kinds.findIndex((isOfKind) => isOfKind(word)));
+    return found.includes(-1) || new Set(found).size < found.length
+        ? undefined
+        : kinds.map((_, kind) => words.find((_word, index) => found[index] === kind));
 };
 
 const BORDER_STYLES: ReadonlySet<string> = new Set([
@@ -85,8 +111,27 @@ const border = (sides: readonly string[], value: string): readonly PropertyValue
     );
 };
 
-const fourSides = (property: (side: string) => string, value: string): readonly PropertyValue[] | undefined =>
-    sidesOf(wordsOf(value))?.map((sideValue, index) => [property(SIDES[index]), sideValue]);
+/** Whether a word is a value that the property of a side, such as `margin-top` or `border-left-color`, can have */
+const isSideValue = ([property, word]: PropertyValue): boolean => {
+    const keyword = word.toLowerCase();
+    if (property.startsWith("margin")) {
+        return keyword === "auto" || LENGTH_PERCENTAGE.test(word);
+    }
+    if (property.endsWith("-style")) {
+        return BORDER_STYLES.has(keyword);
+    }
+    if (property.endsWith("-color")) {
+        return isColor(word);
+    }
+    // Neither a padding nor a border's width can be negative
+    const isLength = LENGTH_PERCENTAGE.test(word) && !(parseFloat(word) < 0);
+    return property.startsWith("padding") ? isLength : BORDER_WIDTHS.has(keyword) || (isLength && !word.endsWith("%"));
+};
+
+const fourSides = (property: (side: string) => string, value: string): readonly PropertyValue[] | undefined => {
+    const sides = sidesOf(wordsOf(value))?.map((sideValue, index): PropertyValue => [property(SIDES[index]), sideValue]);
+    return sides?.every(isSideValue) ? sides : undefined;
+};
 
 const twoValues = (first: string, second: string, value: string): readonly PropertyValue[] | undefined => {
     const words = wordsOf(value);
@@ -100,9 +145,19 @@ const twoValues = (first: string, second: string, value: string): readonly Prope
     ];
 };
 
+const twoSides = (first: string, second: string, value: string): readonly PropertyValue[] | undefined => {
+    const sides = twoValues(first, second, value);
+    return sides?.every(isSideValue) ? sides : undefined;
+};
+
 const FONT_STYLES: ReadonlySet<string> = new Set(["italic", "oblique", "normal"]);
 const FONT_VARIANTS: ReadonlySet<string> = new Set(["small-caps"]);
 const FONT_WEIGHTS: ReadonlySet<string> = new Set(["bold", "bolder", "lighter"]);
+const FONT_STRETCH = /^(?:(?:ultra|extra|semi)-)?(?:condensed|expanded)$/;
+// The angle that can come after `oblique`
+const FONT_ANGLE = /^[+-]?[\d.]+(?:e[+-]?\d+)?(?:deg|grad|rad|turn)$/;
+// A name in a font's family, which doesn't start with a digit
+const FONT_NAME = /^-*(?:[a-z_\u0080-\uffff]|\\[^])(?:[\w\u0080-\uffff-]|\\[^])*$/i;
 const FONT_SIZES: ReadonlySet<string> = new Set([
     "xx-small",
     "x-small",
@@ -115,6 +170,23 @@ const FONT_SIZES: ReadonlySet<string> = new Set([
     "smaller",
     "larger",
 ]);
+
+/** Whether a word is a font's weight: a keyword, or a number from 1 to 1000 */
+const isFontWeight = (word: string): boolean => {
+    const weight = parseNumber(word) ?? 0;
+    return FONT_WEIGHTS.has(word) || (weight >= 1 && weight <= 1000);
+};
+
+/** Whether a value is a font's family: a string, or one or more names */
+const isFontFamily = (value: string): boolean => {
+    const words = wordsOf(value);
+    const isString = words.length === 1 && /^["']/.test(value);
+    return isString || (words.length > 0 && !isCssWideKeyword(value) && words.every((word) => FONT_NAME.test(word)));
+};
+
+/** Whether a word is a line height: `normal`, or a number, a length or a percentage that isn't negative */
+const isLineHeight = (word: string): boolean =>
+    word.toLowerCase() === "normal" || ((parseNumber(word) !== undefined || LENGTH_PERCENTAGE.test(word)) && !(parseFloat(word) < 0));
 
 /**
  * The properties `font` sets: its style, variant, weight and stretch, in any order, then its size, with a line height
@@ -130,55 +202,96 @@ const font = (value: string): readonly PropertyValue[] | undefined => {
     );
     const sizeIndex = words.findIndex((word) => {
         const [fontSize] = splitTopLevel(word, "/");
-        return FONT_SIZES.has(fontSize.toLowerCase()) || parseLength(fontSize, { ...ANY_SIZES, percentOf: 12 });
+        // A number, such as `calc(300 + 400)`, is a weight, except 0
+        return FONT_SIZES.has(fontSize.toLowerCase()) || (LENGTH_PERCENTAGE.test(fontSize) && !parseNumber(fontSize));
     });
     if (sizeIndex === -1 || sizeIndex === words.length - 1) {
         return undefined;
     }
     const before = words.slice(0, sizeIndex).map((word) => word.toLowerCase());
-    const [size, lineHeight] = splitTopLevel(words[sizeIndex], "/");
-    const style = before.find((word) => FONT_STYLES.has(word) && word !== "normal");
-    const variant = before.find((word) => FONT_VARIANTS.has(word));
-    const weight = before.find((word) => FONT_WEIGHTS.has(word) || /^\d+$/.test(word));
+    const [size, lineHeight = "normal"] = splitTopLevel(words[sizeIndex], "/");
+    const family = words.slice(sizeIndex + 1).join(" ");
+    // Each of the four can also be `normal`, and the angle of an `oblique` is a word of its own
+    const parts = oneOfEach(
+        before.filter((word) => word !== "normal"),
+        [
+            (word) => FONT_STYLES.has(word),
+            (word) => FONT_VARIANTS.has(word),
+            isFontWeight,
+            (word) => FONT_STRETCH.test(word),
+            (word) => FONT_ANGLE.test(word),
+        ],
+    );
+    if (!parts || parseFloat(size) < 0 || !isLineHeight(lineHeight) || !listOf(family).every(isFontFamily)) {
+        return undefined;
+    }
+    const [style = "normal", variant = "normal", weight = "normal"] = parts;
     return [
-        ["font-style", style ?? "normal"],
-        ["font-variant-caps", variant ?? "normal"],
-        ["font-weight", weight ?? "normal"],
+        ["font-style", style],
+        ["font-variant-caps", variant],
+        ["font-weight", weight],
         ["font-size", size],
-        ["line-height", lineHeight ?? "normal"],
-        ["font-family", words.slice(sizeIndex + 1).join(" ")],
+        ["line-height", lineHeight],
+        ["font-family", family],
     ];
 };
 
-/** The colour of a `background`, which is the only part of it a paragraph, a run or a cell can have */
-const background = (value: string): readonly PropertyValue[] => {
-    // The colour is its last layer's, after the last comma
-    const layers = listOf(value);
-    return [["background-color", wordsOf(layers[layers.length - 1]).find((word) => parseColor(word)) ?? "transparent"]];
+// What a `background` can have besides an image, a colour and lengths: its position, size, repeats, attachment and boxes
+const BACKGROUND_KEYWORD =
+    /^(?:none|left|right|top|bottom|center|auto|cover|contain|(?:no-)?repeat|repeat-[xy]|space|round|scroll|fixed|local|(?:border|padding|content)-box|text)$/i;
+
+/**
+ * The colour of a `background`, which is the only part of it a paragraph, a run or a cell can have. It is transparent for
+ * one without a colour, and undefined for one that isn't valid
+ */
+const background = (value: string): readonly PropertyValue[] | undefined => {
+    const colors = listOf(value).map((layer) =>
+        wordsOf(layer)
+            // A size comes after a position and a slash, such as `center/cover`
+            .flatMap((word) => splitTopLevel(word, "/"))
+            .filter((word) => word !== "" && (isColor(word) || !(BACKGROUND_KEYWORD.test(word) || LENGTH_PERCENTAGE.test(word)))),
+    );
+    // Only the last layer, after the last comma, can have a colour
+    const last = colors[colors.length - 1];
+    const [color = "transparent"] = last;
+    return last.length > 1 || colors.flat().length > last.length || !isColor(color) ? undefined : [["background-color", color]];
 };
 
 const DECORATION_LINES: ReadonlySet<string> = new Set(["underline", "overline", "line-through", "blink", "none"]);
 const DECORATION_STYLES: ReadonlySet<string> = new Set(["solid", "double", "dotted", "dashed", "wavy"]);
 
-// The thickness of a `text-decoration`: a keyword, 0, a length or a percentage in any of CSS's units, such as `1vw`, or a
-// function that works one out
-const DECORATION_THICKNESS =
-    /^(?:auto|from-font|[+-]?(?:0*\.0+|0+)(?:e[+-]?\d+)?|[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?(?:%|r?(?:em|ex|ch|cap|ic|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max)|px|cm|mm|q|in|pt|pc)|(?:calc|min|max|clamp)\([^]*\))$/i;
+/** The lines of a `text-decoration-line`, or undefined for a value that isn't one */
+export const decorationLinesOf = (value: string): readonly string[] | undefined => {
+    const words = wordsOf(value.toLowerCase());
+    const isValid =
+        words.every((word) => DECORATION_LINES.has(word)) &&
+        new Set(words).size === words.length &&
+        (words.length <= 1 || !words.includes("none"));
+    return isValid ? words : undefined;
+};
 
 /** The line, style and colour of a `text-decoration`, such as `underline wavy 2px red`, in any order, without its thickness */
-const textDecoration = (value: string): readonly PropertyValue[] => {
+const textDecoration = (value: string): readonly PropertyValue[] | undefined => {
     const words = wordsOf(value);
-    const lines = words.filter((word) => DECORATION_LINES.has(word.toLowerCase()));
-    const style = words.find((word) => DECORATION_STYLES.has(word.toLowerCase()));
-    const colors = words.filter(
-        (word) =>
-            !DECORATION_LINES.has(word.toLowerCase()) && !DECORATION_STYLES.has(word.toLowerCase()) && !DECORATION_THICKNESS.test(word),
+    const isLine = (word: string): boolean => DECORATION_LINES.has(word.toLowerCase());
+    const lines = words.filter(isLine).join(" ");
+    const others = oneOfEach(
+        words.filter((word) => !isLine(word)),
+        [
+            (word) => DECORATION_STYLES.has(word.toLowerCase()),
+            isColor,
+            (word) => /^(?:auto|from-font)$/i.test(word) || LENGTH_PERCENTAGE.test(word),
+        ],
     );
+    if (!others || !decorationLinesOf(lines)) {
+        return undefined;
+    }
+    const [style = "solid", color = "currentcolor"] = others;
     return [
-        ["text-decoration-line", lines.length === 0 ? "none" : lines.join(" ")],
-        ["text-decoration-style", style ?? "solid"],
+        ["text-decoration-line", lines || "none"],
+        ["text-decoration-style", style],
         // What docx/html can't read stays, so that an earlier declaration's colour is used instead
-        ["text-decoration-color", colors.length === 0 ? "currentcolor" : colors.join(" ")],
+        ["text-decoration-color", color],
     ];
 };
 
@@ -229,8 +342,8 @@ export const expandShorthand = (property: string, value: string): readonly Prope
     if (isCssWideKeyword(value)) {
         // A keyword such as `inherit` is the value of each property the shorthand sets, which a value of it sets too
         const keyword = value.trim();
-        const valid = property === "font" ? "medium serif" : property === "white-space" ? "normal" : "medium";
-        return expandShorthand(property, valid)!.map(([longhand]) => [longhand, keyword]);
+        const valid = ["0", "none", "currentcolor", "normal", "medium serif"].map((text) => expandShorthand(property, text));
+        return valid.find((expanded) => expanded !== undefined)!.map(([longhand]) => [longhand, keyword]);
     }
     switch (property) {
         case "margin":
@@ -238,10 +351,10 @@ export const expandShorthand = (property: string, value: string): readonly Prope
             return fourSides((side) => `${property}-${side}`, value);
         case "margin-inline":
         case "padding-inline":
-            return twoValues(`${property.split("-")[0]}-left`, `${property.split("-")[0]}-right`, value);
+            return twoSides(`${property.split("-")[0]}-left`, `${property.split("-")[0]}-right`, value);
         case "margin-block":
         case "padding-block":
-            return twoValues(`${property.split("-")[0]}-top`, `${property.split("-")[0]}-bottom`, value);
+            return twoSides(`${property.split("-")[0]}-top`, `${property.split("-")[0]}-bottom`, value);
         case "overflow":
             return twoValues("overflow-x", "overflow-y", value);
         case "border":
@@ -297,7 +410,7 @@ export const expandShorthand = (property: string, value: string): readonly Prope
             const borders = /^border-(inline|block)-(width|style|color)$/.exec(property);
             if (borders) {
                 const [, axis, part] = borders;
-                return twoValues(
+                return twoSides(
                     `border-${axis === "inline" ? "left" : "top"}-${part}`,
                     `border-${axis === "inline" ? "right" : "bottom"}-${part}`,
                     value,
