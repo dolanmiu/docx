@@ -354,20 +354,18 @@ describe("sections", () => {
             );
         });
 
+        const columnsOf = async (
+            column: NonNullable<NonNullable<SectionsPatch["sections"][number]["properties"]>["column"]>,
+            columns = '<w:cols w:num="2" w:space="720" w:equalWidth="0"><w:col w:w="3000" w:space="720"/><w:col w:w="5000"/></w:cols>',
+        ): Promise<string> =>
+            sectionsOf(
+                await patchBody(`${paragraph("{{body}}")}<w:sectPr>${columns}</w:sectPr>`, {
+                    body: { type: PatchType.SECTIONS, sections: [{ properties: { column }, children: [new Paragraph("Columns")] }] },
+                }),
+            )[0].properties;
+
         it("should make the columns equal for a count of columns without their widths, as in a document", async () => {
             // Word lays out the w:col elements of columns of unequal widths, whatever w:num says
-            const unequal =
-                '<w:cols w:num="2" w:space="720" w:equalWidth="0"><w:col w:w="3000" w:space="720"/><w:col w:w="5000"/></w:cols>';
-            const columnsOf = async (
-                column: NonNullable<NonNullable<SectionsPatch["sections"][number]["properties"]>["column"]>,
-                columns = unequal,
-            ): Promise<string> =>
-                sectionsOf(
-                    await patchBody(`${paragraph("{{body}}")}<w:sectPr>${columns}</w:sectPr>`, {
-                        body: { type: PatchType.SECTIONS, sections: [{ properties: { column }, children: [new Paragraph("Columns")] }] },
-                    }),
-                )[0].properties;
-
             expect(await columnsOf({ count: 1 })).to.equal('<w:sectPr><w:cols w:num="1" w:space="720"/></w:sectPr>');
             expect(await columnsOf({ count: 3 }, "<w:cols/>")).to.equal('<w:sectPr><w:cols w:num="3"/></w:sectPr>');
             // Given with their widths, the columns take the place of the template's
@@ -389,6 +387,56 @@ describe("sections", () => {
             ).to.equal(
                 '<w:sectPr><w:cols w:num="2" w:space="720" w:equalWidth="false"><w:col w:w="4000" w:space="360"/><w:col w:w="4000"/></w:cols></w:sectPr>',
             );
+        });
+
+        it.each([
+            { given: "on its own", column: {}, count: 2 },
+            { given: "with children", column: { children: [new Column({ width: 4000 })] }, count: 2 },
+            { given: "with a count", column: { count: 3 }, count: 3 },
+            { given: "with children and a count", column: { children: [new Column({ width: 4000 })], count: 3 }, count: 3 },
+        ])("should leave out the template's column widths when equalWidth is true $given", async ({ column, count }) => {
+            const template =
+                '<w:cols w:num="2" w:space="720" w:sep="1" w:equalWidth="0"><w:col w:w="3000" w:space="720"/><w:col w:w="5000"/></w:cols>';
+            expect(await columnsOf({ ...column, equalWidth: true }, template)).to.equal(
+                `<w:sectPr><w:cols w:num="${count}" w:space="720" w:sep="1" w:equalWidth="true"/></w:sectPr>`,
+            );
+        });
+
+        it("should keep comments and processing instructions when equalWidth is true", async () => {
+            const template =
+                '<w:cols w:num="2" w:equalWidth="0"><!--columns--><w:col w:w="3000"/><?w:col keep?><w:col w:w="5000"/></w:cols>';
+            expect(await columnsOf({ equalWidth: true }, template)).to.equal(
+                '<w:sectPr><w:cols w:num="2" w:equalWidth="true"><!--columns--><?w:col keep?></w:cols></w:sectPr>',
+            );
+        });
+
+        it.each([
+            { equalWidth: "0", num: "" },
+            { equalWidth: "false", num: ' w:num="3"' },
+            { equalWidth: "off", num: ' w:num="1"' },
+            { equalWidth: " false ", num: "" },
+        ])("should count the template's unequal columns with equalWidth=$equalWidth", async ({ equalWidth, num }) => {
+            const template = `<w:cols${num} w:equalWidth="${equalWidth}"><w:col w:w="3000"/><w:col w:w="5000"/></w:cols>`;
+            expect(toJson(await columnsOf({ equalWidth: true }, template))).to.deep.equal(
+                toJson('<w:sectPr><w:cols w:num="2" w:equalWidth="true"/></w:sectPr>'),
+            );
+        });
+
+        it.each(["", ' w:equalWidth="1"', ' w:equalWidth="true"', ' w:equalWidth="on"'])(
+            "should keep the count of already equal columns%s",
+            async (equalWidth) => {
+                const template = `<w:cols w:num="3"${equalWidth}><w:col w:w="3000"/><w:col w:w="5000"/></w:cols>`;
+                expect(await columnsOf({ equalWidth: true }, template)).to.equal(
+                    '<w:sectPr><w:cols w:num="3" w:equalWidth="true"/></w:sectPr>',
+                );
+            },
+        );
+
+        it("should keep the template's count or its default when there are no column widths", async () => {
+            expect(await columnsOf({ equalWidth: true }, '<w:cols w:num="3" w:equalWidth="0"/>')).to.equal(
+                '<w:sectPr><w:cols w:num="3" w:equalWidth="true"/></w:sectPr>',
+            );
+            expect(await columnsOf({ equalWidth: true }, "<w:cols/>")).to.equal('<w:sectPr><w:cols w:equalWidth="true"/></w:sectPr>');
         });
 
         it("should turn the template's paper, and keep the other attributes of its page numbers", async () => {

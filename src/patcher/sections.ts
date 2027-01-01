@@ -347,13 +347,26 @@ const sectionPropertiesFor = (template: Element, options: SectionOptions | undef
 };
 
 /**
- * The template's element that an element the options write keeps what they leave out of. A count of columns without
- * their widths makes the columns equal, as in a document, so the template's columns of unequal widths are left out:
- * Word lays out their w:col elements, whatever w:num says.
+ * The template's element that an element the options write keeps what they leave out of. Equal widths leave out the
+ * template's w:col elements, just as the writer leaves out any widths the options give. If the template's widths were
+ * in use, their number is kept unless the options give a count. A count of columns without their widths also makes the
+ * columns equal, as in a document, leaving out the template's w:equalWidth as well.
  */
 const templateElementFor = (properties: Element, element: Element, options: SectionOptions): Element | undefined => {
     const templateElement = elementOf(properties, String(element.name));
-    if (element.name !== "w:cols" || !templateElement || options.column?.count === undefined || options.column.children !== undefined) {
+    if (element.name !== "w:cols" || !templateElement) {
+        return templateElement;
+    }
+    if (options.column?.equalWidth === true) {
+        const children = templateElement.elements ?? [];
+        const elements = children.filter((child) => child.type !== "element" || child.name !== "w:col");
+        const count = children.length - elements.length;
+        const { attributes: templateAttributes } = templateElement;
+        const unequal = ["0", "false", "off"].includes(String(templateAttributes?.["w:equalWidth"]).trim());
+        const useCount = options.column.count === undefined && unequal && count > 0;
+        return { ...templateElement, attributes: useCount ? { ...templateAttributes, "w:num": count } : templateAttributes, elements };
+    }
+    if (options.column?.count === undefined || options.column.children !== undefined) {
         return templateElement;
     }
     const attributes = Object.fromEntries(Object.entries(templateElement.attributes ?? {}).filter(([name]) => name !== "w:equalWidth"));
