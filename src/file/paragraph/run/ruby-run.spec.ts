@@ -44,9 +44,14 @@ describe("RubyRun", () => {
     });
 
     it("should take the text's language", () => {
-        const propertiesOf = (language: { readonly value?: string; readonly eastAsia?: string }): readonly object[] =>
+        const propertiesOf = (language: {
+            readonly value?: string;
+            readonly eastAsia?: string;
+            readonly bidirectional?: string;
+        }): readonly object[] =>
             new Formatter().format(new RubyRun({ text: "漢字", ruby: "hànzì", size: 20, language }))["w:r"][1]["w:ruby"][0]["w:rubyPr"];
         expect(propertiesOf({ value: "en-US", eastAsia: "zh-CN" })[4]).to.deep.equal({ "w:lid": value("zh-CN") });
         expect(propertiesOf({ value: "zh-TW" })[4]).to.deep.equal({ "w:lid": value("zh-TW") });
+        expect(propertiesOf({ bidirectional: "ar" })[4]).to.deep.equal({ "w:lid": value("ar") });
     });
 });

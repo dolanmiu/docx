@@ -64,6 +64,33 @@ export type InlineFormat = {
     readonly removeUnderline?: boolean;
 };
 
+// cspell:ignore Bopo Hang Hani Hans Hant Hira Jpan Kore Beng Deva Gujr Guru Hebr Khmr Knda Laoo Mlym Mong Mymr Orya Sinh Syrc Taml Telu Thaa Tibt
+// The scripts of the text that w:lang's eastAsia attribute is for
+const EAST_ASIAN_SCRIPTS: ReadonlySet<string> = new Set(["Bopo", "Hang", "Hani", "Hans", "Hant", "Hira", "Jpan", "Kana", "Kore"]);
+// The scripts of the text that w:lang's bidi attribute is for, which is that of every complex script, such as Thai
+const COMPLEX_SCRIPTS: ReadonlySet<string> = new Set(
+    "Arab Beng Deva Gujr Guru Hebr Khmr Knda Laoo Mlym Mong Mymr Orya Sinh Syrc Taml Telu Thaa Thai Tibt".split(" "),
+);
+
+/** The script a language is written in, as in "Arab" for `fa` and "Latn" for `uz-Latn`, or undefined for a `lang` that isn't valid */
+const scriptOf = (language: string): string | undefined => {
+    try {
+        return new Intl.Locale(language).maximize().script;
+    } catch {
+        return undefined;
+    }
+};
+
+/** A `lang` as the language of the text it is for, as Word has one each for Latin, East Asian and complex script text */
+const languageOf = (language: string): NonNullable<RunFormat["language"]> => {
+    const script = scriptOf(language) ?? "";
+    return EAST_ASIAN_SCRIPTS.has(script)
+        ? { eastAsia: language }
+        : COMPLEX_SCRIPTS.has(script)
+          ? { bidirectional: language }
+          : { value: language };
+};
+
 const underlineOf = ({ style, color }: Decoration): RunFormat["underline"] => ({ type: UNDERLINES[style], ...(color ? { color } : {}) });
 
 /**
@@ -90,7 +117,7 @@ export const runFormatOf = (style: ComputedStyle, { background, script, characte
         position: typeof script === "object" && script.raise !== 0 ? `${Math.round(script.raise * 2) / 2}pt` : undefined,
         characterSpacing: style.letterSpacing ? twips(style.letterSpacing) : undefined,
         rightToLeft: style.direction === "rtl" ? true : undefined,
-        language: style.language ? { value: style.language } : undefined,
+        language: style.language ? languageOf(style.language) : undefined,
         highlight,
         shading:
             background !== undefined && highlight === undefined ? { type: ShadingType.CLEAR, fill: background, color: "auto" } : undefined,

@@ -78,7 +78,7 @@ export class RubyRun extends Run {
                             // The guide's height over the text's baseline, as Word's own guides have it
                             new HpsMeasureElement("w:hpsRaise", Math.max(size - 2, 0)),
                             new HpsMeasureElement("w:hpsBaseText", size),
-                            new StringValueElement("w:lid", language?.eastAsia ?? language?.value ?? "ja-JP"),
+                            new StringValueElement("w:lid", language?.eastAsia ?? language?.value ?? language?.bidirectional ?? "ja-JP"),
                         ],
                     }),
                     new BuilderElement({ name: "w:rt", children: [new Run({ ...options, size: rubySize, text: ruby })] }),
