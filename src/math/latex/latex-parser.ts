@@ -305,14 +305,15 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
     /** Reads a width that isn't in braces, such as `\kern`'s `1em`. MathJax and KaTeX read it in braces too */
     const readWidth = (what: string): string => {
         skipSpace();
-        if (source[index] === "{") {
-            return readRawGroup(what);
-        }
-        const width = WIDTH.exec(source.slice(index, to));
+        const start = index;
+        const isInBraces = source[index] === "{";
+        const width = WIDTH.exec(isInBraces ? readRawGroup(what) : source.slice(index, to));
         if (!width) {
-            return fail(`${what} needs a width, such as 1em`);
+            return fail(`${what} needs a width, such as 1em`, start);
         }
-        index += width[0].length;
+        if (!isInBraces) {
+            index += width[0].length;
+        }
         return width[0];
     };
 

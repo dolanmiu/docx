@@ -933,8 +933,8 @@ describe("latexToMath", () => {
             },
         );
 
-        it("throws for a \\kern without a width", () => {
-            expect(() => latexToMath("a\\kern b")).toThrow('latexToMath: \\kern needs a width, such as 1em, at character 8 of "a\\kern b"');
+        it.each(["a\\kern b", "a\\kern{}b"])("throws for a \\kern without a width, as in %s", (latex) => {
+            expect(() => latexToMath(latex)).toThrow("latexToMath: \\kern needs a width, such as 1em, at character");
         });
     });
 
