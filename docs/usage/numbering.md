@@ -233,6 +233,8 @@ const doc = new Document({
 });
 ```
 
+The preview on this page starts the articles again in each chapter, so download the document to see Article 3 in Word.
+
 ?> `restartAfterLevel` needs docx 9.25.0, which isn't released yet.
 
 ### Lists that bring their own definition
