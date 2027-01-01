@@ -14688,6 +14688,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		["cjk-decimal", docx.LevelFormat.IDEOGRAPH__DIGITAL],
 		["cjk-ideographic", docx.LevelFormat.TAIWANESE_COUNTING],
 		["trad-chinese-informal", docx.LevelFormat.TAIWANESE_COUNTING],
+		["trad-chinese-formal", docx.LevelFormat.IDEOGRAPH_LEGAL_TRADITIONAL],
+		["simp-chinese-informal", docx.LevelFormat.CHINESE_COUNTING_THOUSAND],
+		["simp-chinese-formal", docx.LevelFormat.CHINESE_LEGAL_SIMPLIFIED],
 		["japanese-informal", docx.LevelFormat.JAPANESE_COUNTING],
 		["japanese-formal", docx.LevelFormat.JAPANESE_LEGAL],
 		["katakana", docx.LevelFormat.AIUEO_FULL_WIDTH],
@@ -14698,7 +14701,10 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		["hangul", docx.LevelFormat.GANADA],
 		["hangul-consonant", docx.LevelFormat.CHOSUNG],
 		["cjk-earthly-branch", docx.LevelFormat.IDEOGRAPH_ZODIAC],
-		["cjk-heavenly-stem", docx.LevelFormat.IDEOGRAPH_TRADITIONAL]
+		["cjk-heavenly-stem", docx.LevelFormat.IDEOGRAPH_TRADITIONAL],
+		["devanagari", docx.LevelFormat.HINDI_NUMBERS],
+		["hebrew", docx.LevelFormat.HEBREW1],
+		["thai", docx.LevelFormat.THAI_NUMBERS]
 	]);
 	var NESTED_BULLETS = [
 		"•",
