@@ -75,6 +75,7 @@ import type { PictureSizes } from "./imported-documents";
 import {
     type FieldCapitals,
     type FieldFormat,
+    customFormatNameOf,
     formatListNumber,
     formatNumber,
     formatPageNumber,
@@ -5223,13 +5224,12 @@ const NUMBER_ALIGNMENTS: Readonly<Record<string, NumberingLevel["alignment"]>> =
 };
 
 /**
- * The format of a level's numbers (`w:numFmt`), or the first numbers of a custom one (`w:format`). Word saves a custom one
- * in a choice, with `decimal` for versions that don't know it, and writes decimal numbers in one that doesn't say which
- * (`word-custom-numbers.docx` Z4, NO)
+ * The format of a level's numbers (`w:numFmt`), with a custom one named by its first numbers (`w:format`). Word saves a
+ * custom one in a choice, with `decimal` for versions that don't know it (`word-custom-numbers.docx` Z4)
  */
 const readNumberFormat = (children: readonly XmlObject[]): string => {
     const { "w:val": name, "w:format": custom } = attributesOf(elementOrChoice(children, "w:numFmt"));
-    return String((name === "custom" ? custom : name) ?? "decimal");
+    return name === "custom" ? customFormatNameOf(custom as string | undefined) : (stringOf(name) ?? "decimal");
 };
 
 /**

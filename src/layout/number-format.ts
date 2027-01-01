@@ -410,7 +410,7 @@ const greekNumerals = (value: number): string =>
  * (`w:format`), as Word gives them (`scripts/layout-probes/word-custom-numbers.ts`). Word writes Greek numerals
  * past 999 with a comma in front, and from 10000 starts over, which aren't written here
  */
-const CUSTOM_FORMATS: Readonly<Record<string, Format>> = Object.fromEntries<Format>([
+const CUSTOM_FORMATS: ReadonlyMap<string, Format> = new Map([
     ["01, 02, 03, ...", FORMATS.decimalZero],
     ["001, 002, 003, ...", format(padded(3))],
     ["0001, 0002, 0003, ...", format(padded(4))],
@@ -425,12 +425,20 @@ const CUSTOM_FORMATS: Readonly<Record<string, Format>> = Object.fromEntries<Form
  */
 const LIST_FORMATS: Readonly<Record<string, Format>> = {
     ...FORMATS,
-    ...CUSTOM_FORMATS,
+    ...Object.fromEntries(CUSTOM_FORMATS),
     // cspell:disable-next-line
     thaiCounting: format(listed(["หนึ่ง", "สอง", "สาม", "สี่", "ห้า"]), 1, 5),
     // cspell:disable-next-line
     hindiCounting: format(listed(["एक", "दो", "तीन", "चार", "पाँच"]), 1, 5),
 };
+
+/**
+ * The name {@link formatListNumber} has for a custom format, by its first numbers: `decimal` for one that doesn't say which,
+ * as Word writes it, and `custom`, which isn't written, for one that isn't known. That goes for the name of another format
+ * too, such as `upperRoman`, which isn't a custom one
+ */
+export const customFormatNameOf = (first?: string): string =>
+    first === undefined ? "decimal" : CUSTOM_FORMATS.has(first) ? first : "custom";
 
 /**
  * A list's number in one of Word's number formats, as {@link formatNumber}, in those Word has been seen to write lists in

@@ -2864,7 +2864,8 @@ describe("readDocument", () => {
             // One that doesn't say which is decimal, as is a level with no format
             expect(textIn(custom())).to.include({ type: "text", text: "[7]" });
             expect(textIn()).to.include({ type: "text", text: "[7]" });
-            for (const first of ["a, ç, ĝ, ...", ""]) {
+            // One it doesn't know is left out, and so is the name of another format, which isn't a custom one
+            for (const first of ["a, ç, ĝ, ...", "upperRoman", ""]) {
                 expect(numberIn(custom(first)).unsupported).to.equal("a list number in a format not yet written");
             }
         });
