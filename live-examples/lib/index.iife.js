@@ -17378,6 +17378,13 @@ MAX: 9026 };
 			value: overlap
 		} }
 	});
+	var TABLE_ALIGNMENTS = /* @__PURE__ */ new Set([
+		AlignmentType.START,
+		AlignmentType.CENTER,
+		AlignmentType.END,
+		AlignmentType.LEFT,
+		AlignmentType.RIGHT
+	]);
 	var INLINE_ALIGNMENTS = {
 		[RelativeHorizontalPosition.LEFT]: AlignmentType.LEFT,
 		[RelativeHorizontalPosition.CENTER]: AlignmentType.CENTER,
@@ -17393,7 +17400,7 @@ MAX: 9026 };
 	*/
 	var TableProperties = class extends IgnoreIfEmptyXmlComponent {
 		constructor(options) {
-			var _options$float, _options$alignment, _options$float2, _options$altText, _options$altText2;
+			var _options$float, _options$float2, _options$altText, _options$altText2;
 			super("w:tblPr", options.includeIfEmpty);
 			if (options.style) this.root.push(new StringValueElement("w:tblStyle", options.style));
 			const inline = ((_options$float = options.float) === null || _options$float === void 0 ? void 0 : _options$float.relativeVerticalPosition) === RelativeVerticalPosition.INLINE;
@@ -17402,7 +17409,7 @@ MAX: 9026 };
 			if (float === null || float === void 0 ? void 0 : float.overlap) this.root.push(createTableOverlap(float.overlap));
 			if (options.visuallyRightToLeft !== void 0) this.root.push(createOnOffOnlyElement("w:bidiVisual", options.visuallyRightToLeft));
 			if (options.width) this.root.push(createTableWidthElement("w:tblW", options.width));
-			const alignment = (_options$alignment = options.alignment) !== null && _options$alignment !== void 0 ? _options$alignment : inline && ((_options$float2 = options.float) === null || _options$float2 === void 0 ? void 0 : _options$float2.relativeHorizontalPosition) ? INLINE_ALIGNMENTS[options.float.relativeHorizontalPosition] : void 0;
+			const alignment = TABLE_ALIGNMENTS.has(options.alignment) ? options.alignment : inline && ((_options$float2 = options.float) === null || _options$float2 === void 0 ? void 0 : _options$float2.relativeHorizontalPosition) ? INLINE_ALIGNMENTS[options.float.relativeHorizontalPosition] : void 0;
 			if (alignment) this.root.push(createAlignment(alignment));
 			if (options.cellSpacing) this.root.push(createTableCellSpacing(options.cellSpacing));
 			if (options.indent) this.root.push(createTableWidthElement("w:tblInd", options.indent));

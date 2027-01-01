@@ -8908,6 +8908,10 @@ export declare type ITableOptions = {
      * sides given are written, and the rest come from the style.
      */
     readonly borders?: ITableBordersOptions;
+    /**
+     * How the table is lined up across the page (`w:jc`). A table can only be lined up at the start, center, end, left or
+     * right (`ST_JcTable`). Paragraph alignments such as `JUSTIFIED` are ignored.
+     */
     readonly alignment?: (typeof AlignmentType)[keyof typeof AlignmentType];
     readonly visuallyRightToLeft?: boolean;
     readonly tableLook?: ITableLookOptions;
@@ -8940,6 +8944,10 @@ export declare type ITablePropertiesOptionsBase = {
     readonly float?: ITableFloatOptions;
     readonly shading?: IShadingAttributesProperties;
     readonly style?: string;
+    /**
+     * How the table is lined up across the page (`w:jc`). A table can only be lined up at the start, center, end, left or
+     * right (`ST_JcTable`). Paragraph alignments such as `JUSTIFIED` are ignored.
+     */
     readonly alignment?: (typeof AlignmentType)[keyof typeof AlignmentType];
     readonly cellMargin?: ITableCellMarginOptions;
     readonly visuallyRightToLeft?: boolean;
