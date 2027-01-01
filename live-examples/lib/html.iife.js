@@ -16867,6 +16867,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const width = allSizes.reduce((last, size, column) => size ? Math.max(last, column) : last, lastStart) + 1;
 		const givenSizes = allSizes.slice(0, width);
 		const placedCells = cellsInGrid.map((cell) => _objectSpread2(_objectSpread2({}, cell), {}, { columns: Math.min(cell.columns, width - cell.column) }));
+		const cellsOfRows = rowStates.map(() => []);
+		for (const cell of placedCells) cellsOfRows[cell.row].push(cell);
 		const columnWidths = columnWidthsOf(givenSizes, width);
 		const columnSizes = style.width && givenSizes.length === width && givenSizes.every(Boolean) && givenSizes.some(isPercentage) ? givenSizes.map((size) => isPercentage(size) ? size : void 0) : givenSizes;
 		/**
@@ -16940,7 +16942,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			].reduce(pageOr);
 		};
 		const rows = rowStates.map(({ state: rowState, header }, rowNumber) => {
-			const own = placedCells.filter((cell) => cell.row === rowNumber);
+			const own = cellsOfRows[rowNumber];
 			const free = Array.from({ length: width }, (_, column) => column).filter((column) => !taken.has(`${rowNumber} ${column}`));
 			const heights = [rowState.style.height, ...own.map((cell) => cell.state.style.height)].flatMap((height) => height && "points" in height ? [height.points] : []);
 			return {
