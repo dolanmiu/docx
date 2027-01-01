@@ -624,6 +624,9 @@ describe("htmlToContent: blocks", () => {
             // A calc() needs a space on both sides of its + too
             expect(inParagraph("margin-left:calc(1em +var(--gap))")).toBe(paragraphs(paragraph("a")));
             expect(inParagraph("margin-left:calc(1em + var(--gap))")).toBe(paragraphs(paragraph("a", { indent: { left: 480 } })));
+            // A custom property can have one without them, so it has no fallback, but what uses it isn't valid
+            expect(inParagraph("--sum:1em +var(--gap);margin-left:var(--sum,20px)")).toBe(paragraphs(paragraph("a")));
+            expect(inParagraph("--sum:var(--gap)+;margin-left:calc(var(--sum,20px) 1em)")).toBe(paragraphs(paragraph("a")));
         });
 
         it("leaves out a logical border's longhand that is empty once its var() is replaced", () => {

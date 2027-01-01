@@ -255,20 +255,22 @@ const BEFORE_WORD = " \t\n\r\f(,/";
 const AFTER_WORD = " \t\n\r\f),/";
 // A + or - that isn't part of a number or a name after it
 const LONE_SIGN = /^(?:\+(?!\.?\d)|-(?![\w.\u0080-\uffff\\-]))/;
+// What is between a var()'s value and a + or - right next to it: a character that CSS can't have
+const NO_SPACE = "\0";
 
 /**
  * A value with each `var()` replaced by the custom property's value, or its fallback when the element has no such
- * property, or undefined when it has neither, as the value is then invalid, as is one longer than browsers allow, and
- * one with a `+` or `-` right next to a `var()`, as a `calc()` needs spaces around them, and nothing else has them.
+ * property, or undefined when it has neither, as the value is then invalid, as is one longer than browsers allow.
  *
  * What replaces a `var()` is words of its own, whatever is next to it, so it gets a space on each side that needs one:
- * `var(--gap)0` is `1em 0` when `--gap` is `1em`. In a string there are no `var()`s, and `-var()` is another function.
+ * `var(--gap)0` is `1em 0` when `--gap` is `1em`. A `+` or `-` right next to it gets `NO_SPACE`, as it isn't the same as
+ * one with a space. In a string there are no `var()`s, and `-var()` is another function.
  *
  * @param value - The value, such as `1px solid var(--border-color, black)`
  * @param variableOf - The value of each of the element's custom properties, by its name, with its own `var()`s replaced
  * @param depth - How many fallbacks the value is in
  */
-export const substituteVariables = (value: string, variableOf: (name: string) => string | undefined, depth = 0): string | undefined => {
+const replaceVariables = (value: string, variableOf: (name: string) => string | undefined, depth = 0): string | undefined => {
     // Each var() is replaced in turn, without reading the values put in its place again, as theirs are replaced already.
     // Strings and names, with their escapes, are each read whole, so a value takes as long to read as it is long
     const names = /"(?:[^"\\\n]+|\\[^])*"?|'(?:[^'\\\n]+|\\[^])*'?|(?:[\w\u0080-\uffff#-]+|\\(?:[0-9a-f]{1,6}[ \t\r\n\f]?|[^]))+\(?/gi;
@@ -280,22 +282,21 @@ export const substituteVariables = (value: string, variableOf: (name: string) =>
         }
         const start = match.index + match[0].length;
         const end = indexOfTopLevel(value, start, ")");
-        if (value[match.index - 1] === "+" || LONE_SIGN.test(value.slice(end + 1, end + 4))) {
-            return undefined;
-        }
         const inside = value.slice(start, end);
         // The name, and its fallback after the first comma, if it has one
         const comma = indexOfTopLevel(inside, 0, ",");
         const replacement =
             variableOf(inside.slice(0, comma).trim()) ??
             (comma < inside.length && depth < DEEPEST_FALLBACK
-                ? substituteVariables(inside.slice(comma + 1).trim(), variableOf, depth + 1)
+                ? replaceVariables(inside.slice(comma + 1).trim(), variableOf, depth + 1)
                 : undefined);
         if (replacement === undefined) {
             return undefined;
         }
-        const before = match.index === from || BEFORE_WORD.includes(value[match.index - 1]) ? "" : " ";
-        const after = end + 1 >= value.length || AFTER_WORD.includes(value[end + 1]) ? "" : " ";
+        const before =
+            match.index === from || BEFORE_WORD.includes(value[match.index - 1]) ? "" : value[match.index - 1] === "+" ? NO_SPACE : " ";
+        const next = value.slice(end + 1, end + 4);
+        const after = next === "" || AFTER_WORD.includes(next[0]) ? "" : LONE_SIGN.test(next) ? NO_SPACE : " ";
         substituted += value.slice(from, match.index) + before + replacement + after;
         if (substituted.length > LONGEST_VALUE) {
             return undefined;
@@ -306,6 +307,18 @@ export const substituteVariables = (value: string, variableOf: (name: string) =>
     }
     substituted += value.slice(from);
     return substituted.length > LONGEST_VALUE ? undefined : substituted;
+};
+
+/**
+ * The value of a property with each `var()` replaced, or undefined when it is invalid: also with a `+` or `-` right next to
+ * a `var()`, here or in a custom property, as a `calc()` needs spaces around them, and no other value has them.
+ *
+ * @param value - The value, such as `1px solid var(--border-color, black)`
+ * @param variableOf - The value of each of the element's custom properties, by its name, with its own `var()`s replaced
+ */
+export const substituteVariables = (value: string, variableOf: (name: string) => string | undefined): string | undefined => {
+    const substituted = replaceVariables(value, variableOf);
+    return substituted?.includes(NO_SPACE) ? undefined : substituted;
 };
 
 /**
@@ -345,7 +358,7 @@ const customPropertiesOf = (own: ReadonlyMap<string, string>, inherited: Readonl
         }
         // eslint-disable-next-line functional/immutable-data
         resolving.push(name);
-        const substituted = substituteVariables(value, resolve);
+        const substituted = replaceVariables(value, resolve);
         // eslint-disable-next-line functional/immutable-data
         resolving.pop();
         const result = cyclic.has(name) ? undefined : substituted;
