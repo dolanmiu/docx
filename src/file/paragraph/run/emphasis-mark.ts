@@ -32,8 +32,16 @@ import { BuilderElement, type XmlComponent } from "@file/xml-components";
  * @publicApi
  */
 export const EmphasisMarkType = {
+    /** No emphasis mark, for text whose style gives it one */
+    NONE: "none",
     /** Dot emphasis mark */
     DOT: "dot",
+    /** Comma emphasis mark, above the text. Word draws a circle in Korean and Traditional Chinese */
+    COMMA: "comma",
+    /** Circle emphasis mark, above the text */
+    CIRCLE: "circle",
+    /** Dot emphasis mark, below the text */
+    UNDER_DOT: "underDot",
 } as const;
 
 type IEmphasisMarkAttributes = {
