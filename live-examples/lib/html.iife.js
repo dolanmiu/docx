@@ -8390,7 +8390,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var isForPrint = (media) => {
 		const uncommented = withoutComments(media);
 		return uncommented.trim() === "" || splitTopLevel(uncommented.toLowerCase(), ",").some((query) => {
-			if (/^[ \t\r\n\f]*not[ \t\r\n\f]+(?:screen|speech)[ \t\r\n\f]*$/.test(query)) return true;
+			if (/^[ \t\r\n\f]*not[ \t\r\n\f]+(?:screen|speech)(?:[ \t\r\n\f]+and[ \t\r\n\f]+[^ \t\r\n\f][^]*)?[ \t\r\n\f]*$/.test(query)) return true;
 			const words = query.trim().replace(/^only\s+/, "").split(/\s+/);
 			return words[0] === "print" || words.length === 1 && words[0] === "all";
 		});
