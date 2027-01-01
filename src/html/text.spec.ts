@@ -773,6 +773,25 @@ describe("htmlToContent: text", () => {
             );
         });
 
+        it.each([
+            ["ja", { eastAsia: "ja" }],
+            ["zh-TW", { eastAsia: "zh-TW" }],
+            ["ko-KR", { eastAsia: "ko-KR" }],
+            ["ar", { bidirectional: "ar" }],
+            ["he-IL", { bidirectional: "he-IL" }],
+            ["fa", { bidirectional: "fa" }],
+            ["th", { bidirectional: "th" }],
+            ["hi", { bidirectional: "hi" }],
+            // Written in Latin letters
+            ["ja-Latn", { value: "ja-Latn" }],
+            ["vi", { value: "vi" }],
+            // Not valid, or not known
+            ["en_US", { value: "en_US" }],
+            ["xx", { value: "xx" }],
+        ])("writes lang=%s as the language of its script's text", (lang, language) => {
+            expect(html(`<p lang="${lang}">a</p>`)).toBe(paragraphs(paragraph(text("a", { language }))));
+        });
+
         it("writes custom properties' values with var(), and their fallbacks", () => {
             expect(
                 html(
