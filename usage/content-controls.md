@@ -4,7 +4,7 @@
 
 Content controls mark the parts of a document to fill in, such as the blanks of a form or a contract. People fill them in in Word, and programs find them by their `tag`. To let people change nothing else, [protect the document](usage/document-protection.md) with `DocumentProtectionType.FORMS`.
 
-?> Content controls need docx 9.25.0, which isn't released yet.
+?> Content controls need docx 9.25.0.
 
 ## In a Paragraph
 

@@ -240,7 +240,7 @@ const doc = new Document({
 });
 ```
 
-?> A table's `altText` needs docx 9.25.0, which isn't released yet.
+?> A table's `altText` needs docx 9.25.0.
 
 ## Table Row
 

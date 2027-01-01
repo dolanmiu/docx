@@ -169,7 +169,7 @@ const doc = new Document({
 });
 ```
 
-?> `NONE`, `COMMA`, `CIRCLE` and `UNDER_DOT` need docx 9.25.0, which isn't released yet.
+?> `NONE`, `COMMA`, `CIRCLE` and `UNDER_DOT` need docx 9.25.0.
 
 ### Phonetic Guide (Ruby)
 

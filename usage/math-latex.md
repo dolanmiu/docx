@@ -159,7 +159,7 @@ const doc = new Document({
 | `a &= b \\ &= c` outside an environment                                                                | `MathEquationArray`, as MathJax reads it                                                                |
 | `\displaystyle`, `\label`, `\nonumber`, `\hline`, `\color`, `\textcolor` …                             | Nothing: Word works out sizes itself, and its math has no colours of its own. `\textcolor`'s math stays |
 
-?> `\genfrac` needs docx 9.25.0, which isn't released yet.
+?> `\genfrac` needs docx 9.25.0.
 
 A large operator or a function applies to the math after it, up to a relation such as `=`, a `+` or `−`, a comma, or another operator, outside brackets. So `\sum_i a_i + b` applies the sum to `a_i`, and `\int_0^1 f(x)\,dx` applies the integral to `f(x)\,dx`. LaTeX doesn't say, and Word draws them the same either way. It matters only when the equation is edited in Word.
 
