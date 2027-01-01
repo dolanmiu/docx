@@ -13705,33 +13705,56 @@ var docxHtml = (function(exports, docx, docx_math) {
 	var LONGEST_VALUE = 65536;
 	var DEEPEST_REFERENCE = 256;
 	var DEEPEST_FALLBACK = 32;
+	var BEFORE_WORD = " 	\n\r\f(,/";
+	var AFTER_WORD = " 	\n\r\f),/";
+	var LONE_SIGN = /^(?:\+(?!\.?\d)|-(?![\w.\u0080-\uffff\\-]))/;
+	var NO_SPACE = "\0";
 	/**
 	* A value with each `var()` replaced by the custom property's value, or its fallback when the element has no such
 	* property, or undefined when it has neither, as the value is then invalid, as is one longer than browsers allow.
+	*
+	* What replaces a `var()` is words of its own, whatever is next to it, so it gets a space on each side that needs one:
+	* `var(--gap)0` is `1em 0` when `--gap` is `1em`. A `+` or `-` right next to it gets `NO_SPACE`, as it isn't the same as
+	* one with a space. In a string there are no `var()`s, and `-var()` is another function.
 	*
 	* @param value - The value, such as `1px solid var(--border-color, black)`
 	* @param variableOf - The value of each of the element's custom properties, by its name, with its own `var()`s replaced
 	* @param depth - How many fallbacks the value is in
 	*/
-	var substituteVariables = (value, variableOf, depth = 0) => {
-		const references = /var\(/gi;
+	var replaceVariables = (value, variableOf, depth = 0) => {
+		const names = /"(?:[^"\\\n]+|\\[^])*"?|'(?:[^'\\\n]+|\\[^])*'?|(?:[\w\u0080-\uffff#-]+|\\(?:[0-9a-f]{1,6}[ \t\r\n\f]?|[^]))+\(?/gi;
 		let substituted = "";
 		let from = 0;
-		for (let match = references.exec(value); match; match = references.exec(value)) {
+		for (let match = names.exec(value); match; match = names.exec(value)) {
 			var _variableOf;
+			if (readAllEscapes(match[0]).toLowerCase() !== "var(") continue;
 			const start = match.index + match[0].length;
 			const end = indexOfTopLevel(value, start, ")");
 			const inside = value.slice(start, end);
 			const comma = indexOfTopLevel(inside, 0, ",");
-			const replacement = (_variableOf = variableOf(inside.slice(0, comma).trim())) !== null && _variableOf !== void 0 ? _variableOf : comma < inside.length && depth < DEEPEST_FALLBACK ? substituteVariables(inside.slice(comma + 1).trim(), variableOf, depth + 1) : void 0;
+			const replacement = (_variableOf = variableOf(inside.slice(0, comma).trim())) !== null && _variableOf !== void 0 ? _variableOf : comma < inside.length && depth < DEEPEST_FALLBACK ? replaceVariables(inside.slice(comma + 1).trim(), variableOf, depth + 1) : void 0;
 			if (replacement === void 0) return;
-			substituted += value.slice(from, match.index) + replacement;
+			const before = match.index === from || BEFORE_WORD.includes(value[match.index - 1]) ? "" : value[match.index - 1] === "+" ? NO_SPACE : " ";
+			const next = value.slice(end + 1, end + 4);
+			const after = next === "" || AFTER_WORD.includes(next[0]) ? "" : LONE_SIGN.test(next) ? NO_SPACE : " ";
+			substituted += value.slice(from, match.index) + before + replacement + after;
 			if (substituted.length > LONGEST_VALUE) return;
 			from = end + 1;
-			references.lastIndex = from;
+			names.lastIndex = from;
 		}
 		substituted += value.slice(from);
 		return substituted.length > LONGEST_VALUE ? void 0 : substituted;
+	};
+	/**
+	* The value of a property with each `var()` replaced, or undefined when it is invalid: also with a `+` or `-` right next to
+	* a `var()`, here or in a custom property, as a `calc()` needs spaces around them, and no other value has them.
+	*
+	* @param value - The value, such as `1px solid var(--border-color, black)`
+	* @param variableOf - The value of each of the element's custom properties, by its name, with its own `var()`s replaced
+	*/
+	var substituteVariables = (value, variableOf) => {
+		const substituted = replaceVariables(value, variableOf);
+		return (substituted === null || substituted === void 0 ? void 0 : substituted.includes(NO_SPACE)) ? void 0 : substituted;
 	};
 	/**
 	* The custom properties an element has: those it inherits, and its own, whose `var()`s are worked out with each other,
@@ -13755,7 +13778,7 @@ var docxHtml = (function(exports, docx, docx_math) {
 			}
 			if (resolving.length >= DEEPEST_REFERENCE) return;
 			resolving.push(name);
-			const substituted = substituteVariables(value, resolve);
+			const substituted = replaceVariables(value, resolve);
 			resolving.pop();
 			const result = cyclic.has(name) ? void 0 : substituted;
 			resolved.set(name, result);
