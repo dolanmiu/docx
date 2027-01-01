@@ -532,11 +532,16 @@ describe("htmlToContent: tables", () => {
 
         it("writes a table's border attribute around it and its cells", () => {
             const outer = { style: BorderStyle.SINGLE, size: 12, color: "000000", space: 0 };
-            expect(html('<table border="2"><tr><td>a</td></tr></table>')).toBe(
+            expect(html('<table border="2"><tr><td>a</td><td>b</td></tr></table>')).toBe(
                 formatted([
                     new Table({
                         borders: { top: outer, right: outer, bottom: outer, left: outer, insideHorizontal: NONE, insideVertical: NONE },
-                        rows: [row(cell("a", { borders: { top: SINGLE, right: SINGLE, bottom: SINGLE, left: SINGLE } }))],
+                        rows: [
+                            row(
+                                cell("a", { borders: { top: outer, right: SINGLE, bottom: outer, left: outer } }),
+                                cell("b", { borders: { top: outer, right: outer, bottom: outer, left: SINGLE } }),
+                            ),
+                        ],
                     }),
                 ]),
             );
@@ -669,6 +674,131 @@ describe("htmlToContent: tables", () => {
                     `<table style="border-collapse: collapse"><tr style="border: 1px solid red">${cells}</tr><tr><td>b</td><td>c</td></tr></table>`,
                 );
             expect(table("<td>a</td>")).toBe(table("<td>a</td><td></td>"));
+        });
+
+        // At the edge of a table, Word draws a cell's borders in place of the table's, even when the cell has none there
+        describe("at the table's edge", () => {
+            const red = { ...SINGLE, size: 12, color: "FF0000" };
+            const around = { top: red, right: red, bottom: red, left: red, insideHorizontal: NONE, insideVertical: NONE };
+
+            it.each(["collapse", "separate"])("writes the table's on the cells that have others, with border-collapse: %s", (collapse) => {
+                expect(
+                    html(
+                        `<table style="border: 2px solid red; border-collapse: ${collapse}"><tr><td style="border-bottom: 1px solid">a</td><td>b</td></tr><tr><td>c</td><td style="border-left: 1px solid">d</td></tr></table>`,
+                    ),
+                ).toBe(
+                    formatted([
+                        new Table({
+                            borders: around,
+                            rows: [
+                                row(cell("a", { borders: { top: red, right: NONE, bottom: SINGLE, left: red } }), cell("b")),
+                                row(cell("c"), cell("d", { borders: { top: NONE, right: red, bottom: red, left: SINGLE } })),
+                            ],
+                        }),
+                    ]),
+                );
+            });
+
+            it.each(["collapse", "separate"])("writes the wider of the cell's and the table's, with border-collapse: %s", (collapse) => {
+                const blue = { ...SINGLE, size: 18, color: "0000FF" };
+                expect(
+                    html(
+                        `<table style="border: 2px solid red; border-collapse: ${collapse}"><tr><td style="border: 1px solid">a</td><td style="border: 3px solid blue">b</td></tr></table>`,
+                    ),
+                ).toBe(
+                    formatted([
+                        new Table({
+                            borders: around,
+                            rows: [
+                                row(
+                                    cell("a", { borders: { top: red, right: SINGLE, bottom: red, left: red } }),
+                                    cell("b", { borders: { top: blue, right: blue, bottom: blue, left: blue } }),
+                                ),
+                            ],
+                        }),
+                    ]),
+                );
+            });
+
+            it("writes the table's around the rows that have borders, and the cells they span or are given", () => {
+                expect(
+                    html(
+                        '<table style="border: 2px solid red; border-collapse: collapse"><tr style="border-bottom: 1px solid"><td>a</td></tr><tr><td colspan="2" rowspan="2" style="border-top: 1px solid">b</td><td>c</td></tr><tr><td>d</td></tr></table>',
+                    ),
+                ).toBe(
+                    formatted([
+                        new Table({
+                            borders: around,
+                            rows: [
+                                row(
+                                    cell("a", { borders: { top: red, right: NONE, bottom: SINGLE, left: red } }),
+                                    cell("", { borders: { top: red, right: NONE, bottom: SINGLE, left: NONE } }),
+                                    cell("", { borders: { top: red, right: red, bottom: SINGLE, left: NONE } }),
+                                ),
+                                row(
+                                    cell("b", {
+                                        columnSpan: 2,
+                                        rowSpan: 2,
+                                        borders: { top: SINGLE, right: NONE, bottom: red, left: red },
+                                    }),
+                                    cell("c"),
+                                ),
+                                row(cell("d")),
+                            ],
+                        }),
+                    ]),
+                );
+            });
+
+            it("writes those of a right-to-left table on the sides of the page they are on", () => {
+                // Word reads the left border of a right-to-left table, and of its cells, as its start, on the right of the page
+                const written = html(
+                    '<table dir="rtl" style="border-right: 2px solid red; border-collapse: collapse"><tr><td style="border-bottom: 1px solid">a</td><td style="border-bottom: 1px solid">b</td></tr></table>',
+                );
+                const sides = (side: string): readonly string[] =>
+                    [...written.matchAll(new RegExp(`<w:tcBorders>.*?<w:${side} w:val="(\\w+)"`, "g"))].map(([, style]) => style);
+                expect(sides("left")).toEqual(["single", "none"]);
+                expect(sides("right")).toEqual(["none", "none"]);
+            });
+
+            it("writes the one whose style CSS puts before the other's when they are as wide, and the cell's when they have the same", () => {
+                const table = (tableStyle: string, cellStyle: string): string =>
+                    `<table style="border: 3px ${tableStyle} red; border-collapse: collapse"><tr><td style="border: 3px ${cellStyle} blue">a</td></tr></table>`;
+                const colorOf = (source: string): string | undefined =>
+                    /^.*<w:top w:val="\w+" w:color="(\w+)"/.exec(
+                        html(source).replace(/<w:tblPr>.*<\/w:tblPr>(?=.*<w:tcBorders>)/, ""),
+                    )?.[1];
+                const styles = ["double", "solid", "dashed", "dotted", "ridge", "outset", "groove", "inset"];
+                for (const [index, style] of styles.entries()) {
+                    expect(colorOf(table(style, style))).toBe("0000FF");
+                    for (const weaker of styles.slice(index + 1)) {
+                        expect(colorOf(table(weaker, style))).toBe("0000FF");
+                        expect(colorOf(table(style, weaker))).toBe("FF0000");
+                    }
+                }
+            });
+
+            it.each([
+                ["the table's", '<table style="border-style: hidden; border-collapse: collapse">'],
+                [
+                    "the one it inherits",
+                    '<div style="border-style: hidden"><table style="border-style: inherit; border-collapse: collapse">',
+                ],
+                ["its row group's", '<table style="border: 2px solid red; border-collapse: collapse"><tbody style="border-style: hidden">'],
+            ])("writes none where %s is hidden, which leaves only the borders inside the table", (_, start) => {
+                const source = (cellStart: string): string =>
+                    `${start}<tr>${cellStart}a</td>${cellStart}b</td></tr><tr>${cellStart}c</td>${cellStart}d</td></tr></table>`;
+                const written = html(source('<td style="border: 1px solid">'));
+                const sides = [...written.matchAll(/<w:tcBorders>(.*?)<\/w:tcBorders>/g)].map(([, borders]) =>
+                    [...borders.matchAll(/<w:(\w+) w:val="single"/g)].map(([, side]) => side).join(" "),
+                );
+                expect(sides).toEqual(["bottom right", "left bottom", "top right", "top left"]);
+            });
+
+            it("writes the cell's where the table's is hidden and the borders are separate, as a browser does", () => {
+                const table = (css: string): string => html(`<table style="${css}"><tr><td style="border: 1px solid">a</td></tr></table>`);
+                expect(table("border-style: hidden")).toBe(table(""));
+            });
         });
 
         it("writes the borders at the start and end of a right-to-left row, or its group, on the cells there", () => {

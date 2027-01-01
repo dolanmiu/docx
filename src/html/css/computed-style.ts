@@ -113,6 +113,8 @@ export type ComputedStyle = {
         readonly bottom?: BorderSide;
         readonly left?: BorderSide;
     };
+    /** The sides whose border is `hidden`, which takes away the borders it meets in a table whose borders are collapsed */
+    readonly hiddenBorders: readonly Side[];
     /** The colours of its borders, even of those it doesn't have, as the elements in it can inherit them */
     readonly borderColor: Readonly<Record<Side, string>>;
     /** The background colour, six hex digits, or undefined when the background is transparent */
@@ -171,6 +173,7 @@ export const ROOT_STYLE: ComputedStyle = {
     hasSidePadding: false,
     borderColor: { top: "currentcolor", right: "currentcolor", bottom: "currentcolor", left: "currentcolor" },
     border: {},
+    hiddenBorders: [],
 };
 
 // The sizes of the font size keywords, in points
@@ -219,7 +222,8 @@ const JOINS_MARGINS: ReadonlySet<string> = new Set(["block", "list-item", "inlin
 export const isInlineBlock = (display: string): boolean => /^inline-(?:block|flex|grid|table)$/.test(display);
 
 /** A side of a box */
-type Side = "top" | "right" | "bottom" | "left";
+const SIDES = ["top", "right", "bottom", "left"] as const;
+type Side = (typeof SIDES)[number];
 
 /** The value a property has in its first cascaded value that `read` reads, `inherit` for the parent's, or the default */
 const valueOf = <T>(
@@ -415,9 +419,15 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         bottom: borderColorOf("bottom"),
         left: borderColorOf("left"),
     };
+    const styleOfBorder = (side: Side): string | undefined =>
+        own<string | undefined>(
+            `border-${side}-style`,
+            borderStyleOf,
+            parent.hiddenBorders.includes(side) ? "hidden" : parent.border[side]?.style,
+        );
     /** A border's style and width, whatever its colour */
     const borderLineOf = (side: Side): Omit<BorderSide, "color"> | undefined => {
-        const style = own(`border-${side}-style`, borderStyleOf, parent.border[side]?.style);
+        const style = styleOfBorder(side);
         if (style === undefined || style === "none" || style === "hidden") {
             return undefined;
         }
@@ -644,6 +654,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         hasSidePadding: paddingRight !== undefined || paddingLeft !== undefined,
         borderColor,
         border: { top: borderOf("top"), right: borderOf("right"), bottom: borderOf("bottom"), left: borderOf("left") },
+        hiddenBorders: SIDES.filter((side) => styleOfBorder(side) === "hidden"),
         backgroundColor: backgroundColor === "transparent" ? undefined : backgroundColor,
         width: size("width", "width", ["auto"]),
         height: size("height", "height", ["auto"]),
