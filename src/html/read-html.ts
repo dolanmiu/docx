@@ -1570,6 +1570,12 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     // The <col>s after the last column have none
     const givenSizes = allSizes.slice(0, width);
     const placedCells = cellsInGrid.map((cell) => ({ ...cell, columns: Math.min(cell.columns, width - cell.column) }));
+    // The cells that start in each row, which are found once, as a table can have many of both
+    const cellsOfRows = rowStates.map((): (typeof placedCells)[number][] => []);
+    for (const cell of placedCells) {
+        // eslint-disable-next-line functional/immutable-data
+        cellsOfRows[cell.row].push(cell);
+    }
     const columnWidths = columnWidthsOf(givenSizes, width);
     // In a table with a width, columns in pixels have what is left when all of the others are percentages
     const isRestInPixels = style.width && givenSizes.length === width && givenSizes.every(Boolean) && givenSizes.some(isPercentage);
@@ -1665,7 +1671,7 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     };
 
     const rows: readonly RowBlock[] = rowStates.map(({ state: rowState, header }, rowNumber) => {
-        const own = placedCells.filter((cell) => cell.row === rowNumber);
+        const own = cellsOfRows[rowNumber];
         const free = Array.from({ length: width }, (_, column) => column).filter((column) => !taken.has(`${rowNumber} ${column}`));
         const heights = [rowState.style.height, ...own.map((cell) => cell.state.style.height)].flatMap((height) =>
             height && "points" in height ? [height.points] : [],
