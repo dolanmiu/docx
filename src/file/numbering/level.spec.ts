@@ -115,6 +115,16 @@ describe("Level", () => {
         });
     });
 
+    describe("restartAfterLevel", () => {
+        it("should count the level from 1, with 0 for never, after the level's format", () => {
+            const restartOf = (restartAfterLevel: number | false): object =>
+                new Formatter().format(new Level({ level: 2, format: LevelFormat.DECIMAL, restartAfterLevel }))["w:lvl"][2];
+            expect(restartOf(0)).to.deep.equal({ "w:lvlRestart": { _attr: { "w:val": 1 } } });
+            expect(restartOf(1)).to.deep.equal({ "w:lvlRestart": { _attr: { "w:val": 2 } } });
+            expect(restartOf(false)).to.deep.equal({ "w:lvlRestart": { _attr: { "w:val": 0 } } });
+        });
+    });
+
     describe("isLegalNumberingStyle", () => {
         it("should work", () => {
             const concreteNumbering = new Level({

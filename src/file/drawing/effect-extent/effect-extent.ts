@@ -11,6 +11,8 @@
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
 import { wholeNumber } from "@util/values";
 
+import type { OutlineOptions } from "../inline/graphic/graphic-data/pic/shape-properties/outline/outline";
+
 /**
  * Attributes for effect extent.
  */
@@ -96,3 +98,9 @@ export const createEffectExtent = ({ top, right, bottom, left }: EffectExtentAtt
             },
         },
     });
+
+/** Creates the effect extent of an inline or floating drawing: the one it is given, or else room for its outline. */
+export const createDrawingEffectExtent = (effectExtent?: EffectExtentAttributes, outline?: OutlineOptions): XmlComponent => {
+    const reach = outline ? (outline.width ?? 9525) * 2 : 0;
+    return createEffectExtent(effectExtent ?? { top: reach, right: reach, bottom: reach, left: reach });
+};
