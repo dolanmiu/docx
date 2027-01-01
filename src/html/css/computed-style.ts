@@ -386,9 +386,14 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
             if (keywordSize !== undefined) {
                 return keywordSize;
             }
-            const { baseFontSize: size, rootFontSize: rootSize } = parent;
-            const length = parseLength(value, { fontSize: size, rootFontSize: rootSize, percentOf: size });
-            return length && length.value >= 0 ? toPoints(length, size, rootSize, size) : undefined;
+            const length = parseLength(value, {
+                fontSize: parent.baseFontSize,
+                rootFontSize: parent.rootFontSize,
+                percentOf: parent.baseFontSize,
+            });
+            return length && length.value >= 0
+                ? toPoints(length, parent.baseFontSize, parent.rootFontSize, parent.baseFontSize)
+                : undefined;
         },
         parent.fontSize,
     );

@@ -7,7 +7,7 @@
  */
 import { parseColor } from "./css-color";
 import { splitTopLevel } from "./css-syntax";
-import { isCssWideKeyword, isMathFunction, listOf, parseLength, type RelativeTo, wordsOf } from "./css-values";
+import { type RelativeTo, isCssWideKeyword, isMathFunction, listOf, parseLength, wordsOf } from "./css-values";
 
 /** A property and its value */
 export type PropertyValue = readonly [property: string, value: string];
