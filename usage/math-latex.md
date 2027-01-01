@@ -1,6 +1,6 @@
 # Math from LaTeX
 
-<!-- cspell:ignore injlim projlim varinjlim varprojlim binom infty textrm pmatrix bmatrix Bmatrix vmatrix Vmatrix smallmatrix dcases rcases alignat alignedat flalign eqnarray gathered multline displaymath subarray substack mathbb mathcal mathscr mathfrak mathsf mathtt mathrm mathit mathbf boldsymbol textbf operatorname overbrace underbrace overbracket underbracket overparen underparen overset underset stackrel xrightarrow xleftarrow bcancel xcancel hphantom vphantom mathstrut nolimits bigcup bigcap bigoplus bigotimes iint iiint oint nicefrac sfrac dfrac tfrac cfrac dbinom tbinom lvert rvert langle rangle lfloor rfloor lceil rceil pmod bmod varepsilon newcommand textcolor widehat widetilde ddot dddot mathring overrightarrow overleftarrow Bigl Bigr biggl biggr texmath -->
+<!-- cspell:ignore genfrac injlim projlim varinjlim varprojlim binom infty textrm pmatrix bmatrix Bmatrix vmatrix Vmatrix smallmatrix dcases rcases alignat alignedat flalign eqnarray gathered multline displaymath subarray substack mathbb mathcal mathscr mathfrak mathsf mathtt mathrm mathit mathbf boldsymbol textbf operatorname overbrace underbrace overbracket underbracket overparen underparen overset underset stackrel xrightarrow xleftarrow bcancel xcancel hphantom vphantom mathstrut nolimits bigcup bigcap bigoplus bigotimes iint iiint oint nicefrac sfrac dfrac tfrac cfrac dbinom tbinom lvert rvert langle rangle lfloor rfloor lceil rceil pmod bmod varepsilon newcommand textcolor widehat widetilde ddot dddot mathring overrightarrow overleftarrow Bigl Bigr biggl biggr texmath -->
 
 !> Math from LaTeX requires an understanding of [Math](usage/math.md).
 
@@ -131,6 +131,7 @@ const doc = new Document({
 | `\frac`, `\dfrac`, `\tfrac`, `\cfrac`, `{a \over b}`                                                   | `MathFraction`                                                                                          |
 | `\nicefrac`, `\sfrac`                                                                                  | `MathFraction` with `type: "skewed"`                                                                    |
 | `\binom`, `\dbinom`, `\tbinom`, `{n \choose k}`, `{a \atop b}`                                         | `MathFraction` with `type: "noBar"`, in `MathBrackets` for a binomial                                   |
+| `\genfrac{(}{)}{0pt}{}{n}{k}`                                                                          | `MathFraction`, with no bar if its thickness is 0, in `MathBrackets` if it has delimiters               |
 | `\sqrt{x}`, `\sqrt[3]{x}`                                                                              | `MathRadical`                                                                                           |
 | `\sum`, `\prod`, `\coprod`, `\int`, `\iint`, `\iiint`, `\oint`, `\bigcup`, `\bigcap`, `\bigoplus` …    | `MathLargeOperator`, with `\limits` and `\nolimits` as `limits`                                         |
 | `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\operatorname{rank}` …                                         | `MathFunction`, with its name upright, in which `-` is a hyphen and `*` an asterisk                     |
@@ -157,6 +158,8 @@ const doc = new Document({
 | `equation`                                                                                             | Its math, or a `MathEquationArray` of one row with a `\tag`                                             |
 | `a &= b \\ &= c` outside an environment                                                                | `MathEquationArray`, as MathJax reads it                                                                |
 | `\displaystyle`, `\label`, `\nonumber`, `\hline`, `\color`, `\textcolor` …                             | Nothing: Word works out sizes itself, and its math has no colours of its own. `\textcolor`'s math stays |
+
+?> `\genfrac` needs docx 9.25.0, which isn't released yet.
 
 A large operator or a function applies to the math after it, up to a relation such as `=`, a `+` or `−`, a comma, or another operator, outside brackets. So `\sum_i a_i + b` applies the sum to `a_i`, and `\int_0^1 f(x)\,dx` applies the integral to `f(x)\,dx`. LaTeX doesn't say, and Word draws them the same either way. It matters only when the equation is edited in Word.
 

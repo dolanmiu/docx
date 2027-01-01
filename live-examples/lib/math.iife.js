@@ -2153,7 +2153,7 @@ var docxMath = (function(exports, docx) {
 			}
 			if (source[index] === "[") readRawOption();
 		};
-		/** Reads what is between braces in an array's columns, such as `*`'s `{2}`, without the comments, spaces and braces in it */
+		/** Reads what is between braces, such as the `{2}` of `*` in an array's columns, without the comments, spaces and braces in it */
 		const readColumnGroup = (what) => {
 			const start = index;
 			if (!isCharacter(next(), "{")) return fail(`${what} needs an argument in braces`, start);
@@ -2429,6 +2429,17 @@ var docxMath = (function(exports, docx) {
 			}
 			const role = roleOf(token.value);
 			return (_DELIMITER_CHARACTERS = DELIMITER_CHARACTERS.get(token.value)) !== null && _DELIMITER_CHARACTERS !== void 0 ? _DELIMITER_CHARACTERS : role === "open" || role === "close" ? token.value : fail(`${what} can't take "${token.value}", which isn't a delimiter`, token.start);
+		};
+		/** Reads a delimiter as an argument, in braces or not. Empty braces are none */
+		const readDelimiterArgument = (what) => {
+			var _peek$start, _peek;
+			const start = (_peek$start = (_peek = peek()) === null || _peek === void 0 ? void 0 : _peek.start) !== null && _peek$start !== void 0 ? _peek$start : index;
+			if (!isCharacter(peek(), "{")) return readDelimiter(what);
+			next();
+			const delimiter = isCharacter(peek(), "}") ? "" : readDelimiter(what);
+			if (!isCharacter(peek(), "}")) return fail(`${what} needs one delimiter in these braces, such as {(}, or none`, start);
+			next();
+			return delimiter;
 		};
 		const parseLeftRight = (font, start) => {
 			const open = readDelimiter("\\left");
@@ -2764,6 +2775,27 @@ var docxMath = (function(exports, docx) {
 							denominator,
 							type: "noBar"
 						})] })
+					};
+				}
+				case "genfrac": {
+					const open = readDelimiterArgument(what);
+					const close = readDelimiterArgument(what);
+					const type = parseFloat(readColumnGroup(what).replace(",", ".")) === 0 ? "noBar" : void 0;
+					readRawGroup(what);
+					const numerator = orSpace(readMath(font, what));
+					const denominator = orSpace(readMath(font, what));
+					const fraction = new docx.MathFraction({
+						numerator,
+						denominator,
+						type
+					});
+					return {
+						kind: "built",
+						component: open || close ? new MathBrackets({
+							open,
+							close,
+							children: [fraction]
+						}) : fraction
 					};
 				}
 				case "sqrt": {
