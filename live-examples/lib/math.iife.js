@@ -1639,29 +1639,41 @@ var docxMath = (function(exports, docx) {
 		[.5, " "],
 		[1, " "]
 	];
-	/** LaTeX's units in em, in its usual 10pt font */
-	var UNITS = {
-		em: 1,
-		ex: .43,
-		mu: 1 / 18,
-		pt: .1,
-		bp: .1,
-		pc: 1.2,
-		mm: .285,
-		cm: 2.85,
-		in: 7.23
-	};
-	/** A width, such as `1em`, and how much it can stretch and shrink, such as `plus 2pt`, which is nothing to Word */
-	var WIDTH = /^([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*(em|ex|mu|pt|bp|pc|mm|cm|in)(?:\s*(?:plus|minus)\s*[-+]?[\d.]+\s*(?:em|ex|mu|pt|bp|pc|mm|cm|in|fil{1,3}))*/;
-	/** The space closest to a width, up to a quad: none for a negative one, which Word has no way to write, and a quad for one it can't read */
+	/** LaTeX's units, and the lengths it has names for that formulas are spaced with, in em, in its usual 10pt font */
+	var UNITS = /* @__PURE__ */ new Map([
+		["em", 1],
+		["ex", .43],
+		["mu", 1 / 18],
+		["pt", .1],
+		["bp", .1],
+		["pc", 1.2],
+		["mm", .285],
+		["cm", 2.85],
+		["in", 7.23],
+		["\\nulldelimiterspace", .12],
+		["\\thinmuskip", 3 / 18],
+		["\\medmuskip", 4 / 18],
+		["\\thickmuskip", 5 / 18],
+		["\\arraycolsep", .5],
+		["\\parindent", 1.5]
+	]);
+	/**
+	* A width, such as `1em` or `-\thinmuskip`, and how much it can stretch and shrink, such as `plus 2pt`, which is nothing to
+	* Word. Only a length with a name can be without a number
+	*/
+	var WIDTH = /^([-+]?(?:\d+(?:\.\d*)?|\.\d+|(?=\s*\\)))\s*(em|ex|mu|pt|bp|pc|mm|cm|in|\\(?:nulldelimiterspace|(?:thin|med|thick)muskip|arraycolsep|parindent)(?![A-Za-z]))(?:\s*(?:plus|minus)\s*[-+]?[\d.]+\s*(?:em|ex|mu|pt|bp|pc|mm|cm|in|fil{1,3}))*/;
+	/**
+	* The space closest to a width, up to a quad: none for a negative one, which Word has no way to write, and a quad for
+	* another one it can't read, such as `0.5\textwidth`
+	*/
 	var spaceOfWidth = (width) => {
 		var _WIDTH$exec;
 		const [, amount, unit] = (_WIDTH$exec = WIDTH.exec(width)) !== null && _WIDTH$exec !== void 0 ? _WIDTH$exec : [
 			void 0,
-			"1",
+			width.startsWith("-") ? "-" : "",
 			"em"
 		];
-		const em = Number(amount) * UNITS[unit];
+		const em = Number(/\d/.test(amount) ? amount : `${amount}1`) * UNITS.get(unit);
 		return SPACES_BY_WIDTH.reduce((closest, space) => Math.abs(space[0] - em) < Math.abs(closest[0] - em) ? space : closest)[1];
 	};
 	/** Functions, which LaTeX writes upright with a thin space after them */

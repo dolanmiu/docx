@@ -171,7 +171,7 @@ latexToMath: unknown command \foo, at character 10 of "\frac{a}{\foo}"
 Catch it to write the LaTeX some other way, such as in a `TextRun`. These aren't read, or are read only in part:
 
 - commands defined with `\newcommand` or `\def`, which can be replaced in the text first;
-- spacing in units, such as `\hspace{…}`, `\kern`, `\mkern` and `\hskip`: it is written as the closest space, up to a quad, and negative spacing is left out;
+- spacing by a width, such as `\hspace{1em}`, `\kern3pt` and `\mskip\thinmuskip`: it is written as the closest space, up to a quad, and negative spacing, such as `\kern-\nulldelimiterspace`, is left out;
 - `\textbf{…}` is written as normal text, not bold;
 - LaTeX's automatic equation numbers: `align` numbers its rows only with `\tag`.
 
