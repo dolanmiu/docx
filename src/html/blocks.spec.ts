@@ -876,6 +876,22 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("reads the rules nested in a rule, and the rule's declarations before and after them", () => {
+            const css =
+                ".a { color: red; b { color: blue } font-style: italic; &.x { @media print { color: green } @media screen { color: gray } } }";
+            expect(html(`<style>${css}</style><p class="a">a <b>b</b></p><p class="a x">c</p>`)).toBe(
+                paragraphs(
+                    new Paragraph({
+                        children: [
+                            text("a ", { italics: true, color: "FF0000" }),
+                            text("b", { bold: true, italics: true, color: "0000FF" }),
+                        ],
+                    }),
+                    new Paragraph({ children: [text("c", { italics: true, color: "008000" })] }),
+                ),
+            );
+        });
+
         it("gives the style attribute's value over a style sheet's, and a style sheet's over a presentational attribute's", () => {
             expect(html('<style>p { text-align: left; color: red }</style><p align="right" style="color: blue">a</p>')).toBe(
                 paragraphs(new Paragraph({ alignment: AlignmentType.LEFT, children: [text("a", { color: "0000FF" })] })),

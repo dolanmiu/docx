@@ -8,7 +8,7 @@ import { descendantsOf } from "../dom";
 import { type ComputedStyle, ROOT_STYLE, computeStyle } from "./computed-style";
 import { compileUserAgentStyleSheet, createCascade, substituteVariables } from "./css-cascade";
 import { expandShorthand } from "./css-shorthands";
-import { isForPrint, parseDeclarations, parseStyleSheet, splitTopLevel, withoutComments } from "./css-syntax";
+import { type StyleRule, isForPrint, parseDeclarations, parseStyleSheet, splitTopLevel, withoutComments } from "./css-syntax";
 import { isCssWideKeyword, listOf, parseLength, parseNumber, toPoints, unquote, wordsOf } from "./css-values";
 import { presentationalHints } from "./presentational-hints";
 
@@ -73,6 +73,58 @@ describe("CSS", () => {
                 { layer: [], selectors: "a", declarations: [{ property: "color", value: "red", important: false }] },
                 { layer: [], selectors: "b", declarations: [{ property: "color", value: "blue", important: false }] },
             ]);
+        });
+
+        describe("nested rules", () => {
+            // Each rule's selectors, after those of the rules it is nested in, and its declarations as text
+            const rulesOf = (css: string): readonly (readonly string[])[] => {
+                const pathOf = (rule?: StyleRule): readonly string[] => (rule ? [...pathOf(rule.parent), rule.selectors] : []);
+                return parseStyleSheet(css).map((rule) => [
+                    ...pathOf(rule),
+                    rule.declarations.map(({ property, value }) => `${property}: ${value}`).join("; "),
+                ]);
+            };
+
+            it("reads them in order with the declarations before, between and after them", () => {
+                expect(
+                    rulesOf("a { top: 1px; & b { top: 2px; i { top: 3px } } left: 1px; right: 1px; > u { top: 4px } bottom: 1px }"),
+                ).toEqual([
+                    ["a", "top: 1px"],
+                    ["a", "& b", "top: 2px"],
+                    ["a", "& b", "i", "top: 3px"],
+                    ["a", "left: 1px; right: 1px"],
+                    ["a", "> u", "top: 4px"],
+                    ["a", "bottom: 1px"],
+                ]);
+            });
+
+            it("reads those in @supports, @layer and @media for print in a rule, which can have declarations of the rule's own", () => {
+                expect(
+                    rulesOf("a { @supports (top: 1px) { top: 1px; b { top: 2px } } @media screen { top: 3px } @media print { top: 4px } }"),
+                ).toEqual([
+                    ["a", "top: 1px"],
+                    ["a", "b", "top: 2px"],
+                    ["a", "top: 4px"],
+                ]);
+                expect(parseStyleSheet("a { @layer x { top: 1px } }").map(({ layer, selectors }) => [layer, selectors])).toEqual([
+                    [["x"], ""],
+                    [["x"], "a"],
+                ]);
+            });
+
+            it("reads a custom property with a block in its value as a declaration, up to its semicolon", () => {
+                expect(rulesOf("a { --x: { top: 1px } top: 2px; left: 1px; --y:{}; right: 1px }")).toEqual([
+                    ["a", "left: 1px; right: 1px"],
+                ]);
+            });
+
+            it("leaves out blocks nested too deep, without running out of stack", () => {
+                const nested = (depth: number): string => `${"a{".repeat(depth)}top:1px${"}".repeat(depth)}`;
+                expect(rulesOf(nested(32))).toEqual([[..."a".repeat(32), "top: 1px"]]);
+                expect(rulesOf(nested(33))).toEqual([]);
+                expect(rulesOf(nested(10_000))).toEqual([]);
+                expect(rulesOf(`${"@media print{".repeat(10_000)}a{top:1px}`)).toEqual([]);
+            });
         });
 
         it("reads the layers and rules of a very long style sheet", () => {
@@ -529,11 +581,88 @@ describe("CSS", () => {
             expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["blue", "red", "green", "yellow", "gray"]);
         });
 
-        it("ranks :where() as not specific, and :is() and :not() as their most specific selector", () => {
-            const { element, cascade } = cascadeOf('<p id="a" class="c">x</p>', [
-                ":where(#a) { color: a } p { color: b } :is(.c, #a) { color: c } :not(.d) { color: d }",
+        it("ranks :where() as not specific, and :is(), :not() and :has() as their most specific selector", () => {
+            const { element, cascade } = cascadeOf('<p id="a" class="c"><b>x</b></p>', [
+                ":where(#a) { color: a } p { color: b } :is(.c, #a) { color: c } :not(.d) { color: d } :has(> b) { color: e }",
             ]);
-            expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["c", "d", "b", "a", "gray"]);
+            expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["c", "d", "e", "b", "a", "gray"]);
+        });
+
+        it.each([
+            ["div { p { color: x } }", true],
+            ["div { & p { color: x } }", true],
+            ["div { > .b { color: x } }", true],
+            ["div { > i { color: x } }", false],
+            ["i { + p { color: x } }", true],
+            ["p { div & { color: x } }", true],
+            ["p { i + & { color: x } }", true],
+            ["i, p { &.b { color: x } }", true],
+            [".b { p& { color: x } }", true],
+            ["i { :is(&, .b) { color: x } }", true],
+            ["i { :not(&) { color: x } }", true],
+            ["div { p { &.b { color: x } } }", true],
+            ["p { @supports (color: x) { @media print { &.b { color: x } } } }", true],
+            // An & in a string, or an escaped one, is a character of it
+            [`div { [title="&"] { color: x } }`, true],
+            [`p { [title="&"] { color: x } }`, false],
+            ["div { .\\& { color: x } }", true],
+            // It isn't valid before a type, and never matches a pseudo-element
+            ["div { &p { color: x } }", false],
+            ["p::before { & { color: x } }", false],
+            ["p { &:hover { color: x } }", false],
+            ["p { &:nth-child { color: x } }", false],
+            ["i, p { b, + & { color: x } }", true],
+            [`div { [title='&'] { color: x } }`, true],
+            ["p { --x: { & { color: x } } }", false],
+            ["p { b, { color: x } }", false],
+            ["p:nope { & { color: x } }", false],
+        ])("reads the nested rule in %s: %s", (css, isMatched) => {
+            const { element, cascade } = cascadeOf('<div><i></i><p id="a" class="b &amp;" title="&amp;">x</p></div>', [css]);
+            expect(cascade(element("a"), new Map()).values.get("color")).toEqual([...(isMatched ? ["x"] : []), "gray"]);
+        });
+
+        it("ranks an & as the most specific selector of its rule, even one that matches nothing, but not the rule's own declarations", () => {
+            const { element, cascade } = cascadeOf('<p id="a" class="c">x</p>', [
+                "p, #x:hover { & { color: a } color: b } .c { color: c }",
+            ]);
+            expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["a", "c", "b", "gray"]);
+        });
+
+        it("doesn't count a selector for a pseudo-element in what an & is as specific as", () => {
+            const { element, cascade } = cascadeOf('<p id="a" class="c">x</p>', ["p, #x::before { & { color: a } } .c { color: c }"]);
+            expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["c", "a", "gray"]);
+        });
+
+        it("ranks an & in :is(), and one two rules up, as it does any other", () => {
+            const { element, cascade } = cascadeOf('<p id="a" class="c">x</p>', [
+                "p, #x { :is(&) { color: a } & { & { color: b } } } .c { color: c }",
+            ]);
+            expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["b", "a", "c", "gray"]);
+        });
+
+        it("ranks :nth-child() and :nth-last-child() as a class, and as the most specific selector of their list too", () => {
+            const { element, cascade } = cascadeOf('<div><p id="a" class="c">x</p></div>', [
+                ":nth-child(1 of i, #a) { color: a } :nth-last-child(1 OF p) { color: b } .c { color: c } :nth-child(odd) { color: d }",
+            ]);
+            expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["a", "b", "d", "c", "gray"]);
+        });
+
+        it.each(["#a { :nth-child(1 of &) { color: x } }", "#a { :nth-last-child(1 of i, &) { color: x } }"])(
+            "ranks the & in the list of %s as it does any other",
+            (css) => {
+                const { element, cascade } = cascadeOf('<div><p id="a" class="c">x</p></div>', [`${css} .c { color: c }`]);
+                expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["x", "c", "gray"]);
+            },
+        );
+
+        it("leaves out a selector too deep to read", () => {
+            const { element, cascade } = cascadeOf('<p id="a">x</p>', [`${":not(".repeat(2000)}p${")".repeat(2000)} { color: x }`]);
+            expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["gray"]);
+        });
+
+        it("matches the rules around a nested rule once for each element", () => {
+            const { element, cascade } = cascadeOf('<p id="a">x</p>', [`p{${"&&{".repeat(31)}color:x${"}".repeat(32)}`]);
+            expect(cascade(element("a"), new Map()).values.get("color")).toEqual(["x", "gray"]);
         });
 
         it("works out custom properties, with those it inherits, and var() in their values", () => {

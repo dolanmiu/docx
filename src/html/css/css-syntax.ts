@@ -27,6 +27,8 @@ export type StyleRule = {
     readonly layer: LayerPath;
     readonly selectors: string;
     readonly declarations: readonly Declaration[];
+    /** The rule it is nested in, if it is in one */
+    readonly parent?: StyleRule;
 };
 
 /** The closing bracket of each opening one */
@@ -178,6 +180,8 @@ const GROUPING_RULES: ReadonlySet<string> = new Set(["media", "supports", "layer
  * `@layer` blocks. Other at-rules, such as `@import`, `@font-face` and `@page`, are left out, as are rules whose
  * selectors are empty and the HTML comment marks a style sheet in a `<style>` can have.
  *
+ * A rule with nested rules gives one for each part of its own declarations: those before, between and after them.
+ *
  * Where a layer is named first decides its importance, even without rules in it, so each `@layer` also gives a rule
  * without selectors for each of its layers.
  */
@@ -227,9 +231,30 @@ const layersOf = (names: string, parent: LayerPath, hasBlock: boolean): readonly
     return paths.flat().every(isLayerName) && !(hasBlock && paths.length > 1) ? paths.map((path) => [...parent, ...path]) : [];
 };
 
-const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
+// How many blocks can be in each other, so a long chain of them can't run out of stack. Deeper ones are left out
+const DEEPEST_BLOCK = 32;
+
+/** The rules of a style sheet, or of the block of an at-rule or of a rule. The block of a rule has its own declarations */
+const rulesOf = (css: string, layer: LayerPath, rule?: StyleRule, depth: number = 0): readonly StyleRule[] => {
+    if (depth > DEEPEST_BLOCK) {
+        return [];
+    }
     const rules: StyleRule[] = [];
+    // One at a time, as a call can't take the rules of a very long style sheet as its arguments
+    const addRules = (added: readonly StyleRule[]): void => {
+        for (const each of added) {
+            // eslint-disable-next-line functional/immutable-data
+            rules.push(each);
+        }
+    };
     let index = 0;
+    let declarationsStart = 0;
+    const addDeclarations = (end: number): void => {
+        const declarations = rule ? parseDeclarations(css.slice(declarationsStart, end)) : [];
+        if (rule && declarations.length > 0) {
+            addRules([{ ...rule, layer, declarations }]);
+        }
+    };
     while (index < css.length) {
         const blockStart = indexOfTopLevel(css, index, "{;");
         // CSS's CDO and CDC tokens, which a style sheet in an old <style> has around it, separate what is either side
@@ -241,29 +266,28 @@ const rulesOf = (css: string, layer: LayerPath): readonly StyleRule[] => {
             // eslint-disable-next-line functional/immutable-data
             rules.push({ layer: named, selectors: "", declarations: [] });
         }
-        if (css[blockStart] !== "{") {
-            // A statement at-rule, such as @import, or what is left at the end
-            index = blockStart + 1;
+        if (css[blockStart] !== "{" || (rule && /^--[^\s:]*\s*:/.test(prelude))) {
+            // A declaration, a custom property's having a block in it or not, a statement at-rule, such as @import, or
+            // what is left at the end
+            index = indexOfTopLevel(css, blockStart, ";") + 1;
             continue;
         }
         const blockEnd = indexOfTopLevel(css, blockStart + 1, "}");
         const block = css.slice(blockStart + 1, blockEnd);
+        addDeclarations(index);
         index = blockEnd + 1;
+        declarationsStart = index;
 
         if (atRule) {
             const [, name, condition] = atRule;
             const isUsed = isLayer ? layers.length > 0 : name.toLowerCase() !== "media" || isForPrint(condition);
             if (GROUPING_RULES.has(name.toLowerCase()) && isUsed) {
-                // One at a time, as a call can't take the rules of a very long style sheet as its arguments
-                for (const rule of rulesOf(block, layers[0] ?? layer)) {
-                    // eslint-disable-next-line functional/immutable-data
-                    rules.push(rule);
-                }
+                addRules(rulesOf(block, layers[0] ?? layer, rule, depth + 1));
             }
         } else if (prelude !== "") {
-            // eslint-disable-next-line functional/immutable-data
-            rules.push({ layer, selectors: prelude, declarations: parseDeclarations(block) });
+            addRules(rulesOf(block, layer, { layer, selectors: prelude, declarations: [], parent: rule }, depth + 1));
         }
     }
+    addDeclarations(css.length);
     return rules;
 };
