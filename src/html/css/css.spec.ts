@@ -178,6 +178,37 @@ describe("CSS", () => {
             expect(listOf("'a, b', c ,d")).toEqual(["'a, b'", "c", "d"]);
         });
 
+        it.each([
+            ["0-15px", ["0", "-15px"]],
+            ["0 0-.5em", ["0", "0", "-.5em"]],
+            ["1px+2px.5px", ["1px", "+2px", ".5px"]],
+            ["5%auto", ["5%", "auto"]],
+            ["5%0", ["5%", "0"]],
+            ["solid#ccc", ["solid", "#ccc"]],
+            ["url(a.png)#fff", ["url(a.png)", "#fff"]],
+            ["calc(1px + (2px*2))3px", ["calc(1px + (2px*2))", "3px"]],
+            ["rgb(0 0 0/50%)url(a.png)no-repeat", ["rgb(0 0 0/50%)", "url(a.png)", "no-repeat"]],
+            ["'- 'inside", ["'- '", "inside"]],
+            ['700 12px/1.5"Open Sans",sans-serif', ["700", "12px/1.5", '"Open Sans",sans-serif']],
+        ])("splits %s where a word ends without a space, as in minified CSS", (value, words) => {
+            expect(wordsOf(value)).toEqual(words);
+        });
+
+        it.each([
+            "1px-2px",
+            "1e-3px",
+            "-.5e+2em",
+            "--main-color",
+            "Segoe\\ UI",
+            "\\5B8B\\4F53",
+            "宋体",
+            "12px/150%",
+            "Arial,sans-serif",
+            "a(b (c) d)",
+        ])("keeps %s as one word", (value) => {
+            expect(wordsOf(value)).toEqual([value]);
+        });
+
         it("reads numbers", () => {
             expect(parseNumber("1.5")).toBe(1.5);
             expect(parseNumber("-.5e2")).toBe(-50);

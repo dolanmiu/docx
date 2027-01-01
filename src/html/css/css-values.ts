@@ -50,8 +50,32 @@ const DEEPEST_CALC = 100;
 
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([a-z%]*)$/i;
 
-/** The words of a value, split at the spaces that aren't in brackets or strings, such as `1px solid rgb(0, 0, 0)` */
-export const wordsOf = (value: string): readonly string[] => splitTopLevel(value.trim(), " \t\n\r\f").filter((word) => word !== "");
+// CSS's tokens: spaces, and what can be a word of its own, which is a string, a number with its unit or `%`, a name, or a
+// name after a `#`, with its escapes. Anything else is one character: https://www.w3.org/TR/css-syntax-3/#tokenization
+const TOKENS =
+    /([ \t\r\n\f]+)|("(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?(?:%|(?!-?\.?\d)(?:[\w\u0080-\uffff-]|\\[^])+)?|#?(?:[\w\u0080-\uffff-]|\\[^])+)|[^]/gi;
+
+/**
+ * The words of a value, such as `1px`, `solid` and `rgb(0, 0, 0)`, split at the spaces that aren't in brackets or strings.
+ *
+ * They are also split where CSS needs no space, as minified CSS has none there: `0-15px`, `5%auto`, `12px"Open Sans"` and
+ * `url(a.png)#fff` are two words each. What a slash or a comma is between is one, such as `12px/1.5`.
+ */
+export const wordsOf = (value: string): readonly string[] => {
+    // How many brackets the next token is in, and whether a word can have ended right before it
+    let depth = 0;
+    let isAfterWord = false;
+    return value
+        .replace(TOKENS, (text: string, space: string | undefined, word: string | undefined) => {
+            const isSplit = depth === 0 && (space !== undefined || (word !== undefined && isAfterWord));
+            const isClosing = ")]}".includes(text);
+            depth = "([{".includes(text) ? depth + 1 : isClosing ? Math.max(depth - 1, 0) : depth;
+            isAfterWord = word !== undefined || isClosing;
+            return isSplit ? `\u0000${word ?? ""}` : text;
+        })
+        .split("\u0000")
+        .filter((word) => word !== "");
+};
 
 /** The values of a list, such as the fonts of `font-family`, split at the commas that aren't in brackets or strings */
 export const listOf = (value: string): readonly string[] => splitTopLevel(value, ",").map((item) => item.trim());
