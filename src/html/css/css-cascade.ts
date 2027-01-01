@@ -266,12 +266,13 @@ const AFTER_WORD = " \t\n\r\f),/";
  * @param depth - How many fallbacks the value is in
  */
 export const substituteVariables = (value: string, variableOf: (name: string) => string | undefined, depth = 0): string | undefined => {
-    // Each var() is replaced in turn, without reading the values put in its place again, as theirs are replaced already
-    const references = /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|(?<![\w\u0080-\uffff#-])var\(/gi;
+    // Each var() is replaced in turn, without reading the values put in its place again, as theirs are replaced already.
+    // Strings and names, with their escapes, are each read whole, so a value takes as long to read as it is long
+    const names = /"(?:[^"\\\n]+|\\[^])*"?|'(?:[^'\\\n]+|\\[^])*'?|(?:[\w\u0080-\uffff#-]+|\\[^])+\(?/g;
     let substituted = "";
     let from = 0;
-    for (let match = references.exec(value); match; match = references.exec(value)) {
-        if (!match[0].endsWith("(")) {
+    for (let match = names.exec(value); match; match = names.exec(value)) {
+        if (match[0].toLowerCase() !== "var(") {
             continue;
         }
         const start = match.index + match[0].length;
@@ -295,7 +296,7 @@ export const substituteVariables = (value: string, variableOf: (name: string) =>
         }
         from = end + 1;
         // eslint-disable-next-line functional/immutable-data
-        references.lastIndex = from;
+        names.lastIndex = from;
     }
     substituted += value.slice(from);
     return substituted.length > LONGEST_VALUE ? undefined : substituted;

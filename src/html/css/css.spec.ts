@@ -807,12 +807,27 @@ describe("CSS", () => {
             expect(substituteVariables(value, (name) => (name === "--a" ? "1px" : "2"))).toBe(substituted);
         });
 
-        it.each(["-var(--a)", "my-var(--a)", "#var(--a)", "0var(--a)", '"var(--a)"', "'\\'var(--a)'"])(
+        it.each(["-var(--a)", "my-var(--a)", "#var(--a)", "0var(--a)", "\\;var(--a)", '"var(--a)"', '"var(--a)', "'\\'var(--a)'"])(
             "leaves %s as it is, as it has no var()",
             (value) => {
                 expect(substituteVariables(value, () => "1px")).toBe(value);
             },
         );
+
+        it("doesn't read an escaped quote as the start of a string, which a var() after it would be in", () => {
+            const lookUp = (name: string): string | undefined => (name === "--a" ? "1px" : undefined);
+            expect(substituteVariables('A\\" var(--a) ""', lookUp)).toBe('A\\" 1px ""');
+            expect(substituteVariables('A\\" var(--missing) ""', lookUp)).toBeUndefined();
+            expect(substituteVariables("A\\' var(--missing) ''", lookUp)).toBeUndefined();
+        });
+
+        it("reads a long value quickly, whatever quotes it has", () => {
+            for (const quote of ['"', "'", '\\"', "\\'", "\\"]) {
+                expect(substituteVariables(quote.repeat(30_000), () => undefined)).toBe(quote.repeat(30_000));
+                expect(substituteVariables(quote.repeat(1_000_000), () => undefined)).toBeUndefined();
+            }
+            expect(substituteVariables(`url("data:image/png;base64,${"A".repeat(20_000_000)}")`, () => undefined)).toBeUndefined();
+        });
 
         it("doesn't replace the var()s in what it puts in a value, as custom properties' values have theirs replaced", () => {
             expect(substituteVariables("var(--a) var(--b)", (name) => (name === "--a" ? "var(--b)" : "2"))).toBe("var(--b) 2");
