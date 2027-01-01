@@ -15655,6 +15655,20 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		var _block$spacing$side, _block$spacing, _block$margin$side, _block$margin;
 		return (block === null || block === void 0 ? void 0 : block.type) === "table" ? ((_block$spacing$side = (_block$spacing = block.spacing) === null || _block$spacing === void 0 ? void 0 : _block$spacing[side]) !== null && _block$spacing$side !== void 0 ? _block$spacing$side : 0) - Math.min((_block$margin$side = (_block$margin = block.margin) === null || _block$margin === void 0 ? void 0 : _block$margin[side]) !== null && _block$margin$side !== void 0 ? _block$margin$side : 0, margin) : 0;
 	};
+	/**
+	* The space that the paragraph above a paragraph adds to the space before it. Word shows the larger of the space after
+	* the first and the space before the second, which is right for their margins, as they join. What either has on top of
+	* its margin, such as padding, is between the two margins in a browser, so when both have more space than the smaller
+	* margin, the first's is added to the second's, less that margin. None is added after a block that floats or is
+	* positioned, as the paragraph isn't below it in a browser.
+	*/
+	var paragraphSpaceOf = (above, block) => {
+		var _above$format$spacing, _above$format$spacing2, _above$margin$after, _above$margin, _block$margin$before, _block$margin2, _block$format$spacing, _block$format$spacing2;
+		if ((above === null || above === void 0 ? void 0 : above.type) !== "paragraph" || above.isOutOfFlow) return 0;
+		const after = (_above$format$spacing = (_above$format$spacing2 = above.format.spacing) === null || _above$format$spacing2 === void 0 ? void 0 : _above$format$spacing2.after) !== null && _above$format$spacing !== void 0 ? _above$format$spacing : 0;
+		const joined = Math.min((_above$margin$after = (_above$margin = above.margin) === null || _above$margin === void 0 ? void 0 : _above$margin.after) !== null && _above$margin$after !== void 0 ? _above$margin$after : 0, (_block$margin$before = (_block$margin2 = block.margin) === null || _block$margin2 === void 0 ? void 0 : _block$margin2.before) !== null && _block$margin$before !== void 0 ? _block$margin$before : 0);
+		return Math.min(after, (_block$format$spacing = (_block$format$spacing2 = block.format.spacing) === null || _block$format$spacing2 === void 0 ? void 0 : _block$format$spacing2.before) !== null && _block$format$spacing !== void 0 ? _block$format$spacing : 0) > joined ? after - joined : 0;
+	};
 	/** A paragraph's format with more space on a side, when there is any to add */
 	var spaced = (format, side, space) => {
 		var _format$spacing$side, _format$spacing;
@@ -15676,11 +15690,11 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				continue;
 			}
 			if (block.type === "paragraph") {
-				var _block$margin2, _block$margin3;
+				var _block$margin3, _block$margin4;
 				const list = numbering.get(block);
 				const children = writeInline(withNotes(block.content, idOf), idOf);
-				const before = tableSpaceOf(blocks[index - 1], "after", (_block$margin2 = block.margin) === null || _block$margin2 === void 0 ? void 0 : _block$margin2.before);
-				const after = tableSpaceOf(blocks[index + 1], "before", (_block$margin3 = block.margin) === null || _block$margin3 === void 0 ? void 0 : _block$margin3.after);
+				const before = tableSpaceOf(blocks[index - 1], "after", (_block$margin3 = block.margin) === null || _block$margin3 === void 0 ? void 0 : _block$margin3.before) + paragraphSpaceOf(blocks[index - 1], block);
+				const after = tableSpaceOf(blocks[index + 1], "before", (_block$margin4 = block.margin) === null || _block$margin4 === void 0 ? void 0 : _block$margin4.after);
 				written.push(new docx.Paragraph(_objectSpread2(_objectSpread2(_objectSpread2(_objectSpread2({}, spaced(spaced(block.format, "before", before), "after", after)), pending === "page" ? { pageBreakBefore: true } : {}), list ? { numbering: {
 					reference: list.reference,
 					level: list.level
@@ -15688,9 +15702,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			} else {
 				const breakBefore = pending;
 				if (written[written.length - 1] instanceof docx.Table) {
-					var _block$margin4, _block$spacing$before, _block$spacing2;
+					var _block$margin5, _block$spacing$before, _block$spacing2;
 					const above = blocks[index - 1];
-					const space = above.type === "table" ? tableSpaceOf(above, "after", (_block$margin4 = block.margin) === null || _block$margin4 === void 0 ? void 0 : _block$margin4.before) + ((_block$spacing$before = (_block$spacing2 = block.spacing) === null || _block$spacing2 === void 0 ? void 0 : _block$spacing2.before) !== null && _block$spacing$before !== void 0 ? _block$spacing$before : 0) : 0;
+					const space = above.type === "table" ? tableSpaceOf(above, "after", (_block$margin5 = block.margin) === null || _block$margin5 === void 0 ? void 0 : _block$margin5.before) + ((_block$spacing$before = (_block$spacing2 = block.spacing) === null || _block$spacing2 === void 0 ? void 0 : _block$spacing2.before) !== null && _block$spacing$before !== void 0 ? _block$spacing$before : 0) : 0;
 					written.push(createTableSeparator(space));
 				}
 				written.push(new docx.Table(_objectSpread2(_objectSpread2({}, block.options), {}, { rows: block.rows.map((row, rowIndex) => new docx.TableRow(_objectSpread2(_objectSpread2({}, row.options), {}, { children: row.cells.map((cell, cellIndex) => new docx.TableCell(_objectSpread2(_objectSpread2({}, cell.options), {}, { children: writeBlocks(rowIndex === 0 && cellIndex === 0 && breakBefore ? withBreakBefore(cell.content, breakBefore) : cell.content, idOf) }))) }))) })));
@@ -16099,7 +16113,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			joins: false,
 			always: false
 		};
-		return spacedAt(spacedAt(content.filter(({ type }) => type !== "empty-block"), "before", inside), "after", inside);
+		const shown = content.filter(({ type }) => type !== "empty-block");
+		const isOutOfFlow = style.float !== void 0 || style.position !== void 0;
+		return spacedAt(spacedAt(shown, "before", inside), "after", _objectSpread2(_objectSpread2({}, inside), {}, { isOutOfFlow }));
 	};
 	/** The content of a block, which ends the line before it even with nothing to write, such as an empty `<div>` */
 	var endingLine = (content, style, parentState) => content.some(isBlock) || !isBlockDisplay(style.display) || isBeside(style, parentState) ? content : [{ type: "empty-block" }, ...content];
@@ -16116,7 +16132,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		}] : []
 	];
 	/** A rule, a block image, or a table and its caption, with the space of its margins above and below it */
-	var withMargins = ({ margin }, ...blocks) => {
+	var withMargins = ({ margin, float, position }, ...blocks) => {
 		const [before, after] = [margin.top, margin.bottom].map((side) => twips(Math.max(points(side), 0)));
 		return spacedAt(spacedAt(blocks, "before", {
 			space: before,
@@ -16127,7 +16143,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 			space: after,
 			margin: after,
 			joins: false,
-			always: false
+			always: false,
+			isOutOfFlow: float !== void 0 || position !== void 0
 		});
 	};
 	/** An element's bookmark, when a link in the HTML goes to it */
@@ -16495,7 +16512,8 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 				space: after,
 				margin: margin("bottom"),
 				joins: joins.after,
-				always: noSpace.after
+				always: noSpace.after,
+				isOutOfFlow: !isInFlow
 			});
 		}
 		if (style.breakInside === "avoid") blocks = blocks.map((block, index) => block.type === "paragraph" ? _objectSpread2(_objectSpread2({}, block), {}, { format: _objectSpread2(_objectSpread2({}, block.format), {}, { keepLines: true }, index < blocks.length - 1 ? { keepNext: true } : {}) }) : block);
@@ -16514,8 +16532,9 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 	* @param margin - How much of it is a margin that can join those of the blocks around the block
 	* @param joins - Whether the space joins the paragraph's margin, so the larger of the two is written, rather than both
 	* @param always - Whether no space is written too
+	* @param isOutOfFlow - Whether the block floats or is positioned, which the paragraph that ends it is marked with
 	*/
-	var spacedAt = (blocks, edge, { space, margin, joins, always }) => {
+	var spacedAt = (blocks, edge, { space, margin, joins, always, isOutOfFlow = false }) => {
 		var _block$margin$edge, _block$margin, _own$edge;
 		const index = edgeOf(blocks, edge);
 		const block = blocks[index];
@@ -16523,7 +16542,7 @@ li[data-type="taskItem"] > label, li[data-type="taskItem"] > div, li[data-type="
 		const joined = joins ? (_block$margin$edge = (_block$margin = block.margin) === null || _block$margin === void 0 ? void 0 : _block$margin[edge]) !== null && _block$margin$edge !== void 0 ? _block$margin$edge : 0 : 0;
 		const own = block.type === "paragraph" ? block.format.spacing : block.spacing;
 		const spacing = _objectSpread2(_objectSpread2({}, own), {}, { [edge]: ((_own$edge = own === null || own === void 0 ? void 0 : own[edge]) !== null && _own$edge !== void 0 ? _own$edge : 0) + Math.max(space - joined, 0) });
-		const spaced = _objectSpread2(_objectSpread2(_objectSpread2({}, block), space > 0 || always ? block.type === "paragraph" ? { format: _objectSpread2(_objectSpread2({}, block.format), {}, { spacing }) } : { spacing } : {}), {}, { margin: _objectSpread2(_objectSpread2({}, block.margin), {}, { [edge]: Math.max(joined, margin) }) });
+		const spaced = _objectSpread2(_objectSpread2(_objectSpread2({}, block), space > 0 || always ? block.type === "paragraph" ? { format: _objectSpread2(_objectSpread2({}, block.format), {}, { spacing }) } : { spacing } : {}), {}, { margin: _objectSpread2(_objectSpread2({}, block.margin), {}, { [edge]: Math.max(joined, margin) }) }, isOutOfFlow && block.type === "paragraph" ? { isOutOfFlow } : {});
 		return [
 			...blocks.slice(0, index),
 			spaced,
