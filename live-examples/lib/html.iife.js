@@ -9539,8 +9539,10 @@ var docxHtml = (function(exports, docx, docx_math) {
 	/** The first family of a `font-family` that Word can have, or a font for its generic family */
 	var fontFamilyOf = (value) => {
 		for (const family of listOf(value)) {
-			const name = unquote(family);
-			const generic = /^["']/.test(family.trim()) ? "" : name.toLowerCase();
+			const isString = /^["']/.test(family);
+			const text = unquote(family);
+			const name = isString ? text : text.replace(/[ \t\r\n\f]+/g, " ");
+			const generic = isString ? "" : name.toLowerCase();
 			if (GENERIC_FAMILIES.has(generic)) {
 				const font = GENERIC_FAMILIES.get(generic);
 				if (font) return font;
