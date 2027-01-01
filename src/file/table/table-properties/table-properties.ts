@@ -71,6 +71,10 @@ export type ITablePropertiesOptionsBase = {
     readonly float?: ITableFloatOptions;
     readonly shading?: IShadingAttributesProperties;
     readonly style?: string;
+    /**
+     * How the table is lined up across the page (`w:jc`). A table can only be lined up at the start, center, end, left or
+     * right (`ST_JcTable`). Paragraph alignments such as `JUSTIFIED` are ignored.
+     */
     readonly alignment?: (typeof AlignmentType)[keyof typeof AlignmentType];
     readonly cellMargin?: ITableCellMarginOptions;
     readonly visuallyRightToLeft?: boolean;
@@ -92,6 +96,14 @@ const createTableOverlap = (overlap: (typeof OverlapType)[keyof typeof OverlapTy
             val: { key: "w:val", value: overlap },
         },
     });
+
+const TABLE_ALIGNMENTS: ReadonlySet<ITablePropertiesOptionsBase["alignment"]> = new Set([
+    AlignmentType.START,
+    AlignmentType.CENTER,
+    AlignmentType.END,
+    AlignmentType.LEFT,
+    AlignmentType.RIGHT,
+]);
 
 // How a table in line with the text is lined up across the column, by where it asks to be lined up as a floating table,
 // as Word's row alignment reports a floating table's left, center and right
@@ -151,9 +163,11 @@ export class TableProperties extends IgnoreIfEmptyXmlComponent {
             this.root.push(createTableWidthElement("w:tblW", options.width));
         }
 
-        const alignment =
-            options.alignment ??
-            (inline && options.float?.relativeHorizontalPosition ? INLINE_ALIGNMENTS[options.float.relativeHorizontalPosition] : undefined);
+        const alignment = TABLE_ALIGNMENTS.has(options.alignment)
+            ? options.alignment
+            : inline && options.float?.relativeHorizontalPosition
+              ? INLINE_ALIGNMENTS[options.float.relativeHorizontalPosition]
+              : undefined;
         if (alignment) {
             this.root.push(createAlignment(alignment));
         }

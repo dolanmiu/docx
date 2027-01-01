@@ -265,6 +265,15 @@ describe("Table", () => {
             });
         });
 
+        it("leaves justified alignment out of the table properties", () => {
+            const table = new Table({
+                rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph("hello")] })] })],
+                alignment: AlignmentType.JUSTIFIED,
+            });
+            const tree = new Formatter().format(table);
+            expect(tree["w:tbl"][0]).to.deep.equal({ "w:tblPr": [WIDTHS, BORDERS] });
+        });
+
         it("should leave the borders to the table's style when it has a style and no borders", () => {
             const table = new Table({
                 rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph("hello")] })] })],

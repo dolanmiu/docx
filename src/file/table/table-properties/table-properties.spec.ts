@@ -329,21 +329,69 @@ describe("TableProperties", () => {
     });
 
     describe("#setAlignment", () => {
-        it("sets the alignment of the table", () => {
-            const tp = new TableProperties({
-                alignment: AlignmentType.CENTER,
+        it.each([
+            [AlignmentType.START, "start"],
+            [AlignmentType.CENTER, "center"],
+            [AlignmentType.END, "end"],
+            [AlignmentType.LEFT, "left"],
+            [AlignmentType.RIGHT, "right"],
+        ])("writes %s as the table alignment", (alignment, value) => {
+            const properties = new TableProperties({ alignment });
+            expect(new Formatter().format(properties)).to.deep.equal({
+                "w:tblPr": [{ "w:jc": { _attr: { "w:val": value } } }],
             });
-            const tree = new Formatter().format(tp);
-            expect(tree).to.deep.equal({
+        });
+
+        const paragraphAlignments = [
+            AlignmentType.JUSTIFIED,
+            AlignmentType.DISTRIBUTE,
+            AlignmentType.NUM_TAB,
+            AlignmentType.LOW_KASHIDA,
+            AlignmentType.MEDIUM_KASHIDA,
+            AlignmentType.HIGH_KASHIDA,
+            AlignmentType.THAI_DISTRIBUTE,
+        ];
+
+        it.each(paragraphAlignments)("leaves out the paragraph alignment %s", (alignment) => {
+            const properties = new TableProperties({ alignment, width: { size: 3000, type: WidthType.DXA } });
+            expect(new Formatter().format(properties)).to.deep.equal({
+                "w:tblPr": [{ "w:tblW": { _attr: { "w:type": "dxa", "w:w": 3000 } } }],
+            });
+        });
+
+        it.each(paragraphAlignments)("leaves out the paragraph alignment %s inside a revision", (alignment) => {
+            const properties = new TableProperties({
+                revision: { id: 1, author: "Firstname Lastname", date: "2027-01-01T12:00:00Z", alignment },
+            });
+            expect(new Formatter().format(properties)).to.deep.equal({
                 "w:tblPr": [
                     {
-                        "w:jc": {
-                            _attr: {
-                                "w:val": "center",
-                            },
-                        },
+                        "w:tblPrChange": [
+                            { _attr: { "w:author": "Firstname Lastname", "w:date": "2027-01-01T12:00:00Z", "w:id": 1 } },
+                            { "w:tblPr": {} },
+                        ],
                     },
                 ],
+            });
+        });
+
+        it("leaves the alignment to the table's style when the alignment is for paragraphs", () => {
+            const properties = new TableProperties({ alignment: AlignmentType.JUSTIFIED, style: "CenteredTable" });
+            expect(new Formatter().format(properties)).to.deep.equal({
+                "w:tblPr": [{ "w:tblStyle": { _attr: { "w:val": "CenteredTable" } } }],
+            });
+        });
+
+        it("uses an inline float's horizontal position when the alignment is for paragraphs", () => {
+            const properties = new TableProperties({
+                alignment: AlignmentType.JUSTIFIED,
+                float: {
+                    relativeHorizontalPosition: RelativeHorizontalPosition.CENTER,
+                    relativeVerticalPosition: RelativeVerticalPosition.INLINE,
+                },
+            });
+            expect(new Formatter().format(properties)).to.deep.equal({
+                "w:tblPr": [{ "w:jc": { _attr: { "w:val": "center" } } }],
             });
         });
     });
