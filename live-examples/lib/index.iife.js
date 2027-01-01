@@ -22774,15 +22774,18 @@ MAX: 9026 };
 		}
 	};
 	/**
-	* Represents the Strong paragraph style.
+	* Represents the Strong character style.
 	*
-	* Used for emphasizing important paragraphs with bold formatting.
+	* Used for emphasizing important text with bold formatting. Word reserves the name for a character style.
 	*/
-	var StrongStyle = class extends HeadingStyle {
+	var StrongStyle = class extends StyleForCharacter {
 		constructor(options) {
 			super(_objectSpread2({
 				id: "Strong",
-				name: "Strong"
+				name: "Strong",
+				basedOn: "DefaultParagraphFont",
+				uiPriority: 22,
+				quickFormat: true
 			}, options));
 		}
 	};
