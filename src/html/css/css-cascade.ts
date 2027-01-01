@@ -250,9 +250,16 @@ const LONGEST_VALUE = 65_536;
 const DEEPEST_REFERENCE = 256;
 const DEEPEST_FALLBACK = 32;
 
+// What a word can come right after, and right before, and still be a word of its own
+const BEFORE_WORD = " \t\n\r\f(,/";
+const AFTER_WORD = " \t\n\r\f),/";
+
 /**
  * A value with each `var()` replaced by the custom property's value, or its fallback when the element has no such
  * property, or undefined when it has neither, as the value is then invalid, as is one longer than browsers allow.
+ *
+ * What replaces a `var()` is words of its own, whatever is next to it, so it gets a space on each side that needs one:
+ * `var(--gap)0` is `1em 0` when `--gap` is `1em`. In a string there are no `var()`s, and `-var()` is another function.
  *
  * @param value - The value, such as `1px solid var(--border-color, black)`
  * @param variableOf - The value of each of the element's custom properties, by its name, with its own `var()`s replaced
@@ -260,10 +267,13 @@ const DEEPEST_FALLBACK = 32;
  */
 export const substituteVariables = (value: string, variableOf: (name: string) => string | undefined, depth = 0): string | undefined => {
     // Each var() is replaced in turn, without reading the values put in its place again, as theirs are replaced already
-    const references = /var\(/gi;
+    const references = /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|(?<![\w\u0080-\uffff#-])var\(/gi;
     let substituted = "";
     let from = 0;
     for (let match = references.exec(value); match; match = references.exec(value)) {
+        if (!match[0].endsWith("(")) {
+            continue;
+        }
         const start = match.index + match[0].length;
         const end = indexOfTopLevel(value, start, ")");
         const inside = value.slice(start, end);
@@ -277,7 +287,9 @@ export const substituteVariables = (value: string, variableOf: (name: string) =>
         if (replacement === undefined) {
             return undefined;
         }
-        substituted += value.slice(from, match.index) + replacement;
+        const before = match.index === from || BEFORE_WORD.includes(value[match.index - 1]) ? "" : " ";
+        const after = end + 1 >= value.length || AFTER_WORD.includes(value[end + 1]) ? "" : " ";
+        substituted += value.slice(from, match.index) + before + replacement + after;
         if (substituted.length > LONGEST_VALUE) {
             return undefined;
         }

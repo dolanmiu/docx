@@ -612,6 +612,17 @@ describe("htmlToContent: blocks", () => {
             );
         });
 
+        it("keeps the value of a var() apart from what is next to it, such as minified CSS's, which has no space there", () => {
+            const inParagraph = (style: string): string => html(`<p style="--gap: 1em; --note: #eef3fb; --n: 2; ${style}">a</p>`);
+            expect(inParagraph("margin:var(--gap)0")).toBe(paragraphs(paragraph("a", { spacing: { before: 240, after: 240 } })));
+            expect(inParagraph("background:var(--note)url(a.png)")).toBe(
+                paragraphs(paragraph("a", { shading: { type: ShadingType.CLEAR, color: "auto", fill: "EEF3FB" } })),
+            );
+            // Neither is a length, as `2 px` and the function `-var()` aren't
+            expect(inParagraph("margin-left:var(--n)px")).toBe(paragraphs(paragraph("a")));
+            expect(inParagraph("margin-left:-var(--gap)")).toBe(paragraphs(paragraph("a")));
+        });
+
         it("leaves out a logical border's longhand that is empty once its var() is replaced", () => {
             expect(html('<p style="border-inline: 1px solid red; border-inline-style: var(--missing,)">a</p>')).toBe(
                 html('<p style="border-inline: 1px solid red">a</p>'),
