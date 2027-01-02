@@ -564,6 +564,7 @@ const doc = new Document({
 | borders       | `BorderOptions`                    | Optional                                                                                                  |
 | width         | `{ size: number type: WidthType }` | Optional                                                                                                  |
 | wrapText      | `boolean`                          | Optional. `false` keeps the text on one line. See [Text that doesn't wrap](#text-that-doesnt-wrap)        |
+| fitText       | `boolean`                          | Optional. Fits the text to the cell. See [Text fitted to its cell](#text-fitted-to-its-cell)              |
 
 #### Border Options
 
@@ -849,6 +850,36 @@ const doc = new Document({
 ```
 
 Word still wraps the text when it can't make room for it: in a table whose `layout` is `TableLayoutType.FIXED`, where the columns keep their widths, or when the text is wider than the table can be.
+
+### Text fitted to its cell
+
+Give a cell `fitText: true` to fit its text to the cell's width, as Word's **Fit text** cell option does (`w:tcFitText`). Word keeps each paragraph on one line, and squeezes text that is too long for the cell, or spreads text that is shorter:
+
+?> `fitText` needs docx 9.26.0, which isn't released yet.
+
+```ts live
+import { Document, Paragraph, Table, TableCell, TableLayoutType, TableRow } from "docx";
+
+const names = ["Ana Li", "Maximiliana Featherstonehaugh"];
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Table({
+                    columnWidths: [2000, 2000],
+                    layout: TableLayoutType.FIXED,
+                    rows: [
+                        new TableRow({
+                            children: names.map((name) => new TableCell({ children: [new Paragraph(name)], fitText: true })),
+                        }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
 
 ## Merging cells together
 
