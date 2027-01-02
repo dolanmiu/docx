@@ -1630,6 +1630,40 @@ var docxMath = (function(exports, docx) {
 		["negmedspace", ""],
 		["negthickspace", ""]
 	]);
+	/** The accents that text has on its letters, by their command's name, as the character that combines with the letter before it */
+	var TEXT_ACCENTS = /* @__PURE__ */ new Map([
+		["`", "̀"],
+		["'", "́"],
+		["^", "̂"],
+		["~", "̃"],
+		["=", "̄"],
+		["u", "̆"],
+		[".", "̇"],
+		["\"", "̈"],
+		["r", "̊"],
+		["H", "̋"],
+		["v", "̌"],
+		["d", "̣"],
+		["c", "̧"],
+		["k", "̨"],
+		["b", "̱"]
+	]);
+	/** The letters of text that have commands of their own, by their command's name */
+	var TEXT_LETTERS = /* @__PURE__ */ new Map([
+		["i", "ı"],
+		["j", "ȷ"],
+		["aa", "å"],
+		["AA", "Å"],
+		["ae", "æ"],
+		["AE", "Æ"],
+		["oe", "œ"],
+		["OE", "Œ"],
+		["o", "ø"],
+		["O", "Ø"],
+		["l", "ł"],
+		["L", "Ł"],
+		["ss", "ß"]
+	]);
 	/** The spaces that a width such as `\kern`'s is written as, by their width in em. LaTeX's own are 3, 4, 5, 9 and 18mu */
 	var SPACES_BY_WIDTH = [
 		[0, ""],
@@ -2485,6 +2519,25 @@ var docxMath = (function(exports, docx) {
 				})
 			};
 		};
+		/** Skips the spaces after a command in text, including a line break, which end its name and aren't written */
+		const skipTextSpace = () => {
+			while (index < to && /\s/.test(source[index])) index++;
+		};
+		/** Reads the letter that an accent in text goes on, in braces or not, such as `\'e` or `\'{e}`, and writes it with its accent */
+		const readAccented = (what, accent) => {
+			var _token$start2;
+			const token = peek();
+			const start = (_token$start2 = token === null || token === void 0 ? void 0 : token.start) !== null && _token$start2 !== void 0 ? _token$start2 : index;
+			if (token === void 0 || isCharacter(token, "}") || isCharacter(token, "$")) return fail(`${what} needs a letter to go on`, start);
+			let letter = token.type === "command" ? TEXT_LETTERS.get(token.name) : void 0;
+			if (letter === void 0) letter = parseText(what).map((atom) => atom.kind === "text" && atom.font.normalText ? atom.text : fail(`${what} can't go on math`, start)).join("");
+			else {
+				next();
+				skipTextSpace();
+			}
+			if (!new RegExp("^.?\\p{M}*$", "su").test(letter)) return fail(`${what} can only go on one letter`, start);
+			return `${(accent < "̣" ? letter.replace("ı", "i").replace("ȷ", "j") : letter) || "\xA0"}${accent}`.normalize("NFC");
+		};
 		/** Reads `\text` and its like: normal text, which can hold math between dollar signs */
 		const parseText = (what) => {
 			const font = { normalText: true };
@@ -2524,11 +2577,13 @@ var docxMath = (function(exports, docx) {
 					const { token, next: after } = tokenAt(index);
 					const { name } = token;
 					index = after;
-					if (/^[a-zA-Z]+$/.test(name)) while (index < to && /[ \t]/.test(source[index])) index++;
+					if (/^[a-zA-Z]+$/.test(name)) skipTextSpace();
 					if (TEXT_COMMANDS.has(name)) {
 						flush();
 						atoms = [...atoms, ...parseText(`\\${name}`)];
 					} else if (SPACES.has(name)) written += name === " " ? " " : SPACES.get(name);
+					else if (TEXT_ACCENTS.has(name)) written += readAccented(`\\${name}`, TEXT_ACCENTS.get(name));
+					else if (TEXT_LETTERS.has(name)) written += TEXT_LETTERS.get(name);
 					else if ([
 						"&",
 						"%",
