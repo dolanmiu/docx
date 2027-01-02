@@ -8046,7 +8046,7 @@ declare type IRunOptionsBase = {
  *
  * Used for revision tracking when run properties have been modified.
  */
-export declare type IRunPropertiesChangeOptions = {} & IRunPropertiesOptions & IChangedAttributesProperties;
+export declare type IRunPropertiesChangeOptions = Omit<IRunPropertiesOptions, "revision"> & IChangedAttributesProperties;
 
 /**
  * Options for configuring run properties.
@@ -8933,7 +8933,7 @@ export declare type ITableOptions = {
     readonly revision?: ITablePropertiesChangeOptions;
 };
 
-export declare type ITablePropertiesChangeOptions = ITablePropertiesOptions & IChangedAttributesProperties;
+export declare type ITablePropertiesChangeOptions = ITablePropertiesOptionsBase & IChangedAttributesProperties;
 
 /**
  * Options for configuring table properties.
