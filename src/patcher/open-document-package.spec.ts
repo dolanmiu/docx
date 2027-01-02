@@ -104,9 +104,15 @@ describe("openDocumentPackage", () => {
 
         const saved = unzip(await save("uint8array"));
 
+        const text = (value: string): string => `<w:t xml:space="preserve">${value}</w:t>`;
+        const run = (style: string, mark: string): string => `<w:r><w:rPr><w:rStyle w:val="${style}"/></w:rPr>${text(mark)}</w:r>`;
         expect(textOf(saved, "word/document.xml")).toMatch(/customMarkFollows="true".*>\*<.*customMarkFollows="true".*>†</);
-        expect(textOf(saved, "word/footnotes.xml")).toMatch(/<w:footnote w:id="1">.*>\*<.*>Foot</);
-        expect(textOf(saved, "word/endnotes.xml")).toMatch(/<w:endnote w:id="1">.*>†<.*>End</);
+        expect(textOf(saved, "word/footnotes.xml")).toContain(
+            `<w:footnote w:id="1"><w:p>${run("FootnoteReference", "*")}<w:r>${text("Foot")}</w:r></w:p></w:footnote>`,
+        );
+        expect(textOf(saved, "word/endnotes.xml")).toContain(
+            `<w:endnote w:id="1"><w:p>${run("EndnoteReference", "†")}<w:r>${text("End")}</w:r></w:p></w:endnote>`,
+        );
     });
 
     it("should only be saved once, as what the content refers to would be added again", async () => {
