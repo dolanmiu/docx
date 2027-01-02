@@ -676,6 +676,11 @@ describe("latexToMath", () => {
                 read("\\left\\langle \\phi \\middle| \\frac{\\partial}{\\partial t} \\middle| \\psi \\right\\rangle"),
             );
             expect(read("\\Braket{j || T || k}")).toBe(read("\\left\\langle j \\middle\\| T \\middle\\| k \\right\\rangle"));
+            expect(read("\\Braket{j \\| T \\| k}")).toBe(read("\\Braket{j || T || k}"));
+            expect(read("\\Braket{j \\| T | k}")).toBe(read("\\left\\langle j \\middle\\| T \\middle| k \\right\\rangle"));
+            expect(read("\\Braket{{\\|a\\|} | \\sqrt{\\|b\\|}}")).toBe(
+                read("\\left\\langle {\\|a\\|} \\middle| \\sqrt{\\|b\\|} \\right\\rangle"),
+            );
             expect(read("\\Braket{{|a|} | b}")).toBe(read("\\left\\langle {|a|} \\middle| b \\right\\rangle"));
         });
 

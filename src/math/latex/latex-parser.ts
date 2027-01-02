@@ -472,9 +472,13 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
 
     /**
      * Reads atoms up to the end of their list: a closing brace, a `&` or `\\`, `\right`, `\middle` or `\end`, the
-     * closing character given, or the end of the LaTeX. The token at the end isn't read.
+     * closing character or command given, or the end of the LaTeX. The token at the end isn't read.
      */
-    const parseList = (outer: Font, closing?: string): { readonly atoms: readonly Atom[]; readonly end: Token | undefined } => {
+    const parseList = (
+        outer: Font,
+        closing?: string,
+        closingCommand?: string,
+    ): { readonly atoms: readonly Atom[]; readonly end: Token | undefined } => {
         let atoms: readonly Atom[] = [];
         let font = outer;
         let infix: { readonly name: string; readonly numerator: readonly Atom[] } | undefined;
@@ -483,7 +487,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             if (token.type === "character" && (token.value === "}" || token.value === "&" || token.value === closing)) {
                 break;
             }
-            if (token.type === "command" && LIST_ENDS.has(token.name)) {
+            if (token.type === "command" && (LIST_ENDS.has(token.name) || token.name === closingCommand)) {
                 break;
             }
             if (token.type === "command" && hasEntry(FONT_SWITCHES, token.name)) {
@@ -779,19 +783,20 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         let items: readonly (readonly Atom[])[] = [];
         let separators: readonly string[] = [];
         for (;;) {
-            const { atoms, end } = parseList(font, "|");
+            const { atoms, end } = parseList(font, "|", "|");
             items = [...items, atoms];
-            if (!isCharacter(end, "|")) {
+            const isDoubleBar = isCommand(end, "|");
+            if (!isDoubleBar && !isCharacter(end, "|")) {
                 readClosing(end, "}", `${what}'s argument`, start!.start);
                 return growingBrackets(open, close, items, separators);
             }
             next();
-            // Its bars grow with its brackets, and two of them are a double one
-            const isDouble = isCharacter(peek(), "|");
-            if (isDouble) {
+            // Its bars grow with its brackets, and two of them, or a \|, are a double one
+            const isPair = !isDoubleBar && isCharacter(peek(), "|");
+            if (isPair) {
                 next();
             }
-            separators = [...separators, isDouble ? "‖" : "|"];
+            separators = [...separators, isDoubleBar || isPair ? "‖" : "|"];
         }
     };
 
