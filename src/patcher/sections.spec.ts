@@ -160,6 +160,30 @@ describe("sections", () => {
             expect(body.elements!.map((e) => e.name)).to.deep.equal(["w:p", "w:tbl", "w:p", "w:p", "w:sectPr"]);
         });
 
+        it("keeps the template's other-pages tray when a patch changes the first-page tray", async () => {
+            const template = '<w:sectPr><w:pgMar w:top="1440"/><w:paperSrc w:first="1" w:other="2"/><w:pgBorders/></w:sectPr>';
+            const body = await patchBody(`${paragraph("Before")}${paragraph("{{body}}")}${paragraph("After")}${template}`, {
+                body: {
+                    type: PatchType.SECTIONS,
+                    sections: [
+                        {
+                            properties: { page: { paperSource: { first: 4 } } },
+                            children: [new Paragraph("Letter")],
+                        },
+                    ],
+                },
+            });
+
+            expect(sectionsOf(body)).to.deep.equal([
+                { texts: ["Before"], properties: template },
+                {
+                    texts: ["Letter"],
+                    properties: '<w:sectPr><w:pgMar w:top="1440"/><w:paperSrc w:first="4" w:other="2"/><w:pgBorders/></w:sectPr>',
+                },
+                { texts: ["After"], properties: template },
+            ]);
+        });
+
         it("should put the content of a section without properties in the template's section, next to the template's content", async () => {
             const body = await patchBody(`${paragraph("Before")}${paragraph("{{body}}")}${paragraph("After")}${TEMPLATE_SECTION}`, {
                 body: {

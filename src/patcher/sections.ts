@@ -75,6 +75,7 @@ const OPTION_ELEMENTS: Readonly<Record<string, string>> = {
 const PAGE_OPTION_ELEMENTS: Readonly<Record<string, string>> = {
     size: "w:pgSz",
     margin: "w:pgMar",
+    paperSource: "w:paperSrc",
     pageNumbers: "w:pgNumType",
     borders: "w:pgBorders",
     textDirection: "w:textDirection",

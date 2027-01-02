@@ -9,6 +9,7 @@ export * from "./doc-grid";
 // export * from "./header-reference";
 export * from "./page-size";
 export * from "./page-number";
+export * from "./paper-source";
 export * from "./page-borders";
 export * from "./page-margin";
 export * from "./page-borders";

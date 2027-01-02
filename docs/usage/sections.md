@@ -245,18 +245,19 @@ const doc = new Document({
 
 ## Section Properties Reference
 
-| Property           | Type                           | Description                                                                                                     |
-| ------------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| type               | `SectionType`                  | How section starts relative to previous                                                                         |
-| page               | `IPageSizeAttributes`          | Page size, margins, borders                                                                                     |
-| column             | `IColumnsAttributes`           | Multi-column configuration                                                                                      |
-| titlePage          | `boolean`                      | Different first page header/footer                                                                              |
-| lineNumbers        | `ILineNumberAttributes`        | Line numbering configuration                                                                                    |
-| verticalAlign      | `VerticalAlign`                | Vertical alignment of content                                                                                   |
-| grid               | `IDocGridAttributesProperties` | Lines per page and characters per line, see [Document Grid](#document-grid)                                     |
-| bidirectional      | `boolean`                      | Right-to-left section, whose columns are filled from the right                                                  |
-| footnoteProperties | `IFootnotePropertiesOptions`   | Where footnotes go and how they're numbered, see [Footnotes](usage/footnotes.md#position-and-numbering)         |
-| endnoteProperties  | `IEndnotePropertiesOptions`    | Where endnotes go and how they're numbered, with the same options as `footnoteProperties` and `EndnotePosition` |
+| Property           | Type                                | Description                                                                                                     |
+| ------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| type               | `SectionType`                       | How section starts relative to previous                                                                         |
+| page               | `ISectionPropertiesOptions["page"]` | Page size, margins, and borders                                                                                 |
+| page.paperSource   | `IPaperSourceAttributes`            | [Printer tray codes](usage/page-layout.md#paper-source) for the first page and the remaining pages              |
+| column             | `IColumnsAttributes`                | Multi-column configuration                                                                                      |
+| titlePage          | `boolean`                           | Different first page header/footer                                                                              |
+| lineNumbers        | `ILineNumberAttributes`             | Line numbering configuration                                                                                    |
+| verticalAlign      | `VerticalAlign`                     | Vertical alignment of content                                                                                   |
+| grid               | `IDocGridAttributesProperties`      | Lines per page and characters per line, see [Document Grid](#document-grid)                                     |
+| bidirectional      | `boolean`                           | Right-to-left section, whose columns are filled from the right                                                  |
+| footnoteProperties | `IFootnotePropertiesOptions`        | Where footnotes go and how they're numbered, see [Footnotes](usage/footnotes.md#position-and-numbering)         |
+| endnoteProperties  | `IEndnotePropertiesOptions`         | Where endnotes go and how they're numbered, with the same options as `footnoteProperties` and `EndnotePosition` |
 
 ?> `bidirectional` needs docx 9.22.0.
 

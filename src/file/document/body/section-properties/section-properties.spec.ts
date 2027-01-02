@@ -254,6 +254,71 @@ describe("SectionProperties", () => {
             });
         });
 
+        describe("paper source", () => {
+            it.each([
+                { name: "the first page only", paperSource: { first: 1 }, expected: { "w:paperSrc": { _attr: { "w:first": 1 } } } },
+                { name: "the other pages only", paperSource: { other: 2 }, expected: { "w:paperSrc": { _attr: { "w:other": 2 } } } },
+                {
+                    name: "both trays",
+                    paperSource: { first: 1, other: 2 },
+                    expected: { "w:paperSrc": { _attr: { "w:first": 1, "w:other": 2 } } },
+                },
+                {
+                    name: "zero tray codes",
+                    paperSource: { first: 0, other: 0 },
+                    expected: { "w:paperSrc": { _attr: { "w:first": 0, "w:other": 0 } } },
+                },
+                { name: "an empty option", paperSource: {}, expected: { "w:paperSrc": { _attr: {} } } },
+            ])("writes $name", ({ paperSource, expected }) => {
+                const tree = new Formatter().format(new SectionProperties({ page: { paperSource } }));
+                expect(tree["w:sectPr"].find((item: any) => item["w:paperSrc"] !== undefined)).to.deep.equal(expected);
+            });
+
+            it("omits the element when no paper source is given", () => {
+                const tree = new Formatter().format(new SectionProperties({ page: { margin: { top: 1440 } } }));
+
+                expect(tree["w:sectPr"].map((item: any) => Object.keys(item)[0])).to.deep.equal([
+                    "w:pgSz",
+                    "w:pgMar",
+                    "w:pgNumType",
+                    "w:docGrid",
+                ]);
+            });
+
+            it("writes the paper source between page margins and borders", () => {
+                const properties = new SectionProperties({
+                    page: {
+                        paperSource: { first: 1 },
+                        borders: { pageBorders: { offsetFrom: PageBorderOffsetFrom.PAGE } },
+                    },
+                });
+                const tree = new Formatter().format(properties);
+
+                expect(tree["w:sectPr"].slice(1, 4)).to.deep.equal([
+                    { "w:pgMar": { _attr: DEFAULT_MARGINS } },
+                    { "w:paperSrc": { _attr: { "w:first": 1 } } },
+                    { "w:pgBorders": { _attr: { "w:offsetFrom": "page" } } },
+                ]);
+            });
+
+            it("writes the previous paper source in a tracked section change", () => {
+                const properties = new SectionProperties({
+                    page: { paperSource: { first: 1 } },
+                    revision: { id: 1, author: "Author", date: "2024-05-01T00:00:00Z", page: { paperSource: { other: 2 } } },
+                });
+                const tree = new Formatter().format(properties);
+                const change = tree["w:sectPr"].find((item: any) => item["w:sectPrChange"] !== undefined);
+                const previous = change["w:sectPrChange"].find((item: any) => item["w:sectPr"] !== undefined);
+
+                expect(tree["w:sectPr"].find((item: any) => item["w:paperSrc"] !== undefined)).to.deep.equal({
+                    "w:paperSrc": { _attr: { "w:first": 1 } },
+                });
+                expect(previous["w:sectPr"].find((item: any) => item["w:paperSrc"] !== undefined)).to.deep.equal({
+                    "w:paperSrc": { _attr: { "w:other": 2 } },
+                });
+            });
+        });
+
         it("should create section properties with page borders", () => {
             const properties = new SectionProperties({
                 page: {

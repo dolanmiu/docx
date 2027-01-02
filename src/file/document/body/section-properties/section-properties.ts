@@ -63,6 +63,7 @@ import { type IPageMarginAttributes, createPageMargin } from "./properties/page-
 import { type IPageNumberTypeAttributes, createPageNumberType } from "./properties/page-number";
 import { type IPageSizeAttributes, PageOrientation, createPageSize } from "./properties/page-size";
 import { PageTextDirection, type PageTextDirectionType } from "./properties/page-text-direction";
+import { type IPaperSourceAttributes, createPaperSource } from "./properties/paper-source";
 import { type SectionType, createSectionType } from "./properties/section-type";
 
 /**
@@ -83,12 +84,14 @@ export type IHeaderFooterGroup<T> = {
 };
 
 export type ISectionPropertiesOptionsBase = {
-    /** Page-level settings including size, margins, borders, and text direction */
+    /** Page-level settings including size, margins, paper source, borders, and text direction */
     readonly page?: {
         /** Page size and orientation */
         readonly size?: Partial<IPageSizeAttributes>;
         /** Page margins (top, bottom, left, right, header, footer, gutter) */
         readonly margin?: IPageMarginAttributes;
+        /** Printer trays for the first and remaining pages */
+        readonly paperSource?: IPaperSourceAttributes;
         /** Page numbering format and starting value */
         readonly pageNumbers?: IPageNumberTypeAttributes;
         /** Page border settings */
@@ -128,7 +131,7 @@ export type ISectionPropertiesChangeOptions = IChangedAttributesProperties & ISe
  * This type defines all possible configuration options for a document section,
  * including page layout, margins, headers/footers, and numbering.
  *
- * @property page - Page-level settings (size, margins, borders, numbering, text direction)
+ * @property page - Page-level settings (size, margins, paper source, borders, numbering, text direction)
  * @property grid - Document grid settings for East Asian typography
  * @property headerWrapperGroup - Header definitions for default, first, and even pages
  * @property footerWrapperGroup - Footer definitions for default, first, and even pages
@@ -272,6 +275,7 @@ export class SectionProperties extends XmlComponent {
                 footer = sectionMarginDefaults.FOOTER,
                 gutter = sectionMarginDefaults.GUTTER,
             } = {},
+            paperSource,
             pageNumbers = {},
             borders,
             textDirection,
@@ -316,6 +320,10 @@ export class SectionProperties extends XmlComponent {
 
         this.root.push(createPageSize({ width, height, orientation, code }));
         this.root.push(createPageMargin(top, right, bottom, left, header, footer, gutter));
+
+        if (paperSource) {
+            this.root.push(createPaperSource(paperSource));
+        }
 
         if (borders) {
             this.root.push(new PageBorders(borders));
