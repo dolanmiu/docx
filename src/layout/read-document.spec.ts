@@ -7460,22 +7460,34 @@ describe("readDocument", () => {
         });
 
         describe("mirrored indents from a paragraph style at a hidden mark", () => {
-            const read = (mirrorIndents: boolean): DocumentContent =>
-                readBody([p(pPr(value("w:pStyle", "Mirrored"), hiddenMark), r(t("first"))), p(r(t("second")))], {
-                    styles: { paragraphStyles: [{ id: "Mirrored", name: "Mirrored", paragraph: { mirrorIndents } }] },
-                });
+            const on = value("w:pStyle", "Mirrored");
+            const off = value("w:pStyle", "Unmirrored");
+            const directOff = value("w:mirrorIndents", "false");
 
-            it("should join when the style turns mirrored indents off", () => {
-                const content = read(false);
-                expect(paginate(content).stoppedAt).to.equal(undefined);
+            it.each([
+                { scenario: "the first style turns mirroring off", first: [off], second: [], reason: undefined },
+                { scenario: "the first style turns mirroring on", first: [on], second: [], reason: "mirrored indents" },
+                { scenario: "both paragraphs directly turn mirroring off", first: [on, directOff], second: [directOff], reason: undefined },
+                { scenario: "only the second style turns mirroring on", first: [], second: [on], reason: undefined },
+            ])("should join in the first paragraph's formatting when $scenario", ({ first, second, reason }) => {
+                const content = readBody(
+                    [
+                        p(pPr(...first, { "w:ind": { _attr: { "w:left": 240 } } }, hiddenMark), r(t("first"))),
+                        p(pPr(...second), r(t("second"))),
+                    ],
+                    {
+                        styles: {
+                            paragraphStyles: [
+                                { id: "Mirrored", name: "Mirrored", paragraph: { mirrorIndents: true } },
+                                { id: "Unmirrored", name: "Unmirrored", paragraph: { mirrorIndents: false } },
+                            ],
+                        },
+                    },
+                );
                 expect(content.blocks).to.have.length(1);
                 expect(textOf(content)).to.equal("firstsecond");
-            });
-
-            it("should leave the paragraphs separate and stop when the style turns mirrored indents on", () => {
-                const content = read(true);
-                expect(content.blocks).to.have.length(2);
-                expect(paginate(content).stoppedAt).to.equal("mirrored indents");
+                expect(paragraphOf(content).format).to.deep.equal({ indentLeft: 12 });
+                expect(paginate(content).stoppedAt).to.equal(reason);
             });
         });
 

@@ -4224,6 +4224,7 @@ const JOINED_STYLE_FORMATTING: ReadonlySet<string> = new Set<keyof ParagraphForm
     "alignment",
     "indentLeft",
     "indentRight",
+    "mirrorIndents",
     "firstLineIndent",
     "spaceBefore",
     "spaceAfter",
@@ -4266,11 +4267,7 @@ const paragraphFormatOf = (paragraph: XmlObject, styles: TextStyles): string => 
             const kept = Object.entries(attributesOf(child[name])).filter(([key]) => !joined.includes(key));
             return kept.length === 0 ? [] : [{ [name]: Object.fromEntries(kept) }];
         }),
-        Object.fromEntries(
-            Object.entries(fromStyles).filter(
-                ([key, value]) => !JOINED_STYLE_FORMATTING.has(key) && !(key === "mirrorIndents" && value === false),
-            ),
-        ),
+        Object.fromEntries(Object.entries(fromStyles).filter(([key]) => !JOINED_STYLE_FORMATTING.has(key))),
     ]);
 };
 
