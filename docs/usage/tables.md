@@ -853,7 +853,7 @@ Word still wraps the text when it can't make room for it: in a table whose `layo
 
 ### Text fitted to its cell
 
-Give a cell `fitText: true` to fit its text to the cell's width, as Word's **Fit text** cell option does (`w:tcFitText`). Word keeps each paragraph on one line, and squeezes text that is too long for the cell, or spreads text that is shorter:
+Give a cell `fitText: true` to fit its text to the cell's width, as Word's **Fit text** cell option does (`w:tcFitText`). Word keeps the cell's first paragraph on one line, and squeezes text that is too long for the cell, or spreads text that is shorter. It doesn't fit the paragraphs after the first:
 
 ?> `fitText` needs docx 9.26.0, which isn't released yet.
 

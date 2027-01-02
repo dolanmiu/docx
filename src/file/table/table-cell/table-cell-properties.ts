@@ -54,8 +54,8 @@ export type ITableCellPropertiesOptionsBase = {
      */
     readonly wrapText?: boolean;
     /**
-     * Whether the cell's text is fitted to it, Word's **Fit text** cell option (`w:tcFitText`): Word keeps each paragraph on
-     * one line, and squeezes or spreads its text to the width of the cell.
+     * Whether the cell's text is fitted to it, Word's **Fit text** cell option (`w:tcFitText`): Word keeps the cell's
+     * first paragraph on one line, and squeezes or spreads its text to the width of the cell. It doesn't fit later paragraphs.
      *
      * @default false
      */
