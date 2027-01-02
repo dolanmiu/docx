@@ -146,6 +146,42 @@ describe("TableRowProperties", () => {
             });
         });
 
+        it("should leave out the insertion of the earlier properties, as CT_TrPrBase has no ins", () => {
+            const previous = { cantSplit: true, insertion: { id: 1, author: "John Doe", date: "122" } };
+            const rowProperties = new TableRowProperties({
+                revision: { ...previous, id: 2, author: "Firstname Lastname", date: "123" },
+            });
+            const tree = new Formatter().format(rowProperties);
+            expect(tree).to.deep.equal({
+                "w:trPr": [
+                    {
+                        "w:trPrChange": [
+                            { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 2 } },
+                            { "w:trPr": [{ "w:cantSplit": {} }] },
+                        ],
+                    },
+                ],
+            });
+        });
+
+        it("should leave out the deletion of the earlier properties, as CT_TrPrBase has no del", () => {
+            const previous = { cantSplit: true, deletion: { id: 1, author: "John Doe", date: "122" } };
+            const rowProperties = new TableRowProperties({
+                revision: { ...previous, id: 2, author: "Firstname Lastname", date: "123" },
+            });
+            const tree = new Formatter().format(rowProperties);
+            expect(tree).to.deep.equal({
+                "w:trPr": [
+                    {
+                        "w:trPrChange": [
+                            { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 2 } },
+                            { "w:trPr": [{ "w:cantSplit": {} }] },
+                        ],
+                    },
+                ],
+            });
+        });
+
         it("writes a revision's previous cantSplit and tableHeader of false as off", () => {
             const rowProperties = new TableRowProperties({
                 cantSplit: true,
