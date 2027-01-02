@@ -45,6 +45,19 @@ describe("Shading", () => {
             });
         });
 
+        it("should create with thin horizontal stripes", () => {
+            const shading = createShading({ type: ShadingType.THIN_HORIZONTAL_STRIPE, color: "808080" });
+            const tree = new Formatter().format(shading);
+            expect(tree).to.deep.equal({
+                "w:shd": {
+                    _attr: {
+                        "w:color": "808080",
+                        "w:val": "thinHorzStripe",
+                    },
+                },
+            });
+        });
+
         it("should create with colors of the document's theme", () => {
             const shading = createShading({
                 type: ShadingType.PERCENT_20,
