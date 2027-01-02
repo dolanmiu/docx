@@ -10359,10 +10359,10 @@ export declare class MathRoundBrackets extends XmlComponent {
  * <xsd:complexType name="CT_R">
  *   <xsd:sequence>
  *     <xsd:element name="rPr" type="CT_RPR" minOccurs="0"/>
- *     <xsd:group ref="EG_ScriptStyle" minOccurs="0"/>
+ *     <xsd:group ref="w:EG_RPr" minOccurs="0"/>
  *     <xsd:choice minOccurs="0" maxOccurs="unbounded">
- *       <xsd:element ref="w:br"/>
- *       <xsd:element name="t" type="CT_Text"/>
+ *       <xsd:group ref="w:EG_RunInnerContent"/>
+ *       <xsd:element name="t" type="CT_Text" minOccurs="0"/>
  *     </xsd:choice>
  *   </xsd:sequence>
  * </xsd:complexType>
@@ -10374,6 +10374,7 @@ export declare class MathRoundBrackets extends XmlComponent {
  * new MathRun({ text: "if ", normalText: true });
  * new MathRun({ text: "R", script: "doubleStruck" });
  * new MathRun({ text: "d", style: "plain" });
+ * new MathRun({ text: "x", run: { color: "FF0000" } });
  * ```
  */
 export declare class MathRun extends XmlComponent {
@@ -10409,6 +10410,11 @@ export declare type MathRunOptions = {
      * @default false
      */
     readonly literal?: boolean;
+    /**
+     * The formatting of the text, such as its `color`, as a `TextRun` has it (`w:rPr`). Word draws math in bold or italic by
+     * its `style`, rather than by `bold` and `italics` here, which are for `normalText`.
+     */
+    readonly run?: IRunStylePropertiesOptions;
 };
 
 /**

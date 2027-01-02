@@ -255,6 +255,36 @@ const doc = new Document({
 | `style`      | `"plain"`, `"bold"`, `"italic"`, `"boldItalic"`                                    |         | Upright, bold, italic, or both (`m:sty`). Word draws letters in italic unless a run has a style, or an alphabet other than roman |
 | `script`     | `"roman"`, `"script"`, `"fraktur"`, `"doubleStruck"`, `"sansSerif"`, `"monospace"` |         | The alphabet (`m:scr`): 𝒜, 𝔄, 𝔸, 𝖠 and 𝙰                                                                                         |
 | `literal`    | `boolean`                                                                          | `false` | Takes the text as it is (`m:lit`), such as an `&` in a `MathEquationArray`, which would otherwise be a point the rows line up at |
+| `run`        | The options of a style's `run`                                                     |         | The formatting of the text, such as its `color`. See [Colour and size](#colour-and-size)                                         |
+
+#### Colour and size
+
+`run` formats a run's text as a [TextRun](usage/text.md)'s options do, such as with a colour that picks out a term of an equation:
+
+```ts live
+import { Document, Paragraph } from "docx";
+import { Math, MathRun } from "docx/math";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new Math({
+                            children: [new MathRun("y=ax+"), new MathRun({ text: "b", run: { color: "FF0000" } })],
+                        }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+Word doesn't make math bold or italic by `run`'s `bold` and `italics`, so use `style` for those. `run` formats only the run's own text, not the lines and signs around it, such as the line of a fraction. To give a whole equation another size, give its paragraph a [style](usage/styling-with-js.md) with a `size`.
+
+?> `run` needs docx 9.26.0, which isn't released yet.
 
 ### Math Fraction
 

@@ -157,7 +157,7 @@ const doc = new Document({
 | `align`, `aligned`, `alignat`, `gather`, `gathered`, `split`, `multline`, `eqnarray`                   | `MathEquationArray`, with a row's `\tag{1}` as its `equationNumber`, `"(1)"`                            |
 | `equation`                                                                                             | Its math, or a `MathEquationArray` of one row with a `\tag`                                             |
 | `a &= b \\ &= c` outside an environment                                                                | `MathEquationArray`, as MathJax reads it                                                                |
-| `\displaystyle`, `\label`, `\nonumber`, `\hline`, `\color`, `\textcolor` …                             | Nothing: Word works out sizes itself, and its math has no colours of its own. `\textcolor`'s math stays |
+| `\displaystyle`, `\label`, `\nonumber`, `\hline`, `\color`, `\textcolor` …                             | Nothing: Word works out sizes itself, and colours aren't read from the LaTeX. `\textcolor`'s math stays |
 
 ?> `\genfrac` needs docx 9.25.0.
 

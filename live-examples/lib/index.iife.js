@@ -12510,7 +12510,8 @@ MAX: 9026 };
 		"text",
 		"normalText",
 		"script",
-		"literal"
+		"literal",
+		"run"
 	];
 	var STYLES = {
 		plain: "p",
@@ -12548,10 +12549,10 @@ MAX: 9026 };
 	* <xsd:complexType name="CT_R">
 	*   <xsd:sequence>
 	*     <xsd:element name="rPr" type="CT_RPR" minOccurs="0"/>
-	*     <xsd:group ref="EG_ScriptStyle" minOccurs="0"/>
+	*     <xsd:group ref="w:EG_RPr" minOccurs="0"/>
 	*     <xsd:choice minOccurs="0" maxOccurs="unbounded">
-	*       <xsd:element ref="w:br"/>
-	*       <xsd:element name="t" type="CT_Text"/>
+	*       <xsd:group ref="w:EG_RunInnerContent"/>
+	*       <xsd:element name="t" type="CT_Text" minOccurs="0"/>
 	*     </xsd:choice>
 	*   </xsd:sequence>
 	* </xsd:complexType>
@@ -12563,13 +12564,14 @@ MAX: 9026 };
 	* new MathRun({ text: "if ", normalText: true });
 	* new MathRun({ text: "R", script: "doubleStruck" });
 	* new MathRun({ text: "d", style: "plain" });
+	* new MathRun({ text: "x", run: { color: "FF0000" } });
 	* ```
 	*/
 	var MathRun = class extends XmlComponent {
 		constructor(options) {
 			var _rest$style;
 			super("m:r");
-			const _ref = typeof options === "string" ? { text: options } : options, { text, normalText, script, literal } = _ref;
+			const _ref = typeof options === "string" ? { text: options } : options, { text, normalText, script, literal, run } = _ref;
 			const style = (_rest$style = _objectWithoutProperties(_ref, _excluded$7).style) !== null && _rest$style !== void 0 ? _rest$style : script === void 0 || script === "roman" ? void 0 : "plain";
 			if (normalText && (style !== void 0 || script !== void 0)) throw new Error("MathRun: normalText can't be given with style or script, which are for math. Give one or the other");
 			if (style !== void 0 && !Object.keys(STYLES).includes(style)) throw new Error(`MathRun: style is "${style}", which isn't one of ${Object.keys(STYLES).join(", ")}`);
@@ -12584,6 +12586,7 @@ MAX: 9026 };
 				name: "m:rPr",
 				children: properties
 			}));
+			this.root.push(new RunProperties(run));
 			this.root.push(new MathText(text));
 		}
 	};
