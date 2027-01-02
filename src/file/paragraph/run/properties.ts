@@ -530,7 +530,8 @@ export class RunPropertiesChange extends XmlComponent {
                 date: options.date,
             }),
         );
-        // the schema requires w:rPr here, even when the run had no formatting before
-        this.addChildElement(new RunProperties(options as IRunPropertiesOptions, true));
+        // the schema requires w:rPr here, even when the run had no formatting before, and has no w:rPrChange in it. The type
+        // has no revision either, but TypeScript lets one in with options that are spread
+        this.addChildElement(new RunProperties({ ...options, revision: undefined }, true));
     }
 }

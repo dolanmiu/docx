@@ -155,7 +155,8 @@ export class TableRowPropertiesChange extends XmlComponent {
                 date: options.date,
             }),
         );
-        // trPr is required (minOccurs="1") even if empty
-        this.root.push(new TableRowProperties({ ...options, includeIfEmpty: true }));
+        // trPr is required (minOccurs="1") even if empty, and has no trPrChange. The type has no revision either, but
+        // TypeScript lets one in with options that are spread
+        this.root.push(new TableRowProperties({ ...options, revision: undefined, includeIfEmpty: true }));
     }
 }

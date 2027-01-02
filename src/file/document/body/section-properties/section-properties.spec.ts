@@ -415,6 +415,18 @@ describe("SectionProperties", () => {
             });
         });
 
+        it("should leave out the revision of the earlier properties, as CT_SectPrBase has no sectPrChange", () => {
+            const previous = { titlePage: true, revision: { id: 1, author: "John Doe", date: "122" } };
+            const properties = new SectionProperties({
+                revision: { ...previous, id: 2, author: "Firstname Lastname", date: "123" },
+            });
+            const tree = new Formatter().format(properties);
+            const { "w:sectPr": expected } = new Formatter().format(new SectionProperties({ titlePage: true }));
+            expect(tree["w:sectPr"].at(-1)).to.deep.equal({
+                "w:sectPrChange": [{ _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 2 } }, { "w:sectPr": expected }],
+            });
+        });
+
         it("should not write footnote or endnote properties when they are not set", () => {
             const tree = new Formatter().format(new SectionProperties());
             const elements = (tree["w:sectPr"] as readonly Record<string, unknown>[]).map((child) => Object.keys(child)[0]);

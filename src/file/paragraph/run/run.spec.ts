@@ -776,6 +776,31 @@ describe("Run", () => {
             });
         });
 
+        it("should leave out the revision of the earlier formatting, as CT_RPrOriginal has no rPrChange", () => {
+            const previous = { italics: true, revision: { id: 1, author: "John Doe", date: "122" } };
+            const run = new Run({
+                bold: true,
+                revision: { ...previous, id: 2, author: "Firstname Lastname", date: "123" },
+            });
+            const tree = new Formatter().format(run);
+            expect(tree).to.deep.equal({
+                "w:r": [
+                    {
+                        "w:rPr": [
+                            { "w:b": {} },
+                            { "w:bCs": {} },
+                            {
+                                "w:rPrChange": [
+                                    { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 2 } },
+                                    { "w:rPr": [{ "w:i": {} }, { "w:iCs": {} }] },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            });
+        });
+
         it("should write an empty w:rPr when the run had no formatting before", () => {
             const run = new Run({
                 bold: true,
