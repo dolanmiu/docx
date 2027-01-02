@@ -189,6 +189,22 @@ const doc = new Document({
 });
 ```
 
+## Target Frame
+
+?> `targetFrame` needs docx 9.26.0, which isn't released yet.
+
+Both `InternalHyperlink` and `ExternalHyperlink` accept `targetFrame`. It names the frame or window in which an HTML page made from the document, or a program that honors the setting, opens the link. Use `_top`, `_self`, `_parent`, `_blank`, or a frame name. In Word's Insert Hyperlink dialog, **Target Frame** has a **New window** option that corresponds to `_blank`.
+
+```ts
+import { ExternalHyperlink, TextRun } from "docx";
+
+const link = new ExternalHyperlink({
+    children: [new TextRun({ text: "docx", style: "Hyperlink" })],
+    link: "https://docx.js.org",
+    targetFrame: "_blank",
+});
+```
+
 ## Related Topics
 
 - **[Bookmarks](usage/bookmarks.md)** - For detailed coverage of bookmarks, internal hyperlinks, and page references

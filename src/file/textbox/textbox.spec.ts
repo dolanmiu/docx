@@ -74,12 +74,19 @@ describe("VmlTextbox", () => {
 
     it("should be only a run in an external hyperlink in a paragraph", () => {
         const paragraph = new Paragraph({
-            children: [new ExternalHyperlink({ link: "https://example.com", children: [createTextbox()] })],
+            children: [new ExternalHyperlink({ link: "https://example.com", targetFrame: "_blank", children: [createTextbox()] })],
         });
         const file = new File({ sections: [{ children: [paragraph] }] });
 
         expect(new Formatter().format(paragraph, { file, viewWrapper: file.Document, stack: [] })).toStrictEqual({
-            "w:p": [{ "w:hyperlink": [{ _attr: { "r:id": expect.stringMatching(/^rId.+$/), "w:history": 1 } }, TEXTBOX_RUN] }],
+            "w:p": [
+                {
+                    "w:hyperlink": [
+                        { _attr: { "r:id": expect.stringMatching(/^rId.+$/), "w:history": 1, "w:tgtFrame": "_blank" } },
+                        TEXTBOX_RUN,
+                    ],
+                },
+            ],
         });
     });
 

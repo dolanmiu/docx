@@ -16,6 +16,7 @@ import { XmlAttributeComponent } from "@file/xml-components";
  * @property anchor - Bookmark name for internal hyperlinks
  * @property history - Whether to add this link to the document's history
  * @property tooltip - Text shown when the pointer is over the hyperlink
+ * @property targetFrame - Frame or window in which an HTML page made from the document, or a program that honors this setting, opens the link
  */
 export type IHyperlinkAttributesProperties = {
     /** Relationship ID for external hyperlinks */
@@ -26,6 +27,8 @@ export type IHyperlinkAttributesProperties = {
     readonly history: number;
     /** Text shown when the pointer is over the hyperlink */
     readonly tooltip?: string;
+    /** Frame or window in which an HTML page made from the document, or a program that honors this setting, opens the link */
+    readonly targetFrame?: string;
 };
 
 /**
@@ -50,5 +53,6 @@ export class HyperlinkAttributes extends XmlAttributeComponent<IHyperlinkAttribu
         history: "w:history",
         anchor: "w:anchor",
         tooltip: "w:tooltip",
+        targetFrame: "w:tgtFrame",
     };
 }

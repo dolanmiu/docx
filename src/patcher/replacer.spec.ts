@@ -1431,16 +1431,21 @@ describe("replacer", () => {
 
                 it("should take a link out of a link, so the patch's link takes the place of the template's there", () => {
                     const paragraph = createParagraph(
-                        createElement("w:hyperlink", { "w:anchor": "top" }, createRun(createText("Go to {{ph}} now"))),
+                        createElement(
+                            "w:hyperlink",
+                            { "w:anchor": "top", "w:tgtFrame": "details" },
+                            createRun(createText("Go to {{ph}} now")),
+                        ),
                     );
 
-                    replaceWith({ elements: [paragraph] }, [link]);
+                    const replacement = new ConcreteHyperlink([new TextRun("link")], "9", undefined, undefined, "Link", "_blank");
+                    replaceWith({ elements: [paragraph] }, [replacement]);
 
                     expect(textsOf({ elements: [paragraph] })).to.deep.equal(["Go to link now"]);
                     expect(paragraph.elements!.map((e) => e.attributes)).to.deep.equal([
-                        { "w:anchor": "top" },
-                        { "w:history": "1", "r:id": "rId9" },
-                        { "w:anchor": "top" },
+                        { "w:anchor": "top", "w:tgtFrame": "details" },
+                        { "w:history": "1", "r:id": "rId9", "w:tooltip": "Link", "w:tgtFrame": "_blank" },
+                        { "w:anchor": "top", "w:tgtFrame": "details" },
                     ]);
                 });
 

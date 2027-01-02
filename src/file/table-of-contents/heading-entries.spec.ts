@@ -141,6 +141,36 @@ describe("Table of contents filled in from the headings", () => {
         ]);
     });
 
+    it("keeps the target frame on a heading's link while generating an entry that links to the heading", () => {
+        const body = bodyOf({
+            sections: [
+                {
+                    children: [
+                        new TableOfContents("Contents", { hyperlink: true, headingStyleRange: "1-3" }),
+                        new Paragraph({
+                            heading: HeadingLevel.HEADING_1,
+                            children: [
+                                new ExternalHyperlink({
+                                    link: "https://example.com",
+                                    targetFrame: "_blank",
+                                    children: [new TextRun("Introduction")],
+                                }),
+                            ],
+                        }),
+                    ],
+                },
+            ],
+        });
+
+        const [entry, headingLink] = elementsNamed(body, "w:hyperlink");
+        expect(attributesOf(entry, "w:hyperlink")).to.deep.equal({ "w:history": 1, "w:anchor": "_Toc1" });
+        expect(attributesOf(headingLink, "w:hyperlink")).toStrictEqual({
+            "r:id": expect.stringMatching(/^rId.+$/),
+            "w:history": 1,
+            "w:tgtFrame": "_blank",
+        });
+    });
+
     it("names the headings' bookmarks after their places, skipping a name a bookmark in the body already has", () => {
         const body = bodyOf({
             sections: [

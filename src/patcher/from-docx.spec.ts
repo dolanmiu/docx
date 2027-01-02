@@ -10,7 +10,7 @@ import { FootnoteReferenceRun } from "@file/footnotes";
 import { Header } from "@file/header";
 import { LevelFormat } from "@file/numbering";
 import { PackagePart } from "@file/package-part";
-import { Bookmark, ExternalHyperlink, HeadingLevel, ImageRun, Paragraph, Run, TextRun } from "@file/paragraph";
+import { Bookmark, ExternalHyperlink, HeadingLevel, ImageRun, InternalHyperlink, Paragraph, Run, TextRun } from "@file/paragraph";
 import { Table, TableCell, TableRow } from "@file/table";
 import { MoveToRangeEnd, MoveToRangeStart, MovedToTextRun } from "@file/track-revision";
 import { BuilderElement, type IContext, type IXmlableObject, ImportedXmlComponent, XmlComponent } from "@file/xml-components";
@@ -782,6 +782,46 @@ describe("from-docx", () => {
                 expect(xml.getElementsByTagName("w:hyperlink")[0].getAttribute("w:tooltip")).to.equal("Example Domain");
             });
 
+            it.each([PatchType.PARAGRAPH, PatchType.DOCUMENT] as const)("should write target frames in a %s patch", async (type) => {
+                const template = await Packer.toBuffer(new File({ sections: [{ children: [new Paragraph("{{link}}")] }] }));
+                const links = [
+                    new ExternalHyperlink({
+                        link: "https://example.com/#details",
+                        tooltip: "Example Domain",
+                        targetFrame: "_blank",
+                        children: [new TextRun("Link")],
+                    }),
+                    new InternalHyperlink({ anchor: "details", targetFrame: "_top", children: [new TextRun("Details")] }),
+                ];
+                const patched = unzip(
+                    await patchDocument({
+                        data: template,
+                        outputType: "nodebuffer",
+                        patches: {
+                            link:
+                                type === PatchType.PARAGRAPH
+                                    ? { type, children: links }
+                                    : { type, children: [new Paragraph({ children: links })] },
+                        },
+                    }),
+                );
+                const xml = new DOMParser().parseFromString(textOf(patched, "word/document.xml")!, "text/xml");
+                expect(
+                    [...xml.getElementsByTagName("w:hyperlink")].map((link) =>
+                        Object.fromEntries([...link.attributes].map(({ name, value }) => [name, value])),
+                    ),
+                ).toStrictEqual([
+                    {
+                        "r:id": expect.stringMatching(/^rId.+$/),
+                        "w:history": "1",
+                        "w:anchor": "details",
+                        "w:tooltip": "Example Domain",
+                        "w:tgtFrame": "_blank",
+                    },
+                    { "w:history": "1", "w:anchor": "details", "w:tgtFrame": "_top" },
+                ]);
+            });
+
             it("should give a hyperlink its relationship each time the same patches are used", async () => {
                 const template = await Packer.toBuffer(new File({ sections: [{ children: [new Paragraph("{{link}}")] }] }));
                 const patches = {
@@ -846,7 +886,7 @@ describe("from-docx", () => {
                 const template = zip({
                     "word/document.xml":
                         `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>` +
-                        `<w:hyperlink w:anchor="a" w:tooltip="first&#xA;second&#x9;third"><w:r><w:t>Escaped</w:t></w:r></w:hyperlink>` +
+                        `<w:hyperlink w:anchor="a" w:tooltip="first&#xA;second&#x9;third" w:tgtFrame="details"><w:r><w:t>Escaped</w:t></w:r></w:hyperlink>` +
                         `<w:hyperlink w:anchor="a" w:tooltip="first\nsecond\tthird"><w:r><w:t>Raw</w:t></w:r></w:hyperlink>` +
                         `</w:p><w:p><w:r><w:t>{{name}}</w:t></w:r></w:p></w:body></w:document>`,
                     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`,
@@ -862,6 +902,8 @@ describe("from-docx", () => {
                 const [escaped, raw] = [...xml.getElementsByTagName("w:hyperlink")];
                 expect(escaped.getAttribute("w:tooltip")).to.equal("first\nsecond\tthird");
                 expect(raw.getAttribute("w:tooltip")).to.equal("first second third");
+                expect(escaped.getAttribute("w:tgtFrame")).to.equal("details");
+                expect(raw.hasAttribute("w:tgtFrame")).to.equal(false);
             });
 
             it("should add a hyperlink's relationship only to the parts that have its placeholder", async () => {
