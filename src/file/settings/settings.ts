@@ -16,6 +16,7 @@ import type { CharacterSpacingControlType } from "./character-spacing-control";
 import { Compatibility, type ICompatibilityOptions } from "./compatibility";
 import { DocumentProtection, type IDocumentProtectionOptions } from "./document-protection";
 import { type IMultiplePagesOptions, createMultiplePages } from "./multiple-pages";
+import { type Zoom, createZoom } from "./zoom";
 
 /**
  * Attributes for the settings element with XML namespace declarations.
@@ -196,6 +197,8 @@ export type ISettingsOptions = {
     readonly protection?: IDocumentProtectionOptions;
     /** How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet */
     readonly multiplePages?: IMultiplePagesOptions;
+    /** The zoom the document is opened at: a percentage, or a size that depends on the window */
+    readonly zoom?: Zoom;
     /** The languages whose fonts of the theme are used */
     readonly themeFontLanguage?: ILanguageOptions;
     /** Whether the blank space of full-width punctuation is compressed to fit more on a line. Not compressed when not given */
@@ -230,6 +233,7 @@ export type IHyphenationOptions = {
  * ```xml
  * <xsd:complexType name="CT_Settings">
  *   <xsd:sequence>
+ *     <xsd:element name="zoom" type="CT_Zoom" minOccurs="0"/>
  *     <xsd:element name="embedTrueTypeFonts" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="mirrorMargins" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="trackRevisions" type="CT_OnOff" minOccurs="0"/>
@@ -298,11 +302,15 @@ export class Settings extends XmlComponent {
             }),
         );
 
+        // The elements are written in CT_Settings' order, which the schema requires
+        if (options.zoom !== undefined) {
+            this.root.push(createZoom(options.zoom));
+        }
+
         // http://officeopenxml.com/WPdocument.php
         // https://c-rex.net/projects/samples/ooxml/e1/Part4/OOXML_P4_DOCX_displayBackgroundSha_topic_ID0ET4SX.html
         this.root.push(new OnOffElement("w:displayBackgroundShape", true));
 
-        // The elements are written in CT_Settings' order, which the schema requires
         // Word and LibreOffice only write a document's embedded fonts back out when this is on, so without it
         // the fonts are dropped the first time the document is saved again
         if (options.embedFonts !== undefined) {

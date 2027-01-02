@@ -643,6 +643,13 @@ describe("File", () => {
         expect(tree["w:settings"]).to.deep.include({ "w:characterSpacingControl": { _attr: { "w:val": "compressPunctuation" } } });
     });
 
+    it("should write its zoom option", () => {
+        const doc = new File({ zoom: 150, sections: [] });
+
+        const tree = new Formatter().format(doc.Settings);
+        expect(tree["w:settings"]).to.deep.include({ "w:zoom": { _attr: { "w:percent": 150 } } });
+    });
+
     it("should print the pages as its multiplePages option says", () => {
         const doc = new File({
             sections: [],
