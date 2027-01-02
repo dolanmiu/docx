@@ -14,7 +14,7 @@ import { type IContext, type IXmlableObject, XmlComponent } from "@file/xml-comp
 import { LineRuleType, Paragraph } from "../paragraph";
 import { Footnote, FootnoteType } from "./footnote/footnote";
 import { ContinuationSeperatorRun } from "./footnote/run/continuation-seperator-run";
-import type { NoteContent } from "./footnote/run/reference-run";
+import type { NoteContent, NoteReferenceOptions } from "./footnote/run/reference-run";
 import { SeperatorRun } from "./footnote/run/seperator-run";
 import { FootnotesAttributes } from "./footnotes-attributes";
 import { separatorIdsBeside } from "./separator-ids";
@@ -137,11 +137,13 @@ export class FootNotes extends XmlComponent {
      *
      * @param id - Unique numeric identifier for the footnote
      * @param paragraph - The paragraphs and tables that make up the footnote content
+     * @param customMark - The mark at its start, in place of its number
      */
-    public createFootNote(id: number, paragraph: NoteContent["children"]): void {
+    public createFootNote(id: number, paragraph: NoteContent["children"], customMark?: string): void {
         const footnote = new Footnote({
             id: id,
             children: paragraph,
+            customMark,
         });
 
         this.root.push(footnote);
@@ -162,7 +164,7 @@ export class FootNotes extends XmlComponent {
      * @param context - The context the run is written in
      * @returns The footnote's id, or undefined outside the document's body
      */
-    public idOf(reference: object, footnote: NoteContent, context: IContext): number | undefined {
+    public idOf(reference: object, footnote: NoteReferenceOptions, context: IContext): number | undefined {
         if (context.viewWrapper !== context.file.Document) {
             return undefined;
         }
@@ -171,7 +173,7 @@ export class FootNotes extends XmlComponent {
             return existing;
         }
         const id = this.highestId + 1;
-        this.createFootNote(id, footnote.children);
+        this.createFootNote(id, footnote.children, footnote.customMark);
         // eslint-disable-next-line functional/immutable-data
         this.ownNotes.set(reference, id);
         return id;

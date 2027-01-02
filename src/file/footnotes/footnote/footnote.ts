@@ -49,6 +49,8 @@ export type IFootnoteOptions = {
      * table, is in a paragraph of its own before it
      */
     readonly children: readonly (Paragraph | Table)[];
+    /** The mark at its start, in place of its number */
+    readonly customMark?: string;
 };
 
 /**
@@ -95,6 +97,6 @@ export class Footnote extends XmlComponent {
             }),
         );
 
-        this.root.push(...withNoteMark(options.children, new FootnoteRefRun()));
+        this.root.push(...withNoteMark(options.children, new FootnoteRefRun(options.customMark)));
     }
 }

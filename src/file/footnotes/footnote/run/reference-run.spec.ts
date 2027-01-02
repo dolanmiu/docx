@@ -270,6 +270,41 @@ describe("EndnoteReferenceRun with its endnote's content", () => {
     });
 });
 
+describe("A note with a custom mark", () => {
+    it("should have the mark in place of its number, in the text and in the note", async () => {
+        const document = new File({
+            sections: [
+                {
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new FootnoteReferenceRun({ customMark: "*", children: [new Paragraph("Foot")] }),
+                                new EndnoteReferenceRun({ customMark: "†", children: [new Paragraph("End")] }),
+                            ],
+                        }),
+                    ],
+                },
+            ],
+        });
+        // The mark is written once each time the document is packed
+        await Packer.toBuffer(document);
+        const read = await partsOf(document);
+
+        const run = (style: string, content: string): string => `<w:r><w:rPr><w:rStyle w:val="${style}"/></w:rPr>${content}</w:r>`;
+        const text = (value: string): string => `<w:t xml:space="preserve">${value}</w:t>`;
+        expect(await read("word/document.xml")).to.contain(
+            `<w:p>${run("FootnoteReference", `<w:footnoteReference w:customMarkFollows="true" w:id="1"/>${text("*")}`)}` +
+                `${run("EndnoteReference", `<w:endnoteReference w:customMarkFollows="true" w:id="1"/>${text("†")}`)}</w:p>`,
+        );
+        expect(await read("word/footnotes.xml")).to.contain(
+            `<w:footnote w:id="1"><w:p>${run("FootnoteReference", text("*"))}<w:r>${text("Foot")}</w:r></w:p></w:footnote>`,
+        );
+        expect(await read("word/endnotes.xml")).to.contain(
+            `<w:endnote w:id="1"><w:p>${run("EndnoteReference", text("†"))}<w:r>${text("End")}</w:r></w:p></w:endnote>`,
+        );
+    });
+});
+
 describe("A note that starts with a table", () => {
     const table = (text: string): Table =>
         new Table({ rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph(text)] })] })] });

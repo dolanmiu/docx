@@ -23,6 +23,14 @@ const doc = new Document({
                         new TextRun("."),
                     ],
                 }),
+                // Marked with an asterisk instead of a number
+                new Paragraph({
+                    children: [
+                        new TextRun("Jane Smith"),
+                        new FootnoteReferenceRun({ customMark: "*", children: [new Paragraph(" University of Example")] }),
+                    ],
+                }),
+                sourced("Profits rose.", "This footnote is number 4, as the one marked with an asterisk isn't counted."),
             ],
         },
     ],
