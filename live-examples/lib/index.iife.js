@@ -15317,7 +15317,11 @@ MAX: 9026 };
 				author: options.author,
 				date: options.date
 			}));
-			this.root.push(new SectionProperties(_objectSpread2(_objectSpread2({}, options), {}, { revision: void 0 })));
+			this.root.push(new SectionProperties(_objectSpread2(_objectSpread2({}, options), {}, {
+				headerWrapperGroup: void 0,
+				footerWrapperGroup: void 0,
+				revision: void 0
+			})));
 		}
 	};
 	// src/file/document/body/body.ts
@@ -17609,6 +17613,8 @@ MAX: 9026 };
 				date: options.date
 			}));
 			this.root.push(new TableRowProperties(_objectSpread2(_objectSpread2({}, options), {}, {
+				insertion: void 0,
+				deletion: void 0,
 				revision: void 0,
 				includeIfEmpty: true
 			})));
