@@ -702,6 +702,37 @@ export const TEXT_LETTERS: ReadonlyMap<string, string> = new Map([
     ["ss", "ß"],
 ]);
 
+/** The characters of text that have commands of their own, by their command's name */
+export const TEXT_SYMBOLS: ReadonlyMap<string, string> = new Map([
+    ["textasciicircum", "^"],
+    ["textasciitilde", "~"],
+    ["textbackslash", "\\"],
+    ["textbar", "|"],
+    ["textbardbl", "‖"],
+    ["textbraceleft", "{"],
+    ["textbraceright", "}"],
+    ["textbullet", "•"],
+    ["textcopyright", "©"],
+    ["textdagger", "†"],
+    ["textdaggerdbl", "‡"],
+    ["textdegree", "°"],
+    ["textdollar", "$"],
+    ["textellipsis", "…"],
+    ["textemdash", "—"],
+    ["textendash", "–"],
+    ["texteuro", "€"],
+    ["textgreater", ">"],
+    ["textless", "<"],
+    ["textquotedblleft", "“"],
+    ["textquotedblright", "”"],
+    ["textquoteleft", "‘"],
+    ["textquoteright", "’"],
+    ["textregistered", "®"],
+    ["textsterling", "£"],
+    ["texttrademark", "™"],
+    ["textunderscore", "_"],
+]);
+
 /** The spaces that a width such as `\kern`'s is written as, by their width in em. LaTeX's own are 3, 4, 5, 9 and 18mu */
 const SPACES_BY_WIDTH: readonly (readonly [number, string])[] = [
     [0, ""],
