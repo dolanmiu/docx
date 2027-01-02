@@ -194,6 +194,28 @@ const doc = new Document({
 
 **Note**: If you are using the `.headingX` or `.title` methods of paragraphs, you must make sure to define `HeadingX` or `Title` styles for these. Otherwise they'll show up un-styled :(. If you are using the `.bullet` or `.setNumbering` methods, you need to define a `ListParagraph` style or the numbers may not show up.
 
+### Alternate style names and automatic updates
+
+| Property       | Type                | Notes                                                                                                                                                                    |
+| -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `aliases`      | `readonly string[]` | Alternate names for the style. An alias can't contain a comma. An empty list leaves out the aliases element.                                                             |
+| `autoRedefine` | `boolean`           | Word's **Automatically update** setting for paragraph styles. With it enabled, manually formatting a paragraph updates the style and every other paragraph that uses it. |
+
+?> `aliases` and `autoRedefine` need docx 9.26.0, which isn't released yet.
+
+In Word's **Modify Style** dialog, the **Name** field can contain `Heading 1,h1,Chapter`. Type `h1` or `Chapter` in **Apply Styles** (Ctrl+Shift+S) to apply Heading 1. The same dialog has the **Automatically update** checkbox.
+
+```ts
+const doc = new Document({
+    styles: {
+        default: {
+            heading1: { name: "Heading 1", aliases: ["h1", "Chapter"], autoRedefine: true },
+        },
+    },
+    sections: [{ children: [new Paragraph({ text: "Introduction", heading: HeadingLevel.HEADING_1 })] }],
+});
+```
+
 ### Document defaults
 
 Setting document defaults acts like a `*` rule in CSS: it applies to every paragraph and run in the document, but at a low priority level. Other styles affecting this property will override these defaults.
