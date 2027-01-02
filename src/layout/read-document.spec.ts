@@ -34,6 +34,7 @@ import {
 
 import { type TextFont, type TextGrid, WORD_DEFAULT_STYLES, readTextStyles } from "../text-layout";
 import type { ImageSize } from "./image-sizes";
+import { paginate } from "./paginate";
 import {
     type Block,
     type DocumentContent,
@@ -538,6 +539,42 @@ describe("readDocument", () => {
             expect(paragraphOf(content, 1).list).to.deep.include({ level: 0 });
             expect(paragraphOf(content, 1).list!.id).to.equal(paragraphOf(content, 0).list!.id);
             expect(paragraphOf(content, 1).unsupported).to.equal(undefined);
+        });
+
+        it("should stop at mirrored indents regardless of width, unless explicitly turned off", () => {
+            const indent = (attributes: Record<string, number>): object => ({ "w:ind": { _attr: attributes } });
+            const mirrored = { "w:mirrorIndents": {} };
+            const style = value("w:pStyle", "Mirrored");
+            const content = readBody(
+                [
+                    p(r(t("First page"))),
+                    p(
+                        pPr(
+                            style,
+                            { "w:pageBreakBefore": {} },
+                            value("w:mirrorIndents", "false"),
+                            indent({ "w:left": 400, "w:right": 200 }),
+                        ),
+                        r(t("Off")),
+                    ),
+                    p(pPr(mirrored, indent({ "w:left": 400, "w:right": 400 })), r(t("Equal"))),
+                    p(pPr(mirrored), r(t("No indents"))),
+                    p(pPr(style), r(t("On through a style"))),
+                    p(r(t("After mirrored indents"))),
+                ],
+                { styles: { paragraphStyles: [{ id: "Mirrored", name: "Mirrored", paragraph: { mirrorIndents: true } }] } },
+            );
+            expect(paragraphOf(content, 0).unsupported).to.equal(undefined);
+            expect(paragraphOf(content, 1).format).to.deep.equal({ indentLeft: 20, indentRight: 10, pageBreakBefore: true });
+            expect(paragraphOf(content, 1).unsupported).to.equal(undefined);
+            expect(paragraphOf(content, 2).format).to.deep.equal({ indentLeft: 20, indentRight: 20 });
+            expect(paragraphOf(content, 2).unsupported).to.equal("mirrored indents");
+            expect(paragraphOf(content, 3).unsupported).to.equal("mirrored indents");
+            expect(paragraphOf(content, 4).unsupported).to.equal("mirrored indents");
+            expect(paragraphOf(content, 5).unsupported).to.equal(undefined);
+            const { pages, stoppedAt } = paginate(content);
+            expect(stoppedAt).to.equal("mirrored indents");
+            expect(pages.map(({ body }) => body.map(({ index }) => index))).to.deep.equal([[0], [1]]);
         });
 
         it("should read the room a paragraph's top, bottom and between borders take, and what paragraphs in one box share (TX5, B5, B6)", () => {
@@ -7422,6 +7459,38 @@ describe("readDocument", () => {
             );
         });
 
+        describe("mirrored indents from a paragraph style at a hidden mark", () => {
+            const on = value("w:pStyle", "Mirrored");
+            const off = value("w:pStyle", "Unmirrored");
+            const directOff = value("w:mirrorIndents", "false");
+
+            it.each([
+                { scenario: "the first style turns mirroring off", first: [off], second: [], reason: undefined },
+                { scenario: "the first style turns mirroring on", first: [on], second: [], reason: "mirrored indents" },
+                { scenario: "both paragraphs directly turn mirroring off", first: [on, directOff], second: [directOff], reason: undefined },
+                { scenario: "only the second style turns mirroring on", first: [], second: [on], reason: undefined },
+            ])("should join in the first paragraph's formatting when $scenario", ({ first, second, reason }) => {
+                const content = readBody(
+                    [
+                        p(pPr(...first, { "w:ind": { _attr: { "w:left": 240 } } }, hiddenMark), r(t("first"))),
+                        p(pPr(...second), r(t("second"))),
+                    ],
+                    {
+                        styles: {
+                            paragraphStyles: [
+                                { id: "Mirrored", name: "Mirrored", paragraph: { mirrorIndents: true } },
+                                { id: "Unmirrored", name: "Unmirrored", paragraph: { mirrorIndents: false } },
+                            ],
+                        },
+                    },
+                );
+                expect(content.blocks).to.have.length(1);
+                expect(textOf(content)).to.equal("firstsecond");
+                expect(paragraphOf(content).format).to.deep.equal({ indentLeft: 12 });
+                expect(paginate(content).stoppedAt).to.equal(reason);
+            });
+        });
+
         it("should join the last paragraph of a content control by its hidden mark to the paragraph after it, as Word does", () => {
             // stops2/word-stops-hidden-edges.docx HD3, in custom XML too
             const control = (...inside: readonly object[]): object => ({ "w:sdt": [{ "w:sdtPr": [] }, { "w:sdtContent": inside }] });
@@ -7668,6 +7737,19 @@ describe("readDocument", () => {
             // The paragraph after it in its own formatting
             expect(paragraphOf(content, 2).format.alignment).to.equal("center");
         });
+
+        it.each([{}, { "w:mirrorIndents": {} }, value("w:pStyle", "Mirrored")])(
+            "should lay out both paragraphs around an empty paragraph with a hidden mark (%j)",
+            (format) => {
+                const content = readBody([p(r(t("before"))), p(pPr(hiddenMark, format)), p(r(t("after")))], {
+                    styles: { paragraphStyles: [{ id: "Mirrored", name: "Mirrored", paragraph: { mirrorIndents: true } }] },
+                });
+                const { pages, stoppedAt } = paginate(content);
+                expect(stoppedAt).to.equal(undefined);
+                expect(texts(content)).to.deep.equal(["before", "after"]);
+                expect(pages.map(({ body }) => body.map(({ index }) => index))).to.deep.equal([[0, 1]]);
+            },
+        );
 
         it("should start the bookmarks in a paragraph whose text and mark are all hidden with the block after it", () => {
             const hiddenParagraph = (name: string): object =>

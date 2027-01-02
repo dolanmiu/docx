@@ -463,6 +463,7 @@ export const readParagraphFormat = (element: unknown): ParagraphFormat => {
         lineSpacing: readLineSpacing(spacing),
         indentLeft: twips("w:start", "w:left"),
         indentRight: twips("w:end", "w:right"),
+        mirrorIndents: onOff(children, "w:mirrorIndents"),
         firstLineIndent: hanging === undefined ? twips("w:firstLine") : -hanging,
         indentLeftChars: chars("w:startChars", "w:leftChars"),
         indentRightChars: chars("w:endChars", "w:rightChars"),

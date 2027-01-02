@@ -346,6 +346,16 @@ describe("ParagraphStyle", () => {
             });
         });
 
+        it("#mirrorIndents", () => {
+            const style = new StyleForParagraph({
+                id: "MirroredQuote",
+                paragraph: { mirrorIndents: true },
+            });
+            expect(new Formatter().format(style)).to.deep.equal({
+                "w:style": [{ _attr: { "w:type": "paragraph", "w:styleId": "MirroredQuote" } }, { "w:pPr": [{ "w:mirrorIndents": {} }] }],
+            });
+        });
+
         it("#leftTabStop", () => {
             const style = new StyleForParagraph({
                 id: "myStyleId",

@@ -141,6 +141,7 @@ This is the list of options for a paragraph. A detailed explanation is below:
 | pageBreakBefore                | `boolean`                                                                                                           | Optional   |                                                                                                                                                             |
 | contextualSpacing              | `boolean`                                                                                                           | Optional   |                                                                                                                                                             |
 | indent                         | `IIndentAttributesProperties`                                                                                       | Optional   |                                                                                                                                                             |
+| mirrorIndents                  | `boolean`                                                                                                           | Optional   | Use the left indent on the inside and the right indent on the outside. See [Indentation](#indentation)                                                      |
 | keepLines                      | `boolean`                                                                                                           | Optional   |                                                                                                                                                             |
 | keepNext                       | `boolean`                                                                                                           | Optional   |                                                                                                                                                             |
 | children                       | `(TextRun or ImageRun or Hyperlink)[]`                                                                              | Optional   |                                                                                                                                                             |
@@ -444,6 +445,33 @@ const doc = new Document({
     ],
 });
 ```
+
+**Example — mirror indents:**
+
+`mirrorIndents` is **Mirror indents** in Word's Paragraph dialog, for a document printed on both sides. `left` is then the indent on the inside, beside the binding, and `right` the one on the outside: they stay as they are on odd pages and swap sides on even pages.
+
+```ts
+import { Document, Paragraph } from "docx";
+
+const doc = new Document({
+    multiplePages: { type: "mirrorMargins" },
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    text: "A quote with a wider indent on the outside.",
+                    indent: { left: 360, right: 720 },
+                    mirrorIndents: true,
+                }),
+            ],
+        },
+    ],
+});
+```
+
+Set `mirrorIndents: false` to turn it off in a paragraph whose style has it on.
+
+?> `mirrorIndents` needs docx 9.26.0, which isn't released yet.
 
 ## Outline Level
 

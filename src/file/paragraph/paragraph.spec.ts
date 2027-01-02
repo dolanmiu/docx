@@ -630,6 +630,37 @@ describe("Paragraph", () => {
         });
     });
 
+    describe("#mirrorIndents()", () => {
+        it("should write mirrorIndents between contextual spacing and alignment", () => {
+            const paragraph = new Paragraph({
+                alignment: AlignmentType.CENTER,
+                mirrorIndents: true,
+                contextualSpacing: true,
+            });
+            expect(new Formatter().format(paragraph)).to.deep.equal({
+                "w:p": [
+                    {
+                        "w:pPr": [{ "w:contextualSpacing": {} }, { "w:mirrorIndents": {} }, { "w:jc": { _attr: { "w:val": "center" } } }],
+                    },
+                ],
+            });
+        });
+
+        it("should explicitly turn off mirrored indents for a styled paragraph", () => {
+            const paragraph = new Paragraph({ style: "MirroredQuote", mirrorIndents: false });
+            expect(new Formatter().format(paragraph)).to.deep.equal({
+                "w:p": [
+                    {
+                        "w:pPr": [
+                            { "w:pStyle": { _attr: { "w:val": "MirroredQuote" } } },
+                            { "w:mirrorIndents": { _attr: { "w:val": false } } },
+                        ],
+                    },
+                ],
+            });
+        });
+    });
+
     describe("#thematicBreak()", () => {
         it("should add thematic break to JSON", () => {
             const paragraph = new Paragraph({

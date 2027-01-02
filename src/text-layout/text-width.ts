@@ -177,6 +177,8 @@ export type ParagraphFormat = {
     readonly lineSpacingFrom?: readonly { readonly marker: string; readonly lineSpacing?: LineSpacing }[];
     readonly indentLeft?: number;
     readonly indentRight?: number;
+    /** Swaps the left and right indents on even pages (`w:mirrorIndents`) */
+    readonly mirrorIndents?: boolean;
     /** How much further in the first line starts than the others. Negative for a hanging indent */
     readonly firstLineIndent?: number;
     /**

@@ -100,6 +100,11 @@ export type ILevelParagraphStylePropertiesOptions = {
  */
 export type IParagraphStylePropertiesOptions = {
     /**
+     * Whether the left indent is the one on the inside of the page, beside the binding, and the right indent the one on
+     * the outside, as with "Mirror indents" in Word's Paragraph dialog: the two swap sides on even pages
+     */
+    readonly mirrorIndents?: boolean;
+    /**
      * Border settings for the paragraph. With `thematicBreak` in the same options, the thematic break's line is drawn in
      * place of `bottom`
      */
@@ -537,6 +542,10 @@ export class ParagraphProperties extends IgnoreIfEmptyXmlComponent {
 
         if (options.contextualSpacing !== undefined) {
             this.push(new OnOffElement("w:contextualSpacing", options.contextualSpacing));
+        }
+
+        if (options.mirrorIndents !== undefined) {
+            this.push(new OnOffElement("w:mirrorIndents", options.mirrorIndents));
         }
 
         if (options.alignment) {

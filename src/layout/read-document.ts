@@ -2821,7 +2821,9 @@ const readParagraph = (element: XmlObject, reader: Reader, tableFormats: TableFo
             ? "a table, note or indent in characters on a grid that snaps to characters in columns of different widths"
             : undefined;
     const format = inPoints(combined, { listNumber: list.items, items: own }, markFont, fontOf(paragraphRun), unitsOf(sectionGrid));
-    const borders = readBorders(typeof format === "string" ? combined : format);
+    const { mirrorIndents, ...layoutFormat } = typeof format === "string" ? combined : format;
+    const mirrored = mirrorIndents ? "mirrored indents" : undefined;
+    const borders = readBorders(layoutFormat);
     // Word breaks the lines of Latin text justified for Thai or with a low kashida as justified ones, and those with a
     // medium or high kashida otherwise (`word-justify.docx` J14, `word-justify2.docx` K08, K09), and of Thai text justified
     // for it too (stops2/word-stops-thai.ts TH1d, TH1e). Arabic text in them hasn't been seen
@@ -2849,19 +2851,19 @@ const readParagraph = (element: XmlObject, reader: Reader, tableFormats: TableFo
                   : forThaiOrArabic && typeof items !== "string" && items.some((item) => item.type === "text" && ARABIC.test(item.text))
                     ? "Arabic text justified for Thai or with a kashida"
                     : ((typeof format === "string" ? format : undefined) ?? (typeof borders === "string" ? borders : undefined)));
+    // One that stops the layout is kept, for it to stop at
+    const hidden = unsupported === undefined && typeof items !== "string" && children.some((child) => isObject(child) && LEFT_OUT in child);
+    const stopReason = (hidden ? undefined : mirrored) ?? (typeof items === "string" ? items : (guessed ?? unsupported));
     return {
         type: "paragraph",
         items: content,
         format: {
-            ...(typeof format === "string" ? combined : format),
+            ...layoutFormat,
             ...(lineSpacingFrom.length === 0 ? {} : { lineSpacingFrom }),
         },
         tabStops,
         markFont,
-        // One that stops the layout is kept, for it to stop at
-        ...(unsupported === undefined && typeof items !== "string" && children.some((child) => isObject(child) && LEFT_OUT in child)
-            ? { hidden: true }
-            : {}),
+        ...(hidden ? { hidden: true } : {}),
         ...(list.list ? { list: list.list } : {}),
         ...(list.listNumber ? { listNumber: list.listNumber } : {}),
         ...(list.alignment ? { numberAlignment: list.alignment } : {}),
@@ -2881,9 +2883,7 @@ const readParagraph = (element: XmlObject, reader: Reader, tableFormats: TableFo
                       ...withoutUndefined({ chapter: list.from === "style" ? list.chapter : undefined }),
                   },
               }),
-        ...(typeof items === "string" || guessed || unsupported
-            ? { unsupported: typeof items === "string" ? items : (guessed ?? unsupported) }
-            : {}),
+        ...(stopReason === undefined ? {} : { unsupported: stopReason }),
     };
 };
 
@@ -4224,6 +4224,7 @@ const JOINED_STYLE_FORMATTING: ReadonlySet<string> = new Set<keyof ParagraphForm
     "alignment",
     "indentLeft",
     "indentRight",
+    "mirrorIndents",
     "firstLineIndent",
     "spaceBefore",
     "spaceAfter",
