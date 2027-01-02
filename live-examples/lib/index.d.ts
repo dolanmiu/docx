@@ -13776,6 +13776,7 @@ export declare const ShadingType: {
     readonly THIN_DIAGONAL_CROSS: "thinDiagCross";
     readonly THIN_DIAGONAL_STRIPE: "thinDiagStripe";
     readonly THIN_HORIZONTAL_CROSS: "thinHorzCross";
+    readonly THIN_HORIZONTAL_STRIPE: "thinHorzStripe";
     readonly THIN_REVERSE_DIAGONAL_STRIPE: "thinReverseDiagStripe";
     readonly THIN_VERTICAL_STRIPE: "thinVertStripe";
     readonly VERTICAL_STRIPE: "vertStripe";
