@@ -17,3 +17,4 @@ export * from "./track-revision-components/deleted-table-row";
 export * from "./track-revision-components/inserted-table-cell";
 export * from "./track-revision-components/deleted-table-cell";
 export * from "./track-revision-components/cell-merge";
+export type { IContentControlChange, IContentControlChanges } from "./track-revision-components/content-control-change";
