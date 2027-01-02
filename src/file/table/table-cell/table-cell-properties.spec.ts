@@ -5,7 +5,7 @@ import { BorderStyle } from "@file/border";
 import { VerticalAlignTable } from "@file/vertical-align";
 
 import { WidthType } from "../table-width";
-import { VerticalMergeType } from "./table-cell-components";
+import { TextDirection, VerticalMergeType } from "./table-cell-components";
 import { TableCellProperties } from "./table-cell-properties";
 
 describe("TableCellProperties", () => {
@@ -89,6 +89,28 @@ describe("TableCellProperties", () => {
 
         it("writes nothing for text that wraps, as Word wraps a cell's text unless it says otherwise", () => {
             const properties = new TableCellProperties({ wrapText: true, includeIfEmpty: true });
+            const tree = new Formatter().format(properties);
+            expect(tree).to.deep.equal({ "w:tcPr": {} });
+        });
+
+        it("writes tcFitText when the cell's text is fitted to it, after its text direction and before its vertical alignment, as the schema orders them", () => {
+            const properties = new TableCellProperties({
+                verticalAlign: VerticalAlignTable.CENTER,
+                fitText: true,
+                textDirection: TextDirection.BOTTOM_TO_TOP_LEFT_TO_RIGHT,
+            });
+            const tree = new Formatter().format(properties);
+            expect(tree).to.deep.equal({
+                "w:tcPr": [
+                    { "w:textDirection": { _attr: { "w:val": "btLr" } } },
+                    { "w:tcFitText": {} },
+                    { "w:vAlign": { _attr: { "w:val": "center" } } },
+                ],
+            });
+        });
+
+        it("writes nothing for text that isn't fitted to its cell", () => {
+            const properties = new TableCellProperties({ fitText: false, includeIfEmpty: true });
             const tree = new Formatter().format(properties);
             expect(tree).to.deep.equal({ "w:tcPr": {} });
         });

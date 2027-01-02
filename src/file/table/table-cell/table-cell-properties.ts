@@ -54,6 +54,13 @@ export type ITableCellPropertiesOptionsBase = {
      */
     readonly wrapText?: boolean;
     /**
+     * Whether the cell's text is fitted to it, Word's **Fit text** cell option (`w:tcFitText`): Word keeps the cell's
+     * first paragraph on one line, and squeezes or spreads its text to the width of the cell. It doesn't fit later paragraphs.
+     *
+     * @default false
+     */
+    readonly fitText?: boolean;
+    /**
      * Marks the cell as a tracked insertion (`w:cellIns`).
      *
      * `insertion`, `deletion` and `cellMerge` can be given together, and each one is written. Word reads them all and keeps
@@ -206,6 +213,10 @@ export class TableCellProperties extends IgnoreIfEmptyXmlComponent {
 
         if (options.textDirection) {
             this.root.push(new TDirection(options.textDirection));
+        }
+
+        if (options.fitText) {
+            this.root.push(new OnOffElement("w:tcFitText"));
         }
 
         if (options.verticalAlign) {
