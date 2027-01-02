@@ -192,7 +192,11 @@ export type IParagraphPropertiesOptionsBase = {
         /** Indentation level for the bullet (0-8) */
         readonly level: number;
     };
-    /** Character scaling percentage (e.g., 200 for 200%) */
+    /**
+     * Width of the characters of the paragraph's runs, as a percentage (e.g., `200` for 200%). It is written in each run
+     * that has no `scale` of its own. The paragraph mark, which a list's number is formatted like, isn't scaled: give `run`
+     * a `scale` for that.
+     */
     readonly scale?: number;
     /**
      * Run properties of the paragraph mark, the ¶ that Word shows at the end of the paragraph with formatting marks on.

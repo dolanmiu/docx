@@ -17,15 +17,20 @@ import { DeletionTrackChange } from "@file/track-revision/track-revision-compone
 import { InsertionTrackChange } from "@file/track-revision/track-revision-components/insertion-track-change";
 import { MoveTrackChange } from "@file/track-revision/track-revision-components/move-track-change";
 import {
+    BaseXmlComponent,
     HpsMeasureElement,
+    type IContext,
+    type IXmlableObject,
     IgnoreIfEmptyXmlComponent,
     NumberValueElement,
     OnOffElement,
     StringValueElement,
     XmlComponent,
+    elementOf,
 } from "@file/xml-components";
 import { type PositiveUniversalMeasure, type UniversalMeasure, wholeNumber } from "@util/values";
 
+import type { Paragraph } from "../paragraph";
 import { type IEastAsianLayoutOptions, createEastAsianLayout } from "./east-asian-layout";
 import { type EmphasisMarkType, createEmphasisMark } from "./emphasis-mark";
 import { type IFitTextOptions, createFitText } from "./fit-text";
@@ -274,6 +279,44 @@ export type IParagraphRunPropertiesOptions = {
 } & IRunPropertiesOptions;
 
 /**
+ * Gets the `scale` of the paragraph that run properties are being written in.
+ *
+ * The paragraph mark and equations aren't scaled, and the paragraphs of a text box have their own scale.
+ */
+const paragraphScale = (context: IContext): number | undefined => {
+    const { stack }: { readonly stack: readonly unknown[] } = context;
+    for (let i = stack.length - 1; i >= 0; i--) {
+        const element = elementOf(stack[i]);
+        if (element === "w:p") {
+            return (stack[i] as Partial<Paragraph>).options?.scale ?? undefined;
+        }
+        if (element === "w:pPr" || element === "m:r") {
+            return undefined;
+        }
+    }
+    return undefined;
+};
+
+/**
+ * The scale (`w:w`) of a run without one of its own, which is its paragraph's.
+ *
+ * WordprocessingML only has a scale for runs, so a paragraph's is written in each of them. A run can be in several
+ * paragraphs, so the scale is looked up when the run is written.
+ */
+class ParagraphScale extends BaseXmlComponent {
+    public constructor() {
+        super("w:w");
+    }
+
+    public prepForXml(context: IContext): IXmlableObject | undefined {
+        const scale = paragraphScale(context);
+        return scale === undefined ? undefined : new NumberValueElement("w:w", wholeNumber(scale)).prepForXml(context);
+    }
+}
+
+const PARAGRAPH_SCALE = new ParagraphScale();
+
+/**
  * Represents run properties (rPr) in a WordprocessingML document.
  *
  * Run properties specify all character-level formatting applied to text,
@@ -387,6 +430,8 @@ export class RunProperties extends IgnoreIfEmptyXmlComponent {
 
         if (options.scale !== undefined) {
             this.push(new NumberValueElement("w:w", wholeNumber(options.scale)));
+        } else {
+            this.root.push(PARAGRAPH_SCALE);
         }
 
         if (options.kern !== undefined) {

@@ -11,10 +11,11 @@ import type { File } from "../file";
 import { ShadingType } from "../shading";
 import { Table, TableCell, TableRow } from "../table";
 import { Textbox } from "../textbox";
+import { DeletedTextRun, InsertedTextRun } from "../track-revision";
 import { AlignmentType, HeadingLevel, LeaderType, PageBreak, TabStopPosition, TabStopType } from "./formatting";
 import { FrameAnchorType } from "./frame";
 import { Bookmark, ExternalHyperlink, InternalHyperlink } from "./links";
-import { Math } from "./math";
+import { Math, MathRun } from "./math";
 import { Paragraph, type ParagraphChild } from "./paragraph";
 import { TextRun } from "./run";
 import { CommentRangeEnd, CommentRangeStart, CommentReference } from "./run/comment-run";
@@ -1716,6 +1717,129 @@ describe("Paragraph", () => {
                     },
                 ],
             });
+        });
+    });
+
+    describe("#scale", () => {
+        const scaled = (val: number | string): IXmlableObject => ({ "w:w": { _attr: { "w:val": val } } });
+        const textOf = (text: string): IXmlableObject => ({ "w:t": [{ _attr: { "xml:space": "preserve" } }, text] });
+        const change = { id: 1, author: "Firstname Lastname", date: "123" };
+        const changeAttributes = { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 1 } };
+
+        it("should scale the paragraph's text and the runs in its children", () => {
+            const tree = new Formatter().format(new Paragraph({ scale: 200, text: "Hello", children: [new TextRun("World")] }));
+            expect(tree).to.deep.equal({
+                "w:p": [{ "w:r": [{ "w:rPr": [scaled(200)] }, textOf("Hello")] }, { "w:r": [{ "w:rPr": [scaled(200)] }, textOf("World")] }],
+            });
+        });
+
+        it("should keep the scale of a run that has its own", () => {
+            const tree = new Formatter().format(
+                new Paragraph({
+                    scale: 200,
+                    children: [new TextRun({ text: "Hello", scale: 50 }), new TextRun({ text: "World", scale: 0 })],
+                }),
+            );
+            expect(tree).to.deep.equal({
+                "w:p": [{ "w:r": [{ "w:rPr": [scaled(50)] }, textOf("Hello")] }, { "w:r": [{ "w:rPr": [scaled(0)] }, textOf("World")] }],
+            });
+        });
+
+        it("should write the scale in the same place as a run's own", () => {
+            const run = { text: "Hello", color: "FF0000", characterSpacing: 20, kern: 10, size: 40 };
+            expect(new Formatter().format(new Paragraph({ scale: 200, children: [new TextRun(run)] }))).to.deep.equal(
+                new Formatter().format(new Paragraph({ children: [new TextRun({ ...run, scale: 200 })] })),
+            );
+        });
+
+        it("should scale runs inside links and tracked changes", () => {
+            const tree = new Formatter().format(
+                new Paragraph({
+                    scale: 200,
+                    children: [
+                        new InternalHyperlink({ anchor: "anchor", children: [new TextRun("link")] }),
+                        new InsertedTextRun({ ...change, text: "inserted" }),
+                        new DeletedTextRun({ ...change, text: "deleted" }),
+                    ],
+                }),
+            );
+            expect(tree).to.deep.equal({
+                "w:p": [
+                    {
+                        "w:hyperlink": [
+                            { _attr: { "w:anchor": "anchor", "w:history": 1 } },
+                            { "w:r": [{ "w:rPr": [scaled(200)] }, textOf("link")] },
+                        ],
+                    },
+                    { "w:ins": [changeAttributes, { "w:r": [{ "w:rPr": [scaled(200)] }, textOf("inserted")] }] },
+                    {
+                        "w:del": [
+                            changeAttributes,
+                            {
+                                "w:r": [{ "w:rPr": [scaled(200)] }, { "w:delText": [{ _attr: { "xml:space": "preserve" } }, "deleted"] }],
+                            },
+                        ],
+                    },
+                ],
+            });
+        });
+
+        it("should keep the scale when a run's formatting change is rejected", () => {
+            const tree = new Formatter().format(
+                new Paragraph({ scale: 200, children: [new TextRun({ text: "Hello", noProof: true, revision: change })] }),
+            );
+            expect(tree).to.deep.equal({
+                "w:p": [
+                    {
+                        "w:r": [
+                            {
+                                "w:rPr": [
+                                    { "w:noProof": {} },
+                                    scaled(200),
+                                    { "w:rPrChange": [changeAttributes, { "w:rPr": [scaled(200)] }] },
+                                ],
+                            },
+                            textOf("Hello"),
+                        ],
+                    },
+                ],
+            });
+        });
+
+        it("should not scale the paragraph mark, equations or the paragraphs of a text box", () => {
+            const children = [
+                new Math({ children: [new MathRun({ text: "x", run: { bold: true } })] }),
+                new Textbox({ style: { width: "100pt" }, children: [new Paragraph("In a text box")] }),
+            ];
+            const tree = new Formatter().format(new Paragraph({ scale: 200, run: { bold: true }, children }));
+            expect(tree).to.deep.equal(new Formatter().format(new Paragraph({ run: { bold: true }, children })));
+        });
+
+        it("should scale a run used in several paragraphs by the paragraph it is in", () => {
+            const run = new TextRun("Hello");
+            const scales = [200, undefined, 50].map((scale) => new Formatter().format(new Paragraph({ scale, children: [run] })));
+            expect(scales).to.deep.equal([
+                { "w:p": [{ "w:r": [{ "w:rPr": [scaled(200)] }, textOf("Hello")] }] },
+                { "w:p": [{ "w:r": [textOf("Hello")] }] },
+                { "w:p": [{ "w:r": [{ "w:rPr": [scaled(50)] }, textOf("Hello")] }] },
+            ]);
+        });
+
+        it("should write the scale as a run's is, with 0 written and fractions dropped", () => {
+            for (const scale of [0, 1, 66.6, 600, "50%" as never]) {
+                expect(new Formatter().format(new Paragraph({ scale, text: "Hello" }))).to.deep.equal(
+                    new Formatter().format(new Paragraph({ children: [new TextRun({ text: "Hello", scale })] })),
+                );
+            }
+            expect(() => new Formatter().format(new Paragraph({ scale: NaN, text: "Hello" }))).to.throw();
+        });
+
+        it("should write nothing for a scale that is undefined, or null from JavaScript", () => {
+            for (const scale of [undefined, null as never]) {
+                expect(new Formatter().format(new Paragraph({ scale, text: "Hello" }))).to.deep.equal({
+                    "w:p": [{ "w:r": [textOf("Hello")] }],
+                });
+            }
         });
     });
 });
