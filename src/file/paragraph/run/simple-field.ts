@@ -134,14 +134,13 @@ export class SimpleField extends XmlComponent {
         const formatting = typeof this.cachedValue === "object" ? this.cachedValue : {};
         const runOf = (child: XmlComponent): TextRun =>
             new TextRun({ ...formatting, text: undefined, break: undefined, children: [child] });
+        const parts = [this.instruction].flat();
         const result = this.cachedValue === undefined ? [] : [new TextRun(this.cachedValue)];
+        const marker = MARKER_FIELD.test(parts.map((part) => (typeof part === "string" ? part : "{}")).join(""));
         return [
             runOf(createBegin(undefined, this.options.locked ? true : undefined)),
-            ...[this.instruction]
-                .flat()
-                .flatMap((part) => (typeof part === "string" ? [runOf(new FieldInstructionText(part))] : part.complexField())),
-            runOf(createSeparate()),
-            ...result.flatMap((run) => run.writtenAs ?? run),
+            ...parts.flatMap((part) => (typeof part === "string" ? [runOf(new FieldInstructionText(part))] : part.complexField())),
+            ...(marker ? [] : [runOf(createSeparate()), ...result.flatMap((run) => run.writtenAs ?? run)]),
             runOf(createEnd()),
         ];
     }
