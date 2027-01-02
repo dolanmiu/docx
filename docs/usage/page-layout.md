@@ -69,7 +69,7 @@ const doc = new Document({
 
 ## Printer Paper Code
 
-Use the `code` property to specify a printer-specific paper code. This tells the printer which paper tray or paper type to use when the specified dimensions could match multiple paper types. Common codes include `1` (Letter), `5` (Legal), `8` (A3), and `9` (A4).
+Use `page.size.code` to specify a paper size code when the dimensions could match multiple paper sizes. Common codes include `1` (Letter), `5` (Legal), `8` (A3), and `9` (A4).
 
 ```ts live
 import { Document, Paragraph, convertMillimetersToTwip } from "docx";
@@ -103,6 +103,29 @@ const doc = new Document({
 | 11   | A5 (148 x 210mm)    |
 
 ?> The `code` value is passed directly to the printer and is not interpreted by the library. Refer to your printer's documentation for supported codes.
+
+## Paper Source
+
+Use `page.paperSource` to select a section's printer trays. In Word, these settings are under **Layout > Page Setup > Paper > Paper source**. The optional `first` and `other` codes correspond to **First page** and **Other pages**.
+
+?> `paperSource` needs docx 9.26.0, which isn't released yet.
+
+This example uses the upper tray for letterhead and the lower tray for plain paper.
+
+```ts
+import { Document, Paragraph } from "docx";
+
+const doc = new Document({
+    sections: [
+        {
+            properties: { page: { paperSource: { first: 1, other: 2 } } },
+            children: [new Paragraph("Dear reader,"), new Paragraph({ text: "Continued on plain paper.", pageBreakBefore: true })],
+        },
+    ],
+});
+```
+
+The printer driver defines which codes are available. Windows defines `DMBIN_UPPER` (1), `DMBIN_LOWER` (2), `DMBIN_MANUAL` (4), and `DMBIN_AUTO` (7), and reserves 256 and above for driver-specific codes.
 
 ## Page Margins
 
