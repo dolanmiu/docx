@@ -323,11 +323,11 @@ const doc = new Document({
 
 The preview on this page leaves out the formatting of parts, so download the document to see it in Word.
 
-The parts are `firstRow`, `lastRow`, `firstColumn`, `lastColumn`, `oddRows`, `evenRows`, `oddColumns`, `evenColumns`, `topLeftCell`, `topRightCell`, `bottomLeftCell` and `bottomRightCell`. Each takes `paragraph` and `run`, as the style does, and `cell`: `{ borders, margins, shading, verticalAlign }`. Its `borders` are those around the part, and `insideHorizontal` and `insideVertical` are the lines between its cells. A header row isn't counted in the odd and even rows.
+The parts are `firstRow`, `lastRow`, `firstColumn`, `lastColumn`, `oddRows`, `evenRows`, `oddColumns`, `evenColumns`, `topLeftCell`, `topRightCell`, `bottomLeftCell` and `bottomRightCell`. Each takes `paragraph` and `run`, as the style does, and `cell`: `{ borders, margins, shading, verticalAlign }`. Its `borders` are those around the part, and `insideHorizontal` and `insideVertical` are the lines between its cells. Word applies `margins` and `verticalAlign` to whole rows, even those of a column or a corner cell. A header row isn't counted in the odd and even rows.
 
 A table's [`tableLook`](usage/tables.md#table-look-conditional-formatting) says which parts have their formatting: the first and last rows and columns it turns on, and the odd and even rows and columns unless it turns them off. In a table without a `tableLook`, Word formats the first row, the first column, and the odd and even rows.
 
-?> `conditionalFormats` needs docx 9.25.0, which isn't released yet.
+?> `conditionalFormats` needs docx 9.26.0, which isn't released yet.
 
 ## Advanced formatting
 

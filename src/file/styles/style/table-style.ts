@@ -70,7 +70,10 @@ export type ITableStyleConditionalFormatOptions = {
     readonly paragraph?: IParagraphStylePropertiesOptions;
     /** Run properties of the text in the part */
     readonly run?: IRunStylePropertiesOptions;
-    /** Formatting of the part's cells */
+    /**
+     * Formatting of the part's cells. Word applies `margins` and `verticalAlign` to whole rows, even those of a column or a
+     * corner cell ([MS-OI29500 §17.7.6.8](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/348cf5dd-492c-4e2b-9fe3-c4996f8c52e5))
+     */
     readonly cell?: Pick<ITableCellPropertiesOptionsBase, "margins" | "shading" | "verticalAlign"> & {
         readonly borders?: ITableStyleCellBorders;
     };
