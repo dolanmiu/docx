@@ -198,6 +198,24 @@ describe("TableCellProperties", () => {
             });
         });
 
+        it("should leave out the revision of the earlier properties, as CT_TcPrInner has no tcPrChange", () => {
+            const previous = { columnSpan: 2, revision: { id: 1, author: "John Doe", date: "122" } };
+            const cellProperties = new TableCellProperties({
+                revision: { ...previous, id: 2, author: "Firstname Lastname", date: "123" },
+            });
+            const tree = new Formatter().format(cellProperties);
+            expect(tree).to.deep.equal({
+                "w:tcPr": [
+                    {
+                        "w:tcPrChange": [
+                            { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 2 } },
+                            { "w:tcPr": [{ "w:gridSpan": { _attr: { "w:val": 2 } } }] },
+                        ],
+                    },
+                ],
+            });
+        });
+
         it("should write a merge revision before the previous cell properties, as the schema wants", () => {
             const cellProperties = new TableCellProperties({
                 cellMerge: { id: 1, author: "Firstname Lastname", date: "123", verticalMerge: "rest" },

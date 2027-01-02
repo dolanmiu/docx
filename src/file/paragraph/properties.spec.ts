@@ -729,6 +729,46 @@ describe("ParagraphProperties", () => {
             });
         });
 
+        it("should leave out the revision of the earlier properties, as CT_PPrBase has no pPrChange", () => {
+            const previous = { alignment: AlignmentType.LEFT, revision: { id: 1, author: "John Doe", date: "122" } };
+            const properties = new ParagraphProperties({
+                revision: { ...previous, id: 2, author: "Firstname Lastname", date: "123" },
+            });
+            const tree = new Formatter().format(properties);
+            expect(tree).to.deep.equal({
+                "w:pPr": [
+                    {
+                        "w:pPrChange": [
+                            { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 2 } },
+                            { "w:pPr": [{ "w:jc": { _attr: { "w:val": "left" } } }] },
+                        ],
+                    },
+                ],
+            });
+        });
+
+        it("should leave out the revision of the paragraph mark's earlier formatting, as CT_ParaRPrOriginal has no rPrChange", () => {
+            const previous = { italics: true, revision: { id: 1, author: "John Doe", date: "122" } };
+            const properties = new ParagraphProperties({
+                run: { revision: { ...previous, id: 2, author: "Firstname Lastname", date: "123" } },
+            });
+            const tree = new Formatter().format(properties);
+            expect(tree).to.deep.equal({
+                "w:pPr": [
+                    {
+                        "w:rPr": [
+                            {
+                                "w:rPrChange": [
+                                    { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 2 } },
+                                    { "w:rPr": [{ "w:i": {} }, { "w:iCs": {} }] },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            });
+        });
+
         it("should write one style in the properties a revision keeps, with both a heading and a style", () => {
             const properties = new ParagraphProperties({
                 heading: HeadingLevel.HEADING_2,

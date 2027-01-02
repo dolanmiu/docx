@@ -228,7 +228,8 @@ class TablePropertiesChange extends XmlComponent {
                 date: options.date,
             }),
         );
-        // tblPr is required even if empty (minOccurs="0" is missing)
-        this.root.push(new TableProperties({ ...options, includeIfEmpty: true }));
+        // tblPr is required even if empty (minOccurs="0" is missing), and has no tblPrChange. The type has no revision
+        // either, but TypeScript lets one in with options that are spread
+        this.root.push(new TableProperties({ ...options, revision: undefined, includeIfEmpty: true }));
     }
 }

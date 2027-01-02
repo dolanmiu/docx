@@ -262,6 +262,24 @@ describe("TableProperties", () => {
                 ],
             });
         });
+
+        it("should leave out the revision of the earlier properties, as CT_TblPrBase has no tblPrChange", () => {
+            const previous = { style: "Previous", revision: { id: 1, author: "John Doe", date: "122" } };
+            const tp = new TableProperties({
+                revision: { ...previous, id: 2, author: "Firstname Lastname", date: "123" },
+            });
+            const tree = new Formatter().format(tp);
+            expect(tree).to.deep.equal({
+                "w:tblPr": [
+                    {
+                        "w:tblPrChange": [
+                            { _attr: { "w:author": "Firstname Lastname", "w:date": "123", "w:id": 2 } },
+                            { "w:tblPr": [{ "w:tblStyle": { _attr: { "w:val": "Previous" } } }] },
+                        ],
+                    },
+                ],
+            });
+        });
     });
 
     describe("#cellMargin", () => {

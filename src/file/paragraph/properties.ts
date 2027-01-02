@@ -672,7 +672,10 @@ export class ParagraphPropertiesChange extends XmlComponent {
                 date: options.date,
             }),
         );
-        // pPr is required (minOccurs="1") even if empty
-        this.root.push(new ParagraphProperties({ ...options, run: undefined, includeIfEmpty: true }, { inListOrder: false }));
+        // pPr is required (minOccurs="1") even if empty, and has no pPrChange. The type has no revision either, but
+        // TypeScript lets one in with options that are spread
+        this.root.push(
+            new ParagraphProperties({ ...options, run: undefined, revision: undefined, includeIfEmpty: true }, { inListOrder: false }),
+        );
     }
 }
