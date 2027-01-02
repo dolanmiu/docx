@@ -12,6 +12,8 @@ import { type IBorderOptions, createBorderElement } from "@file/border";
 import { IgnoreIfEmptyXmlComponent, XmlAttributeComponent, XmlComponent } from "@file/xml-components";
 import { decimalNumber } from "@util/values";
 
+import type { ITableBordersOptions } from "../table-properties/table-borders";
+
 /**
  * Options for configuring table cell borders.
  *
@@ -42,6 +44,9 @@ export type ITableCellBorders = {
     /** A line across the cell from its bottom left corner to its top right (`w:tr2bl`), Word's "Diagonal Up Border" */
     readonly diagonalUp?: IBorderOptions;
 };
+
+/** Borders of the cells in one part of a table, which a table style gives: those around the part, and the lines inside it */
+export type ITableStyleCellBorders = ITableCellBorders & Pick<ITableBordersOptions, "insideHorizontal" | "insideVertical">;
 
 /**
  * Represents table cell borders (tcBorders) in a WordprocessingML document.
@@ -79,7 +84,7 @@ export type ITableCellBorders = {
  * ```
  */
 export class TableCellBorders extends IgnoreIfEmptyXmlComponent {
-    public constructor(options: ITableCellBorders) {
+    public constructor(options: ITableStyleCellBorders) {
         super("w:tcBorders");
 
         if (options.top) {
@@ -99,6 +104,12 @@ export class TableCellBorders extends IgnoreIfEmptyXmlComponent {
         }
         if (options.right) {
             this.root.push(createBorderElement("w:right", options.right));
+        }
+        if (options.insideHorizontal) {
+            this.root.push(createBorderElement("w:insideH", options.insideHorizontal));
+        }
+        if (options.insideVertical) {
+            this.root.push(createBorderElement("w:insideV", options.insideVertical));
         }
         if (options.diagonalDown) {
             this.root.push(createBorderElement("w:tl2br", options.diagonalDown));
