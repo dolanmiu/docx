@@ -7,7 +7,16 @@
  */
 import { parseColor } from "./css-color";
 import { ESCAPE, splitTopLevel } from "./css-syntax";
-import { type RelativeTo, isCssWideKeyword, isMathFunction, listOf, parseLength, parseNumber, wordsOf } from "./css-values";
+import {
+    type RelativeTo,
+    isCssWideKeyword,
+    isMathFunction,
+    listOf,
+    listStyleTypeOf,
+    parseLength,
+    parseNumber,
+    wordsOf,
+} from "./css-values";
 
 /** A property and its value */
 export type PropertyValue = readonly [property: string, value: string];
@@ -331,9 +340,13 @@ const whiteSpace = (value: string): readonly PropertyValue[] | undefined => {
 };
 
 /** The type of a `list-style`, such as `square inside`, whose other parts docx/html leaves out. It is `disc` for one without */
-const listStyle = (value: string): readonly PropertyValue[] => {
+const listStyle = (value: string): readonly PropertyValue[] | undefined => {
     const words = wordsOf(value).filter((word) => !/^(?:inside|outside|url\(.*\))$/i.test(word));
-    return [["list-style-type", words.find((word) => word.toLowerCase() !== "none") ?? words[0] ?? "disc"]];
+    const types = words.filter((word) => word.toLowerCase() !== "none");
+    // `none` can stand for the image, but two marker types make the shorthand invalid.
+    return types.filter((word) => listStyleTypeOf(word) !== undefined).length > 1
+        ? undefined
+        : [["list-style-type", types[0] ?? words[0] ?? "disc"]];
 };
 
 // The values of the page-break properties, as the break properties have them

@@ -1297,6 +1297,9 @@ describe("CSS", () => {
         it("reads list-style-type's keywords and strings, and passes over other values", () => {
             expect(style("list-style-type: Lower-Roman").listStyleType).toBe("lower-roman");
             expect(style("list-style-type: '-'").listStyleType).toBe("'-'");
+            expect(style("list-style-type: '\\2013\n '").listStyleType).toBe("'\\2013\n '");
+            expect(style("list-style-type: '{\\' '").listStyleType).toBe("'{\\' '");
+            expect(style("list-style-type: square; list-style-type: '{ ' invalid").listStyleType).toBe("square");
             expect(style("list-style-type: symbols(cyclic '*')").listStyleType).toBeUndefined();
         });
 

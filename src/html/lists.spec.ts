@@ -283,6 +283,25 @@ describe("htmlToContent: lists", () => {
             });
         });
 
+        it.each(["list-style: '{ ' none inside", "list-style: none '{ ' outside"])("keeps a valid shorthand marker: %s", async (value) => {
+            expect((await lists(`<ul style="list-style-type: square; ${value}"><li>a</li></ul>`)).levels[0][0]).toEqual({
+                format: "bullet",
+                text: "{ ",
+                start: 1,
+            });
+        });
+
+        it.each(["list-style-type: '{ ' invalid", "list-style: '{ ' disc"])(
+            "keeps the previous valid marker when a later declaration has an invalid value: %s",
+            async (invalid) => {
+                expect((await lists(`<ul style="list-style-type: square; ${invalid}"><li>a</li></ul>`)).levels[0][0]).toEqual({
+                    format: "bullet",
+                    text: "▪",
+                    start: 1,
+                });
+            },
+        );
+
         it("writes list-style's type, and the type of <ul type> and <li type>", async () => {
             expect((await lists('<ul style="list-style: square inside"><li>a</li></ul>')).levels[0][0].text).toBe("▪");
             expect((await lists('<ul style="list-style: none"><li>a</li></ul>')).levels[0][0].text).toBe("");
