@@ -4409,7 +4409,7 @@ var docx = (function(exports) {
 				author: options.author,
 				date: options.date
 			}));
-			this.addChildElement(new RunProperties(options, true));
+			this.addChildElement(new RunProperties(_objectSpread2(_objectSpread2({}, options), {}, { revision: void 0 }), true));
 		}
 	};
 	// src/file/paragraph/run/run-components/text.ts
@@ -12265,6 +12265,7 @@ MAX: 9026 };
 			}));
 			this.root.push(new ParagraphProperties(_objectSpread2(_objectSpread2({}, options), {}, {
 				run: void 0,
+				revision: void 0,
 				includeIfEmpty: true
 			}), { inListOrder: false }));
 		}
@@ -15316,7 +15317,7 @@ MAX: 9026 };
 				author: options.author,
 				date: options.date
 			}));
-			this.root.push(new SectionProperties(options));
+			this.root.push(new SectionProperties(_objectSpread2(_objectSpread2({}, options), {}, { revision: void 0 })));
 		}
 	};
 	// src/file/document/body/body.ts
@@ -16836,7 +16837,10 @@ MAX: 9026 };
 				author: options.author,
 				date: options.date
 			}));
-			this.root.push(new TableCellProperties(_objectSpread2(_objectSpread2({}, options), {}, { includeIfEmpty: true })));
+			this.root.push(new TableCellProperties(_objectSpread2(_objectSpread2({}, options), {}, {
+				revision: void 0,
+				includeIfEmpty: true
+			})));
 		}
 	};
 	// src/file/table/table-cell/table-cell.ts
@@ -17438,7 +17442,10 @@ MAX: 9026 };
 				author: options.author,
 				date: options.date
 			}));
-			this.root.push(new TableProperties(_objectSpread2(_objectSpread2({}, options), {}, { includeIfEmpty: true })));
+			this.root.push(new TableProperties(_objectSpread2(_objectSpread2({}, options), {}, {
+				revision: void 0,
+				includeIfEmpty: true
+			})));
 		}
 	};
 	// src/file/table/table-row/table-row-height.ts
@@ -17601,7 +17608,10 @@ MAX: 9026 };
 				author: options.author,
 				date: options.date
 			}));
-			this.root.push(new TableRowProperties(_objectSpread2(_objectSpread2({}, options), {}, { includeIfEmpty: true })));
+			this.root.push(new TableRowProperties(_objectSpread2(_objectSpread2({}, options), {}, {
+				revision: void 0,
+				includeIfEmpty: true
+			})));
 		}
 	};
 	// src/file/table/table-row/table-row.ts
