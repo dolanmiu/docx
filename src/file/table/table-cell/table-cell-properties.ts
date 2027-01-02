@@ -53,8 +53,19 @@ export type ITableCellPropertiesOptionsBase = {
      * @default true
      */
     readonly wrapText?: boolean;
+    /**
+     * Marks the cell as a tracked insertion (`w:cellIns`).
+     *
+     * `insertion`, `deletion` and `cellMerge` can be given together, and each one is written. Word reads them all and keeps
+     * them when it saves. The schema allows only one in a cell, so a strict validator rejects a file with more.
+     */
     readonly insertion?: IChangedAttributesProperties;
+    /**
+     * Marks the cell as a tracked deletion (`w:cellDel`). It can be given with the cell's other marks: see `insertion`. Word
+     * removes a cell with an insertion and a deletion both when every change is accepted and when every change is rejected.
+     */
     readonly deletion?: IChangedAttributesProperties;
+    /** Marks a tracked vertical merge of the cell (`w:cellMerge`). It can be given with the cell's other marks: see `insertion`. */
     readonly cellMerge?: ICellMergeAttributes;
 };
 
