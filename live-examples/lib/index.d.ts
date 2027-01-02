@@ -1504,6 +1504,22 @@ export declare class ConcreteNumbering extends XmlComponent {
  */
 export declare const concreteNumUniqueNumericIdGen: (highestTakenId?: number) => UniqueNumericIdCreator;
 
+/** The part of a table each conditional format is for, named as Word's "Apply formatting to" list has them (`ST_TblStyleOverrideType`) */
+declare const CONDITIONS: {
+    readonly firstRow: "firstRow";
+    readonly lastRow: "lastRow";
+    readonly firstColumn: "firstCol";
+    readonly lastColumn: "lastCol";
+    readonly oddRows: "band1Horz";
+    readonly evenRows: "band2Horz";
+    readonly oddColumns: "band1Vert";
+    readonly evenColumns: "band2Vert";
+    readonly topLeftCell: "nwCell";
+    readonly topRightCell: "neCell";
+    readonly bottomLeftCell: "swCell";
+    readonly bottomRightCell: "seCell";
+};
+
 /**
  * Represents a content control in a paragraph.
  *
@@ -9025,6 +9041,24 @@ export declare type ITableRowPropertiesOptionsBase = {
     readonly cellSpacing?: ITableCellSpacingProperties;
 };
 
+/** Borders of the cells in one part of a table, which a table style gives: those around the part, and the lines inside it */
+export declare type ITableStyleCellBorders = ITableCellBorders & Pick<ITableBordersOptions, "insideHorizontal" | "insideVertical">;
+
+/** The formatting that a table style gives one part of a table, over the formatting it gives the whole table */
+export declare type ITableStyleConditionalFormatOptions = {
+    /** Paragraph properties of the paragraphs in the part */
+    readonly paragraph?: IParagraphStylePropertiesOptions;
+    /** Run properties of the text in the part */
+    readonly run?: IRunStylePropertiesOptions;
+    /**
+     * Formatting of the part's cells. Word applies `margins` and `verticalAlign` to whole rows, even those of a column or a
+     * corner cell ([MS-OI29500 §17.7.6.8](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/348cf5dd-492c-4e2b-9fe3-c4996f8c52e5))
+     */
+    readonly cell?: Pick<ITableCellPropertiesOptionsBase, "margins" | "shading" | "verticalAlign"> & {
+        readonly borders?: ITableStyleCellBorders;
+    };
+};
+
 /**
  * Options for creating a table style.
  *
@@ -9032,6 +9066,7 @@ export declare type ITableRowPropertiesOptionsBase = {
  * @property paragraph - Paragraph properties of the paragraphs in the table
  * @property run - Run properties of the text in the table
  * @property table - Formatting of the table, such as its borders and cell margins
+ * @property conditionalFormats - Formatting of parts of the table, such as its first row or every other row
  */
 export declare type ITableStyleOptions = {
     /** Unique identifier for the table style, which a `Table` gives as its `style` */
@@ -9042,6 +9077,8 @@ export declare type ITableStyleOptions = {
     readonly run?: IRunStylePropertiesOptions;
     /** Formatting of the table, such as its borders and cell margins */
     readonly table?: ITableStylePropertiesOptions;
+    /** Formatting of parts of the table, such as its first row or every other row, which a `Table`'s `tableLook` turns on */
+    readonly conditionalFormats?: Readonly<Partial<Record<keyof typeof CONDITIONS, ITableStyleConditionalFormatOptions>>>;
 } & Omit<IStyleOptions, "next" | "link">;
 
 /**
@@ -14198,6 +14235,7 @@ export declare class StyleForParagraph extends Style {
  *     <xsd:element name="pPr" type="CT_PPrGeneral" minOccurs="0" maxOccurs="1"/>
  *     <xsd:element name="rPr" type="CT_RPr" minOccurs="0" maxOccurs="1"/>
  *     <xsd:element name="tblPr" type="CT_TblPrBase" minOccurs="0" maxOccurs="1"/>
+ *     <xsd:element name="tblStylePr" type="CT_TblStylePr" minOccurs="0" maxOccurs="unbounded"/>
  *   </xsd:sequence>
  *   <xsd:attribute name="type" type="ST_StyleType" use="optional"/>
  *   <xsd:attribute name="styleId" type="s:ST_String" use="optional"/>
@@ -14219,7 +14257,7 @@ export declare class StyleForParagraph extends Style {
  * ```
  */
 export declare class StyleForTable extends Style {
-    constructor({ paragraph, run, table, ...options }: ITableStyleOptions);
+    constructor({ paragraph, run, table, conditionalFormats, ...options }: ITableStyleOptions);
 }
 
 /**
@@ -14586,7 +14624,7 @@ export declare class TableCell extends XmlComponent {
  * ```
  */
 export declare class TableCellBorders extends IgnoreIfEmptyXmlComponent {
-    constructor(options: ITableCellBorders);
+    constructor(options: ITableStyleCellBorders);
 }
 
 /**

@@ -16548,6 +16548,8 @@ MAX: 9026 };
 			if (options.bottom) this.root.push(createBorderElement("w:bottom", options.bottom));
 			if (options.end) this.root.push(createBorderElement("w:end", options.end));
 			if (options.right) this.root.push(createBorderElement("w:right", options.right));
+			if (options.insideHorizontal) this.root.push(createBorderElement("w:insideH", options.insideHorizontal));
+			if (options.insideVertical) this.root.push(createBorderElement("w:insideV", options.insideVertical));
 			if (options.diagonalDown) this.root.push(createBorderElement("w:tl2br", options.diagonalDown));
 			if (options.diagonalUp) this.root.push(createBorderElement("w:tr2bl", options.diagonalUp));
 		}
@@ -22460,15 +22462,33 @@ MAX: 9026 };
 	var _excluded$6 = [
 		"paragraph",
 		"run",
-		"table"
+		"table",
+		"conditionalFormats"
 	];
+	/** The part of a table each conditional format is for, named as Word's "Apply formatting to" list has them (`ST_TblStyleOverrideType`) */
+	var CONDITIONS = {
+		firstRow: "firstRow",
+		lastRow: "lastRow",
+		firstColumn: "firstCol",
+		lastColumn: "lastCol",
+		oddRows: "band1Horz",
+		evenRows: "band2Horz",
+		oddColumns: "band1Vert",
+		evenColumns: "band2Vert",
+		topLeftCell: "nwCell",
+		topRightCell: "neCell",
+		bottomLeftCell: "swCell",
+		bottomRightCell: "seCell"
+	};
 	/**
 	* The table properties of a table style (`w:tblPr`), in the order of `CT_TblPrBase`, with only the elements Word allows
 	* in a style.
 	*/
 	var TableStyleProperties = class extends IgnoreIfEmptyXmlComponent {
-		constructor({ alignment, cellSpacing, indent, borders, shading, margins }) {
+		constructor({ alignment, cellSpacing, indent, borders, shading, margins }, { oddRows, evenRows, oddColumns, evenColumns }) {
 			super("w:tblPr");
+			if (oddRows || evenRows) this.root.push(new NumberValueElement("w:tblStyleRowBandSize", 1));
+			if (oddColumns || evenColumns) this.root.push(new NumberValueElement("w:tblStyleColBandSize", 1));
 			if (alignment) this.root.push(createAlignment(alignment));
 			if (cellSpacing) this.root.push(createTableCellSpacing(cellSpacing));
 			if (indent) this.root.push(createTableWidthElement("w:tblInd", indent));
@@ -22478,6 +22498,35 @@ MAX: 9026 };
 				const cellMargin = createTableCellMargin(margins);
 				if (cellMargin) this.root.push(cellMargin);
 			}
+		}
+	};
+	/**
+	* The formatting of one part of a table in a table style.
+	*
+	* ## XSD Schema
+	* ```xml
+	* <xsd:complexType name="CT_TblStylePr">
+	*   <xsd:sequence>
+	*     <xsd:element name="pPr" type="CT_PPrGeneral" minOccurs="0"/>
+	*     <xsd:element name="rPr" type="CT_RPr" minOccurs="0"/>
+	*     <xsd:element name="tblPr" type="CT_TblPrBase" minOccurs="0"/>
+	*     <xsd:element name="trPr" type="CT_TrPr" minOccurs="0" maxOccurs="1"/>
+	*     <xsd:element name="tcPr" type="CT_TcPr" minOccurs="0" maxOccurs="1"/>
+	*   </xsd:sequence>
+	*   <xsd:attribute name="type" type="ST_TblStyleOverrideType" use="required"/>
+	* </xsd:complexType>
+	* ```
+	*/
+	var TableStyleConditionalFormat = class extends XmlComponent {
+		constructor(condition, { paragraph, run, cell = {} }) {
+			super("w:tblStylePr");
+			this.root.push(new NextAttributeComponent({ type: {
+				key: "w:type",
+				value: CONDITIONS[condition]
+			} }), new ParagraphProperties(paragraph, {
+				implicitListParagraphStyle: false,
+				inListOrder: false
+			}), new RunProperties(run), new TableCellProperties(cell));
 		}
 	};
 	/**
@@ -22497,6 +22546,7 @@ MAX: 9026 };
 	*     <xsd:element name="pPr" type="CT_PPrGeneral" minOccurs="0" maxOccurs="1"/>
 	*     <xsd:element name="rPr" type="CT_RPr" minOccurs="0" maxOccurs="1"/>
 	*     <xsd:element name="tblPr" type="CT_TblPrBase" minOccurs="0" maxOccurs="1"/>
+	*     <xsd:element name="tblStylePr" type="CT_TblStylePr" minOccurs="0" maxOccurs="unbounded"/>
 	*   </xsd:sequence>
 	*   <xsd:attribute name="type" type="ST_StyleType" use="optional"/>
 	*   <xsd:attribute name="styleId" type="s:ST_String" use="optional"/>
@@ -22519,7 +22569,7 @@ MAX: 9026 };
 	*/
 	var StyleForTable = class extends Style {
 		constructor(_ref) {
-			let { paragraph, run, table } = _ref, options = _objectWithoutProperties(_ref, _excluded$6);
+			let { paragraph, run, table, conditionalFormats = {} } = _ref, options = _objectWithoutProperties(_ref, _excluded$6);
 			super({
 				type: "table",
 				styleId: options.id
@@ -22529,7 +22579,11 @@ MAX: 9026 };
 				inListOrder: false
 			}));
 			this.root.push(new RunProperties(run));
-			this.root.push(new TableStyleProperties(table !== null && table !== void 0 ? table : {}));
+			this.root.push(new TableStyleProperties(table !== null && table !== void 0 ? table : {}, conditionalFormats));
+			for (const condition of Object.keys(CONDITIONS)) {
+				const format = conditionalFormats[condition];
+				if (format) this.root.push(new TableStyleConditionalFormat(condition, format));
+			}
 		}
 	};
 	// src/file/styles/style/default-styles.ts
