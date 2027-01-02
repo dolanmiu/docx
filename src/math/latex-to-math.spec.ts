@@ -893,6 +893,36 @@ describe("latexToMath", () => {
             expect(read("\\text a")).toBe(written(words("a")));
         });
 
+        it("writes text's accented letters, with or without braces", () => {
+            expect(read("\\text{n\\'egatif, \\`a, o\\`{u}, \\^ile, Espa\\~na, f\\\"ur, gar\\c con, \\c{c}a}")).toBe(
+                written(words("négatif, à, où, île, España, für, garçon, ça")),
+            );
+            expect(read("\\text{\\=a \\.z \\u{g} \\v{s} \\H{o} \\r{u} \\k{a} \\d{s} \\b{d}}")).toBe(written(words("ā ż ğ š ő ů ą ṣ ḏ")));
+        });
+
+        it("writes an accent on a dotless i or j, on another accent, and on its own", () => {
+            expect(read("\\text{\\'{\\i} \\'\\i le \\v{\\j} \\d{\\i}}")).toBe(written(words("í íle ǰ ı\u0323")));
+            expect(read("\\text{\\'{\\^e} \\d{\\^o}}")).toBe(written(words("ế ộ")));
+            expect(read("\\text{a\\~{}b}")).toBe(written(words("a\u00A0\u0303b")));
+        });
+
+        it("writes text's letters that have commands of their own", () => {
+            expect(read("\\text{\\aa\\AA\\ae\\AE\\oe\\OE\\o\\O\\l\\L\\i\\j{} Stra\\ss e}")).toBe(written(words("åÅæÆœŒøØłŁıȷ Straße")));
+        });
+
+        it("leaves out the space or line break that ends a command's name in text", () => {
+            expect(read("\\text{Stra\\ss\ne, \\'\\i\r\nle, a\\ldots\n b}")).toBe(written(words("Straße, íle, a…b")));
+        });
+
+        it("throws for an accent with no letter to go on, or on math or several letters", () => {
+            expect(() => latexToMath("\\text{\\'}")).toThrow("latexToMath: \\' needs a letter to go on, at character 9");
+            expect(() => latexToMath("\\text{\\'$x$}")).toThrow("\\' needs a letter to go on");
+            expect(() => latexToMath("\\text{\\'")).toThrow("\\' needs a letter to go on");
+            expect(() => latexToMath("\\text{\\'{$\\sqrt{x}$}}")).toThrow("latexToMath: \\' can't go on math, at character 9");
+            expect(() => latexToMath("\\text{\\'{$x$}}")).toThrow("\\' can't go on math");
+            expect(() => latexToMath("\\text{\\'{ab}}")).toThrow("\\' can only go on one letter, at character 9");
+        });
+
         it("throws for text it can't read", () => {
             expect(() => latexToMath("\\text{\\alpha}")).toThrow("unknown command \\alpha in text");
             expect(() => latexToMath("\\text{a")).toThrow("\\text's argument has no closing }");
