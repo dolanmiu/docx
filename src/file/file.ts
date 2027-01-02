@@ -315,14 +315,15 @@ export class File {
             const externalFactory = new ExternalStylesFactory();
             const externalStyles = externalFactory.newInstance(options.externalStyles);
             // A style replaces an earlier one with its id. So the external styles replace docx's default styles, and the
-            // default styles given in styles.default, then the paragraph, character and table styles, replace the
-            // external ones
+            // default styles given in styles.default, then the imported, paragraph, character and table styles, replace
+            // the external ones
             //
             // The paragraph, character and table styles are passed through rather than left to the caller, because this
             // branch builds its own options for Styles instead of spreading options.styles. Without them, a document that
             // combines a Word template's styles with its own named styles silently loses the named ones, and paragraphs
             // that reference them fall back to Normal. Styles writes them after every imported style, so they win over
-            // an external or default style with their id, the same precedence they have without externalStyles
+            // an external or default style with their id, the same precedence they have without externalStyles. The styles
+            // in styles.importedStyles are kept in the same way, after the external ones
             this.styles = new Styles({
                 ...externalStyles,
                 paragraphStyles: options.styles?.paragraphStyles,
@@ -332,6 +333,7 @@ export class File {
                     ...defaultStyles.filter((entry) => !isGiven(entry)).map(([, style]) => style),
                     ...externalStyles.importedStyles!,
                     ...defaultStyles.filter(isGiven).map(([, style]) => style),
+                    ...(options.styles?.importedStyles ?? []),
                 ],
             });
         } else if (options.styles) {
