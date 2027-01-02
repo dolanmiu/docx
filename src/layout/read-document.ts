@@ -4266,7 +4266,11 @@ const paragraphFormatOf = (paragraph: XmlObject, styles: TextStyles): string => 
             const kept = Object.entries(attributesOf(child[name])).filter(([key]) => !joined.includes(key));
             return kept.length === 0 ? [] : [{ [name]: Object.fromEntries(kept) }];
         }),
-        Object.fromEntries(Object.entries(fromStyles).filter(([key]) => !JOINED_STYLE_FORMATTING.has(key))),
+        Object.fromEntries(
+            Object.entries(fromStyles).filter(
+                ([key, value]) => !JOINED_STYLE_FORMATTING.has(key) && !(key === "mirrorIndents" && value === false),
+            ),
+        ),
     ]);
 };
 

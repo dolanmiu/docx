@@ -7459,6 +7459,26 @@ describe("readDocument", () => {
             );
         });
 
+        describe("mirrored indents from a paragraph style at a hidden mark", () => {
+            const read = (mirrorIndents: boolean): DocumentContent =>
+                readBody([p(pPr(value("w:pStyle", "Mirrored"), hiddenMark), r(t("first"))), p(r(t("second")))], {
+                    styles: { paragraphStyles: [{ id: "Mirrored", name: "Mirrored", paragraph: { mirrorIndents } }] },
+                });
+
+            it("should join when the style turns mirrored indents off", () => {
+                const content = read(false);
+                expect(paginate(content).stoppedAt).to.equal(undefined);
+                expect(content.blocks).to.have.length(1);
+                expect(textOf(content)).to.equal("firstsecond");
+            });
+
+            it("should leave the paragraphs separate and stop when the style turns mirrored indents on", () => {
+                const content = read(true);
+                expect(content.blocks).to.have.length(2);
+                expect(paginate(content).stoppedAt).to.equal("mirrored indents");
+            });
+        });
+
         it("should join the last paragraph of a content control by its hidden mark to the paragraph after it, as Word does", () => {
             // stops2/word-stops-hidden-edges.docx HD3, in custom XML too
             const control = (...inside: readonly object[]): object => ({ "w:sdt": [{ "w:sdtPr": [] }, { "w:sdtContent": inside }] });
