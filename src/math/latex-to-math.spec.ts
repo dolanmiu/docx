@@ -756,7 +756,24 @@ describe("latexToMath", () => {
 
         it("writes arrows with text above and below them", () => {
             const arrow = new MathLimitUpper({ children: [run("→")], limit: [run("f")] });
+            const equal = new MathLimitUpper({ children: [run("=")], limit: [run("f")] });
             expect(read("\\xrightarrow{f}")).toBe(written(arrow));
+            expect(read("a \\xlongequal[g]{f} b")).toBe(
+                written(run("a"), new MathLimitLower({ children: [equal], limit: [run("g")] }), run("b")),
+            );
+            for (const [command, character] of Object.entries({
+                xleftharpoonup: "↼",
+                xleftharpoondown: "↽",
+                xrightharpoondown: "⇁",
+                xleftrightharpoons: "⇋",
+                xtwoheadrightarrow: "↠",
+                xtwoheadleftarrow: "↞",
+                xtofrom: "⇄",
+            })) {
+                expect(read(`\\${command}{f}`), command).toBe(
+                    written(new MathLimitUpper({ children: [run(character)], limit: [run("f")] })),
+                );
+            }
             expect(read("\\xrightarrow[g]{f}")).toBe(written(new MathLimitLower({ children: [arrow], limit: [run("g")] })));
             expect(read("\\xleftarrow{}")).toBe(written(new MathLimitUpper({ children: [run("←")], limit: [space()] })));
         });
