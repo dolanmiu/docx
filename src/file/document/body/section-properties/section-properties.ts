@@ -446,8 +446,10 @@ export class SectionPropertiesChange extends XmlComponent {
                 date: options.date,
             }),
         );
-        // sectPr has no sectPrChange here. The type has no revision either, but TypeScript lets one in with options that
-        // are spread
-        this.root.push(new SectionProperties({ ...options, revision: undefined }));
+        // sectPr has no header or footer references here, and no sectPrChange. The type has no revision either, but
+        // TypeScript lets one in with options that are spread
+        this.root.push(
+            new SectionProperties({ ...options, headerWrapperGroup: undefined, footerWrapperGroup: undefined, revision: undefined }),
+        );
     }
 }
