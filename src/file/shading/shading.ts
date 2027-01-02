@@ -120,6 +120,7 @@ export const ShadingType = {
     THIN_DIAGONAL_CROSS: "thinDiagCross",
     THIN_DIAGONAL_STRIPE: "thinDiagStripe",
     THIN_HORIZONTAL_CROSS: "thinHorzCross",
+    THIN_HORIZONTAL_STRIPE: "thinHorzStripe",
     THIN_REVERSE_DIAGONAL_STRIPE: "thinReverseDiagStripe",
     THIN_VERTICAL_STRIPE: "thinVertStripe",
     VERTICAL_STRIPE: "vertStripe",
