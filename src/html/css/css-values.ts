@@ -143,11 +143,13 @@ const readLength = (value: string, relativeTo?: RelativeTo): Length | undefined 
     if (unit === "%") {
         return { unit: "%", value: amount };
     }
-    if (unit === "rem") {
-        return { unit: "rem", value: amount };
-    }
     if (POINTS[unit] !== undefined) {
         return { unit: "pt", value: amount * POINTS[unit] };
+    }
+    // The root's font-relative units, such as `rlh` and `rex`, are `rem` scaled as their own units are
+    const rootRelative = unit.startsWith("r") ? FONT_RELATIVE[unit.slice(1)] : undefined;
+    if (rootRelative !== undefined) {
+        return { unit: "rem", value: amount * rootRelative };
     }
     return FONT_RELATIVE[unit] === undefined ? undefined : { unit: "em", value: amount * FONT_RELATIVE[unit] };
 };
