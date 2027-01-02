@@ -24,6 +24,15 @@ import { TextRun } from "./text-run";
  */
 const MARKER_FIELD = /^\s*(?:XE|TC|TA|RD|PRIVATE)\b/i;
 
+/** Whether a field's instruction is that of a field that marks a place and has no result */
+const isMarker = (instruction: string | readonly (string | SimpleField)[]): boolean =>
+    MARKER_FIELD.test(
+        [instruction]
+            .flat()
+            .map((part) => (typeof part === "string" ? part : "{}"))
+            .join(""),
+    );
+
 /**
  * @internal
  */
@@ -109,9 +118,13 @@ export class SimpleField extends XmlComponent {
         private readonly options: ISimpleFieldOptions = {},
     ) {
         const nested = typeof instruction !== "string";
-        const marker = !nested && MARKER_FIELD.test(instruction);
+        const marker = isMarker(instruction);
         super(marker || nested ? "w:r" : "w:fldSimple");
         if (nested) {
+            // Only the result is kept here, where docx/shapes reads the text shown. The field is written by writtenAs
+            if (!marker && cachedValue !== undefined) {
+                this.root.push(new TextRun(cachedValue));
+            }
             return;
         }
         if (marker) {
@@ -134,13 +147,13 @@ export class SimpleField extends XmlComponent {
         const formatting = typeof this.cachedValue === "object" ? this.cachedValue : {};
         const runOf = (child: XmlComponent): TextRun =>
             new TextRun({ ...formatting, text: undefined, break: undefined, children: [child] });
-        const parts = [this.instruction].flat();
         const result = this.cachedValue === undefined ? [] : [new TextRun(this.cachedValue)];
-        const marker = MARKER_FIELD.test(parts.map((part) => (typeof part === "string" ? part : "{}")).join(""));
         return [
             runOf(createBegin(undefined, this.options.locked ? true : undefined)),
-            ...parts.flatMap((part) => (typeof part === "string" ? [runOf(new FieldInstructionText(part))] : part.complexField())),
-            ...(marker ? [] : [runOf(createSeparate()), ...result.flatMap((run) => run.writtenAs ?? run)]),
+            ...[this.instruction]
+                .flat()
+                .flatMap((part) => (typeof part === "string" ? [runOf(new FieldInstructionText(part))] : part.complexField())),
+            ...(isMarker(this.instruction) ? [] : [runOf(createSeparate()), ...result.flatMap((run) => run.writtenAs ?? run)]),
             runOf(createEnd()),
         ];
     }

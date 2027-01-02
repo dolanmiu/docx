@@ -11,6 +11,7 @@ import {
     InternalHyperlink,
     LineRuleType,
     Paragraph,
+    SimpleField,
     Tab,
     TextRun,
 } from "docx";
@@ -70,6 +71,12 @@ describe("readTextParagraphs", () => {
             { text: "b", font: "Arial" },
             { text: "c", size: 12 },
         ]);
+    });
+
+    it("should read the cached value of a field with fields in its instruction, without those of the fields in it", () => {
+        const field = new SimpleField(["IF ", new SimpleField("PAGE", "7"), " > 1"], { text: "Continued", bold: true });
+        const { spans } = readOne(new Paragraph({ children: [field, new TextRun({ children: ["a", field, "b"] })] }));
+        expect(spans).to.deep.equal([{ text: "Continued", bold: true }, { text: "a" }, { text: "Continued", bold: true }, { text: "b" }]);
     });
 
     it("should read the text of hyperlinks, and leave out runs without text", () => {
