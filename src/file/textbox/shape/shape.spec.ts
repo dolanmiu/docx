@@ -48,7 +48,7 @@ describe("createShape", () => {
                     "v:textbox": [
                         { _attr: { style: "mso-fit-shape-to-text:t;" } },
                         {
-                            "w:txbxContent": {},
+                            "w:txbxContent": [{ "w:p": {} }],
                         },
                     ],
                 },

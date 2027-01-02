@@ -5,7 +5,7 @@
  *
  * @module
  */
-import type { Paragraph } from "@file/paragraph";
+import { Paragraph } from "@file/paragraph";
 import type { Table } from "@file/table";
 import { BuilderElement, type XmlComponent } from "@file/xml-components";
 
@@ -36,5 +36,6 @@ import { BuilderElement, type XmlComponent } from "@file/xml-components";
 export const createTextboxContent = ({ children = [] }: { readonly children?: readonly (Paragraph | Table)[] }): XmlComponent =>
     new BuilderElement<{ readonly style?: string }>({
         name: "w:txbxContent",
-        children: children as readonly XmlComponent[],
+        // It can't be empty, so a textbox without content has an empty paragraph, as Word writes
+        children: children.length > 0 ? (children as readonly XmlComponent[]) : [new Paragraph({})],
     });

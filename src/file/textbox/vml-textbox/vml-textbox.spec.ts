@@ -43,4 +43,14 @@ describe("VmlTextbox", () => {
             ],
         });
     });
+
+    it("should write an empty paragraph when it has no content, as w:txbxContent can't be empty", () => {
+        for (const children of [undefined, []]) {
+            const tree = new Formatter().format(createVmlTextbox({ style: "test-style", children }));
+
+            expect(tree).toStrictEqual({
+                "v:textbox": [{ _attr: { style: "test-style" } }, { "w:txbxContent": [{ "w:p": {} }] }],
+            });
+        }
+    });
 });
