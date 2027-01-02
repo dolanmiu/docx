@@ -8,6 +8,7 @@
  * @module
  */
 // cspell:ignore mathbb mathbf mathfrak mathrm mathsf mathtt
+import { type IRunStylePropertiesOptions, RunProperties } from "@file/paragraph/run/properties";
 import { BuilderElement, XmlComponent } from "@file/xml-components";
 
 import { MathText } from "./math-text";
@@ -66,6 +67,11 @@ export type MathRunOptions = {
      * @default false
      */
     readonly literal?: boolean;
+    /**
+     * The formatting of the text, such as its `color`, as a `TextRun` has it (`w:rPr`). Word draws math in bold or italic by
+     * its `style`, rather than by `bold` and `italics` here, which are for `normalText`.
+     */
+    readonly run?: IRunStylePropertiesOptions;
 };
 
 const STYLES: Readonly<Record<MathRunStyle, string>> = { plain: "p", bold: "b", italic: "i", boldItalic: "bi" };
@@ -97,10 +103,10 @@ const createValueElement = (name: string, value: string | number): XmlComponent 
  * <xsd:complexType name="CT_R">
  *   <xsd:sequence>
  *     <xsd:element name="rPr" type="CT_RPR" minOccurs="0"/>
- *     <xsd:group ref="EG_ScriptStyle" minOccurs="0"/>
+ *     <xsd:group ref="w:EG_RPr" minOccurs="0"/>
  *     <xsd:choice minOccurs="0" maxOccurs="unbounded">
- *       <xsd:element ref="w:br"/>
- *       <xsd:element name="t" type="CT_Text"/>
+ *       <xsd:group ref="w:EG_RunInnerContent"/>
+ *       <xsd:element name="t" type="CT_Text" minOccurs="0"/>
  *     </xsd:choice>
  *   </xsd:sequence>
  * </xsd:complexType>
@@ -112,13 +118,14 @@ const createValueElement = (name: string, value: string | number): XmlComponent 
  * new MathRun({ text: "if ", normalText: true });
  * new MathRun({ text: "R", script: "doubleStruck" });
  * new MathRun({ text: "d", style: "plain" });
+ * new MathRun({ text: "x", run: { color: "FF0000" } });
  * ```
  */
 export class MathRun extends XmlComponent {
     public constructor(options: string | MathRunOptions) {
         super("m:r");
 
-        const { text, normalText, script, literal, ...rest } = typeof options === "string" ? { text: options } : options;
+        const { text, normalText, script, literal, run, ...rest } = typeof options === "string" ? { text: options } : options;
         // Word draws a run with no style in italic, even in another alphabet, which would make sansSerif italic
         const style = rest.style ?? (script === undefined || script === "roman" ? undefined : "plain");
 
@@ -142,6 +149,7 @@ export class MathRun extends XmlComponent {
         if (properties.length > 0) {
             this.root.push(new BuilderElement({ name: "m:rPr", children: properties }));
         }
+        this.root.push(new RunProperties(run));
 
         this.root.push(new MathText(text));
     }

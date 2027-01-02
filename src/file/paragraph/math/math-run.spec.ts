@@ -39,6 +39,22 @@ describe("MathRun", () => {
             });
         });
 
+        it("writes the formatting of its text without a style", () => {
+            expect(new Formatter().format(new MathRun({ text: "x", run: { color: "FF0000" } }))).to.deep.equal({
+                "m:r": [{ "w:rPr": [{ "w:color": { _attr: { "w:val": "FF0000" } } }] }, { "m:t": ["x"] }],
+            });
+        });
+
+        it("writes the formatting of its text after the math's", () => {
+            expect(new Formatter().format(new MathRun({ text: "x", style: "bold", run: { color: "FF0000" } }))).to.deep.equal({
+                "m:r": [
+                    { "m:rPr": [{ "m:sty": { _attr: { "m:val": "b" } } }] },
+                    { "w:rPr": [{ "w:color": { _attr: { "w:val": "FF0000" } } }] },
+                    { "m:t": ["x"] },
+                ],
+            });
+        });
+
         it.each([
             ["plain", "p"],
             ["bold", "b"],

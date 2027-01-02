@@ -332,6 +332,14 @@ const doc = new Document({
                         }),
                     ],
                 }),
+                // A term in a colour
+                new Paragraph({
+                    children: [
+                        new Math({
+                            children: [new MathRun("y=ax+"), new MathRun({ text: "b", run: { color: "FF0000" } })],
+                        }),
+                    ],
+                }),
             ],
         },
     ],

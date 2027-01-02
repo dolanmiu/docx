@@ -1172,7 +1172,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             case "mathstrut":
                 return { kind: "built", component: new MathPhantom({ width: false, children: [new MathRun("(")] }) };
             case "textcolor":
-                // Word's math has no colour of its own, so the text is written in the document's
+                // Colours aren't read, so the text is written in the document's
                 readRawGroup(what);
                 return { kind: "group", atoms: readArgument(font, what) };
             case "mathop": {
