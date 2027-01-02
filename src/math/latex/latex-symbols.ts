@@ -666,6 +666,42 @@ export const SPACES: ReadonlyMap<string, string> = new Map([
     ["negthickspace", ""],
 ]);
 
+/** The accents that text has on its letters, by their command's name, as the character that combines with the letter before it */
+export const TEXT_ACCENTS: ReadonlyMap<string, string> = new Map([
+    ["`", "\u0300"],
+    ["'", "\u0301"],
+    ["^", "\u0302"],
+    ["~", "\u0303"],
+    ["=", "\u0304"],
+    ["u", "\u0306"],
+    [".", "\u0307"],
+    ['"', "\u0308"],
+    ["r", "\u030A"],
+    ["H", "\u030B"],
+    ["v", "\u030C"],
+    ["d", "\u0323"],
+    ["c", "\u0327"],
+    ["k", "\u0328"],
+    ["b", "\u0331"],
+]);
+
+/** The letters of text that have commands of their own, by their command's name */
+export const TEXT_LETTERS: ReadonlyMap<string, string> = new Map([
+    ["i", "ı"],
+    ["j", "ȷ"],
+    ["aa", "å"],
+    ["AA", "Å"],
+    ["ae", "æ"],
+    ["AE", "Æ"],
+    ["oe", "œ"],
+    ["OE", "Œ"],
+    ["o", "ø"],
+    ["O", "Ø"],
+    ["l", "ł"],
+    ["L", "Ł"],
+    ["ss", "ß"],
+]);
+
 /** The spaces that a width such as `\kern`'s is written as, by their width in em. LaTeX's own are 3, 4, 5, 9 and 18mu */
 const SPACES_BY_WIDTH: readonly (readonly [number, string])[] = [
     [0, ""],

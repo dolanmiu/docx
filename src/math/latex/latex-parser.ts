@@ -32,6 +32,8 @@ import {
     SPACES,
     SYMBOLS,
     type SymbolRole,
+    TEXT_ACCENTS,
+    TEXT_LETTERS,
     THICK_SPACE,
     UNDER_ARROWS,
     UPRIGHT_GREEK,
@@ -747,6 +749,39 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         };
     };
 
+    /** Skips the spaces after a command in text, including a line break, which end its name and aren't written */
+    const skipTextSpace = (): void => {
+        while (index < to && /\s/.test(source[index])) {
+            index++;
+        }
+    };
+
+    /** Reads the letter that an accent in text goes on, in braces or not, such as `\'e` or `\'{e}`, and writes it with its accent */
+    const readAccented = (what: string, accent: string): string => {
+        const token = peek();
+        const start = token?.start ?? index;
+        if (token === undefined || isCharacter(token, "}") || isCharacter(token, "$")) {
+            return fail(`${what} needs a letter to go on`, start);
+        }
+        let letter = token.type === "command" ? TEXT_LETTERS.get(token.name) : undefined;
+        if (letter === undefined) {
+            const atoms = parseText(what);
+            letter = atoms
+                .map((atom) => (atom.kind === "text" && atom.font.normalText ? atom.text : fail(`${what} can't go on math`, start)))
+                .join("");
+        } else {
+            next();
+            skipTextSpace();
+        }
+        if (!/^.?\p{M}*$/su.test(letter)) {
+            return fail(`${what} can only go on one letter`, start);
+        }
+        // Unicode's í is an i with an accent in place of its dot, so a dotless one is written as an i under an accent
+        const base = accent < "\u0323" ? letter.replace("ı", "i").replace("ȷ", "j") : letter;
+        // Without a letter, as in \~{}, an accent is drawn on its own
+        return `${base || "\u00A0"}${accent}`.normalize("NFC");
+    };
+
     /** Reads `\text` and its like: normal text, which can hold math between dollar signs */
     const parseText = (what: string): readonly Atom[] => {
         const font: Font = { normalText: true };
@@ -797,16 +832,17 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 const { name } = token;
                 index = after;
                 if (/^[a-zA-Z]+$/.test(name)) {
-                    // A command's name ends at a space, which isn't written
-                    while (index < to && /[ \t]/.test(source[index])) {
-                        index++;
-                    }
+                    skipTextSpace();
                 }
                 if (TEXT_COMMANDS.has(name)) {
                     flush();
                     atoms = [...atoms, ...parseText(`\\${name}`)];
                 } else if (SPACES.has(name)) {
                     written += name === " " ? " " : SPACES.get(name);
+                } else if (TEXT_ACCENTS.has(name)) {
+                    written += readAccented(`\\${name}`, TEXT_ACCENTS.get(name)!);
+                } else if (TEXT_LETTERS.has(name)) {
+                    written += TEXT_LETTERS.get(name);
                 } else if (["&", "%", "$", "#", "_", "{", "}"].includes(name)) {
                     written += name;
                 } else if (name === "textbackslash") {
