@@ -16,4 +16,10 @@ describe("createWpsShape", () => {
         expect(tree["wps:wsp"][2]).to.have.property("wps:txbx");
         expect(tree["wps:wsp"][3]).to.deep.equal({ "wps:bodyPr": { _attr: {} } });
     });
+
+    it("should write an empty paragraph in a text box without content, as w:txbxContent can't be empty", () => {
+        const tree = new Formatter().format(createWpsShape({ children: [], transformation }));
+
+        expect(tree["wps:wsp"][2]).to.deep.equal({ "wps:txbx": [{ "w:txbxContent": [{ "w:p": {} }] }] });
+    });
 });
