@@ -652,7 +652,7 @@ const cell = new TableCell({
         id: 7,
         author: "Firstname Lastname",
         date: "2020-10-06T09:00:00Z",
-        verticalMerge: "cont", // or "restart"
+        verticalMerge: "cont", // or "rest", for the cell the merge starts at
     },
 });
 
@@ -671,6 +671,12 @@ const doc = new Document({
     ],
 });
 ```
+
+### Multiple Revisions on One Cell
+
+A cell can have an `insertion`, a `deletion` and a `cellMerge` together, and docx writes each one it's given. Word reads them all and keeps them when it saves the document. If a cell has both an `insertion` and a `deletion`, **Accept All Changes** and **Reject All Changes** each remove it.
+
+?> The OOXML schema allows only one of the three in a cell, so a strict validator, such as the Open XML SDK's, rejects a document with more than one. Give a cell only one if your document has to pass validation.
 
 ## Image Revisions
 
