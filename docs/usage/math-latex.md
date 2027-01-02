@@ -1,6 +1,6 @@
 # Math from LaTeX
 
-<!-- cspell:ignore genfrac injlim projlim varinjlim varprojlim binom infty textrm pmatrix bmatrix Bmatrix vmatrix Vmatrix smallmatrix dcases rcases alignat alignedat flalign eqnarray gathered multline displaymath subarray substack mathbb mathcal mathscr mathfrak mathsf mathtt mathrm mathit mathbf boldsymbol textbf operatorname overbrace underbrace overbracket underbracket overparen underparen overset underset stackrel xrightarrow xleftarrow bcancel xcancel hphantom vphantom mathstrut nolimits bigcup bigcap bigoplus bigotimes iint iiint oint nicefrac sfrac dfrac tfrac cfrac dbinom tbinom lvert rvert langle rangle lfloor rfloor lceil rceil pmod bmod varepsilon newcommand textcolor widehat widetilde ddot dddot mathring overrightarrow overleftarrow Bigl Bigr biggl biggr texmath -->
+<!-- cspell:ignore braket genfrac injlim projlim varinjlim varprojlim binom infty textrm pmatrix bmatrix Bmatrix vmatrix Vmatrix smallmatrix dcases rcases alignat alignedat flalign eqnarray gathered multline displaymath subarray substack mathbb mathcal mathscr mathfrak mathsf mathtt mathrm mathit mathbf boldsymbol textbf operatorname overbrace underbrace overbracket underbracket overparen underparen overset underset stackrel xrightarrow xleftarrow bcancel xcancel hphantom vphantom mathstrut nolimits bigcup bigcap bigoplus bigotimes iint iiint oint nicefrac sfrac dfrac tfrac cfrac dbinom tbinom lvert rvert langle rangle lfloor rfloor lceil rceil pmod bmod varepsilon newcommand textcolor widehat widetilde ddot dddot mathring overrightarrow overleftarrow Bigl Bigr biggl biggr texmath -->
 
 !> Math from LaTeX requires an understanding of [Math](usage/math.md).
 
@@ -139,6 +139,8 @@ const doc = new Document({
 | `\varlimsup`, `\varliminf`, `\varinjlim`, `\varprojlim`                                                | `MathFunction`, with lim in a `MathBar` or a `MathBrace` as its name, and its limits below it           |
 | `\left( … \middle\| … \right)`, with any delimiters, and `.` for none                                  | `MathBrackets`, which grow with what they hold                                                          |
 | `\big(`, `\Bigl[`, `\biggr)` …                                                                         | The bracket, which doesn't grow                                                                         |
+| `\bra{x}`, `\ket{x}`, `\braket{x\|y}`                                                                  | The brackets, as `⟨x\|`, `\|x⟩` and `⟨x\|y⟩`                                                            |
+| `\Bra{x}`, `\Ket{x}`, `\Braket{x\|y}`                                                                  | `MathBrackets`, which grow with what they hold, as the bars of `\Braket` do                             |
 | `\hat`, `\bar`, `\vec`, `\dot`, `\ddot`, `\tilde`, `\widehat`, `\overrightarrow` …                     | `MathAccent`                                                                                            |
 | `\overline`, `\underline`                                                                              | `MathBar`                                                                                               |
 | `\overbrace{…}^{…}`, `\underbrace{…}_{…}`, `\overbracket`, `\underparen` …                             | `MathBrace`, with the script as its label                                                               |
@@ -160,7 +162,7 @@ const doc = new Document({
 | `a &= b \\ &= c` outside an environment                                                                | `MathEquationArray`, as MathJax reads it                                                                |
 | `\displaystyle`, `\label`, `\nonumber`, `\hline`, `\color`, `\textcolor` …                             | Nothing: Word works out sizes itself, and colours aren't read from the LaTeX. `\textcolor`'s math stays |
 
-?> `\genfrac` needs docx 9.25.0. Accents and letters such as `\'e` and `\ss` in text need docx 9.26.0, which isn't released yet.
+?> `\genfrac` needs docx 9.25.0. Accents and letters such as `\'e` and `\ss` in text, and `\bra`, `\ket` and `\braket`, need docx 9.26.0, which isn't released yet.
 
 A large operator or a function applies to the math after it, up to a relation such as `=`, a `+` or `−`, a comma, or another operator, outside brackets. So `\sum_i a_i + b` applies the sum to `a_i`, and `\int_0^1 f(x)\,dx` applies the integral to `f(x)\,dx`. LaTeX doesn't say, and Word draws them the same either way. It matters only when the equation is edited in Word.
 

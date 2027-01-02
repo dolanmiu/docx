@@ -658,6 +658,33 @@ describe("latexToMath", () => {
             expect(read("\\sin \\Big( x + y \\bigg) z")).toBe(written(fn("sin", run("(x+y)z"))));
         });
 
+        it("writes \\bra, \\ket and \\braket as their brackets, which don't grow", () => {
+            expect(read("\\bra{\\psi}")).toBe(written(run("⟨ψ|")));
+            expect(read("\\hat{H} \\ket\\psi = E \\ket{\\psi}")).toBe(read("\\hat{H} |\\psi\\rangle = E |\\psi\\rangle"));
+            expect(read("\\braket{\\phi | \\psi}")).toBe(read("\\langle \\phi | \\psi \\rangle"));
+            expect(read("\\ket{0}^{\\otimes n}")).toBe(written(new MathSuperScript({ children: [run("|0⟩")], superScript: [run("⊗n")] })));
+            expect(read("\\sum_i \\ket{i} \\bra{i} + 1")).toBe(read("\\sum_i {|i\\rangle} {\\langle i|} + 1"));
+        });
+
+        it("writes \\Bra, \\Ket and \\Braket as brackets that grow, with the bars of \\Braket between their items", () => {
+            expect(read("\\Bra{\\frac{a}{b}}")).toBe(read("\\left\\langle \\frac{a}{b} \\right|"));
+            expect(read("\\Ket\\psi")).toBe(read("\\left| \\psi \\right\\rangle"));
+            expect(read("\\Ket{a | b}")).toBe(read("\\left| a | b \\right\\rangle"));
+            expect(read("\\Braket x")).toBe(read("\\left\\langle x \\right\\rangle"));
+            expect(read("\\Braket{\\psi}")).toBe(read("\\left\\langle \\psi \\right\\rangle"));
+            expect(read("\\Braket{\\phi | \\frac{\\partial}{\\partial t} | \\psi}")).toBe(
+                read("\\left\\langle \\phi \\middle| \\frac{\\partial}{\\partial t} \\middle| \\psi \\right\\rangle"),
+            );
+            expect(read("\\Braket{j || T || k}")).toBe(read("\\left\\langle j \\middle\\| T \\middle\\| k \\right\\rangle"));
+            expect(read("\\Braket{{|a|} | b}")).toBe(read("\\left\\langle {|a|} \\middle| b \\right\\rangle"));
+        });
+
+        it("throws for a \\ket with nothing in it to read, and for one without an end", () => {
+            expect(() => latexToMath("\\ket")).toThrow("\\ket needs an argument");
+            expect(() => latexToMath("\\Braket{a | b")).toThrow("\\Braket's argument has no closing }, at character 8");
+            expect(() => latexToMath("\\Braket{a & b}")).toThrow("an & can only go between the rows and cells");
+        });
+
         it("throws for \\left with no \\right, and for \\right or \\middle with no \\left", () => {
             expect(() => latexToMath("\\left( x")).toThrow("latexToMath: \\left has no \\right, at character 1");
             expect(() => latexToMath("x \\right)")).toThrow("\\right has no \\left before it");
