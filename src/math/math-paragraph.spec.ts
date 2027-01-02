@@ -48,11 +48,15 @@ describe("MathParagraph", () => {
         const paragraph = new Paragraph({
             children: [
                 new TextRun("a"),
-                new InternalHyperlink({ anchor: "x", children: [new MathParagraph({ children: [equation("x")] })] }),
+                new InternalHyperlink({
+                    anchor: "x",
+                    targetFrame: "equations",
+                    children: [new MathParagraph({ children: [equation("x")] })],
+                }),
             ],
         });
         expect(toXml(paragraph)).toBe(
-            '<w:p><w:r><w:t xml:space="preserve">a</w:t></w:r><w:hyperlink w:history="1" w:anchor="x"><m:oMathPara><m:oMath><m:r><m:t>x</m:t></m:r></m:oMath></m:oMathPara></w:hyperlink></w:p>',
+            '<w:p><w:r><w:t xml:space="preserve">a</w:t></w:r><w:hyperlink w:history="1" w:anchor="x" w:tgtFrame="equations"><m:oMathPara><m:oMath><m:r><m:t>x</m:t></m:r></m:oMath></m:oMathPara></w:hyperlink></w:p>',
         );
     });
 

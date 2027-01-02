@@ -212,7 +212,7 @@ export class Paragraph extends FileChild {
         const { options } = externalHyperlink;
         const { target, anchor } = externalHyperlinkTarget(options.link);
         // The full link goes with the split one, so pictures in the hyperlink can link to the address with its fragment
-        const hyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link, options.tooltip);
+        const hyperlink = new ConcreteHyperlink(options.children, uniqueId(), anchor, options.link, options.tooltip, options.targetFrame);
         relationships.addRelationship(
             hyperlink.linkId,
             "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",

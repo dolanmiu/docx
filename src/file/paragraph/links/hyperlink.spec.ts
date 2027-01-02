@@ -234,6 +234,43 @@ describe("ExternalHyperlink", () => {
         expect(withoutTooltip.hasAttribute("w:tooltip")).to.equal(false);
     });
 
+    it.each([
+        [
+            "a target frame and a tooltip on a link with a fragment",
+            "https://example.com/#top",
+            "_blank",
+            "Example Domain",
+            {
+                "w:anchor": "top",
+                "w:tooltip": "Example Domain",
+                "w:tgtFrame": "_blank",
+            },
+        ],
+        ["a named target frame without a tooltip", "https://example.com", "details", undefined, { "w:tgtFrame": "details" }],
+        ["an empty target frame", "https://example.com", "", "", { "w:tooltip": "", "w:tgtFrame": "" }],
+        ["no target frame when omitted", "https://example.com", undefined, "Example Domain", { "w:tooltip": "Example Domain" }],
+    ] as const)("should write %s when packing", async (_description, link, targetFrame, tooltip, attributes) => {
+        const document = new File({
+            sections: [
+                {
+                    children: [
+                        new Paragraph({
+                            children: [new ExternalHyperlink({ link, tooltip, targetFrame, children: [new TextRun("Link")] })],
+                        }),
+                    ],
+                },
+            ],
+        });
+        const files = unzip(await Packer.toBuffer(document));
+        const xml = new DOMParser().parseFromString(textOf(files, "word/document.xml")!, "text/xml");
+        const [hyperlink] = [...xml.getElementsByTagName("w:hyperlink")];
+        expect(Object.fromEntries([...hyperlink.attributes].map(({ name, value }) => [name, value]))).toStrictEqual({
+            "r:id": expect.stringMatching(/^rId.+$/),
+            "w:history": "1",
+            ...attributes,
+        });
+    });
+
     it("should keep the line breaks and tabs of a tooltip, which XML reads as spaces unless they are escaped", async () => {
         const document = new File({
             sections: [
@@ -354,6 +391,22 @@ describe("InternalHyperlink", () => {
                     {
                         "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "test"] }],
                     },
+                ],
+            });
+        });
+
+        it.each([
+            ["a target frame and a tooltip", "_parent", "Go to the test", { "w:tooltip": "Go to the test", "w:tgtFrame": "_parent" }],
+            ["a target frame without a tooltip", "_self", undefined, { "w:tgtFrame": "_self" }],
+            ["an empty target frame", "", "", { "w:tooltip": "", "w:tgtFrame": "" }],
+            ["no target frame when omitted", undefined, "Go to the test", { "w:tooltip": "Go to the test" }],
+        ] as const)("should write %s on an internal hyperlink", (_description, targetFrame, tooltip, attributes) => {
+            const hyperlink = new InternalHyperlink({ anchor: "test-id", targetFrame, tooltip, children: [new TextRun("test")] });
+
+            expect(new Formatter().format(hyperlink)).to.deep.equal({
+                "w:hyperlink": [
+                    { _attr: { "w:history": 1, "w:anchor": "test-id", ...attributes } },
+                    { "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, "test"] }] },
                 ],
             });
         });

@@ -478,6 +478,7 @@ export const patchDocument = async <T extends PatchDocumentOutputType = PatchDoc
                                 anchor,
                                 child.options.link,
                                 child.options.tooltip,
+                                child.options.targetFrame,
                             );
                             // eslint-disable-next-line functional/immutable-data
                             hyperlinkRelationships.push({

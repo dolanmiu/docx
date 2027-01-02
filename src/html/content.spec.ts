@@ -236,6 +236,15 @@ describe("htmlToContent: links", () => {
         expect(runs('<a href="https://example.com" title="Example Domain">a</a>')).toContain('w:tooltip="Example Domain"');
     });
 
+    it("leaves a link's target out of the hyperlink", () => {
+        expect(
+            html(
+                '<p><a href="https://example.com" title="Example Domain" target="_blank">a</a><a href="#b" target="_top">b</a></p><p id="b">c</p>',
+            ),
+        ).toBe(html('<p><a href="https://example.com" title="Example Domain">a</a><a href="#b">b</a></p><p id="b">c</p>'));
+        expect(runs('<a href="#b" target="_top">b</a>')).not.toContain("w:tgtFrame");
+    });
+
     it("writes no ScreenTip for a title with no text, which a browser shows none for", () => {
         expect(html('<p><a href="https://a.com" title="">a</a><a href="https://b.com" title="  ">b</a></p>')).toBe(
             formatted([

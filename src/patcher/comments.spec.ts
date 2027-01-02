@@ -348,7 +348,11 @@ describe("patchDocument's comments", () => {
                     children: [
                         new Paragraph({
                             children: [
-                                new ExternalHyperlink({ link: "https://example.com", children: [new TextRun("A link")] }),
+                                new ExternalHyperlink({
+                                    link: "https://example.com",
+                                    targetFrame: "_blank",
+                                    children: [new TextRun("A link")],
+                                }),
                                 new ImageRun({ type: "png", data: Buffer.from(""), transformation: { width: 10, height: 10 } }),
                             ],
                         }),
@@ -359,6 +363,9 @@ describe("patchDocument's comments", () => {
 
         const comments = read("word/comments.xml")!;
         const [, linkId] = comments.match(/<w:hyperlink [^>]*r:id="([^"]+)"/)!;
+        expect(comments).to.contain(
+            `<w:hyperlink w:history="1" r:id="${linkId}" w:tgtFrame="_blank"><w:r><w:t xml:space="preserve">A link</w:t></w:r></w:hyperlink>`,
+        );
         const [, pictureId] = comments.match(/<a:blip r:embed="([^"]+)"/)!;
         const relationships = read("word/_rels/comments.xml.rels")!;
         expect(relationships).to.contain(
