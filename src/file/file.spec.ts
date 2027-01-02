@@ -643,6 +643,14 @@ describe("File", () => {
         expect(tree["w:settings"]).to.deep.include({ "w:characterSpacingControl": { _attr: { "w:val": "compressPunctuation" } } });
     });
 
+    it("should write its proofing options", () => {
+        const doc = new File({ sections: [], hideSpellingErrors: true, hideGrammaticalErrors: false });
+
+        const tree = new Formatter().format(doc.Settings);
+        expect(tree["w:settings"]).to.deep.include({ "w:hideSpellingErrors": {} });
+        expect(tree["w:settings"]).to.deep.include({ "w:hideGrammaticalErrors": { _attr: { "w:val": false } } });
+    });
+
     it("should print the pages as its multiplePages option says", () => {
         const doc = new File({
             sections: [],

@@ -59,6 +59,37 @@ describe("Settings", () => {
             });
         });
 
+        it.each([
+            [{ hideSpellingErrors: true }, [{ "w:hideSpellingErrors": {} }]],
+            [{ hideSpellingErrors: false }, [{ "w:hideSpellingErrors": { _attr: { "w:val": false } } }]],
+            [{ hideGrammaticalErrors: true }, [{ "w:hideGrammaticalErrors": {} }]],
+            [{ hideGrammaticalErrors: false }, [{ "w:hideGrammaticalErrors": { _attr: { "w:val": false } } }]],
+            [{}, []],
+        ] as const)("should write the proofing settings for %j", (options, expected) => {
+            const tree = new Formatter().format(new Settings(options));
+            const proofingSettings = (tree["w:settings"] as readonly Record<string, unknown>[]).filter(
+                (child) => "w:hideSpellingErrors" in child || "w:hideGrammaticalErrors" in child,
+            );
+            expect(proofingSettings).to.deep.equal(expected);
+        });
+
+        it("should write the proofing settings between mirrorMargins and trackRevisions", () => {
+            const settings = new Settings({
+                multiplePages: { type: "mirrorMargins" },
+                hideSpellingErrors: true,
+                hideGrammaticalErrors: true,
+                trackRevisions: true,
+            });
+
+            const tree = new Formatter().format(settings);
+            expect(tree["w:settings"].slice(2, 6)).to.deep.equal([
+                { "w:mirrorMargins": {} },
+                { "w:hideSpellingErrors": {} },
+                { "w:hideGrammaticalErrors": {} },
+                { "w:trackRevisions": {} },
+            ]);
+        });
+
         it("should add trackRevisions setting", () => {
             const settings = new Settings({
                 trackRevisions: true,

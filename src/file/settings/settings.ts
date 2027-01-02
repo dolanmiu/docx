@@ -180,6 +180,10 @@ export type ISettingsOptions = {
     readonly compatibilityModeVersion?: number;
     /** Enable different headers/footers for even and odd pages */
     readonly evenAndOddHeaders?: boolean;
+    /** Whether Word hides spelling error marks in this document */
+    readonly hideSpellingErrors?: boolean;
+    /** Whether Word hides grammar error marks in this document */
+    readonly hideGrammaticalErrors?: boolean;
     /** Enable track changes (revision marking) */
     readonly trackRevisions?: boolean;
     /** Update fields when document is opened */
@@ -232,6 +236,8 @@ export type IHyphenationOptions = {
  *   <xsd:sequence>
  *     <xsd:element name="embedTrueTypeFonts" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="mirrorMargins" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="hideSpellingErrors" type="CT_OnOff" minOccurs="0"/>
+ *     <xsd:element name="hideGrammaticalErrors" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="trackRevisions" type="CT_OnOff" minOccurs="0"/>
  *     <xsd:element name="documentProtection" type="CT_DocProtect" minOccurs="0"/>
  *     <xsd:element name="defaultTabStop" type="CT_TwipsMeasure" minOccurs="0"/>
@@ -311,6 +317,14 @@ export class Settings extends XmlComponent {
 
         const multiplePages = createMultiplePages(options.multiplePages ?? { type: "normal" });
         this.root.push(...multiplePages.mirrorMargins);
+
+        if (options.hideSpellingErrors !== undefined) {
+            this.root.push(new OnOffElement("w:hideSpellingErrors", options.hideSpellingErrors));
+        }
+
+        if (options.hideGrammaticalErrors !== undefined) {
+            this.root.push(new OnOffElement("w:hideGrammaticalErrors", options.hideGrammaticalErrors));
+        }
 
         // https://c-rex.net/projects/samples/ooxml/e1/Part4/OOXML_P4_DOCX_trackRevisions_topic_ID0EKXKY.html
         if (options.trackRevisions !== undefined) {
