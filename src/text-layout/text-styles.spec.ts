@@ -518,6 +518,12 @@ describe("hasDefaultParagraphSpacing", () => {
 });
 
 describe("readParagraphFormat", () => {
+    it("should read mirrored indents when present and preserve an explicit off value", () => {
+        expect(readParagraphFormat([{ "w:mirrorIndents": {} }])).to.deep.equal({ mirrorIndents: true });
+        expect(readParagraphFormat([{ "w:mirrorIndents": { _attr: { "w:val": "false" } } }])).to.deep.equal({ mirrorIndents: false });
+        expect(readParagraphFormat([])).to.deep.equal({});
+    });
+
     it("should read the settings that keep lines together or break pages, and the tab stops", () => {
         const tab = (attributes: Record<string, unknown>): object => ({ "w:tab": { _attr: attributes } });
         expect(
