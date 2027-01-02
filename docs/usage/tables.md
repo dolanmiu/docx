@@ -1064,7 +1064,7 @@ const doc = new Document({
 });
 ```
 
-**Note**: When `tableLook` is not specified at all, Word applies row and column banding by default, but does not apply first/last row/column formatting.
+**Note**: When `tableLook` is not specified at all, Word formats the first row, the first column, and the odd and even rows, but not the last row, the last column, or the odd and even columns.
 
 #### Options
 
