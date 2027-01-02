@@ -57,10 +57,11 @@ const readRun = (run: Run, themeFonts: ThemeFonts): { readonly text: string; rea
  */
 const runsIn = (children: readonly unknown[]): readonly Run[] =>
     children.flatMap((child): readonly Run[] => {
-        if (child instanceof TextRun) {
+        if (child instanceof TextRun || (child instanceof Run && child.constructor === Run)) {
             // A run with a run in its children is written as itself, that run, then a plain Run with its formatting for
-            // the children after it
-            return (child.writtenAs ?? [child]).filter((part): part is Run => part instanceof TextRun || part.constructor === Run);
+            // the children after it. They are read before they are written, as a field with fields in its instruction is
+            // written with the results of those fields too, which aren't shown
+            return [child, ...runsIn((child as unknown as { readonly following: readonly Run[] }).following)];
         }
         if (child instanceof ExternalHyperlink) {
             return runsIn(child.options.children);

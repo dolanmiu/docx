@@ -82,6 +82,49 @@ const doc = new Document({
 });
 ```
 
+### Fields in fields
+
+A field's instruction can have other fields in it: give their text and fields in an array. An `IF` field in a footer can then show text on every page but the last, and a formula can count with the number of pages:
+
+```ts live
+import { Document, Footer, Paragraph, SimpleField, TextRun } from "docx";
+
+const doc = new Document({
+    sections: [
+        {
+            footers: {
+                default: new Footer({
+                    children: [
+                        new Paragraph({
+                            children: [
+                                new SimpleField([
+                                    "IF ",
+                                    new SimpleField("PAGE"),
+                                    " < ",
+                                    new SimpleField("NUMPAGES"),
+                                    ' "Continued on the next page" "End of the document"',
+                                ]),
+                            ],
+                        }),
+                        new Paragraph({
+                            children: [
+                                new TextRun("Pages, with the cover: "),
+                                new SimpleField(["= ", new SimpleField("NUMPAGES"), " + 1"]),
+                            ],
+                        }),
+                    ],
+                }),
+            },
+            children: [new Paragraph("Page one"), new Paragraph({ text: "Page two", pageBreakBefore: true })],
+        },
+    ],
+});
+```
+
+Leave the spaces around the operator of an `IF`, as Word needs them.
+
+?> An array for the instruction needs docx 9.26.0, which isn't released yet.
+
 ### Index entries
 
 An index entry (`XE`) marks a place in the document for an `INDEX` field to list, with its page number. The entry shows nothing itself. Word builds the index when its fields are updated, so give the `INDEX` field a cached value to show until then:
