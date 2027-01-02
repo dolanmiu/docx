@@ -251,7 +251,7 @@ export type IRunPropertiesOptions = {
  *
  * Used for revision tracking when run properties have been modified.
  */
-export type IRunPropertiesChangeOptions = {} & IRunPropertiesOptions & IChangedAttributesProperties;
+export type IRunPropertiesChangeOptions = Omit<IRunPropertiesOptions, "revision"> & IChangedAttributesProperties;
 
 /**
  * Options for the run properties of a paragraph mark: its formatting, and whether it was inserted, deleted or moved.

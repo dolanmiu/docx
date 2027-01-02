@@ -84,7 +84,7 @@ export type ITablePropertiesOptionsBase = {
     readonly altText?: { readonly description?: string; readonly title?: string };
 };
 
-export type ITablePropertiesChangeOptions = ITablePropertiesOptions & IChangedAttributesProperties;
+export type ITablePropertiesChangeOptions = ITablePropertiesOptionsBase & IChangedAttributesProperties;
 
 // <xsd:complexType name="CT_TblOverlap">
 //   <xsd:attribute name="val" type="ST_TblOverlap" use="required"/>
