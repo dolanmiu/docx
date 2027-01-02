@@ -36,11 +36,12 @@ const doc = new Document({
 
 ## Textbox Options
 
-| Property  | Type            | Notes    | Description                  |
-| --------- | --------------- | -------- | ---------------------------- |
-| children  | `Paragraph[]`   | Required | Content inside the textbox   |
-| style     | `ITextboxStyle` | Optional | Positioning and size options |
-| alignment | `string`        | Optional | Horizontal alignment         |
+| Property  | Type            | Notes    | Description                                                 |
+| --------- | --------------- | -------- | ----------------------------------------------------------- |
+| text      | `string`        | Optional | Text inside the textbox, in a paragraph before its children |
+| children  | `Paragraph[]`   | Optional | Content inside the textbox                                  |
+| style     | `ITextboxStyle` | Optional | Positioning and size options                                |
+| alignment | `string`        | Optional | Horizontal alignment                                        |
 
 ## Sizing
 

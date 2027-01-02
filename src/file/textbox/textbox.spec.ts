@@ -113,4 +113,17 @@ describe("VmlTextbox", () => {
             "w:body": [{ "w:p": [{ "w:pPr": [{ "w:jc": { _attr: { "w:val": "center" } } }] }, TEXTBOX_RUN] }],
         });
     });
+
+    it("should write its text as a paragraph in the textbox, before its children", () => {
+        const contentOf = (textbox: Textbox): readonly unknown[] =>
+            new Formatter().format(textbox)["w:p"][0]["w:r"][0]["w:pict"][0]["v:shape"][1]["v:textbox"][1]["w:txbxContent"];
+        const paragraph = (text: string): unknown => ({ "w:p": [{ "w:r": [{ "w:t": [{ _attr: { "xml:space": "preserve" } }, text] }] }] });
+
+        expect(contentOf(new Textbox({ text: "Hello" }))).toStrictEqual([paragraph("Hello")]);
+        expect(contentOf(new Textbox({ text: "Hello", children: [new Paragraph("World")] }))).toStrictEqual([
+            paragraph("Hello"),
+            paragraph("World"),
+        ]);
+        expect(contentOf(new Textbox({ text: "", children: [new Paragraph("World")] }))).toStrictEqual([paragraph("World")]);
+    });
 });
