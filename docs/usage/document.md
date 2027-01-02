@@ -83,6 +83,7 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | hyphenation                | `IHyphenationOptions`                                  | Hyphenation settings                                                                                                                                          |
 | protection                 | `IDocumentProtectionOptions`                           | What people can change in Word, and the password that turns that [protection](usage/document-protection.md) off                                               |
 | multiplePages              | `IMultiplePagesOptions`                                | How the pages are printed: with [mirrored margins, two to a sheet, or folded as a booklet](usage/page-layout.md#multiple-pages)                               |
+| zoom                       | `number` or `ZoomType`                                 | The [zoom](#zoom) the document is opened at                                                                                                                   |
 | characterSpacingControl    | `CharacterSpacingControlType`                          | Word's Character spacing control: `DO_NOT_COMPRESS`, the default, `COMPRESS_PUNCTUATION` or `COMPRESS_PUNCTUATION_AND_JAPANESE_KANA`                          |
 | pageNumbers                | `PageNumberEstimator`                                  | Writes the page numbers of tables of contents and page references, and the numbers of pages, with `estimatePageNumbers` from [`docx/layout`](usage/layout.md) |
 
@@ -126,7 +127,23 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | pageNumbers                | `PageNumberEstimator`                                    | Optional |
 | protection                 | `IDocumentProtectionOptions`                             | Optional |
 | multiplePages              | `IMultiplePagesOptions`                                  | Optional |
+| zoom                       | `number` or `ZoomType`                                   | Optional |
 | characterSpacingControl    | `CharacterSpacingControlType`                            | Optional |
+
+### Zoom
+
+Set the zoom a document is opened at with a percentage, from 10 to 500 as Word takes:
+
+```ts
+const doc = new Document({
+    zoom: 150,
+    sections: [],
+});
+```
+
+Or fit it to the window with `ZoomType.FULL_PAGE`, `ZoomType.BEST_FIT` for the width of the page, or `ZoomType.TEXT_FIT` for the width of its text, as Word's **View > Zoom** does.
+
+?> `zoom` needs docx 9.26.0, which isn't released yet.
 
 ### Change background color of Document
 

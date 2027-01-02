@@ -295,6 +295,7 @@ export class File {
             defaultTabStop: options.defaultTabStop,
             protection: options.protection,
             multiplePages: options.multiplePages,
+            zoom: options.zoom,
             characterSpacingControl: options.characterSpacingControl,
             themeFontLanguage: options.theme?.fontLanguage,
             hyphenation: {

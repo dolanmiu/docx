@@ -47,3 +47,4 @@ export { type IPropertiesOptions } from "./core-properties";
 export { CharacterSpacingControlType } from "./settings/character-spacing-control";
 export { DocumentProtectionType, type IDocumentProtectionOptions } from "./settings/document-protection";
 export { type IMultiplePagesOptions, MultiplePagesType } from "./settings/multiple-pages";
+export { type Zoom, ZoomType } from "./settings/zoom";

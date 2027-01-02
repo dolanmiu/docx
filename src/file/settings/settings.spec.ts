@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Formatter } from "@export/formatter";
 
 import { type ISettingsOptions, Settings } from "./settings";
+import { ZoomType } from "./zoom";
 
 describe("Settings", () => {
     describe("#constructor", () => {
@@ -307,8 +308,19 @@ describe("Settings", () => {
             });
         });
 
+        it.each([
+            [150, { "w:percent": 150 }],
+            [ZoomType.FULL_PAGE, { "w:val": "fullPage", "w:percent": 100 }],
+            [ZoomType.BEST_FIT, { "w:val": "bestFit", "w:percent": 100 }],
+            [ZoomType.TEXT_FIT, { "w:val": "textFit", "w:percent": 100 }],
+        ])("should write a zoom of %s", (zoom, attributes) => {
+            const tree = new Formatter().format(new Settings({ zoom }));
+            expect(tree["w:settings"]).to.deep.include({ "w:zoom": { _attr: attributes } });
+        });
+
         it("should write every setting in the schema's order, whatever order the options are given in", () => {
             const settings = new Settings({
+                zoom: 150,
                 updateFields: true,
                 multiplePages: { type: "twoPagesPerSheet" },
                 characterSpacingControl: "compressPunctuation",
@@ -329,6 +341,7 @@ describe("Settings", () => {
             const elements = (tree["w:settings"] as readonly Record<string, unknown>[]).map((child) => Object.keys(child)[0]);
             expect(elements).to.deep.equal([
                 "_attr",
+                "w:zoom",
                 "w:displayBackgroundShape",
                 "w:embedTrueTypeFonts",
                 "w:trackRevisions",
