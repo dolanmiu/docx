@@ -90,6 +90,13 @@ export const wordsOf = (value: string): readonly string[] => {
         .filter((word) => word !== "");
 };
 
+/** A list marker's keyword or complete quoted string, rather than a value with another token after it. */
+export const listStyleTypeOf = (value: string): string | undefined => {
+    const text = value.trim();
+    const quoted = /^(['"])(?:(?!\1)[^\\\r\n\f]|\\(?:[\da-f]{1,6}[\r\n\f]|[^]))*\1$/i;
+    return quoted.test(text) ? text : /^[a-z-]+$/i.test(text) ? text.toLowerCase() : undefined;
+};
+
 /** The values of a list, such as the fonts of `font-family`, split at the commas that aren't in brackets or strings */
 export const listOf = (value: string): readonly string[] => splitTopLevel(value, ",").map((item) => item.trim());
 

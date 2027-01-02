@@ -62,6 +62,15 @@ describe("CSS", () => {
             expect(parseDeclarations("color; :red; 1x: y; color: ; & p { color: red }; a: b {c}")).toEqual([]);
         });
 
+        it("keeps opening braces inside strings, escapes and function arguments", () => {
+            expect(parseDeclarations(`list-style-type: '{ '; font-family: "A{B"; --url: url("a{b.png"); --escaped: a\\{b`)).toEqual([
+                { property: "list-style-type", value: "'{ '", important: false },
+                { property: "font-family", value: '"A{B"', important: false },
+                { property: "--url", value: 'url("a{b.png")', important: false },
+                { property: "--escaped", value: "a\\{b", important: false },
+            ]);
+        });
+
         it("keeps colons in values, such as in a URL", () => {
             expect(parseDeclarations("background: url(http://a.com/x.png)")).toEqual([
                 { property: "background", value: "url(http://a.com/x.png)", important: false },
@@ -1288,6 +1297,9 @@ describe("CSS", () => {
         it("reads list-style-type's keywords and strings, and passes over other values", () => {
             expect(style("list-style-type: Lower-Roman").listStyleType).toBe("lower-roman");
             expect(style("list-style-type: '-'").listStyleType).toBe("'-'");
+            expect(style("list-style-type: '\\2013\n '").listStyleType).toBe("'\\2013\n '");
+            expect(style("list-style-type: '{\\' '").listStyleType).toBe("'{\\' '");
+            expect(style("list-style-type: square; list-style-type: '{ ' invalid").listStyleType).toBe("square");
             expect(style("list-style-type: symbols(cyclic '*')").listStyleType).toBeUndefined();
         });
 

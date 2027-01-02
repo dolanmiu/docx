@@ -13,7 +13,7 @@
 import type { CascadedStyle } from "./css-cascade";
 import { parseColor, toHex } from "./css-color";
 import { decorationLinesOf } from "./css-shorthands";
-import { isCssWideKeyword, listOf, parseLength, parseNumber, toPoints, unquote, wordsOf } from "./css-values";
+import { isCssWideKeyword, listOf, listStyleTypeOf, parseLength, parseNumber, toPoints, unquote, wordsOf } from "./css-values";
 
 /** A side of a box's border */
 export type BorderSide = {
@@ -597,12 +597,7 @@ export const computeStyle = (cascaded: CascadedStyle, parent: ComputedStyle, lan
         ),
         direction,
         captionSide: inheritedFrom("caption-side", keywordOf("top", "bottom"), parent.captionSide),
-        listStyleType: inheritedFrom(
-            "list-style-type",
-            (value) =>
-                /^["']/.test(value.trim()) ? value.trim() : /^[a-z-]+$/i.test(value.trim()) ? value.trim().toLowerCase() : undefined,
-            parent.listStyleType,
-        ),
+        listStyleType: inheritedFrom("list-style-type", listStyleTypeOf, parent.listStyleType),
         hidden: inheritedFrom(
             "visibility",
             (value) => {
