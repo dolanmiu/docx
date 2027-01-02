@@ -19237,9 +19237,12 @@ MAX: 9026 };
 	};
 	// src/file/endnotes/endnote/run/endnote-ref-run.ts
 	var EndnoteRefRun = class extends Run {
-		constructor() {
-			super({ style: "EndnoteReference" });
-			this.root.push(new EndnoteReference());
+		constructor(customMark) {
+			super({
+				style: "EndnoteReference",
+				text: customMark
+			});
+			if (customMark === void 0) this.root.push(new EndnoteReference());
 		}
 	};
 	// src/file/endnotes/endnote/endnote.ts
@@ -19254,7 +19257,7 @@ MAX: 9026 };
 				type: options.type,
 				id: options.id
 			}));
-			this.root.push(...withNoteMark(options.children, new EndnoteRefRun()));
+			this.root.push(...withNoteMark(options.children, new EndnoteRefRun(options.customMark)));
 		}
 	};
 	// src/file/endnotes/endnotes-attributes.ts
@@ -19338,10 +19341,11 @@ MAX: 9026 };
 			});
 			this.root.push(spacing);
 		}
-		createEndnote(id, paragraph) {
+		createEndnote(id, paragraph, customMark) {
 			const endnote = new Endnote({
 				id,
-				children: paragraph
+				children: paragraph,
+				customMark
 			});
 			this.root.push(endnote);
 			if (Number.isFinite(id)) this.highestId = Math.max(this.highestId, Math.floor(id));
@@ -19362,7 +19366,7 @@ MAX: 9026 };
 			const existing = this.ownNotes.get(reference);
 			if (existing !== void 0) return existing;
 			const id = this.highestId + 1;
-			this.createEndnote(id, endnote.children);
+			this.createEndnote(id, endnote.children, endnote.customMark);
 			this.ownNotes.set(reference, id);
 			return id;
 		}
@@ -19636,14 +19640,17 @@ MAX: 9026 };
 	* Represents a footnote reference run in a WordprocessingML document.
 	*
 	* FootnoteRefRun displays the footnote reference mark (usually a superscript
-	* number) at the beginning of the footnote content.
+	* number) at the beginning of the footnote content, or the mark given in its place.
 	*
 	* @internal
 	*/
 	var FootnoteRefRun = class extends Run {
-		constructor() {
-			super({ style: "FootnoteReference" });
-			this.root.push(new FootnoteRef());
+		constructor(customMark) {
+			super({
+				style: "FootnoteReference",
+				text: customMark
+			});
+			if (customMark === void 0) this.root.push(new FootnoteRef());
 		}
 	};
 	// src/file/footnotes/footnote/footnote.ts
@@ -19701,7 +19708,7 @@ MAX: 9026 };
 				type: options.type,
 				id: options.id
 			}));
-			this.root.push(...withNoteMark(options.children, new FootnoteRefRun()));
+			this.root.push(...withNoteMark(options.children, new FootnoteRefRun(options.customMark)));
 		}
 	};
 	// src/file/footnotes/footnotes-attributes.ts
@@ -19859,11 +19866,13 @@ MAX: 9026 };
 		*
 		* @param id - Unique numeric identifier for the footnote
 		* @param paragraph - The paragraphs and tables that make up the footnote content
+		* @param customMark - The mark at its start, in place of its number
 		*/
-		createFootNote(id, paragraph) {
+		createFootNote(id, paragraph, customMark) {
 			const footnote = new Footnote({
 				id,
-				children: paragraph
+				children: paragraph,
+				customMark
 			});
 			this.root.push(footnote);
 			if (Number.isFinite(id)) this.highestId = Math.max(this.highestId, Math.floor(id));
@@ -19884,7 +19893,7 @@ MAX: 9026 };
 			const existing = this.ownNotes.get(reference);
 			if (existing !== void 0) return existing;
 			const id = this.highestId + 1;
-			this.createFootNote(id, footnote.children);
+			this.createFootNote(id, footnote.children, footnote.customMark);
 			this.ownNotes.set(reference, id);
 			return id;
 		}
@@ -25812,7 +25821,10 @@ MAX: 9026 };
 	var FootNoteReferenceRunAttributes = class extends XmlAttributeComponent {
 		constructor(..._args) {
 			super(..._args);
-			_defineProperty(this, "xmlKeys", { id: "w:id" });
+			_defineProperty(this, "xmlKeys", {
+				customMarkFollows: "w:customMarkFollows",
+				id: "w:id"
+			});
 		}
 	};
 	/**
@@ -25832,9 +25844,12 @@ MAX: 9026 };
 	* @internal
 	*/
 	var FootnoteReference = class extends XmlComponent {
-		constructor(id) {
+		constructor(id, customMarkFollows) {
 			super("w:footnoteReference");
-			this.root.push(new FootNoteReferenceRunAttributes({ id }));
+			this.root.push(new FootNoteReferenceRunAttributes({
+				customMarkFollows,
+				id
+			}));
 		}
 	};
 	/**
@@ -25869,6 +25884,9 @@ MAX: 9026 };
 	*     new FootnoteReferenceRun({ children: [new Paragraph("The footnote.")] }),
 	*   ],
 	* });
+	*
+	* // Marked with an asterisk instead of a number
+	* new FootnoteReferenceRun({ customMark: "*", children: [new Paragraph("The footnote.")] });
 	* ```
 	*/
 	var FootnoteReferenceRun = class extends Run {
@@ -25893,11 +25911,13 @@ MAX: 9026 };
 			if (this.footnote === void 0) return super.prepForXml(context);
 			const id = (_context$file = context.file) === null || _context$file === void 0 ? void 0 : _context$file.FootNotes.View.idOf(this, this.footnote, context);
 			if (id === void 0) return;
-			this.root.push(new FootnoteReference(id));
+			const { customMark } = this.footnote;
+			const reference = customMark === void 0 ? [new FootnoteReference(id)] : [new FootnoteReference(id, true), new Text(customMark)];
+			this.root.push(...reference);
 			try {
 				return super.prepForXml(context);
 			} finally {
-				this.root.pop();
+				this.root.splice(-reference.length);
 			}
 		}
 	};
@@ -25905,13 +25925,19 @@ MAX: 9026 };
 	var EndnoteReferenceRunAttributes = class extends XmlAttributeComponent {
 		constructor(..._args) {
 			super(..._args);
-			_defineProperty(this, "xmlKeys", { id: "w:id" });
+			_defineProperty(this, "xmlKeys", {
+				customMarkFollows: "w:customMarkFollows",
+				id: "w:id"
+			});
 		}
 	};
 	var EndnoteIdReference = class extends XmlComponent {
-		constructor(id) {
+		constructor(id, customMarkFollows) {
 			super("w:endnoteReference");
-			this.root.push(new EndnoteReferenceRunAttributes({ id }));
+			this.root.push(new EndnoteReferenceRunAttributes({
+				customMarkFollows,
+				id
+			}));
 		}
 	};
 	/**
@@ -25949,11 +25975,13 @@ MAX: 9026 };
 			if (this.endnote === void 0) return super.prepForXml(context);
 			const id = (_context$file = context.file) === null || _context$file === void 0 ? void 0 : _context$file.Endnotes.View.idOf(this, this.endnote, context);
 			if (id === void 0) return;
-			this.root.push(new EndnoteIdReference(id));
+			const { customMark } = this.endnote;
+			const reference = customMark === void 0 ? [new EndnoteIdReference(id)] : [new EndnoteIdReference(id, true), new Text(customMark)];
+			this.root.push(...reference);
 			try {
 				return super.prepForXml(context);
 			} finally {
-				this.root.pop();
+				this.root.splice(-reference.length);
 			}
 		}
 	};
@@ -29524,7 +29552,7 @@ MAX: 9026 };
 		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes",
 		create: {
 			part: () => new FootNotes(),
-			mark: () => new FootnoteRefRun(),
+			mark: (customMark) => new FootnoteRefRun(customMark),
 			styles: () => [
 				new FootnoteText({}),
 				new FootnoteTextChar({}),
@@ -29541,7 +29569,7 @@ MAX: 9026 };
 		relationshipType: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes",
 		create: {
 			part: () => new Endnotes(),
-			mark: () => new EndnoteRefRun(),
+			mark: (customMark) => new EndnoteRefRun(customMark),
 			styles: () => [
 				new EndnoteText({}),
 				new EndnoteTextChar({}),
@@ -29679,7 +29707,7 @@ MAX: 9026 };
 			});
 			const context = createContext(path);
 			const contentOfNote = new Map([...new Set(noteOfId.values())].map((note) => {
-				const mark = formatElement$1(kind.create.mark(), context);
+				const mark = formatElement$1(kind.create.mark(note.customMark), context);
 				return [note, useStyles(renumberLists(renumberFitText(withMark(note.children.map((child) => formatElement$1(child, context)), mark))))];
 			}));
 			const removeShapeTypes = removeShapeTypesIn(parts.get(path));

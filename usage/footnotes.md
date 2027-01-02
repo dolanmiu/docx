@@ -85,6 +85,41 @@ const doc = new Document({
 
 Each run has a footnote of its own, so two runs given the same content have a footnote each. Word has footnotes only in a document's body, so a run with its footnote's content is left out of headers, footers, comments and footnotes. It works in [templates](usage/templates.md#footnotes-and-endnotes) too.
 
+### A Mark Instead of a Number
+
+Given with the footnote's content, `customMark` marks the footnote with text of your own, such as an asterisk for an author's affiliation, as **Custom mark** does in Word. The footnote isn't counted, so the next numbered one goes on from the last:
+
+```ts live
+import { Document, FootnoteReferenceRun, Paragraph, TextRun } from "docx";
+
+const doc = new Document({
+    sections: [
+        {
+            children: [
+                new Paragraph({
+                    children: [
+                        new TextRun("Jane Smith"),
+                        new FootnoteReferenceRun({ customMark: "*", children: [new Paragraph(" University of Example")] }),
+                    ],
+                }),
+                new Paragraph({
+                    children: [
+                        new TextRun("This footnote is number 1"),
+                        new FootnoteReferenceRun({ children: [new Paragraph(" The first numbered footnote.")] }),
+                    ],
+                }),
+            ],
+        },
+    ],
+});
+```
+
+The preview on this page numbers the footnote with the asterisk too, so download the document to see it without a number in Word.
+
+To mark all of a section's footnotes with \*, †, ‡ and so on, see [Position and Numbering](#position-and-numbering).
+
+?> `customMark` needs docx 9.26.0, which isn't released yet.
+
 ## Images in Footnotes
 
 Footnotes can contain images using `ImageRun`:

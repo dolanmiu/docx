@@ -99,6 +99,8 @@ const doc = new Document({
 });
 ```
 
+It can have a `customMark` instead of a number too, as a [footnote](usage/footnotes.md#a-mark-instead-of-a-number) can.
+
 ## Options
 
 | Property | Type                                                   | Notes    | Description                                   |

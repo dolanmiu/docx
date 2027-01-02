@@ -4038,7 +4038,7 @@ export declare class EmptyElement extends XmlComponent {
 export declare const encodeUtf8: (str: string) => Uint8Array;
 
 export declare class EndnoteIdReference extends XmlComponent {
-    constructor(id: number);
+    constructor(id: number, customMarkFollows?: boolean);
 }
 
 /**
@@ -4094,7 +4094,7 @@ export declare class EndnoteReferenceRun extends Run {
      * own. Word has endnotes only in a document's body, so a run with its endnote's content is left out of headers,
      * footers, comments and notes
      */
-    constructor(endnote: number | NoteContent);
+    constructor(endnote: number | NoteReferenceOptions);
     /**
      * Formats the run, with its own endnote added to the document's endnotes, and referred to by the id it has there.
      */
@@ -4102,9 +4102,11 @@ export declare class EndnoteReferenceRun extends Run {
 }
 
 export declare class EndnoteReferenceRunAttributes extends XmlAttributeComponent<{
+    readonly customMarkFollows?: boolean;
     readonly id: number;
 }> {
     protected readonly xmlKeys: {
+        customMarkFollows: string;
         id: string;
     };
 }
@@ -4116,7 +4118,7 @@ export declare class Endnotes extends XmlComponent {
      * @param noteIds - The ids of the endnotes to be added, which the separators don't take
      */
     constructor(noteIds?: readonly number[]);
-    createEndnote(id: number, paragraph: NoteContent["children"]): void;
+    createEndnote(id: number, paragraph: NoteContent["children"], customMark?: string): void;
     /**
      * The id of the endnote that a reference run brings with it, which is added to the endnotes the first time the run
      * is written, with an id no other endnote has. Word has endnotes only in a document's body, so a run written
@@ -4128,7 +4130,7 @@ export declare class Endnotes extends XmlComponent {
      * @param context - The context the run is written in
      * @returns The endnote's id, or undefined outside the document's body
      */
-    idOf(reference: object, endnote: NoteContent, context: IContext): number | undefined;
+    idOf(reference: object, endnote: NoteReferenceOptions, context: IContext): number | undefined;
     /**
      * Formats the endnotes, with the page numbers worked out for their document written into their fields, when the
      * document's body is written with an estimate of its pages.
@@ -4694,7 +4696,7 @@ export declare const FootnotePosition: {
  * @internal
  */
 export declare class FootnoteReference extends XmlComponent {
-    constructor(id: number);
+    constructor(id: number, customMarkFollows?: boolean);
 }
 
 /**
@@ -4738,6 +4740,9 @@ export declare class FootnoteReferenceElement extends EmptyElement {
  *     new FootnoteReferenceRun({ children: [new Paragraph("The footnote.")] }),
  *   ],
  * });
+ *
+ * // Marked with an asterisk instead of a number
+ * new FootnoteReferenceRun({ customMark: "*", children: [new Paragraph("The footnote.")] });
  * ```
  */
 export declare class FootnoteReferenceRun extends Run {
@@ -4749,7 +4754,7 @@ export declare class FootnoteReferenceRun extends Run {
      * run's own. Word has footnotes only in a document's body, so a run with its footnote's content is left out of
      * headers, footers, comments and notes
      */
-    constructor(footnote: number | NoteContent);
+    constructor(footnote: number | NoteReferenceOptions);
     /**
      * Formats the run, with its own footnote added to the document's footnotes, and referred to by the id it has there.
      */
@@ -4762,10 +4767,13 @@ export declare class FootnoteReferenceRun extends Run {
  * @internal
  */
 export declare class FootNoteReferenceRunAttributes extends XmlAttributeComponent<{
+    /** Whether the text after the reference is its mark, in place of a number */
+    readonly customMarkFollows?: boolean;
     /** Unique identifier linking to the footnote */
     readonly id: number;
 }> {
     protected readonly xmlKeys: {
+        customMarkFollows: string;
         id: string;
     };
 }
@@ -4824,8 +4832,9 @@ export declare class FootNotes extends XmlComponent {
      *
      * @param id - Unique numeric identifier for the footnote
      * @param paragraph - The paragraphs and tables that make up the footnote content
+     * @param customMark - The mark at its start, in place of its number
      */
-    createFootNote(id: number, paragraph: NoteContent["children"]): void;
+    createFootNote(id: number, paragraph: NoteContent["children"], customMark?: string): void;
     /**
      * The id of the footnote that a reference run brings with it, which is added to the footnotes the first time the
      * run is written, with an id no other footnote has. Word has footnotes only in a document's body, so a run written
@@ -4837,7 +4846,7 @@ export declare class FootNotes extends XmlComponent {
      * @param context - The context the run is written in
      * @returns The footnote's id, or undefined outside the document's body
      */
-    idOf(reference: object, footnote: NoteContent, context: IContext): number | undefined;
+    idOf(reference: object, footnote: NoteReferenceOptions, context: IContext): number | undefined;
     /**
      * Formats the footnotes, with the page numbers worked out for their document written into their fields, when the
      * document's body is written with an estimate of its pages.
@@ -10992,6 +11001,15 @@ export declare const NoteNumberRestart: {
     readonly EACH_SECTION: "eachSect";
     /** Numbering restarts on each page */
     readonly EACH_PAGE: "eachPage";
+};
+
+/** A note given to its {@link FootnoteReferenceRun} or {@link EndnoteReferenceRun} */
+export declare type NoteReferenceOptions = NoteContent & {
+    /**
+     * The note's mark, such as `*`, in place of a number, both in the text and at the start of the note. The note isn't
+     * counted, so the numbers of the others go on past it
+     */
+    readonly customMark?: string;
 };
 
 /**
