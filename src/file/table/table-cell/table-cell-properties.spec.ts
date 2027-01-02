@@ -169,6 +169,38 @@ describe("TableCellProperties", () => {
             });
         });
 
+        // The schema's EG_CellMarkupElements allows only one of the three in a cell. They are all written on purpose, as Word
+        // reads them all and writes them all back, and leaving one out would lose someone's tracked change (#4264)
+        it("should write both the insertion and the deletion of a cell, as Word keeps both", () => {
+            const cellProperties = new TableCellProperties({
+                insertion: { id: 1, author: "John Doe", date: "122" },
+                deletion: { id: 2, author: "Jane Smith", date: "123" },
+            });
+            const tree = new Formatter().format(cellProperties);
+            expect(tree).to.deep.equal({
+                "w:tcPr": [
+                    { "w:cellIns": { _attr: { "w:id": 1, "w:author": "John Doe", "w:date": "122" } } },
+                    { "w:cellDel": { _attr: { "w:id": 2, "w:author": "Jane Smith", "w:date": "123" } } },
+                ],
+            });
+        });
+
+        it("should write the insertion, the deletion and the merge of a cell, as Word keeps all three", () => {
+            const cellProperties = new TableCellProperties({
+                insertion: { id: 1, author: "John Doe", date: "122" },
+                deletion: { id: 2, author: "Jane Smith", date: "123" },
+                cellMerge: { id: 3, author: "John Doe", date: "124", verticalMerge: "rest" },
+            });
+            const tree = new Formatter().format(cellProperties);
+            expect(tree).to.deep.equal({
+                "w:tcPr": [
+                    { "w:cellIns": { _attr: { "w:id": 1, "w:author": "John Doe", "w:date": "122" } } },
+                    { "w:cellDel": { _attr: { "w:id": 2, "w:author": "Jane Smith", "w:date": "123" } } },
+                    { "w:cellMerge": { _attr: { "w:id": 3, "w:author": "John Doe", "w:date": "124", "w:vMerge": "rest" } } },
+                ],
+            });
+        });
+
         it("should add a revision property", () => {
             const cellProperties = new TableCellProperties({
                 revision: {
