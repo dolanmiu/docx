@@ -207,6 +207,33 @@ describe("StyleForTable", () => {
             });
         });
 
+        it("should write each part of the table by its name in the schema, and the band size of those that need one", () => {
+            const rowBand = { "w:tblPr": [{ "w:tblStyleRowBandSize": { _attr: { "w:val": 1 } } }] };
+            const columnBand = { "w:tblPr": [{ "w:tblStyleColBandSize": { _attr: { "w:val": 1 } } }] };
+            const parts = [
+                ["firstRow", "firstRow"],
+                ["lastRow", "lastRow"],
+                ["firstColumn", "firstCol"],
+                ["lastColumn", "lastCol"],
+                ["oddRows", "band1Horz", rowBand],
+                ["evenRows", "band2Horz", rowBand],
+                ["oddColumns", "band1Vert", columnBand],
+                ["evenColumns", "band2Vert", columnBand],
+                ["topLeftCell", "nwCell"],
+                ["topRightCell", "neCell"],
+                ["bottomLeftCell", "swCell"],
+                ["bottomRightCell", "seCell"],
+            ] as const;
+
+            for (const [part, type, ...bandSize] of parts) {
+                const style = new StyleForTable({ id: "Part", conditionalFormats: { [part]: { paragraph: { keepNext: true } } } });
+                expect(new Formatter().format(style)["w:style"].slice(1), part).to.deep.equal([
+                    ...bandSize,
+                    { "w:tblStylePr": [{ _attr: { "w:type": type } }, { "w:pPr": [{ "w:keepNext": {} }] }] },
+                ]);
+            }
+        });
+
         it("should write the formatting of parts of the table after the table's", () => {
             const style = new StyleForTable({
                 id: "Banded",
