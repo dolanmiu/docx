@@ -146,7 +146,7 @@ export const parseDeclarations = (css: string): readonly Declaration[] =>
         const written = text.slice(colon + 1).trim();
         const important = IMPORTANT.test(written);
         const value = important ? written.replace(IMPORTANT, "").trim() : written;
-        if (colon === text.length || !PROPERTY.test(property) || value === "" || value.includes("{")) {
+        if (colon === text.length || !PROPERTY.test(property) || value === "" || indexOfTopLevel(value, 0, "{") !== value.length) {
             return [];
         }
         return [{ property: property.startsWith("--") ? property : property.toLowerCase(), value, important }];

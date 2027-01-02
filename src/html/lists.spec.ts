@@ -270,6 +270,19 @@ describe("htmlToContent: lists", () => {
             expect(levels[0][0]).toEqual({ format, text, start: 1 });
         });
 
+        it("keeps a quoted list marker with an opening brace in inline styles and style sheets", async () => {
+            expect((await lists(`<ul style="list-style-type: '{ '"><li>a</li></ul>`)).levels[0][0]).toEqual({
+                format: "bullet",
+                text: "{ ",
+                start: 1,
+            });
+            expect((await lists(`<style>ul { list-style-type: '{ '; }</style><ul><li>a</li></ul>`)).levels[0][0]).toEqual({
+                format: "bullet",
+                text: "{ ",
+                start: 1,
+            });
+        });
+
         it("writes list-style's type, and the type of <ul type> and <li type>", async () => {
             expect((await lists('<ul style="list-style: square inside"><li>a</li></ul>')).levels[0][0].text).toBe("▪");
             expect((await lists('<ul style="list-style: none"><li>a</li></ul>')).levels[0][0].text).toBe("");
