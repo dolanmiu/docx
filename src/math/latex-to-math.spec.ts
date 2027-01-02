@@ -879,6 +879,12 @@ describe("latexToMath", () => {
             expect(read("\\text{\\dots\\textellipsis}")).toBe(written(words("……")));
         });
 
+        it("writes the characters of text that have commands of their own", () => {
+            expect(read("\\text{25\\textdegree{}C \\textless\\ 30\\textdegree C, \\textcopyright\\ 2027}")).toBe(
+                written(words("25°C < 30°C, © 2027")),
+            );
+        });
+
         it("reads text in text commands, and braces in text", () => {
             expect(read("\\text{a \\textbf{b} {c}}")).toBe(written(words("a b c")));
         });

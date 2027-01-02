@@ -150,6 +150,7 @@ const doc = new Document({
 | `\mathbb`, `\mathcal`, `\mathscr`, `\mathfrak`, `\mathsf`, `\mathtt`                                   | `MathRun` with a `script`                                                                               |
 | `\text`, `\textrm`, `\mbox` …, which can hold `$…$`                                                    | `MathRun` with `normalText`                                                                             |
 | `\'e`, `\^{a}`, `\c{c}`, `\ss`, `\o` … in text                                                         | The letters they write, such as `é` and `ß`                                                             |
+| `\textdegree`, `\textless`, `\textcopyright` … in text                                                 | The characters they write, such as `°` and `<`                                                          |
 | `\,`, `\:`, `\;`, `\quad`, `\qquad`, `~`                                                               | Spaces of their widths                                                                                  |
 | `\not=`, `\not\in` …                                                                                   | The relation with a line through it, such as `≠`                                                        |
 | `\bmod`, `\pmod{n}`                                                                                    | mod, upright                                                                                            |
@@ -160,7 +161,7 @@ const doc = new Document({
 | `a &= b \\ &= c` outside an environment                                                                | `MathEquationArray`, as MathJax reads it                                                                |
 | `\displaystyle`, `\label`, `\nonumber`, `\hline`, `\color`, `\textcolor` …                             | Nothing: Word works out sizes itself, and colours aren't read from the LaTeX. `\textcolor`'s math stays |
 
-?> `\genfrac` needs docx 9.25.0. Accents and letters such as `\'e` and `\ss` in text need docx 9.26.0, which isn't released yet.
+?> `\genfrac` needs docx 9.25.0. Accents, letters and symbols such as `\'e`, `\ss` and `\textdegree` in text need docx 9.26.0, which isn't released yet.
 
 A large operator or a function applies to the math after it, up to a relation such as `=`, a `+` or `−`, a comma, or another operator, outside brackets. So `\sum_i a_i + b` applies the sum to `a_i`, and `\int_0^1 f(x)\,dx` applies the integral to `f(x)\,dx`. LaTeX doesn't say, and Word draws them the same either way. It matters only when the equation is edited in Word.
 

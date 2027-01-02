@@ -34,6 +34,7 @@ import {
     type SymbolRole,
     TEXT_ACCENTS,
     TEXT_LETTERS,
+    TEXT_SYMBOLS,
     THICK_SPACE,
     UNDER_ARROWS,
     UPRIGHT_GREEK,
@@ -845,9 +846,9 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                     written += TEXT_LETTERS.get(name);
                 } else if (["&", "%", "$", "#", "_", "{", "}"].includes(name)) {
                     written += name;
-                } else if (name === "textbackslash") {
-                    written += "\\";
-                } else if (name === "ldots" || name === "dots" || name === "textellipsis") {
+                } else if (TEXT_SYMBOLS.has(name)) {
+                    written += TEXT_SYMBOLS.get(name);
+                } else if (name === "ldots" || name === "dots") {
                     written += "…";
                 } else if (!SIZES.has(name)) {
                     fail(`unknown command \\${name} in text`, token.start);
