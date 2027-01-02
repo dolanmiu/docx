@@ -3,7 +3,7 @@
  *
  * @module
  */
-// cspell:ignore alignedat brack emph eqnarray flalign footnotesize hdashline hline mathbb mathbf mathfrak mathrm mathsf mathtt multline nolimits normalsize notag operatornamewithlimits scriptsize textbf textmd textrm textsf textsl texttt varinjlim varliminf varlimsup varprojlim
+// cspell:ignore alignedat brack braket BRAKETS emph eqnarray flalign footnotesize hdashline hline mathbb mathbf mathfrak mathrm mathsf mathtt multline nolimits normalsize notag operatornamewithlimits scriptsize textbf textmd textrm textsf textsl texttt varinjlim varliminf varlimsup varprojlim
 import { type MathComponent, MathFraction, type MathFractionType, MathLimitLower, MathLimitUpper, MathRadical, MathRun } from "docx";
 
 import { MathAccent } from "../math-accent";
@@ -111,6 +111,16 @@ const INFIX_FRACTIONS: Readonly<Record<string, { readonly type?: MathFractionTyp
     choose: { type: "noBar", brackets: ["(", ")"] },
     brace: { type: "noBar", brackets: ["{", "}"] },
     brack: { type: "noBar", brackets: ["[", "]"] },
+};
+
+/** The brackets of `\bra`, `\ket` and `\braket`, and of `\Bra`, `\Ket` and `\Braket`, which grow with what they hold */
+const BRAKETS: Readonly<Record<string, { readonly open: string; readonly close: string; readonly grows?: true }>> = {
+    bra: { open: "⟨", close: "|" },
+    ket: { open: "|", close: "⟩" },
+    braket: { open: "⟨", close: "⟩" },
+    Bra: { open: "⟨", close: "|", grows: true },
+    Ket: { open: "|", close: "⟩", grows: true },
+    Braket: { open: "⟨", close: "⟩", grows: true },
 };
 
 /** The parts of the symbols that `\dots` is centered before */
@@ -462,9 +472,13 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
 
     /**
      * Reads atoms up to the end of their list: a closing brace, a `&` or `\\`, `\right`, `\middle` or `\end`, the
-     * closing character given, or the end of the LaTeX. The token at the end isn't read.
+     * closing character or command given, or the end of the LaTeX. The token at the end isn't read.
      */
-    const parseList = (outer: Font, closing?: string): { readonly atoms: readonly Atom[]; readonly end: Token | undefined } => {
+    const parseList = (
+        outer: Font,
+        closing?: string,
+        closingCommand?: string,
+    ): { readonly atoms: readonly Atom[]; readonly end: Token | undefined } => {
         let atoms: readonly Atom[] = [];
         let font = outer;
         let infix: { readonly name: string; readonly numerator: readonly Atom[] } | undefined;
@@ -473,7 +487,7 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             if (token.type === "character" && (token.value === "}" || token.value === "&" || token.value === closing)) {
                 break;
             }
-            if (token.type === "command" && LIST_ENDS.has(token.name)) {
+            if (token.type === "command" && (LIST_ENDS.has(token.name) || token.name === closingCommand)) {
                 break;
             }
             if (token.type === "command" && hasEntry(FONT_SWITCHES, token.name)) {
@@ -708,6 +722,29 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
         return delimiter;
     };
 
+    /** Brackets that grow with what they hold, with a separator between each of their items and the next */
+    const growingBrackets = (open: string, close: string, items: readonly (readonly Atom[])[], separators: readonly string[]): Atom => {
+        const converted = items.map(atomsToMath);
+
+        if (converted.length === 1) {
+            return { kind: "built", component: new MathBrackets({ open, close, children: converted[0] }) };
+        }
+        if (separators.every((separator) => separator === separators[0])) {
+            return { kind: "built", component: new MathBrackets({ open, close, separator: separators[0], items: converted }) };
+        }
+        // Word has one separator for each pair of brackets, so others are written as text
+        return {
+            kind: "built",
+            component: new MathBrackets({
+                open,
+                close,
+                children: converted.flatMap((item, itemIndex) =>
+                    itemIndex === 0 ? item : [new MathRun(separators[itemIndex - 1]), ...item],
+                ),
+            }),
+        };
+    };
+
     const parseLeftRight = (font: Font, start: number): Atom => {
         const open = readDelimiter("\\left");
         let items: readonly (readonly Atom[])[] = [];
@@ -728,25 +765,39 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
             }
         }
         const close = readDelimiter("\\right");
-        const converted = items.map(atomsToMath);
+        return growingBrackets(open, close, items, separators);
+    };
 
-        if (converted.length === 1) {
-            return { kind: "built", component: new MathBrackets({ open, close, children: converted[0] }) };
+    /** Reads `\bra`, `\ket` and `\braket`, and those with a capital, as the braket package, MathJax and KaTeX do */
+    const parseBraket = (name: string, font: Font): Atom => {
+        const { open, close, grows } = BRAKETS[name];
+        const what = `\\${name}`;
+        if (!grows) {
+            return { kind: "group", atoms: [text(open, font, "open"), ...readArgument(font, what), text(close, font, "close")] };
         }
-        if (separators.every((separator) => separator === separators[0])) {
-            return { kind: "built", component: new MathBrackets({ open, close, separator: separators[0], items: converted }) };
+        const start = peek();
+        if (name !== "Braket" || !isCharacter(start, "{")) {
+            return growingBrackets(open, close, [readArgument(font, what)], []);
         }
-        // Word has one separator for each pair of brackets, so others are written as text
-        return {
-            kind: "built",
-            component: new MathBrackets({
-                open,
-                close,
-                children: converted.flatMap((item, itemIndex) =>
-                    itemIndex === 0 ? item : [new MathRun(separators[itemIndex - 1]), ...item],
-                ),
-            }),
-        };
+        next();
+        let items: readonly (readonly Atom[])[] = [];
+        let separators: readonly string[] = [];
+        for (;;) {
+            const { atoms, end } = parseList(font, "|", "|");
+            items = [...items, atoms];
+            const isDoubleBar = isCommand(end, "|");
+            if (!isDoubleBar && !isCharacter(end, "|")) {
+                readClosing(end, "}", `${what}'s argument`, start!.start);
+                return growingBrackets(open, close, items, separators);
+            }
+            next();
+            // Its bars grow with its brackets, and two of them, or a \|, are a double one
+            const isPair = !isDoubleBar && isCharacter(peek(), "|");
+            if (isPair) {
+                next();
+            }
+            separators = [...separators, isDoubleBar || isPair ? "‖" : "|"];
+        }
     };
 
     /** Skips the spaces after a command in text, including a line break, which end its name and aren't written */
@@ -1065,6 +1116,9 @@ export const parseLatex = (source: string, from: number, to: number): readonly R
                 role: "relation",
                 component: below === undefined ? arrow : new MathLimitLower({ children: [arrow], limit: orSpace(atomsToMath(below)) }),
             };
+        }
+        if (hasEntry(BRAKETS, name)) {
+            return parseBraket(name, font);
         }
         if (/^[Bb]igg?[lrm]?$/.test(name)) {
             const delimiter = readDelimiter(what);
