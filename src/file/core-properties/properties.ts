@@ -60,6 +60,8 @@ import type { IThemeOptions } from "../theme";
  * @property protection - What people can change in the document in Word, and the password that turns that protection off
  * @property bibliography - The sources the document's citations and bibliographies refer to
  * @property multiplePages - How the pages are printed: with mirrored margins, two to a sheet, or folded as a booklet
+ * @property hideSpellingErrors - Whether Word hides spelling error marks in this document
+ * @property hideGrammaticalErrors - Whether Word hides grammar error marks in this document
  * @property characterSpacingControl - Whether the blank space of full-width punctuation is compressed to fit more on a line
  */
 export type IPropertiesOptions = {
@@ -131,6 +133,10 @@ export type IPropertiesOptions = {
      * not given
      */
     readonly multiplePages?: IMultiplePagesOptions;
+    /** Whether Word hides spelling error marks in this document, under File > Options > Proofing. */
+    readonly hideSpellingErrors?: boolean;
+    /** Whether Word hides grammar error marks in this document, under File > Options > Proofing. */
+    readonly hideGrammaticalErrors?: boolean;
     /**
      * Whether the blank space of full-width punctuation is compressed to fit more on a line, as Word's Character spacing
      * control. Not compressed when not given

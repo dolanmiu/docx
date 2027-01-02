@@ -79,6 +79,8 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | -------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | background                 | `IDocumentBackgroundOptions`                           | Document background                                                                                                                                           |
 | features                   | `{ trackRevisions?: boolean; updateFields?: boolean }` | Feature flags                                                                                                                                                 |
+| hideSpellingErrors         | `boolean`                                              | Hide spelling errors in this document only                                                                                                                    |
+| hideGrammaticalErrors      | `boolean`                                              | Hide grammar errors in this document only                                                                                                                     |
 | evenAndOddHeaderAndFooters | `boolean`                                              | Different odd/even headers                                                                                                                                    |
 | hyphenation                | `IHyphenationOptions`                                  | Hyphenation settings                                                                                                                                          |
 | protection                 | `IDocumentProtectionOptions`                           | What people can change in Word, and the password that turns that [protection](usage/document-protection.md) off                                               |
@@ -87,6 +89,12 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | pageNumbers                | `PageNumberEstimator`                                  | Writes the page numbers of tables of contents and page references, and the numbers of pages, with `estimatePageNumbers` from [`docx/layout`](usage/layout.md) |
 
 ?> `characterSpacingControl` needs docx 9.22.0.
+
+The two proofing options correspond to Word's checkboxes under **File > Options > Proofing**. Set either to `true` to hide its underlines or to `false` to show them when the reader has that check enabled. If you omit either option, the corresponding setting is left out of the document.
+
+To skip spelling and grammar checks for just part of the text, set `noProof: true` on a [`TextRun`](usage/text.md).
+
+?> `hideSpellingErrors` and `hideGrammaticalErrors` need docx 9.26.0, which isn't released yet.
 
 ### Compatibility
 
@@ -115,6 +123,8 @@ These properties appear in Word's File > Info panel and in file properties. Word
 | footnotes                  | `Record<string, { children: Paragraph[] }>`              | Optional |
 | background                 | `IDocumentBackgroundOptions`                             | Optional |
 | features                   | `{ trackRevisions?: boolean;  updateFields?: boolean; }` | Optional |
+| hideSpellingErrors         | `boolean`                                                | Optional |
+| hideGrammaticalErrors      | `boolean`                                                | Optional |
 | compatabilityModeVersion   | `number`                                                 | Optional |
 | compatibility              | `ICompatibilityOptions`                                  | Optional |
 | customProperties           | ` ICustomPropertyOptions`[]                              | Optional |
