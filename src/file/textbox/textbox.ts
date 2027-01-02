@@ -7,7 +7,7 @@
  * @module
  */
 import { FileChild } from "@file/file-child";
-import { type IParagraphOptions, type Paragraph, ParagraphProperties } from "@file/paragraph";
+import { type IParagraphOptions, Paragraph, ParagraphProperties } from "@file/paragraph";
 import type { Table } from "@file/table";
 import { BuilderElement, type IContext, type IXmlableObject, type XmlComponent, elementOf } from "@file/xml-components";
 import { uniqueId } from "@util/convenience-functions";
@@ -19,14 +19,17 @@ import { type VmlShapeStyle, createShape } from "./shape/shape";
  * Options for creating a Textbox.
  *
  * Extends paragraph options while replacing the style property with VML shape styling,
- * and the children with the paragraphs and tables inside the textbox.
+ * and the text and children with what is inside the textbox.
  *
  * @property style - VML shape style properties for positioning and sizing
+ * @property text - Simple text content for the textbox
  * @property children - The paragraphs and tables inside the textbox
  */
-type ITextboxOptions = Omit<IParagraphOptions, "style" | "children"> & {
+type ITextboxOptions = Omit<IParagraphOptions, "style" | "text" | "children"> & {
     /** VML shape style properties for the textbox (positioning, sizing, wrapping, etc.) */
     readonly style?: VmlShapeStyle;
+    /** Simple text content for the textbox. Creates a single paragraph inside it, before the children */
+    readonly text?: string;
     /** The paragraphs and tables inside the textbox */
     readonly children?: readonly (Paragraph | Table)[];
 };
@@ -100,7 +103,7 @@ type ITextboxOptions = Omit<IParagraphOptions, "style" | "children"> & {
 export class Textbox extends FileChild {
     private readonly run: XmlComponent;
 
-    public constructor({ style, children, ...rest }: ITextboxOptions) {
+    public constructor({ style, text, children = [], ...rest }: ITextboxOptions) {
         super("w:p");
         this.root.push(new ParagraphProperties(rest));
 
@@ -110,7 +113,8 @@ export class Textbox extends FileChild {
             children: [
                 createPictElement({
                     shape: createShape({
-                        children: children,
+                        // As in a paragraph, the text comes before the children
+                        children: text ? [new Paragraph(text), ...children] : children,
                         id: uniqueId(),
                         style: style,
                     }),
