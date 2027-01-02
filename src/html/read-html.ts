@@ -1579,11 +1579,21 @@ const readTable = (element: Element, style: ComputedStyle, state: State, convers
     }
 
     // Cells can span more columns than the table has, such as with colspan="100%", which is 100. As in browsers, the columns
-    // after the last that a cell starts in are left out, unless a <col> gives them a width. Word doesn't open a file that has a
-    // row with more than 63 cells, and the other rows would have an empty cell for each of them
+    // after the last that a cell starts in are left out, unless a <col> gives them a width, or every row reaches them, as they
+    // are what the other columns are sized by. Word doesn't open a file that has a row with more than 63 cells, and the other
+    // rows would have an empty cell for each of them
+    const rowEnds = rowStates.map((_, row) => {
+        let end = 0;
+        while (taken.has(`${row} ${end}`)) {
+            end++;
+        }
+        return end;
+    });
+    const reached = rowEnds.reduce((least, end) => (end === 0 ? least : Math.min(least, end)), spanned);
+    const lastUsed = reached > 63 ? lastStart : Math.max(lastStart, reached - 1);
     const allSizes = columnSizesOf(children, (column, parent = inner) => styleOf(column, parent)).slice(0, spanned);
     // Node.js 16 has no findLastIndex
-    const width = allSizes.reduce((last, size, column) => (size ? Math.max(last, column) : last), lastStart) + 1;
+    const width = allSizes.reduce((last, size, column) => (size ? Math.max(last, column) : last), lastUsed) + 1;
     // The <col>s after the last column have none
     const givenSizes = allSizes.slice(0, width);
     const placedCells = cellsInGrid.map((cell) => ({ ...cell, columns: Math.min(cell.columns, width - cell.column) }));

@@ -365,6 +365,29 @@ describe("htmlToContent: tables", () => {
         expect(grid('<table><tr><td colspan="100%">a</td></tr></table>')).toEqual([["a"]]);
     });
 
+    it("keeps the columns that every row reaches, though no cell starts in the last of them", () => {
+        expect(grid('<table><tr><td>a</td><td colspan="2">b</td></tr><tr><td>c</td><td colspan="2">d</td></tr></table>')).toEqual([
+            ["a", "b*2"],
+            ["c", "d*2"],
+        ]);
+        expect(grid('<table><tr><td colspan="2">a</td><td colspan="3">b</td></tr></table>')).toEqual([["a*2", "b*3"]]);
+        // A row that ends before the others leaves out the columns after it
+        expect(grid('<table><tr><td>a</td><td colspan="3">b</td></tr><tr><td>c</td><td colspan="2">d</td></tr></table>')).toEqual([
+            ["a", "b*2"],
+            ["c", "d*2"],
+        ]);
+        // A cell that spans rows is in each of them, and a row with no cells has no end
+        expect(
+            grid('<table><tr><td rowspan="2">a</td><td colspan="2">b</td></tr><tr><td colspan="2">c</td></tr><tr></tr></table>').slice(
+                0,
+                2,
+            ),
+        ).toEqual([
+            ["a", "b*2"],
+            ["^", "c*2"],
+        ]);
+    });
+
     it("keeps the columns that a <col> gives a width, though no cell starts in them", () => {
         const cells = '<tr><td>a</td></tr><tr><td colspan="100%">b</td></tr>';
         expect(grid(`<table><col><col width="50"><col>${cells}</table>`)).toEqual([["a", ""], ["b*2"]]);
