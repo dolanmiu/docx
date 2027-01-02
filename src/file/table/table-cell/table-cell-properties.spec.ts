@@ -169,6 +169,100 @@ describe("TableCellProperties", () => {
             });
         });
 
+        it("keeps deletion over insertion when both are given, as EG_CellMarkupElements is a choice", () => {
+            const cellProperties = new TableCellProperties({
+                insertion: { id: 1, author: "John Doe", date: "2027-01-01T00:00:00Z" },
+                deletion: { id: 2, author: "Jane Smith", date: "2027-01-02T00:00:00Z" },
+            });
+            const tree = new Formatter().format(cellProperties);
+            expect(tree).to.deep.equal({
+                "w:tcPr": [{ "w:cellDel": { _attr: { "w:id": 2, "w:author": "Jane Smith", "w:date": "2027-01-02T00:00:00Z" } } }],
+            });
+        });
+
+        it("keeps deletion over cellMerge when both are given", () => {
+            const cellProperties = new TableCellProperties({
+                deletion: { id: 2, author: "Jane Smith", date: "2027-01-02T00:00:00Z" },
+                cellMerge: { id: 3, author: "Jane Smith", date: "2027-01-03T00:00:00Z", verticalMerge: "rest" },
+            });
+            const tree = new Formatter().format(cellProperties);
+            expect(tree).to.deep.equal({
+                "w:tcPr": [{ "w:cellDel": { _attr: { "w:id": 2, "w:author": "Jane Smith", "w:date": "2027-01-02T00:00:00Z" } } }],
+            });
+        });
+
+        it("keeps insertion over cellMerge when both are given", () => {
+            const cellProperties = new TableCellProperties({
+                insertion: { id: 1, author: "John Doe", date: "2027-01-01T00:00:00Z" },
+                cellMerge: { id: 3, author: "Jane Smith", date: "2027-01-03T00:00:00Z", verticalMerge: "rest" },
+            });
+            const tree = new Formatter().format(cellProperties);
+            expect(tree).to.deep.equal({
+                "w:tcPr": [{ "w:cellIns": { _attr: { "w:id": 1, "w:author": "John Doe", "w:date": "2027-01-01T00:00:00Z" } } }],
+            });
+        });
+
+        it("keeps only deletion when insertion, deletion and cellMerge are all given", () => {
+            const cellProperties = new TableCellProperties({
+                insertion: { id: 1, author: "John Doe", date: "2027-01-01T00:00:00Z" },
+                deletion: { id: 2, author: "Jane Smith", date: "2027-01-02T00:00:00Z" },
+                cellMerge: { id: 3, author: "Jane Smith", date: "2027-01-03T00:00:00Z", verticalMerge: "rest" },
+            });
+            const tree = new Formatter().format(cellProperties);
+            expect(tree).to.deep.equal({
+                "w:tcPr": [{ "w:cellDel": { _attr: { "w:id": 2, "w:author": "Jane Smith", "w:date": "2027-01-02T00:00:00Z" } } }],
+            });
+        });
+
+        it("keeps only one of deletion, insertion and cellMerge inside a revision's earlier properties", () => {
+            const insertion = { id: 1, author: "John Doe", date: "2027-01-01T00:00:00Z" };
+            const deletion = { id: 2, author: "Jane Smith", date: "2027-01-02T00:00:00Z" };
+            const cellMerge = { id: 3, author: "Jane Smith", date: "2027-01-03T00:00:00Z", verticalMerge: "rest" as const };
+            const revisionMeta = { id: 4, author: "Jane Smith", date: "2027-01-04T00:00:00Z" };
+
+            expect(
+                new Formatter().format(
+                    new TableCellProperties({
+                        revision: { ...revisionMeta, insertion, deletion, cellMerge },
+                    }),
+                ),
+            ).to.deep.equal({
+                "w:tcPr": [
+                    {
+                        "w:tcPrChange": [
+                            { _attr: { "w:author": "Jane Smith", "w:date": "2027-01-04T00:00:00Z", "w:id": 4 } },
+                            {
+                                "w:tcPr": [
+                                    { "w:cellDel": { _attr: { "w:id": 2, "w:author": "Jane Smith", "w:date": "2027-01-02T00:00:00Z" } } },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            });
+
+            expect(
+                new Formatter().format(
+                    new TableCellProperties({
+                        revision: { ...revisionMeta, insertion, cellMerge },
+                    }),
+                ),
+            ).to.deep.equal({
+                "w:tcPr": [
+                    {
+                        "w:tcPrChange": [
+                            { _attr: { "w:author": "Jane Smith", "w:date": "2027-01-04T00:00:00Z", "w:id": 4 } },
+                            {
+                                "w:tcPr": [
+                                    { "w:cellIns": { _attr: { "w:id": 1, "w:author": "John Doe", "w:date": "2027-01-01T00:00:00Z" } } },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            });
+        });
+
         it("should add a revision property", () => {
             const cellProperties = new TableCellProperties({
                 revision: {

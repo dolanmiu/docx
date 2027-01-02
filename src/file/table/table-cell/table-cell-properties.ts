@@ -53,8 +53,26 @@ export type ITableCellPropertiesOptionsBase = {
      * @default true
      */
     readonly wrapText?: boolean;
+    /**
+     * Marks the cell as inserted (`w:cellIns`).
+     *
+     * A cell can have only one of `deletion`, `insertion` and `cellMerge` (`EG_CellMarkupElements`). When more than
+     * one is given, `deletion` is kept over `insertion`, and `insertion` over `cellMerge`.
+     */
     readonly insertion?: IChangedAttributesProperties;
+    /**
+     * Marks the cell as deleted (`w:cellDel`).
+     *
+     * A cell can have only one of `deletion`, `insertion` and `cellMerge` (`EG_CellMarkupElements`). When more than
+     * one is given, `deletion` is kept over `insertion`, and `insertion` over `cellMerge`.
+     */
     readonly deletion?: IChangedAttributesProperties;
+    /**
+     * Tracks a change to the cell's vertical merge (`w:cellMerge`).
+     *
+     * A cell can have only one of `deletion`, `insertion` and `cellMerge` (`EG_CellMarkupElements`). When more than
+     * one is given, `deletion` is kept over `insertion`, and `insertion` over `cellMerge`.
+     */
     readonly cellMerge?: ICellMergeAttributes;
 };
 
@@ -201,15 +219,13 @@ export class TableCellProperties extends IgnoreIfEmptyXmlComponent {
             this.root.push(createVerticalAlign(options.verticalAlign));
         }
 
-        if (options.insertion) {
-            this.root.push(new InsertedTableCell(options.insertion));
-        }
-
+        // EG_CellMarkupElements is a choice of cellIns, cellDel and cellMerge, so at most one can be written.
+        // Deletion wins over insertion (a cell inserted and then deleted ends up deleted) and both win over cellMerge.
         if (options.deletion) {
             this.root.push(new DeletedTableCell(options.deletion));
-        }
-
-        if (options.cellMerge) {
+        } else if (options.insertion) {
+            this.root.push(new InsertedTableCell(options.insertion));
+        } else if (options.cellMerge) {
             this.root.push(new CellMerge(options.cellMerge));
         }
 
