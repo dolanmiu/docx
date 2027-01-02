@@ -65,9 +65,11 @@ export type IStyleAttributes = {
  * Options for configuring a style.
  *
  * @property name - Display name of the style
+ * @property aliases - Alternate names for the style
  * @property basedOn - Style ID that this style inherits from (must be same type)
  * @property next - Style to automatically apply to the next paragraph
  * @property link - Linked style ID for paragraph/character style pairing
+ * @property autoRedefine - Whether direct formatting updates the paragraph style
  * @property uiPriority - Priority for displaying in the UI (lower numbers appear first)
  * @property semiHidden - Whether the style is semi-hidden in the UI
  * @property unhideWhenUsed - Whether the style should unhide when used
@@ -76,6 +78,8 @@ export type IStyleAttributes = {
 export type IStyleOptions = {
     /** Display name of the style */
     readonly name?: string;
+    /** Alternate names for the style. An alias can't contain a comma. */
+    readonly aliases?: readonly string[];
     /**
      * Specifies the style upon which the current style is based-that is, the style from which the current style inherits. It is the mechanism for implementing style inheritance.
      * Note that if the type of the current style must match the type of the style upon which it is based or the basedOn element will be ignored.
@@ -88,6 +92,11 @@ export type IStyleOptions = {
     readonly next?: string;
     /** Linked style ID for paragraph/character style pairing */
     readonly link?: string;
+    /**
+     * Whether manually formatting a paragraph with this style updates the style and all other paragraphs using it.
+     * Applies to paragraph styles only, like `next`. In Word, this is called "Automatically update".
+     */
+    readonly autoRedefine?: boolean;
     /** Priority for displaying in the UI (lower numbers appear first) */
     readonly uiPriority?: number;
     /** Whether the style is semi-hidden in the UI */
@@ -168,6 +177,10 @@ export class Style extends XmlComponent {
             this.root.push(new Name(options.name));
         }
 
+        if (options.aliases?.length) {
+            this.root.push(new StringValueElement("w:aliases", options.aliases.join(",")));
+        }
+
         // A style based on itself isn't based on another, so it isn't written, as Word leaves it out when it saves the
         // document. Google Docs can't open a document with one, and shows a blank page
         if (options.basedOn && options.basedOn !== attributes.styleId) {
@@ -180,6 +193,10 @@ export class Style extends XmlComponent {
 
         if (options.link) {
             this.root.push(new StringValueElement("w:link", options.link));
+        }
+
+        if (options.autoRedefine !== undefined) {
+            this.root.push(new OnOffElement("w:autoRedefine", options.autoRedefine));
         }
 
         if (options.uiPriority !== undefined) {
